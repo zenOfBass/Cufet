@@ -601,20 +601,32 @@ public class PipelineTextFailureTests : PipelineTestBase
     }
 
     [Fact]
-    public void Judge_OverANonUnion_IsRefusedCleanly()
+    public void Judge_OverANonUnion_PicksItsArmWhenCompiled()
     {
-        // Value arms are not built yet. The checker accepts this with an Otherwise, so the
-        // compiler must refuse it rather than emit something that does not dispatch — a clean
-        // refusal is the sanctioned escape, silently wrong output is not.
-        var ex = Assert.Throws<CompilerException>(() => Compile("""
-            Define thing as 42.
+        // The checker accepts a type judgement over a plain value with an Otherwise, and the
+        // compiler used to refuse it ("not a closed union"). Its type is known when compiling, so
+        // the arm is chosen then. The `A text` arm reads `it` as text, which `it` is not: it is
+        // never emitted, or gcc would reject it. The subject still runs once.
+        const string src = """
+            Bind number to noisy, given (the number n):
+                State "worked out".
+                Return n.
+            Done.
 
-            Judge thing, where it is:
+            Judge cast noisy on (42), where it is:
+                A text, state the length of it.
+                A number, state it + 1.
+                Otherwise, state "other".
+            Done.
+
+            Judge true, where it is:
                 A number, state "a number".
                 Otherwise, state "other".
             Done.
-            """));
-        Assert.Contains("not a closed union", ex.Message);
+            """;
+        var interpreted = InterpretRaw(src);
+        Assert.Equal("worked out\n43\nother", interpreted.Replace("\r\n", "\n").TrimEnd());
+        Assert.Equal(interpreted, CompileRaw(src));
     }
 
     [Fact]

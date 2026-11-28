@@ -1278,11 +1278,13 @@ public sealed partial class CodeGenerator
             return;
         }
 
-        if (subjType is not UnionType subjUnion || subjUnion.Cases == null)
-            throw new CompilerException(
-                "a Judge over something that is not a closed union cannot be compiled yet — its " +
-                "arms would have to compare values rather than dispatch on a tag. Judge a union, " +
-                "or use an 'Otherwise if' chain here.");
+        // An open union dispatches on its tag the same way: its cases are the whole program's set,
+        // and an arm for a type never widened into it matches nothing.
+        if (subjType is not UnionType subjUnion)
+        {
+            EmitStaticJudge(sb, judge, indent, subjType);
+            return;
+        }
 
         var allCases = UnionCases(subjUnion);
         string subjExpr = EmitExpr(judge.Subject);
@@ -1333,6 +1335,31 @@ public sealed partial class CodeGenerator
         sb.AppendLine($"{inner}}}");
         sb.AppendLine($"{indent}}}");
 
+        if (hadIt) _varTypes["it"] = prevIt!; else _varTypes.Remove("it");
+    }
+
+    // A type judgement over a value that is neither a union nor a voidable: its type is known here,
+    // so the arm is chosen here — the first whose type matches, else `Otherwise`. The arms that
+    // cannot match are not emitted at all, since their reads of `it` are typed as something `it`
+    // is not. The subject is still worked out, once, as the interpreter does.
+    private void EmitStaticJudge(StringBuilder sb, JudgeStatement judge, string indent, CufetType subjType)
+    {
+        string subjExpr = EmitExpr(judge.Subject);
+        FlushPreEmits(sb, indent);
+        string inner  = indent + "    ";
+        string itName = MangleName("it");
+
+        var chosen = judge.Arms.FirstOrDefault(arm => arm.Cases.Any(c =>
+            StaticKindMatches(subjType, c is VoidableType cv ? cv.Inner : c)))?.Body
+            ?? judge.OtherwiseBody;
+
+        bool hadIt = _varTypes.TryGetValue("it", out var prevIt);
+        _varTypes["it"] = subjType;
+        sb.AppendLine($"{indent}{{");
+        sb.AppendLine($"{inner}{EmitCType(subjType)} {itName} = {subjExpr};");
+        sb.AppendLine($"{inner}(void){itName};");
+        if (chosen != null) EmitScopedBlock(sb, chosen, inner);
+        sb.AppendLine($"{indent}}}");
         if (hadIt) _varTypes["it"] = prevIt!; else _varTypes.Remove("it");
     }
 
@@ -3065,6 +3092,30 @@ public sealed partial class CodeGenerator
                 $"'{NodeName(expr)}' expressions are not yet supported by the compiler.")
     };
 
+    // A closed union's value moved into a union that numbers its cases differently: a wider one, a
+    // narrower one the checker has proved it fits (a narrowed read), or the open union. Each case's
+    // tag is mapped to the target's tag for the same type, and its payload carried across. A case the
+    // target lacks cannot be reached (the checker allowed the store); it is left zeroed.
+    private string Retag(IExpression expr, UnionType from, UnionType to)
+    {
+        var fromCases = UnionCases(from);
+        string src = EmitCType(from), dst = EmitCType(to);
+        int id = _freshId++;
+        string held = $"cf_rt{id}", made = $"cf_rd{id}";
+        var arms = new StringBuilder();
+        for (int i = 0; i < fromCases.Count; i++)
+        {
+            var c = fromCases[i];
+            int j = to.Cases == null ? OpenUnionIndex(c, register: _discoveringOpenUnion) : UnionCaseIndex(to, c);
+            if (j < 0) continue;
+            string value = c is VoidType
+                ? $"(({dst}){{ .tag = {j} }})"
+                : $"(({dst}){{ .tag = {j}, .val.c{j} = {held}.val.c{i} }})";
+            arms.Append($"case {i}: {made} = {value}; break; ");
+        }
+        return $"({{ {src} {held} = {EmitExpr(expr)}; {dst} {made} = {{0}}; switch ({held}.tag) {{ {arms}}} {made}; }})";
+    }
+
     // Coerces `expr` to `target`, performing the language's one implicit coercion: widening
     // a plain T (or a bare `void`) into a voidable tagged struct when the target is voidable.
     private string EmitAsType(IExpression expr, CufetType? target)
@@ -3075,10 +3126,7 @@ public sealed partial class CodeGenerator
         {
             var eo = TypeOf(expr);
             if (eo is UnionType { Cases: null }) return EmitExpr(expr);   // already the open union
-            if (eo is UnionType) throw new CompilerException(
-                "storing a closed catalogue's value into an OPEN catalogue is not supported — the two " +
-                "use different tag sets, so the value would need re-tagging at runtime. Narrow to a " +
-                "concrete case first (`If v is a number: …`) and store that.");
+            if (eo is UnionType closed) return Retag(expr, closed, uo);
             int ko = OpenUnionIndex(eo, register: _discoveringOpenUnion);
             if (ko < 0) ko = 0;                                      // pre-pass discovers; real pass finds it
             return $"(({OpenUnionStruct}){{ .tag = {ko}, .val.c{ko} = {EmitExpr(expr)} }})";
@@ -3090,13 +3138,12 @@ public sealed partial class CodeGenerator
             if (et0 is UnionType eu)
             {
                 // Same union (after flattening) ⇒ same struct ⇒ pass through. A DIFFERENT union
-                // (a narrower one widening into a wider) has a different tag set, so it would need
-                // a runtime re-tag — refuse cleanly rather than emit a mismatched struct.
+                // numbers its cases differently, so the value is re-tagged into it.
                 if (TypeSig(eu) == TypeSig(ut)) return EmitExpr(expr);
+                if (eu.Cases != null) return Retag(expr, eu, ut);
                 throw new CompilerException(
-                    "storing one catalogue's value into a catalogue with different cases is not " +
-                    "supported — the tag sets differ, so the value would need re-tagging at runtime. " +
-                    "Narrow to a concrete case first (`If v is a number: …`) and store that.");
+                    "storing an open catalogue's value into a catalogue with declared cases is not " +
+                    "supported — narrow it to one case first (`If v is a number: …`) and store that.");
             }
             int k = UnionCaseIndex(ut, et0);
             if (k < 0)

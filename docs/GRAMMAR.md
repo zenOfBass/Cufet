@@ -154,7 +154,6 @@ Done.
 - A type arm narrows `it` to the types it names. A value arm narrows nothing.
 - An arm an earlier arm already covers is legal and never runs: the first match wins. `cufet check` warns about it.
 - A judgement whose arms all return counts as returning.
-- Compiled, type arms need a closed-union subject; the compiler refuses any other, and `cufet check --native` warns. Value arms compile on any subject.
 
 ### Functions and objects
 

@@ -332,20 +332,17 @@ public class PipelineUnionBreadthTests : PipelineTestBase
     }
 
     [Fact]
-    public void Union_IsAAgainstAUnionType_CleanThrow()
+    public void Union_IsAAgainstAUnionType_TestsEachCase()
     {
-        // A runtime tag identifies ONE case, so a SET-valued test (`is a (number or text)`) has no
-        // single tag. The interpreter answers it by recursion; folding it to false would silently
-        // diverge, so the compiler refuses loudly instead.
+        // A runtime tag identifies ONE case, so a SET-valued test (`is a (number or text)`) is one
+        // tag test per listed case, joined with `or`. It used to be refused.
         const string src = """
             Define cat as a catalogue of (number or text) with (1, "a").
             Define e as item 2 of cat.
             If e is a (number or text), State "yes".
             """;
-        var tokens  = new CufetLexer(src).Tokenize();
-        var program = new Parser(tokens).Parse();
-        program = new TypeChecker().Check(program);
-        Assert.Throws<CompilerException>(() => new CodeGenerator().Generate(program));
+        Assert.Equal("yes", InterpretRaw(src).TrimEnd());
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
     }
 
     [LinuxFact]
@@ -737,5 +734,97 @@ public class PipelineUnionBreadthTests : PipelineTestBase
             """;
         Assert.Equal(InterpretRaw(src), CompileRaw(src));
         Assert.Equal("10\n20\ntrue\nfalse\nc\ntrue\nfalse", Interpret(src));
+    }
+
+    // ── Lifted refusals: `is a (A or B)`, re-tagging, judging an open catalogue ────
+    //
+    // Each was accepted by `check`, run by the interpreter, and refused by `cufet build`.
+
+    [Fact]
+    public void IsAListOfTypes_IsTrueWhenAnyMatches()
+    {
+        // ★ The plain-number lines were wrong in the INTERPRETER: it compared the declared type
+        // with the union as a whole, so `1 is a (number or text)` was false.
+        const string src = """
+            Define items as a catalogue of (number or text or fact) with (1, "two", true).
+            For each v in items, repeat:
+                State v is a (text or fact).
+                If v is not a (number or fact), state "only the text".
+            Done.
+            Define loose as a catalogue with (1, "two", true).
+            For each v in loose, repeat:
+                State v is a (number or text).
+            Done.
+            Define n as 1.
+            State n is a (number or text).
+            State n is a (fact or text).
+            Define m as a map with ("a" : 1).
+            Define got as the entry for "a" in m.
+            State got is a (text or fact).
+            """;
+        var interpreted = InterpretRaw(src);
+        Assert.Equal("false\ntrue\nonly the text\ntrue\ntrue\ntrue\nfalse\ntrue\nfalse\nfalse",
+            interpreted.Replace("\r\n", "\n").TrimEnd());
+        Assert.Equal(interpreted, CompileRaw(src));
+    }
+
+    [Fact]
+    public void AUnionValue_MovesIntoAUnionThatNumbersItsCasesDifferently()
+    {
+        // A closed union's value into a wider closed one, into an open one, and a narrowed read
+        // into a smaller one: each is re-tagged case by case, payload and all.
+        const string src = """
+            Define c as true.
+            Define p as (a series with (1, 2)) when c, otherwise "x".
+            Define wider as a catalogue of (number or text or series of number).
+            Insert p into wider.
+            Define loose as a catalogue.
+            Insert p into loose.
+            Insert 5 into loose.
+            State wider.
+            State loose.
+            For each x in loose, repeat:
+                If x is a series of number, state the number of x.
+            Done.
+            Define items as a catalogue of (number or text or fact) with (1, "two", true).
+            For each v in items, repeat:
+                If v is a (text or fact):
+                    Define w as v.
+                    Judge w, where it is:
+                        A text, state "text {it}".
+                        A fact, state "fact".
+                    Done.
+                Done.
+            Done.
+            """;
+        var interpreted = InterpretRaw(src);
+        Assert.Equal("((1, 2))\n((1, 2), 5)\n2\ntext two\nfact", interpreted.Replace("\r\n", "\n").TrimEnd());
+        Assert.Equal(interpreted, CompileRaw(src));
+    }
+
+    [Fact]
+    public void AJudgement_OverAnOpenCatalogue_DispatchesOnItsTag()
+    {
+        const string src = """
+            Define loose as a catalogue with (1, "two", true, a series with (4, 5)).
+            For each v in loose, repeat:
+                Judge v, where it is:
+                    A number, state it + 1.
+                    A text or a fact, state it.
+                    A series of number, state the number of it.
+                    Otherwise, state "?".
+                Done.
+            Done.
+            Define others as a catalogue with ("x").
+            For each v in others, repeat:
+                Judge v, where it is:
+                    A matrix, state "never".
+                    Otherwise, state "plain".
+                Done.
+            Done.
+            """;
+        var interpreted = InterpretRaw(src);
+        Assert.Equal("2\ntwo\ntrue\n2\nplain", interpreted.Replace("\r\n", "\n").TrimEnd());
+        Assert.Equal(interpreted, CompileRaw(src));
     }
 }

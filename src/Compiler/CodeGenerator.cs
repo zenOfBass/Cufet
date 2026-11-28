@@ -1121,8 +1121,23 @@ public sealed partial class CodeGenerator
     // erased, like `value is List<object>`), objects nominally by name.
     private string EmitIsTypeCheck(IsTypeCheck tc)
     {
-        GuardTestedNotUnion(tc.Type);
         var tt = TypeOf(tc.Target);
+        // `x is a (text or fact)` — true when ANY listed case matches, as in the interpreter. The
+        // target is worked out once, into a name each case's test reads.
+        if (tc.Type is UnionType { Cases: { } listed })
+        {
+            var each = FlatCases(listed);
+            if (tt is not (UnionType or VoidableType))
+            {
+                bool any = each.Any(c => StaticKindMatches(tt, c is VoidableType cv ? cv.Inner : c));
+                return (tc.Negated ? !any : any) ? "1" : "0";
+            }
+            string held = $"cf_is{_freshId++}";
+            string anyTest = string.Join(" || ", each.Select(c => IsTestOn(held, tt, c)));
+            string whole = $"({{ {EmitCType(tt)} {held} = {EmitExpr(tc.Target)}; ({anyTest}); }})";
+            return tc.Negated ? $"(!{whole})" : whole;
+        }
+        GuardTestedNotUnion(tc.Type);
         // `is a <case>` on a closed union = a genuine RUNTIME tag check (this is where runtime type
         // identity lives — unlike the monomorphic model's compile-time StaticKindMatches fold).
         if (tt is UnionType uop && uop.Cases == null)
@@ -1156,6 +1171,24 @@ public sealed partial class CodeGenerator
         }
         bool matches = StaticKindMatches(tt, tc.Type);
         return (tc.Negated ? !matches : matches) ? "1" : "0";
+    }
+
+    // One case of a listed `is a (A or B)`, tested on a value already held in the C name `v`, whose
+    // type is a union or a voidable (anything else is decided without the value).
+    private string IsTestOn(string v, CufetType tt, CufetType tested)
+    {
+        if (tt is UnionType ut)
+        {
+            int k = MatchCaseInList(UnionCases(ut), tested);
+            return k < 0 ? "0" : $"({v}.tag == {k})";
+        }
+        var vt = (VoidableType)tt;
+        return tested switch
+        {
+            VoidType         => $"(!{v}.has)",
+            VoidableType tv2 => StaticKindMatches(vt.Inner, tv2.Inner) ? "1" : $"(!{v}.has)",
+            _                => StaticKindMatches(vt.Inner, tested) ? $"({v}.has)" : "0",
+        };
     }
 
     // Which case of a closed union does `tested` select? Exactly one ⇒ its index. None ⇒ -1 (the check
@@ -1285,10 +1318,9 @@ public sealed partial class CodeGenerator
         _ => false,
     };
 
-    // `x is a (text or fact)` — a COMPOUND test at the TOP level. The interpreter answers it by
-    // recursing through the union (true for a text), but a flat tag can't: one tag test can't stand
-    // for a set of cases, and folding it to false would silently diverge. Refuse loudly instead.
-    // (Nested unions are fine — see the StaticKindMatches UnionType arm.)
+    // `x is a (text or fact)` — a COMPOUND test at the TOP level — is answered case by case in
+    // EmitIsTypeCheck, so this guard is reached only by a caller handed one union where a single
+    // case was due. (Nested unions are fine — see the StaticKindMatches UnionType arm.)
     // ISA.2c — REFUSE rather than diverge. The compiler answers a union `is a` from its TAG, which is
     // precise even for an empty payload; the interpreter answers from the VALUE, and an empty
     // container matches any container type vacuously (a bare List carries no element type). So when

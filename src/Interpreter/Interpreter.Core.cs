@@ -2970,29 +2970,31 @@ public sealed partial class Interpreter
     {
         var value = Evaluate(tc.Target);
         var s = tc.StaticTargetType;
-        bool matches;
+        // `x is a (text or fact)` asks whether ANY listed case matches. Answered case by case, since
+        // StaticMatch compares a union as a whole, which is right only for one nested in a container.
+        bool matches = tc.Type is UnionType { Cases: { } listed }
+            ? listed.Any(c => IsTypeAgainst(value, s, c))
+            : IsTypeAgainst(value, s, tc.Type);
+        return (object)(tc.Negated ? !matches : matches);
+    }
 
+    private static bool IsTypeAgainst(object? value, CufetType? s, CufetType tested)
+    {
         if (s is null or UnionType or InterfaceType)
-        {
-            matches = RuntimeIsType(value, tc.Type);
-        }
-        else if (s is VoidableType sv)
+            return RuntimeIsType(value, tested);
+        if (s is VoidableType sv)
         {
             // Void-ness is the one genuinely runtime predicate here; the inner comparison is static.
             bool isVoid = value is VoidValue;
-            matches = tc.Type switch
+            return tested switch
             {
                 VoidType        => isVoid,
                 VoidableType tv => isVoid || StaticMatch(sv.Inner, tv.Inner),   // void matches any voidable
-                _               => !isVoid && StaticMatch(sv.Inner, tc.Type),
+                _               => !isVoid && StaticMatch(sv.Inner, tested),
             };
         }
-        else
-        {
-            // Concrete declared type ⇒ fully statically decided (this is exactly what the compiler folds).
-            matches = tc.Type is VoidableType tv2 ? StaticMatch(s, tv2.Inner) : StaticMatch(s, tc.Type);
-        }
-        return (object)(tc.Negated ? !matches : matches);
+        // Concrete declared type ⇒ fully statically decided (this is exactly what the compiler folds).
+        return tested is VoidableType tv2 ? StaticMatch(s, tv2.Inner) : StaticMatch(s, tested);
     }
 
     // Does a value whose DECLARED type is `s` satisfy `is a t`? Mirrors the compiler's
