@@ -328,6 +328,14 @@ public class ParserParityTests(ITestOutputHelper output, CompiledCufetParser com
         "Bind number to hof, given (the number function given (the number)):\n    Return 1.\nDone.",
         "Define x as \"hi\".\nJudge x, where it is:\n    \"{x}\", state 1.\n    Otherwise, state 2.\nDone.",
         "Define object box with (the number size):\n    Define y as 2.\nDone.",
+        // A name alone; and a period or colon missing after text that runs across lines (2026-11-27).
+        "Define hops as 2.\nhops.",
+        "State \"one\ntwo\"\nState 3.",
+        "State \"one\ntwo\"",
+        "State \"one\ntwo\" State 3.",
+        "State <<one\ntwo>>\nState 3.",
+        "If \"a\nb\" is \"c\"\n    State 1.\nDone.",
+        "If true:\n    State \"a\nb\"\nDone.",
     ];
 
     [Fact]

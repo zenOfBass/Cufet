@@ -82,6 +82,43 @@ public class MisdirectedMessageTests
         Assert.DoesNotContain("'Pull math.'", m);
     }
 
+    [Theory]
+    [InlineData("State \"one\ntwo\"\nState 3.", "Line 2, column 4: this line needs a period at the end. Cufet read on into line 3")]
+    [InlineData("State \"one\ntwo\"", "Line 2, column 4: this line needs a period at the end. The file ended")]
+    [InlineData("State <<one\ntwo>>\nState 3.", "Line 2, column 5: this line needs a period at the end.")]
+    [InlineData("If \"a\nb\" is \"c\"\n    State 1.\nDone.", "Line 2, column 7: this line needs a colon at the end")]
+    [InlineData("If true:\n    State \"a\nb\"\nDone.", "Line 3, column 2: this line needs a period at the end.")]
+    public void TextAcrossLines_IsMissingItsPeriodOrColonWhereItEnds(string source, string expected)
+    {
+        Assert.Contains(expected, Refusal(source));
+    }
+
+    [Fact]
+    public void TextAcrossLines_FollowedOnItsLastLine_IsNotCalledALineEnd()
+    {
+        var m = Refusal("State \"one\ntwo\" State 3.");
+        Assert.DoesNotContain("needs a period", m);
+    }
+
+    [Theory]
+    [InlineData("Define hops as 1.\nHops is 2.", "'is' asks a question")]
+    [InlineData("Define hops as 1.\nHops = 2.", "'=' compares")]
+    [InlineData("Define hops as 1.\nHops is 2.5.", "'is' asks a question")]
+    public void ACapitalNameChangedWithTheWordThatAsks_IsToldBoth(string source, string asking)
+    {
+        var m = Refusal(source);
+        Assert.Contains("names start with a lowercase letter, and " + asking, m);
+        Assert.Contains("write 'hops becomes …'", m);
+    }
+
+    [Fact]
+    public void ACapitalNameAskedAboutBeforeAComma_IsLeftToItsOwnMessage()
+    {
+        // A forgotten `If`: `becomes` would be the wrong advice.
+        var m = Refusal("Define hops as 1.\nHops is 2, state \"two\".");
+        Assert.DoesNotContain("becomes", m);
+    }
+
     [Fact]
     public void ARunStageAmongFunctionStages_SaysAPipeCannotMixThem()
     {

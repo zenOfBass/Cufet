@@ -47,7 +47,9 @@ public class ParseWordingTests
     [InlineData("Define hops as 0.\nRepeat:\n    The hops becomes hops + 1.\nDone.",
                 "Line 4, column 1: a 'Repeat' block ends with 'Until' and a question, not 'Done.': 'Until <question>.'")]
     [InlineData("Bind void to greet:\n    State \"hi\".\nDone.\ngreet.",
-                "Line 4, column 1: To run 'greet', write 'Cast greet.'")]
+                "Line 4, column 1: 'greet' on its own doesn't do anything: to run it, write 'Cast greet.'; to show it, 'State greet.'")]
+    [InlineData("Define hops as 2.\nhops.",
+                "Line 2, column 1: 'hops' on its own doesn't do anything: to run it, write 'Cast hops.'; to show it, 'State hops.'")]
     [InlineData("Bind text to cheer, given (the number x):\n    If x is greater than 3, \"Rest!\".\n    Return \"Go\".\nDone.",
                 "Line 2, column 29: \"Rest!\" on its own doesn't do anything: to give it back, write 'return \"Rest!\"'; to show it, 'state \"Rest!\"'.")]
     [InlineData("Define hops as 5.\nIf hops is 5, then state \"a\".",

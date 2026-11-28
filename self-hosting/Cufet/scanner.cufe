@@ -14,7 +14,10 @@
 
 Pull a book on collections.
     /// One token: its type (the C# enum's name, spelled exactly), what was written, and where.
-    Define object token with (the text kind, the text lexeme, the number row, the number column).
+    /// A text or an axiom can run across lines: `span` is how many, and `end-column` is where its last
+    /// character is when it does.
+    Define object token with (the text kind, the text lexeme, the number row, the number column,
+        the number span with default 0, the number end-column with default 0).
 
     /// Quoted text that ran past the end of its line: where it began, and the row it closed on.
     /// Begun inside a hole, it is the hole's `\{` that is kept, and `blame` says so.
@@ -95,6 +98,15 @@ Pull a book on collections.
     Bind void to emit unto scanner, given (the text kind, the text lexeme, the number at-row, the number at-column):
         Insert a new token { the kind kind, the lexeme lexeme, the row at-row, the column at-column }
             into one's out.
+    Done.
+
+    /// A text or an axiom, just closed: it may have run across lines since it opened.
+    Bind void to emit-closed unto scanner, given (the text kind, the text lexeme, the number at-row, the number at-column):
+        Define spanned as one's row - at-row.
+        Define last-column as 0.
+        If spanned is greater than 0, the last-column becomes cast one's column-at on (one's cursor - 1).
+        Insert a new token { the kind kind, the lexeme lexeme, the row at-row, the column at-column,
+            the span spanned, the end-column last-column } into one's out.
     Done.
 
     /// A refusal, in the shape the failure carries it: line, column and reason, tab-separated.
@@ -295,6 +307,15 @@ Pull a book on collections.
             Return "names start with a lowercase letter: write '{lowered}'".
         Done.
         If leads:
+            // `Hops is 2.` / `Hops = 2.` — only when the line runs straight to its period; a comma
+            // or colon makes it a forgotten `If`.
+            Define asking as cast one's asking-word-ahead.
+            If asking is not "":
+                Define doing as "compares".
+                If asking is "is", the doing becomes "asks a question".
+                Return "names start with a lowercase letter, and '{asking}' {doing}, it doesn't change anything. "
+                    joined to "To give it a new value, write '{lowered} becomes …'".
+            Done.
             Define own as cast cufet-says on (lexeme).
             If own is not "", return "'{lexeme}' isn't a word Cufet knows to start a line with. Cufet says '{own}'.".
             Define opening as "'{lexeme}' isn't a word Cufet knows to start a line with".
@@ -335,6 +356,48 @@ Pull a book on collections.
         If spot is greater than one's size, return true.
         Define after-word as item spot of one's source.
         Return cast one's is-word-part on (after-word) is false and after-word is not "-".
+    Done.
+
+    /// AskingWordAhead — `is` or `=` next on this line, then only a value and the line's period; else "".
+    Bind text to asking-word-ahead unto scanner:
+        Define spot as one's cursor.
+        Define skipping as true.
+        While skipping and spot is less than one's size + 1, repeat:
+            Define gap as item spot of one's source.
+            If gap is " " or gap is "\t", increment spot by 1.
+            Otherwise, the skipping becomes false.
+        Done.
+        If spot is one's cursor or spot is greater than one's size, return "".
+        Define asking as "".
+        If item spot of one's source is "=":
+            The asking becomes "=".
+            Increment spot by 1.
+        Done.
+        Otherwise if spot is less than one's size:
+            If (item spot of one's source in lowercase) is not "i", return "".
+            If (item (spot + 1) of one's source in lowercase) is not "s", return "".
+            If spot + 2 is less than one's size + 1:
+                Define after-is as item (spot + 2) of one's source.
+                If cast one's is-word-part on (after-is) or after-is is "-", return "".
+            Done.
+            The asking becomes "is".
+            Increment spot by 2.
+        Done.
+        Otherwise:
+            Return "".
+        Done.
+        // To the line's period: a '.' at the end of the line or before a space, not one in `2.5`.
+        While spot is less than one's size + 1, repeat:
+            Define ch as item spot of one's source.
+            If ch is "\n", return "".
+            If ch is "," or ch is ":", return "".
+            If ch is ".":
+                If spot is one's size, return asking.
+                If cast one's is-space on (item (spot + 1) of one's source), return asking.
+            Done.
+            Increment spot by 1.
+        Done.
+        Return "".
     Done.
 
     /// Lexer.CufetSays — Cufet's own word for one other languages open a line with, or "".
@@ -679,7 +742,7 @@ Pull a book on collections.
         Done.
 
         If holed is false:
-            Cast one's emit on ("String", piece converted to text, opened-row, opened-column).
+            Cast one's emit-closed on ("String", piece converted to text, opened-row, opened-column).
             Return.
         Done.
 
@@ -729,7 +792,7 @@ Pull a book on collections.
                 Insert ch into piece.
             Done.
         Done.
-        Cast one's emit on ("String", piece converted to text, opened-row, opened-column).
+        Cast one's emit-closed on ("String", piece converted to text, opened-row, opened-column).
     Done.
 
     /// `[ … ]` — foreign source, kept as written. Bracket pairs nest, and a backslash escapes the
@@ -775,7 +838,7 @@ Pull a book on collections.
                 Insert ch into piece.
             Done.
         Done.
-        Cast one's emit on ("Axiom", piece converted to text, opened-row, opened-column).
+        Cast one's emit-closed on ("Axiom", piece converted to text, opened-row, opened-column).
     Done.
 
     // ── A whole file ──────────────────────────────────────────────────────

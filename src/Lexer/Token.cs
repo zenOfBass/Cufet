@@ -14,5 +14,20 @@ public sealed record Token(TokenType Type, string Lexeme, int Line, int Column)
 
     public bool IsNoise => Type == TokenType.Article;
 
+    /// <summary>How many line breaks the token runs across. Only a text or an axiom can, and those
+    /// set it. ⚠ A COUNT, not an end line, so `with { Line = … }` moves the end along with the start.</summary>
+    public int LinesSpanned { get; init; }
+
+    /// <summary>The column of the token's last character, when it runs across lines.</summary>
+    public int EndColumn { get; init; }
+
+    /// <summary>The line the token's last character is on.</summary>
+    public int EndLine => Line + LinesSpanned;
+
+    /// <summary>Where a message about what comes AFTER this token should point: its start, unless
+    /// it ran across lines, and then its last character — `State "one⏎two"` is missing its period
+    /// on line 2, not line 1.</summary>
+    public (int Line, int Column) LastPlace => LinesSpanned > 0 ? (EndLine, EndColumn) : (Line, Column);
+
     public override string ToString() => $"[{Type} \"{Lexeme}\" L{Line}:{Column}]";
 }

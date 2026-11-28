@@ -62,7 +62,8 @@ Pull a book on collections.
             For each one-token in found, repeat:
                 Increment place by 1.
                 The item place of found becomes a new token { the kind one-token's kind, the lexeme one-token's lexeme,
-                    the row one-token's row + line-offset, the column one-token's column }.
+                    the row one-token's row + line-offset, the column one-token's column,
+                    the span one-token's span, the end-column one-token's end-column }.
             Done.
         Done.
         Define reading as a new parser {

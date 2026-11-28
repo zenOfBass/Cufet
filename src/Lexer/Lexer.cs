@@ -265,6 +265,13 @@ public sealed class Lexer
 
         if (leads)
         {
+            // `Hops is 2.` / `Hops = 2.` — a name being changed with the word that asks. Only when
+            // the line runs straight to its period: `Hops is 2, state "two".` is a forgotten `If`,
+            // and `becomes` would be the wrong advice.
+            if (AskingWordAhead() is { } asking)
+                return $"names start with a lowercase letter, and '{asking}' "
+                     + (asking == "is" ? "asks a question" : "compares")
+                     + $", it doesn't change anything. To give it a new value, write '{lowered} becomes …'";
             if (CufetSays(lexeme) is { } own)
                 return $"'{lexeme}' isn't a word Cufet knows to start a line with. Cufet says '{own}'.";
             // ★ One letter off and at least four letters long, or no suggestion at all. Two letters
@@ -294,6 +301,29 @@ public sealed class Lexer
             && string.Compare(_source, at, word, 0, word.Length, StringComparison.OrdinalIgnoreCase) == 0
             && (at + word.Length == _source.Length
                 || !char.IsLetterOrDigit(_source[at + word.Length]) && _source[at + word.Length] != '-');
+    }
+
+    /// <summary>`is` or `=` next on this line, and nothing after it but a value and the line's
+    /// period — no comma or colon, which would make it a question an `If` was meant to ask.</summary>
+    private string? AskingWordAhead()
+    {
+        int at = _pos;
+        while (at < _source.Length && _source[at] is ' ' or '\t') at++;
+        if (at == _pos || at >= _source.Length) return null;
+        string asking;
+        if (_source[at] == '=') { asking = "="; at++; }
+        else if (string.Compare(_source, at, "is", 0, 2, StringComparison.OrdinalIgnoreCase) == 0
+                 && (at + 2 == _source.Length || !char.IsLetterOrDigit(_source[at + 2]) && _source[at + 2] != '-'))
+        { asking = "is"; at += 2; }
+        else return null;
+        // To the line's period: a '.' at the end of the line or before a space, not one in `2.5`.
+        for (; at < _source.Length && _source[at] != '\n'; at++)
+        {
+            char c = _source[at];
+            if (c is ',' or ':') return null;
+            if (c == '.' && (at + 1 == _source.Length || char.IsWhiteSpace(_source[at + 1]))) return asking;
+        }
+        return null;
     }
 
     /// <summary>
@@ -849,7 +879,8 @@ public sealed class Lexer
 
         if (!isInterp)
         {
-            tokens.Add(new Token(TokenType.String, sb.ToString(), startLine, startCol));
+            tokens.Add(new Token(TokenType.String, sb.ToString(), startLine, startCol)
+                { LinesSpanned = _line - startLine, EndColumn = _line > startLine ? ColumnAt(_pos - 1) : 0 });
         }
         else
         {
@@ -923,7 +954,8 @@ public sealed class Lexer
             }
         }
 
-        return new Token(TokenType.String, sb.ToString(), startLine, startCol);
+        return new Token(TokenType.String, sb.ToString(), startLine, startCol)
+            { LinesSpanned = _line - startLine, EndColumn = _line > startLine ? ColumnAt(_pos - 1) : 0 };
     }
 
     // `[ ... ]` — foreign source, kept exactly as written.
@@ -996,7 +1028,8 @@ public sealed class Lexer
             }
         }
 
-        return new Token(TokenType.Axiom, sb.ToString(), startLine, startCol);
+        return new Token(TokenType.Axiom, sb.ToString(), startLine, startCol)
+            { LinesSpanned = _line - startLine, EndColumn = _line > startLine ? ColumnAt(_pos - 1) : 0 };
     }
 
     // A line break inside a text literal, consumed and counted. Returns false if the position is

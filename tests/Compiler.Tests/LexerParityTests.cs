@@ -305,6 +305,14 @@ public class LexerParityTests
         // Another language's `else`, told Cufet's word (2026-11-22).
         "If true, state \"a\".\nElse, state \"b\".",
         "If true, state \"a\".\nElif true, state \"b\".",
+        // A capital name changed with `is` or `=`, and the forgotten `If` that is left alone (2026-11-27).
+        "Define hops as 1.\nHops is 2.",
+        "Define hops as 1.\nHops = 2.",
+        "Define hops as 1.\nHops is 2.5.",
+        "Define hops as 1.\nHops is 2, state \"two\".",
+        "Define hops as 1.\nHops is",
+        "Define hops as 1.\nHops is 2.\n",
+        "Define hops as 1.\nHops island.",
     ];
 
     [Fact]

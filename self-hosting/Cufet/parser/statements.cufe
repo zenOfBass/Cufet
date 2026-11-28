@@ -893,7 +893,7 @@ Pull a book on collections.
         While place is greater than 2 and cast is-noise on (cast one's token-at on (place - 1)), repeat:
             Decrement place by 1.
         Done.
-        Define last-word as cast one's token-at on (place - 1).
+        Define last-word as cast ended-at on (cast one's token-at on (place - 1)).
         Define next-word as cast one's token-at on (place).
         If next-word's kind is "Eof":
             Return cast one's refused on (last-word, "this line needs a colon at the end, to start its block. The file ended before one came.").

@@ -554,7 +554,8 @@ Pull a book on collections.
             Define shifted-column as inner's column.
             If inner's row is 1, the shifted-column becomes inner's column + source's column.
             Insert a new token { the kind inner's kind, the lexeme inner's lexeme,
-                the row inner's row + source's row - 1, the column shifted-column } into moved.
+                the row inner's row + source's row - 1, the column shifted-column,
+                the span inner's span, the end-column inner's end-column } into moved.
         Done.
         Define inner-parser as a new parser {
             the tokens moved, the at 1, the type-depth 0, the collections-depth 0, the loop-depth 0,

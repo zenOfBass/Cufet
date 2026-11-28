@@ -1459,11 +1459,12 @@ public sealed class Parser
         while (afterQuestion > 1 && _tokens[afterQuestion - 1].IsNoise) afterQuestion--;
         var last = _tokens[afterQuestion - 1];
         var next = _tokens[afterQuestion];
+        var (lastLine, lastColumn) = last.LastPlace;
         if (next.Type == TokenType.Eof)
-            return new(last.Line, last.Column,
+            return new(lastLine, lastColumn,
                 "this line needs a colon at the end, to start its block. The file ended before one came.");
-        if (next.Line > last.Line)
-            return new(last.Line, last.Column,
+        if (next.Line > last.EndLine)
+            return new(lastLine, lastColumn,
                 $"this line needs a colon at the end, to start its block. Cufet read on into line {SourceMap.Display(next.Line)} looking for it.");
         // ★ `If hops greater than 3, …` — the question's `is` left out, so the question ended at
         // the name.
@@ -6138,8 +6139,11 @@ public sealed class Parser
             if (expected == TokenType.Becomes && tok.Type == TokenType.Dot && _pos > 0
                 && _tokens[_pos - 1] is { Type: TokenType.Identifier } alone
                 && (_pos == 1 || _tokens[_pos - 2].Type is TokenType.Dot or TokenType.Colon or TokenType.Comma))
+                // ⚠ The parser cannot know whether the name is a function — one can be bound further
+                // down — so the message gives both readings, as the lone-text one does.
                 throw new ParseException(alone.Line, alone.Column,
-                    $"To run '{alone.Lexeme}', write 'Cast {alone.Lexeme}.'");
+                    $"'{alone.Lexeme}' on its own doesn't do anything: to run it, write 'Cast {alone.Lexeme}.'; "
+                  + $"to show it, 'State {alone.Lexeme}.'");
 
             // ★ `is greater 3` — the comparison's `than` left out.
             if (expected == TokenType.Than && _pos > 0 && _tokens[_pos - 1] is { Type: TokenType.Greater or TokenType.Less } side)
@@ -6147,10 +6151,10 @@ public sealed class Parser
                     $"'{side.Lexeme}' needs 'than' after it: 'is {side.Lexeme} than {(tok.Lexeme == "" ? "…" : tok.Lexeme)}'.");
 
             // ★ A block's colon left off the end of its line: named at that line, as a period is.
-            if (expected == TokenType.Colon && _pos > 0 && (tok.Type == TokenType.Eof || tok.Line > _tokens[_pos - 1].Line))
+            if (expected == TokenType.Colon && _pos > 0 && (tok.Type == TokenType.Eof || tok.Line > _tokens[_pos - 1].EndLine))
             {
-                var lineEnd = _tokens[_pos - 1];
-                throw new ParseException(lineEnd.Line, lineEnd.Column, tok.Type == TokenType.Eof
+                var (endLine, endColumn) = _tokens[_pos - 1].LastPlace;
+                throw new ParseException(endLine, endColumn, tok.Type == TokenType.Eof
                     ? "this line needs a colon at the end, to start its block. The file ended before one came."
                     : $"this line needs a colon at the end, to start its block. Cufet read on into line {SourceMap.Display(tok.Line)} looking for it.");
             }
@@ -6261,11 +6265,13 @@ public sealed class Parser
     {
         if (_pos == 0) return null;
         var last = _tokens[_pos - 1];
+        // A text that ran across lines ends on its last line, and that is the line missing the period.
+        var (line, column) = last.LastPlace;
         if (tok.Type == TokenType.Eof)
-            return new(last.Line, last.Column,
+            return new(line, column,
                 "this line needs a period at the end. The file ended before one came.");
-        if (tok.Line > last.Line)
-            return new(last.Line, last.Column,
+        if (tok.Line > last.EndLine)
+            return new(line, column,
                 $"this line needs a period at the end. Cufet read on into line {SourceMap.Display(tok.Line)} looking for it.");
         return null;
     }

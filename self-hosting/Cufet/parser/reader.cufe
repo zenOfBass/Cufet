@@ -262,10 +262,17 @@ Pull a book on collections.
             joined to "if it's one name, write it with a dash: '{first's lexeme}-{got's lexeme}'.").
     Done.
 
+    /// Token.LastPlace — where a token ends, as a token: its start, unless it ran across lines.
+    Bind token to ended-at, given (the token spot-tok):
+        If spot-tok's span is 0, return spot-tok.
+        Return a new token { the kind spot-tok's kind, the lexeme spot-tok's lexeme,
+            the row spot-tok's row + spot-tok's span, the column spot-tok's end-column }.
+    Done.
+
     /// LineEndedWithoutPeriod — reported at the line missing it, not where Cufet noticed.
     Bind text to line-ended-without-period unto parser, given (the token got):
         If one's at is 1, return "".
-        Define last as cast one's token-at on (one's at - 1).
+        Define last as cast ended-at on (cast one's token-at on (one's at - 1)).
         If got's kind is "Eof":
             Return cast one's refused on (last, "this line needs a period at the end. The file ended before one came.").
         Done.
@@ -324,7 +331,9 @@ Pull a book on collections.
                         Define ahead-of as (cast one's token-at on (one's at - 2))'s kind.
                         If ahead-of is "Dot" or ahead-of is "Colon" or ahead-of is "Comma", the starts-line becomes true.
                     Done.
-                    If starts-line, return a failure (cast one's refused on (alone, "To run '{alone's lexeme}', write 'Cast {alone's lexeme}.'")).
+                    // Not known to be a function, so both readings.
+                    If starts-line, return a failure (cast one's refused on (alone, "'{alone's lexeme}' on its own doesn't do anything: to run it, write 'Cast {alone's lexeme}.'; "
+                        joined to "to show it, 'State {alone's lexeme}.'")).
                 Done.
             Done.
             // `is greater 3` — the comparison's `than` left out.
@@ -338,7 +347,7 @@ Pull a book on collections.
             Done.
             // A block's colon left off the end of its line: named at that line, as a period is.
             If kind is "Colon" and one's at is greater than 1:
-                Define line-end as cast one's token-at on (one's at - 1).
+                Define line-end as cast ended-at on (cast one's token-at on (one's at - 1)).
                 If current's kind is "Eof":
                     Return a failure (cast one's refused on (line-end, "this line needs a colon at the end, to start its block. The file ended before one came.")).
                 Done.
