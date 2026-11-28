@@ -493,8 +493,8 @@ static int cufet_str_code_point(const char* s) {
         // ordinary free functions — the book scope is compile-time, so a Pull-body bind is morally
         // top-level (and matrix-typed functions can ONLY live inside a collections pull, since the
         // type isn't in scope outside it). Their book aliases are re-activated while their bodies
-        // emit so book members resolve. Captured pull-scope locals are the closures gap (best-effort
-        // clean throw via the task-capture walker).
+        // emit so book members resolve. One that captures a name of the scope around it is not
+        // hoisted but stays a closure (see _pullClosures, below).
         var pullBinds = new List<(BindStatement Bind, List<(string Local, string Book)> Aliases)>();
         // Names a pull block binds to foreign source — see the capture check below.
         var pullAxioms = new HashSet<string>(StringComparer.Ordinal);
@@ -635,6 +635,29 @@ static int cufet_str_code_point(const char* s) {
         foreach (var name in typedForThisPass) _varTypes.Remove(name);
         NoteConstantLines(program);
 
+        // ── Functions bound in a book pull that close over something ──────────
+        // One that reads a name of the scope around it (a parameter of the function the pull sits
+        // in, a local of main) has something to close over, so it is not hoisted: it stays a
+        // closure, made where it is written, as a nested Bind is. So does one that calls such a
+        // function. Hoisted and refused, it was "closures are not yet supported" on a program the
+        // interpreter ran (2026-11-28).
+        var hoistedNames = new HashSet<string>(_funcReturnTypes.Keys, StringComparer.Ordinal);
+        for (bool dropped = true; dropped;)
+        {
+            dropped = false;
+            foreach (var one in pullBinds.ToList())
+                if (CapturedBy(one.Bind, one.Aliases, hoistedNames, pullAxioms).Count > 0)
+                {
+                    pullBinds.Remove(one);
+                    _pullClosures.Add(one.Bind);
+                    hoistedNames.Remove(one.Bind.Name);
+                    knownBefore.Remove(one.Bind.Name);
+                    _funcReturnTypes.Remove(one.Bind.Name);
+                    _funcTypes.Remove(one.Bind.Name);
+                    dropped = true;
+                }
+        }
+
         // ── Functions bound in a rabbit's block ───────────────────────────────
         // A free function, as one in a `Pull a book` block is (above): hoisting is transparent to a
         // rabbit for the checker and the interpreter, and left a closure of its block here, one could
@@ -698,13 +721,7 @@ static int cufet_str_code_point(const char* s) {
 
             foreach (var (bind, aliases) in pullBinds)
             {
-                // Best-effort capture check: a hoisted bind must not reference pull-scope locals
-                // (params + its own defines + functions + book aliases are fine — anything else is
-                // a closure capture, the deferred gap).
-                var captured = CapturedBy(bind, aliases, _funcReturnTypes.Keys, pullAxioms);
-                if (captured.Count > 0)
-                    throw new CompilerException(
-                        $"function '{bind.Name}' (inside a Pull-book block) captures '{captured[0]}' from the pull scope — closures are not yet supported by the compiler.");
+                // A bind that captures was kept out of this list (see _pullClosures).
                 foreach (var (local, book) in aliases) _bookAliases[local] = book;
                 EmitBind(body, bind);
                 foreach (var (local, _) in aliases) _bookAliases.Remove(local);

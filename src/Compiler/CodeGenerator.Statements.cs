@@ -844,8 +844,10 @@ public sealed partial class CodeGenerator
                     _bookAliases[localName] = bookName.ToLowerInvariant();
                     added.Add(localName);
                 }
-                // Binds in the body were HOISTED to free functions at Generate time — skip them here.
-                EmitScopedBlock(sb, ps.Body.Where(s => s is not BindStatement).ToList(), indent + "    ");
+                // Binds in the body were HOISTED to free functions at Generate time — skip them here,
+                // except one that captures, which is a closure made in place.
+                EmitScopedBlock(sb, ps.Body.Where(s => s is not BindStatement b || _pullClosures.Contains(b)).ToList(),
+                                indent + "    ");
                 sb.AppendLine($"{indent}}}");
                 if (opensRegion) sb.AppendLine($"{indent}cufet_arena_pop();");
                 foreach (var l in added) _bookAliases.Remove(l);

@@ -479,6 +479,30 @@ public class PipelineTopLevelDataTests : PipelineTestBase
     }
 
     [Fact]
+    public void AFunctionInABookPull_ClosesOverWhatIsAroundIt()
+    {
+        // A function in a book pull inside a function, reading that function's parameter, was
+        // hoisted and refused: "closures are not yet supported". It stays a closure now, and so does
+        // one that calls it; one that captures nothing is still hoisted.
+        const string src = """
+            Bind void to f, given (the number base):
+                Pull a book on math.
+                    Define scale as base * 2.
+                    Bind number to addb, given (the number n), n + base.
+                    Bind number to twice, given (the number n), cast addb on (cast addb on (n)) * scale.
+                    Bind number to floored, given (the number n), math's floor of (n / 2).
+                    State cast twice on (1).
+                    State cast floored on (7).
+                Done.
+            Done.
+            Cast f on (10).
+            Cast f on (100).
+            """;
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
+        Assert.Equal("420\n3\n40200\n3", Interpret(src));
+    }
+
+    [Fact]
     public void ABlockValueThatIsNotPermanent_IsStillRefused()
     {
         // ! The premise of the advice, and it has to keep holding: without `permanently` the same

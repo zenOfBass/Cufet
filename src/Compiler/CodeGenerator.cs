@@ -127,6 +127,9 @@ public sealed partial class CodeGenerator
 
     // Functions bound in a rabbit's block, emitted as free functions — see Generate.
     private readonly HashSet<BindStatement> _rabbitBinds = new(ReferenceEqualityComparer.Instance);
+    // Functions bound in a book pull that capture a name around it: emitted in place as closures,
+    // where every other Bind in a pull is hoisted.
+    private readonly HashSet<BindStatement> _pullClosures = new(ReferenceEqualityComparer.Instance);
 
     // ── A constant read before its line has run ───────────────────────────
     // A function may be called above the line that gives a constant it reads its value. C would hand
