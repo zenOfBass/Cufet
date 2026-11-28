@@ -38,6 +38,61 @@ Pull a book on collections.
         Return cast union-of on (remaining).
     Done.
 
+    /// What a value held as `held` is known to be once it passes `is a <tested>` — C#'s `Meet`: the
+    /// part of what it was that the test lets through. A narrowing never makes a type wider. A test
+    /// nothing held can pass narrows to the tested type: that branch never runs.
+    Bind node to meet, given (the node held, the node tested):
+        If cast is-none on (held) or held's kind is "InterfaceType" or tested's kind is "VoidType", return tested.
+        If cast is-open-union on (held), return tested.
+        Define allowed as a series with (tested).
+        If tested's kind is "UnionType" and cast is-open-union on (tested) is false, the allowed becomes cast union-cases on (tested).
+        Define cases as a series with (held).
+        If held's kind is "UnionType", the cases becomes cast union-cases on (held).
+        If held's kind is "VoidableType", the cases becomes a series with (cast field-of on (held, 1), cast plain-type on ("VoidType")).
+        Define void-passes as false.
+        For each one-allowed in allowed, repeat:
+            If one-allowed's kind is "VoidType" or one-allowed's kind is "VoidableType", the void-passes becomes true.
+        Done.
+        Define kept as a series of node.
+        For each one-case in cases, repeat:
+            Define passes as void-passes.
+            If one-case's kind is not "VoidType":
+                The passes becomes false.
+                For each one-allowed in allowed, repeat:
+                    If cast static-match on (one-case, one-allowed), the passes becomes true.
+                Done.
+            Done.
+            If passes, insert one-case into kept.
+        Done.
+        If the number of kept is 0, return tested.
+        If the number of kept is the number of cases, return held.
+        If the number of kept is 1, return item 1 of kept.
+        If the number of kept is 2:
+            If (item 1 of kept)'s kind is "VoidType", return cast wrapped on ("VoidableType", item 2 of kept).
+            If (item 2 of kept)'s kind is "VoidType", return cast wrapped on ("VoidableType", item 1 of kept).
+        Done.
+        Return cast union-of on (kept).
+    Done.
+
+    /// Does a value declared `held` pass `is a <tested>` — the interpreter's `StaticMatch`:
+    /// containers by their element types, records by shape alone, objects by name.
+    Bind fact to static-match, given (the node held, the node tested):
+        If tested's kind is "VoidableType", return cast static-match on (held, cast field-of on (tested, 1)).
+        If tested's kind is "VoidType", return false.
+        If tested's kind is "RecordType", return held's kind is "RecordType".
+        If tested's kind is "SeriesType" or tested's kind is "SetType":
+            If held's kind is not tested's kind, return false.
+            Return cast static-match on (cast field-of on (held, 1), cast field-of on (tested, 1)).
+        Done.
+        If tested's kind is "MapType":
+            If held's kind is not "MapType", return false.
+            If cast static-match on (cast field-of on (held, 1), cast field-of on (tested, 1)) is false, return false.
+            Return cast static-match on (cast field-of on (held, 2), cast field-of on (tested, 2)).
+        Done.
+        If tested's kind is "BitsType", return held's kind is "BitsType".
+        Return cast same-type on (held, tested).
+    Done.
+
     /// Does a union take this value — one of its cases does, or every case of a smaller union does.
     Bind fact to union-takes, given (the node target, the node source):
         If cast is-open-union on (target), return true.
@@ -275,6 +330,7 @@ Pull a book on collections.
                 Done.
                 Define arm-type as cast union-of on (cases).
                 If the number of cases is 1, the arm-type becomes item 1 of cases.
+                The arm-type becomes cast meet on (subject-type, arm-type).
                 Cast one's check-arm-body on (cast field-of on (arm, 2), arm-type, subject, arm-row) or pass the failure off.
             Done.
         Done.

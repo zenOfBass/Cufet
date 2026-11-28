@@ -1003,10 +1003,13 @@ Pull a book on collections.
 
             Define saved as a map from text to node.
             Define narrowing as narrowed-name is not "" and cast is-none on (narrowed-to) is false.
-            If narrowing, cast one's narrow on (narrowed-name, narrowed-to, saved).
+            If narrowing:
+                Cast one's narrow on (narrowed-name, cast meet on (cast one's declared-type on (narrowed-name), narrowed-to), saved).
+            Done.
             Define conjunct-saved as a map from text to node.
             For each pair in conjunct, repeat:
-                Cast one's narrow on (the key of pair, the value of pair, conjunct-saved).
+                Define held as cast one's declared-type on (the key of pair).
+                Cast one's narrow on (the key of pair, cast meet on (held, the value of pair), conjunct-saved).
             Done.
             Cast one's enter-scope.
             Cast one's check-block on (cast field-of on (arm, 2)) or pass the failure off.

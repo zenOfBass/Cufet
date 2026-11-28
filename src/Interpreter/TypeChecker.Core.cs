@@ -3013,9 +3013,9 @@ public sealed partial class TypeChecker
                     // `it` IS the narrowing. Binding the subject to a name is what lets the
                     // subject be an arbitrary expression — narrowing is variable-level, so a
                     // bare `If` on the same expression could not do this.
-                    var armType = arm.Cases.Count == 1
+                    var armType = Meet(subjectType, arm.Cases.Count == 1
                         ? arm.Cases[0]
-                        : new UnionType(arm.Cases.ToList());
+                        : new UnionType(arm.Cases.ToList()));
 
                     var armGiven = GivenOf(judge.Subject, null, element: true, defining: false);
                     EnterScope();
@@ -3186,7 +3186,7 @@ public sealed partial class TypeChecker
                     if (narrowedVar != null && narrowedTo != null)
                     {
                         _narrowedVars.TryGetValue(narrowedVar, out savedNarrowed);
-                        _narrowedVars[narrowedVar] = narrowedTo;
+                        _narrowedVars[narrowedVar] = Meet(HeldNow(narrowedVar), narrowedTo);
                     }
                     var conjunctSaved = Narrow(conjunct);
                     EnterScope();
@@ -4719,6 +4719,38 @@ public sealed partial class TypeChecker
         return true;
     }
 
+    /// <summary>
+    /// What a value held as <paramref name="held"/> is known to be once it has passed `is a <paramref name="tested"/>`:
+    /// the part of what it was that the test lets through. A narrowing never makes a type wider.
+    /// </summary>
+    /// <remarks>
+    /// `If n is a (number or text):` on a plain number used to narrow `n` to the whole list, so
+    /// `n + 1` inside was refused. A test nothing held can pass narrows to the tested type, as it
+    /// always did: that branch never runs.
+    /// </remarks>
+    private static CufetType Meet(CufetType? held, CufetType tested)
+    {
+        if (held is null or InterfaceType || tested is VoidType) return tested;
+        if (held is UnionType { Cases: null }) return tested;   // an open union could be anything
+        IReadOnlyList<CufetType> listed = tested is UnionType { Cases: { } tc } ? tc : [tested];
+        bool Passes(CufetType one) => listed.Any(t => Interpreter.StaticMatch(one, t));
+
+        var cases = held switch
+        {
+            UnionType { Cases: { } hc } => hc.ToList(),
+            VoidableType hv             => [hv.Inner, CufetType.Void],
+            _                           => [held],
+        };
+        bool voidPasses = listed.Any(t => t is VoidType or VoidableType);
+        var kept = cases.Where(c => c is VoidType ? voidPasses : Passes(c)).ToList();
+        if (kept.Count == 0) return tested;
+        if (kept.Count == cases.Count) return held;
+        if (kept.Count == 1) return kept[0];
+        if (kept.Count == 2 && kept.Any(c => c is VoidType))
+            return new VoidableType(kept.First(c => c is not VoidType));
+        return new UnionType(kept);
+    }
+
     // Remove `removedType` from `unionType`, returning the narrowed remaining type.
     // Open union or non-union input → returned unchanged. Single remaining case → unwrapped.
     private static CufetType? RemoveFromUnion(CufetType? unionType, CufetType removedType)
@@ -4954,11 +4986,16 @@ public sealed partial class TypeChecker
         var saved = new List<(string Name, CufetType? Before)>();
         foreach (var (name, type) in narrowings)
         {
+            var held = HeldNow(name);
             saved.Add((name, _narrowedVars.TryGetValue(name, out var before) ? before : null));
-            _narrowedVars[name] = type;
+            _narrowedVars[name] = Meet(held, type);
         }
         return saved;
     }
+
+    /// <summary>What a narrowing starts from: the name's DECLARED type, as every narrowing here does —
+    /// not what an enclosing test already narrowed it to. The Cufet checker reads it the same way.</summary>
+    private CufetType? HeldNow(string name) => TryLookup(name, out var info) ? info.Type : null;
 
     /// <summary>Puts back what <see cref="Narrow"/> took, last first.</summary>
     private void Unnarrow(List<(string Name, CufetType? Before)> saved)

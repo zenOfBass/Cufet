@@ -3000,7 +3000,8 @@ public sealed partial class Interpreter
     // Does a value whose DECLARED type is `s` satisfy `is a t`? Mirrors the compiler's
     // StaticKindMatches one-for-one (element-aware containers, nominal objects, nested unions
     // structural) — the two must agree, so keep them in step.
-    private static bool StaticMatch(CufetType s, CufetType t) => t switch
+    // internal: the checker's narrowing asks the same question (TypeChecker.Meet).
+    internal static bool StaticMatch(CufetType s, CufetType t) => t switch
     {
         NumberType    => s is NumberType,
         BitsType      => s is BitsType,
