@@ -292,6 +292,9 @@ public class PipelineVoidableTests : PipelineTestBase
         // succeeded, `check --native` reported no problems, and `build` then died with
         // "unknown type name 'cd_node'" plus a cascade — the late, raw failure the whole
         // refuse-rather-than-diverge rule exists to prevent.
+        //
+        // ★ The CHECKER refuses it now (2026-11-28), so both backends say no in the same words. The
+        // compiler refused and the interpreter ran it: one program, two answers.
         const string src = """
             Define object node with (the number value, the voidable node next):
             Done.
@@ -301,10 +304,27 @@ public class PipelineVoidableTests : PipelineTestBase
             Define tail as a new node { the value 3, the next Cast no-node on () }.
             State the value of tail.
             """;
-        var ex = Assert.Throws<CompilerException>(() => Compile(src));
+        var ex = Assert.Throws<TypeException>(() => Compile(src));
         Assert.Contains("contains itself", ex.Message);
         Assert.Contains("series of node", ex.Message);   // names the shape that does work
         Assert.DoesNotContain("slice", ex.Message);
+        Assert.Equal(ex.Message, Assert.Throws<TypeException>(() => Interpret(src)).Message);
+    }
+
+    [Fact]
+    public void HoldingItselfThroughAnotherObjectOrARecord_IsRefusedToo()
+    {
+        // The walk goes through every shape that stores inline — another object, a record, a
+        // catalogue case — and stops at a container, which is a reference.
+        foreach (var src in new[]
+        {
+            "Define object node with (the number value, the voidable box inside).\nDefine object box with (the node held).\nState 1.\n",
+            "Define object node with (the number value, the voidable record like (number, node) pair).\nState 1.\n",
+            "Define object node with (the number value, the (number or node) either).\nState 1.\n",
+        })
+            Assert.Contains("contains itself", Assert.Throws<TypeException>(() => Interpret(src)).Message);
+        Assert.Equal("1", Interpret(
+            "Define object node with (the number value, the series of node kids, the map from text to node named).\nState 1.\n"));
     }
 
     [Fact]

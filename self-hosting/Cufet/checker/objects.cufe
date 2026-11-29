@@ -531,6 +531,75 @@ Pull a book on collections.
 
     // ── Checking a definition ─────────────────────────────────────────────
 
+    /// `RefuseHoldingItself`: a field holding the object's own type by value — directly, or through
+    /// a voidable, a failable, a record, a catalogue case, another object or an embedding — gives the
+    /// type no end, so it is refused. A container is a reference and stops the walk.
+    Bind void or failure to refuse-holding-itself unto checker, given (the node statement, the text name, the number at-row):
+        Define fields as a series of node.
+        For each positional in (cast field-of on (statement, 2))'s children, repeat:
+            Insert positional into fields.
+        Done.
+        For each pair in (cast field-of on (statement, 3))'s children, repeat:
+            Insert cast field-of on (pair, 2) into fields.
+        Done.
+        Define embedded as cast embedded-name on (statement).
+        If embedded is not "" and cast one's definition-of on (embedded) is not void:
+            Insert cast object-type-named on (embedded) into fields.
+        Done.
+        For each field in fields, repeat:
+            Define visited as a map from text to fact.
+            In visited, the entry for name becomes true.
+            If cast one's holds-by-value on (name, field, visited):
+                Return a failure (cast refusal-of on ("'{name}' contains itself, and a value of it would have no fixed size", "",
+                    at-row, "give '{name}' a field that holds a {cast type-words on (field)}",
+                    "An object is a value: its fields are stored inside it, so a field holding a '{name}' — or a 'voidable {name}', a record holding one, or a catalogue case — would never end. Hold the nested values in a container instead: 'the series of {name} children' works, because a series is a reference.")).
+            Done.
+        Done.
+    Done.
+
+    /// Whether a value of `shape` stores a `self` inside it.
+    Bind fact to holds-by-value unto checker, given (the text self, the node shape, the map from text to fact visited):
+        Define kind as shape's kind.
+        If kind is "ObjectType":
+            Define named as cast unquoted on (cast field-of on (shape, 1)).
+            If cast is-filled-type on (shape), the named becomes cast filled-type-name on (shape).
+            If named is self, return true.
+            If (the entry for named in visited) is not void, return false.
+            In visited, the entry for named becomes true.
+            Define inner as cast one's definition-of on (named).
+            If inner is void, return false.
+            For each positional in (cast field-of on (inner, 2))'s children, repeat:
+                If cast one's holds-by-value on (self, positional, visited), return true.
+            Done.
+            For each pair in (cast field-of on (inner, 3))'s children, repeat:
+                If cast one's holds-by-value on (self, cast field-of on (pair, 2), visited), return true.
+            Done.
+            Define embedded as cast embedded-name on (inner).
+            If embedded is not "" and cast one's definition-of on (embedded) is not void:
+                Return cast one's holds-by-value on (self, cast object-type-named on (embedded), visited).
+            Done.
+            Return false.
+        Done.
+        If kind is "RecordType":
+            For each positional in (cast field-of on (shape, 1))'s children, repeat:
+                If cast one's holds-by-value on (self, positional, visited), return true.
+            Done.
+            For each slot in (cast field-of on (shape, 2))'s children, repeat:
+                If cast one's holds-by-value on (self, cast field-of on (slot, 2), visited), return true.
+            Done.
+            Return false.
+        Done.
+        If kind is "VoidableType" or kind is "FailureType":
+            Return cast one's holds-by-value on (self, cast field-of on (shape, 1), visited).
+        Done.
+        If kind is "UnionType" and cast is-open-union on (shape) is false:
+            For each one-case in cast union-cases on (shape), repeat:
+                If cast one's holds-by-value on (self, one-case, visited), return true.
+            Done.
+        Done.
+        Return false.
+    Done.
+
     Bind void or failure to check-object-definition unto checker, given (the node statement):
         Define name as cast def-name on (statement).
         // A superseded definition is dead: nothing reaches it, so nothing is checked in it.
@@ -538,6 +607,7 @@ Pull a book on collections.
         If winner is void, return.
         If cast shown-tree on (winner) is not cast shown-tree on (statement), return.
         Define at-row as cast number-of on (cast field-of on (statement, 9)).
+        Cast one's refuse-holding-itself on (statement, name, at-row) or pass the failure off.
 
         // A default is checked here, where it is written, not at each `a new` that leaves its field out.
         For each pair in (cast field-of on (statement, 14))'s children, repeat:

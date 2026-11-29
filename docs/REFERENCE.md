@@ -2109,9 +2109,9 @@ Rules:
 
 #### Recursive shapes
 
-A tree needs a node that holds nodes. Written directly, that does not work:
+A tree needs a node that holds nodes. Written directly, that is refused:
 
-```cufet
+```cufet-refused
 Define object node with (the text label, the voidable node next).
 ```
 
@@ -2160,15 +2160,13 @@ Three things fall out of the shape:
 
   Finish a subtree before attaching it. Editing a node after it is in the tree edits the one you are holding, not the one the tree has.
 
-**The `voidable` trap — the two backends differ here, and deliberately.** A self-referential field *runs interpreted*, because the interpreter holds values in a scope dictionary and never needs a fixed layout. The native compiler cannot, and refuses rather than emitting something that does not compile:
+**`cufet check` refuses the `voidable` shape**, so a program says no in the same words however it is run:
 
 ```
-'node' contains itself directly, and a value of it would have no fixed size. …
-Hold the nested values in a container instead: `the series of node children` works,
-because a series is a reference. A recursive shape needs that indirection.
+That doesn't work: 'node' contains itself, and a value of it would have no fixed size. …
+Hold the nested values in a container instead: 'the series of node children' works,
+because a series is a reference.
 ```
-
-`cufet check --native` reports this as a **warning** and still exits 0 — the program does run, just not compiled. `cufet build` refuses outright. If a program is meant to compile, check it with `--native` and this is caught before you reach the compiler.
 
 **For a plain sequence, use a series.** The recursive shape earns its keep when a node branches — a tree, an expression, a nested document. A linked list of one-child nodes is a series written the hard way.
 

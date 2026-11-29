@@ -824,6 +824,7 @@ State "after".
 ### Inside an object's body
 
 - An object's body holds methods (`Bind`), getters (`Get`) and setters (`Set`). Its fields are in the `with (…)` header. A `Define` in the body is refused, except that a module's body may declare object types (§5).
+- A field that holds the object's own type is refused: directly, or through a `voidable`, a failable, a record, a catalogue case, another object or an embedding. Through a series, a map, a set, a channel or a function it is allowed (`the series of node children`).
 - `a new <type> { … }` must give every field that has no default. A maker hides that:
 
 ```cufet-fragment

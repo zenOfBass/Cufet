@@ -438,6 +438,61 @@ public sealed partial class TypeChecker
         }
     }
 
+    /// <summary>
+    /// A field that holds the object's own type by value — directly, or through a voidable, a
+    /// failable, a record, a catalogue case, another object or an embedding — is refused.
+    /// </summary>
+    /// <remarks>
+    /// ★ An object is a value and its fields are stored inside it, so such a type never ends. The
+    /// interpreter ran one, because its values need no fixed layout, and the compiler refused it
+    /// (GuardNotSelfReferential): one program, two answers. Ruled 2026-11-28: refused in both, by
+    /// the checker. Measured first: nothing in the repository relied on the interpreter's half.
+    /// A container is a reference, so a series, a map, a set, a channel or a function stops the walk
+    /// — `the series of node children` is how a tree is written.
+    /// </remarks>
+    private void RefuseHoldingItself(ObjectDefinition od, ObjectType objType)
+    {
+        var fields = objType.PositionalTypes.Concat(objType.NamedFields.Select(f => f.FieldType)).ToList();
+        if (objType.EmbeddedTypeName is { } embedded && _objectDefs.TryGetValue(embedded, out var embeddedType))
+            fields.Add(embeddedType);
+        foreach (var field in fields)
+        {
+            if (!HoldsByValue(od.Name, field, new HashSet<string>(StringComparer.Ordinal) { od.Name })) continue;
+            throw TypeError(
+                $"'{od.Name}' contains itself, and a value of it would have no fixed size",
+                null, od.Line, od.Column,
+                $"give '{od.Name}' a field that holds a {FormatType(field)}",
+                $"An object is a value: its fields are stored inside it, so a field holding a '{od.Name}' — or a "
+              + $"'voidable {od.Name}', a record holding one, or a catalogue case — would never end. Hold the nested "
+              + $"values in a container instead: 'the series of {od.Name} children' works, because a series is a reference.");
+        }
+    }
+
+    /// <summary>Whether a value of <paramref name="type"/> stores a <paramref name="self"/> inside it.</summary>
+    private bool HoldsByValue(string self, CufetType type, HashSet<string> visited)
+    {
+        switch (type)
+        {
+            case ObjectType ot:
+                string name = ot.TypeArguments.Count > 0
+                    ? GenericInstantiation.NameFor(ot.Name, ot.TypeArguments.Select(ResolveParamType).ToList())
+                    : ot.Name;
+                if (name == self) return true;
+                if (!visited.Add(name) || !_objectDefs.TryGetValue(name, out var inner)) return false;
+                return inner.PositionalTypes.Any(t => HoldsByValue(self, t, visited))
+                    || inner.NamedFields.Any(f => HoldsByValue(self, f.FieldType, visited))
+                    || (inner.EmbeddedTypeName is { } embedded && _objectDefs.TryGetValue(embedded, out var held)
+                        && HoldsByValue(self, held, visited));
+            case RecordType record:
+                return record.PositionalTypes.Any(t => HoldsByValue(self, t, visited))
+                    || record.NamedFields.Any(f => HoldsByValue(self, f.Type, visited));
+            case VoidableType voidable: return HoldsByValue(self, voidable.Inner, visited);
+            case FailureType failable:  return HoldsByValue(self, failable.Inner, visited);
+            case UnionType { Cases: { } cases }: return cases.Any(c => HoldsByValue(self, c, visited));
+            default: return false;   // a container is a reference: the walk stops
+        }
+    }
+
     private void CheckObjectDefinition(ObjectDefinition od)
     {
         if (!_objectDefs.TryGetValue(od.Name, out var objType)) return;
@@ -451,6 +506,8 @@ public sealed partial class TypeChecker
         // well defined, allowed, and worth saying out loud because the reader cannot see it.
         if (_winningDefinition.TryGetValue(od.Name, out var winner) && !ReferenceEquals(winner, od))
             return;
+
+        RefuseHoldingItself(od, objType);
 
         // ★★ A DEFAULT is checked against its field HERE, at the definition, and not at each
         // construction site. The sentence that is wrong is the one that declared it, and a refusal
