@@ -199,11 +199,15 @@ public static class Linter
     // those for the whole process. A rabbit that changes it while its own tasks are already running
     // is a race: which directory a given task sees depends on when it happens to run.
     //
-    // ★ A warning and not a refusal, and only for the ORDERING that is actually wrong. The compiler
-    // already refuses this *inside* a task, where copy-versus-share has two defensible answers, and
-    // the refusal message tells you to change the directory before spawning instead. Flagging that
-    // recommended ordering would contradict the advice the compiler just gave, so a change made
-    // before the first task starts is silent — it is the fix, not the fault.
+    // ★ A warning and not a refusal, and only for the ORDERINGS that are actually wrong: a change
+    // after a rabbit has started a task, and a change inside a task. A change made before the
+    // first task starts is silent — it is the fix, not the fault.
+    //
+    // ★ Ruled 2026-11-29: the compiler used to REFUSE a change inside a task while `check` and the
+    // interpreter allowed it, and a function called from the task got past the refusal anyway. The
+    // same race after a task starts was only ever warned. Now all three are one answer: allowed,
+    // and warned where the race can be seen. A change inside a function a task calls is not seen
+    // — this pass does not follow calls.
     private static void ChangeDirectoryBeforeStartingTasks(DiagnosticBag bag, Program program)
     {
         var reported = new HashSet<(int, int)>();
@@ -211,6 +215,27 @@ public static class Linter
         {
             bool started = false;
             ScanRabbitBody(bag, rabbit, rabbit.Body, ref started, reported);
+        }
+        ScanForChangesInTasks(bag, program.Statements, inTask: false);
+    }
+
+    // Every statement once, carrying whether a task body encloses it. A new scope (a function's
+    // body) resets it: that body runs wherever it is called from.
+    private static void ScanForChangesInTasks(DiagnosticBag bag, IReadOnlyList<IStatement> block, bool inTask)
+    {
+        foreach (var statement in block)
+        {
+            if (statement is CurrentDirectorySetStatement cd && inTask)
+                bag.Warn(
+                    "this changes the current directory from inside a task. Tasks resolve relative " +
+                    "paths against it, and there is one for the whole process, so which directory " +
+                    "each running task sees is a race. Change it before starting the task, or pass " +
+                    "the directory in and build full paths.",
+                    cd.Line, cd.Column);
+
+            foreach (var (child, opensNewScope) in ChildBlocks(statement))
+                ScanForChangesInTasks(bag, child,
+                    !opensNewScope && (inTask || statement is LaunchTaskStatement));
         }
     }
 
@@ -237,8 +262,8 @@ public static class Linter
             switch (statement)
             {
                 case LaunchTaskStatement:
-                    // The body is not walked. Changing the directory in there is already a hard
-                    // compiler error, and repeating it as advice would only add noise to a refusal.
+                    // The body is not walked here: a change in there is warned by
+                    // ScanForChangesInTasks, with its own message.
                     started = true;
                     continue;
 

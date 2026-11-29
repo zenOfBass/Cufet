@@ -693,28 +693,26 @@ public class PipelineTextFailureTests : PipelineTestBase
     }
 
     [Fact]
-    public void CurrentDirectory_ChangeInsideTask_IsRefusedCleanly()
+    public void CurrentDirectory_ChangeInsideTask_Compiles_AndMatchesInterpreter()
     {
-        // A process has one working directory, so changing it from a task races every other
-        // thread's relative-path resolution. The compiler refuses rather than shipping a
-        // construct the cooperative interpreter would run deterministically.
-        var ex = Assert.Throws<CompilerException>(() => Compile("""
+        // Ruled 2026-11-29: this was refused by the compiler alone, while `check` and the
+        // interpreter allowed it and a function called from the task got past the refusal. It is
+        // allowed now and the Linter warns (LinterTests). One task, awaited, so nothing races here.
+        AssertCwdOracle("""
             Pull a rabbit.
                 Have rabbit start a task as worker:
                     Try to:
-                        The current directory becomes "/tmp".
+                        The current directory becomes "{DIR}".
+                        Write "landed here" to the file "probe.txt".
                     Done.
                     In case of failure:
-                        Return 0.
+                        Return "failed".
                     Done.
-                    return 1.
+                    Return read all from the file "probe.txt" but on failure "could not read it back".
                 Done.
-                Define r as the awaited result of worker.
-                State r.
+                State the awaited result of worker.
             Done.
-            """));
-        Assert.Contains("cannot change the current directory", ex.Message);
-        Assert.DoesNotContain("slice", ex.Message);
+            """);
     }
 
     [Fact]

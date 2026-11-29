@@ -280,13 +280,64 @@ public class LinterTests
     [Fact]
     public void ChangingTheDirectoryBeforeStartingATask_SaysNothing()
     {
-        // ★ This is the ordering the compiler's own refusal message recommends. Flagging it would
-        // mean the two tools contradict each other.
+        // ★ This is the ordering both warnings recommend. Flagging it would contradict them.
         Assert.Empty(Lint(
             "Pull a rabbit.\n" +
             "    The current directory becomes \"/tmp\".\n" +
             "    Have rabbit start a task:\n" +
             "        State \"work\".\n" +
+            "    Done.\n" +
+            "Done."));
+    }
+
+    [Fact]
+    public void ChangingTheDirectoryInsideATask_IsFlagged()
+    {
+        // Ruled 2026-11-29: allowed in both backends (the compiler used to refuse it alone), and
+        // warned. Once, not also as "after the rabbit started a task".
+        var only = Assert.Single(Lint(
+            "Pull a rabbit.\n" +
+            "    Have rabbit start a task:\n" +
+            "        Try to:\n" +
+            "            The current directory becomes \"/tmp\".\n" +
+            "        Done.\n" +
+            "        In case of failure:\n" +
+            "            State \"no\".\n" +
+            "        Done.\n" +
+            "    Done.\n" +
+            "Done."));
+        Assert.Contains("from inside a task", only.Message);
+        Assert.Equal(4, only.Line);
+        Assert.Equal(DiagnosticSeverity.Warning, only.Severity);
+    }
+
+    [Fact]
+    public void ChangingTheDirectoryInATaskInsideATask_IsFlaggedOnce()
+    {
+        var only = Assert.Single(Lint(
+            "Pull a rabbit.\n" +
+            "    Have rabbit start a task:\n" +
+            "        Pull a rabbit as inner.\n" +
+            "            Have inner start a task:\n" +
+            "                The current directory becomes \"/tmp\".\n" +
+            "            Done.\n" +
+            "        Done.\n" +
+            "    Done.\n" +
+            "Done."));
+        Assert.Contains("from inside a task", only.Message);
+        Assert.Equal(5, only.Line);
+    }
+
+    [Fact]
+    public void AFunctionDeclaredInATask_IsNotPartOfIt()
+    {
+        // Its body runs wherever it is called from, which this pass does not follow.
+        Assert.Empty(Lint(
+            "Pull a rabbit.\n" +
+            "    Have rabbit start a task:\n" +
+            "        Bind void to go:\n" +
+            "            The current directory becomes \"/tmp\".\n" +
+            "        Done.\n" +
             "    Done.\n" +
             "Done."));
     }

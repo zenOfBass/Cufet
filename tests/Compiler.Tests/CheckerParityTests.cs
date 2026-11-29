@@ -49,7 +49,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
     private const int ProjectTreeFloor = 21;
 
     /// <summary>How many hand-written programs draw warnings and are warned of alike. Raised; never lowered.</summary>
-    private const int HandWrittenWarnedFloor = 24;
+    private const int HandWrittenWarnedFloor = 26;
 
     /// <summary>Where the bundled books' source is — the checker reads their layers with its own parser.</summary>
     private static string[] PreludeArgs =>
@@ -1211,6 +1211,8 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define xs as a series of number with (1, 2).\nBind void to show-all, given (the series of number ys):\n    For each in ys, repeat:\n        State it.\n    Done.\nDone.\nFor each in xs, repeat:\n    Cast show-all on (xs).\nDone.",
         "Pull a rabbit.\n    Have rabbit start a task:\n        State 1.\n    Done.\n    Try to:\n        The current directory becomes \".\".\n    Done.\n    In case of failure:\n        State \"no\".\n    Done.\nDone.",
         "Pull a rabbit.\n    Try to:\n        The current directory becomes \".\".\n    Done.\n    In case of failure:\n        State \"no\".\n    Done.\n    Have rabbit start a task:\n        State 1.\n    Done.\nDone.",
+        "Pull a rabbit.\n    Have rabbit start a task as t:\n        Try to:\n            The current directory becomes \".\".\n        Done.\n        In case of failure:\n            State \"no\".\n        Done.\n        Return 1.\n    Done.\n    State the awaited result of t.\nDone.",
+        "Pull a rabbit.\n    Have rabbit start a task:\n        Bind void to go:\n            Try to:\n                The current directory becomes \".\".\n            Done.\n            In case of failure:\n                State \"no\".\n            Done.\n        Done.\n        Pull a rabbit as inner.\n            Have inner start a task:\n                Try to:\n                    The current directory becomes \".\".\n                Done.\n                In case of failure:\n                    State \"no\".\n                Done.\n            Done.\n        Done.\n    Done.\nDone.",
         "Define object point with (the number x).\nDefine object point with (the number y).\nDefine object point with (the number z).\nDefine p as a new point { the z 1 }.\nState p's z.",
         "Define object marker with (the number x).\nPull a rabbit.\n    Define object marker with (the number y).\nDone.\nState 1.",
         "Define word as \"cd\".\nJudge word, where it is:\n    \"cd\", state 1.\n    \"ls\" or \"cd\", state 2.\n    Otherwise, state 3.\nDone.",

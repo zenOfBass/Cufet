@@ -449,20 +449,12 @@ public sealed partial class CodeGenerator
     // `The current directory becomes <path>.` — a fallible statement, emitted exactly like a file
     // write: call, then either jump to the enclosing Try's handler or abort with the message.
     //
-    // ★ Refused inside a task body. A process has ONE working directory, so changing it from a
-    // task races every other thread's relative-path resolution, with no happens-before edge to
-    // order them — two well-defined answers, which is the never-ship class rather than the
-    // platform-owned exception. The cooperative interpreter would run it deterministically and
-    // hide the problem entirely. (Reading stays allowed everywhere; with writes refused inside
-    // tasks, the remaining window is a rabbit body writing while its own tasks read.)
+    // Allowed inside a task, as `check` and the interpreter allow it. A process has ONE working
+    // directory, so a change while tasks run is a race; the Linter warns where it can see one (a
+    // change inside a task, or after its rabbit started one). Ruled 2026-11-29: this used to be
+    // refused here only, and a function called from the task got past the refusal anyway.
     private void EmitCurrentDirectorySet(StringBuilder sb, CurrentDirectorySetStatement cd, string indent)
     {
-        if (_inTaskBody)
-            throw new CompilerException(
-                "a task cannot change the current directory. A process has only one, so changing it " +
-                "from a task would race every other task reading a relative path. Change it in the " +
-                "rabbit body before starting the task, or pass the directory in and build full paths.");
-
         string pathExpr = EmitExpr(cd.Path);
         FlushPreEmits(sb, indent);
         int id = _freshId++;

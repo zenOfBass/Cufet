@@ -3421,7 +3421,7 @@ Failure categories, and the message each produces:
 
 - **It affects relative paths** for everything afterwards — file reads and writes, directory listings, and subprocesses launched with `run`, which inherit it.
 - **A failure is recoverable.** A bad path costs you a handled failure, not the program, which is what lets [`tools/shell.cufe`](../tools/shell.cufe) implement `cd` without a typo ending the session.
-- **Not allowed inside a task.** A process has exactly one working directory, so changing it from a task would race every other task resolving a relative path. The compiler refuses with an explanation; change it in the rabbit body before starting tasks, or pass the directory in and build full paths. (Reading it from a task is fine.)
+- **Change it before starting tasks.** A process has exactly one working directory, so changing it inside a task, or after a rabbit has started one, races every running task that resolves a relative path. `cufet check` warns about both; change it in the rabbit body before starting tasks, or pass the directory in and build full paths. A change inside a function that a task calls is not warned. (Reading it from a task is fine.)
 
 > **Windows paths in a quoted literal need doubled backslashes.** `"C:\Windows"` is a *lexer* error, because `\W` is not a recognised escape. Write `<<C:\Windows>>`, where nothing is escaped at all, or `"C:\\Windows"`, or — often nicest — `"C:/Windows"`, which Windows accepts everywhere Cufet passes a path through.
 

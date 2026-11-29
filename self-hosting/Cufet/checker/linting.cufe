@@ -20,6 +20,7 @@ Pull a book on collections.
             Define started as a series of fact.
             Cast scan-rabbit on (rabbit, cast field-of on (rabbit, 2), started, found).
         Done.
+        Cast changes-in-tasks on (statements, false, found).
         Define everything as a series of node.
         Cast lint-walk on (statements, everything).
         Cast superseded-types on (everything, found).
@@ -202,6 +203,24 @@ Pull a book on collections.
                 If cast truth-of on (item 2 of child's children) is false:
                     Cast scan-rabbit on (rabbit, item 1 of child's children, started, found).
                 Done.
+            Done.
+        Done.
+    Done.
+
+    /// Every statement once, carrying whether a task body encloses it. A new scope (a function's
+    /// body) resets it: that body runs wherever it is called from. Calls are not followed.
+    Bind void to changes-in-tasks, given (the node block, the fact in-task, the series of text found):
+        If cast is-nothing on (block), return.
+        For each statement in block's children, repeat:
+            If statement's kind is "CurrentDirectorySetStatement" and in-task:
+                Cast warn on (found, cast number-of on (cast field-of on (statement, 2)), cast number-of on (cast field-of on (statement, 3)),
+                    "this changes the current directory from inside a task. Tasks resolve relative paths against it, and there is one for the whole process, so which directory each running task sees is a race. Change it before starting the task, or pass the directory in and build full paths.").
+            Done.
+            Define carried as in-task or statement's kind is "LaunchTaskStatement".
+            For each child in cast child-blocks on (statement), repeat:
+                Define passed as carried.
+                If cast truth-of on (item 2 of child's children), the passed becomes false.
+                Cast changes-in-tasks on (item 1 of child's children, passed, found).
             Done.
         Done.
     Done.
