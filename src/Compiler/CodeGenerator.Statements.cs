@@ -1443,15 +1443,37 @@ public sealed partial class CodeGenerator
         _ => false,
     };
 
-    /// <summary>What an `is a` says before it runs, or null when it asks the value (a union's or a voidable's).</summary>
+    /// <summary>What an `is a` says before it runs, or null when only the value can say.</summary>
+    /// <remarks>
+    /// Every case the tested name can hold is asked, as the checker's `Meet` asks them: none passes,
+    /// and the test is false; all pass, and it is true. A voidable holds its inner type and void; a
+    /// closed union its cases. An open union could hold anything, so only the value can say.
+    /// </remarks>
     private bool? KnownIsType(IsTypeCheck tc)
     {
         var tt = TypeOf(tc.Target);
-        if (tt is UnionType or VoidableType) return null;
-        bool matches = tc.Type is UnionType { Cases: { } listed }
-            ? FlatCases(listed).Any(c => StaticKindMatches(tt, c is VoidableType cv ? cv.Inner : c))
-            : StaticKindMatches(tt, tc.Type);
-        return tc.Negated ? !matches : matches;
+        IReadOnlyList<CufetType> tested = tc.Type is UnionType { Cases: { } listed } ? FlatCases(listed) : [tc.Type];
+        // ⚠ Opened all the way down: a voidable union holds each of its cases or void, not the union
+        // as one case — taken whole, `voidable (text or number)` was "never a text", and the arm
+        // that read one would have been left out.
+        var held = new List<CufetType>();
+        bool Open(CufetType t)
+        {
+            switch (t)
+            {
+                case UnionType { Cases: null }: return false;
+                case UnionType { Cases: { } each }: return each.All(Open);
+                case VoidableType v: held.Add(CufetType.Void); return Open(v.Inner);
+                default: held.Add(t); return true;
+            }
+        }
+        if (!Open(tt)) return null;
+        bool Passes(CufetType one) => one is VoidType
+            ? tested.Any(t => t is VoidType or VoidableType)
+            : tested.Any(t => t is not VoidType && StaticKindMatches(one, t is VoidableType tv ? tv.Inner : t));
+        int passing = held.Count(Passes);
+        bool? holds = passing == 0 ? false : passing == held.Count ? true : null;
+        return holds is { } answer ? (tc.Negated ? !answer : answer) : null;
     }
 
     private void EmitIf(StringBuilder sb, IfStatement ifStmt, string indent)

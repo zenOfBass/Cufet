@@ -41,6 +41,59 @@ Pull a book on collections.
     /// What a value held as `held` is known to be once it passes `is a <tested>` — C#'s `Meet`: the
     /// part of what it was that the test lets through. A narrowing never makes a type wider. A test
     /// nothing held can pass narrows to the tested type: that branch never runs.
+    /// `Decided`: what `is a <tested>` says of every value held as `held` can have — "false" when
+    /// none passes, "true" when all do, "" when it depends on the value. An interface, an open union
+    /// and a test naming an interface depend on what is passed or put in, so are never decided.
+    Bind text to decided, given (the node held, the node tested):
+        If held's kind is "InterfaceType" or tested's kind is "VoidType", return "".
+        Define allowed as a series with (tested).
+        If tested's kind is "UnionType" and cast is-open-union on (tested) is false, the allowed becomes cast union-cases on (tested).
+        For each one-allowed in allowed, repeat:
+            If one-allowed's kind is "InterfaceType", return "".
+            If one-allowed's kind is "UnionType" and cast is-open-union on (one-allowed), return "".
+        Done.
+        Define cases as a series of node.
+        If cast opened-cases on (held, cases) is false, return "".
+        Define void-passes as false.
+        For each one-allowed in allowed, repeat:
+            If one-allowed's kind is "VoidType" or one-allowed's kind is "VoidableType", the void-passes becomes true.
+        Done.
+        Define passing as 0.
+        For each one-case in cases, repeat:
+            If one-case's kind is "VoidType":
+                If void-passes, the passing becomes passing + 1.
+            Done.
+            Otherwise:
+                Define passes as false.
+                For each one-allowed in allowed, repeat:
+                    If cast static-match on (one-case, one-allowed), the passes becomes true.
+                Done.
+                If passes, the passing becomes passing + 1.
+            Done.
+        Done.
+        If passing is 0, return "false".
+        If passing is the number of cases, return "true".
+        Return "".
+    Done.
+
+    /// Every case a value of `shape` can be, opened all the way down into `cases` — a voidable is
+    /// void or what it holds, a union each of its cases. False for an open union: it could be anything.
+    Bind fact to opened-cases, given (the node shape, the series of node cases):
+        If shape's kind is "UnionType":
+            If cast is-open-union on (shape), return false.
+            For each one-case in cast union-cases on (shape), repeat:
+                If cast opened-cases on (one-case, cases) is false, return false.
+            Done.
+            Return true.
+        Done.
+        If shape's kind is "VoidableType":
+            Insert cast plain-type on ("VoidType") into cases.
+            Return cast opened-cases on (cast field-of on (shape, 1), cases).
+        Done.
+        Insert shape into cases.
+        Return true.
+    Done.
+
     Bind node to meet, given (the node held, the node tested):
         If cast is-none on (held) or held's kind is "InterfaceType" or tested's kind is "VoidType", return tested.
         If cast is-open-union on (held), return tested.

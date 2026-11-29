@@ -897,6 +897,7 @@ Until false.
 
 - Allowed: plain statements, `If`/`Otherwise`, `While`, `Repeat … Until`, `For each` over a series or a stash, `Stop`, `Skip`, nested loops, a parameter given a new value, and locals of any type. Each keeps its state across a resumption.
 - An `If` that narrows (`x is a <type>`, `x is not void`) keeps its narrowing, in the arm and in its `Otherwise`.
+- An arm whose `x is a <type>` can never hold of what `x` is declared to hold (`If n is a text:` on a number), or whose `x is not a <type>` always does, is legal and never runs. `cufet check` warns about it, alone or as either side of an `and`. A test on an interface parameter is not warned about: it differs in each copy.
 - A `Judge` keeps its narrowing and its `it`; `it` is evaluated once.
 - A method may bury, as a function does. Its state belongs to the object it was called on.
 

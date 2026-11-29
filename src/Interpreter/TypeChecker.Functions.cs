@@ -837,6 +837,19 @@ public sealed partial class TypeChecker
                   || (ifaceT.Name.Equals(ModuleInterface, StringComparison.OrdinalIgnoreCase)
                       && IsModuleConformer(actualObjDef.ConformedInterfaces)));
 
+                // ★ An interface parameter passed on (GRAMMAR: refused). Said as a conformance
+                // failure it read "must satisfy the 'greeter' interface, but you passed a greeter".
+                if (!conforms && (argType is InterfaceType
+                               || argType is ObjectType { PositionalTypes.Count: 0, NamedFields.Count: 0, Methods.Count: 0 } shell
+                                  && _interfaceDefs.ContainsKey(shell.Name)))
+                    throw TypeError(
+                        $"argument {i + 1} of {displayName} takes a '{ifaceT.Name}', and an interface parameter cannot be passed on",
+                        $"You declared {displayName} on line {declLine} with a '{ifaceT.Name}' parameter",
+                        callLine, callCol,
+                        $"pass on a {FormatType(argType)} parameter",
+                        "An interface parameter stands for whichever object this call was given. It can be used here, "
+                      + "but not passed on to another function taking an interface: pass the object itself, from where it is made.");
+
                 if (!conforms)
                 {
                     var hint = argType is ObjectType nonConforming

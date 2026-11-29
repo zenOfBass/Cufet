@@ -91,7 +91,11 @@ Pull a book on collections.
         the series of map from text to fact bound-below,
         the number store-now,
         the number binding-count with default 0,
-        the store-book stores).
+        the store-book stores,
+        the series of dead-arm dead-arms).
+
+    /// An `If` arm whose test can never come out true — said after checking, by where the test is.
+    Define object dead-arm with (the number line, the number column, the text message).
 
     /// A pull of a module, remembered with the names visible at it — its needs are verified once
     /// every module's body has been checked, since one may be defined after the block that pulls it.
@@ -896,6 +900,43 @@ Pull a book on collections.
             "Compare it to something so it says true or false, as in 'If count is 0'.")).
     Done.
 
+    /// `NoteArmThatCannotRun`: an `If` arm whose `is a` on a name can never come out true —
+    /// advice, said once checking is done. Every side of an `and` has to hold for the arm to run.
+    Bind void to note-arm-that-cannot-run unto checker, given (the node condition):
+        If condition's kind is "BinaryExpression" and (cast field-of on (condition, 2))'s word is "And":
+            Cast one's note-arm-that-cannot-run on (cast field-of on (condition, 1)).
+            Cast one's note-arm-that-cannot-run on (cast field-of on (condition, 3)).
+            Return.
+        Done.
+        If condition's kind is not "IsTypeCheck", return.
+        Define target as cast field-of on (condition, 1).
+        If target's kind is not "VariableReference", return.
+        Define name as cast unquoted on (cast field-of on (target, 1)).
+        Define held as cast one's declared-type on (name).
+        If cast is-none on (held), return.
+        Define at-line as cast number-of on (cast field-of on (condition, 4)).
+        Define at-column as cast number-of on (cast field-of on (condition, 5)).
+        For each noted in one's dead-arms, repeat:
+            If noted's line is at-line and noted's column is at-column, return.
+        Done.
+        Define tested as cast one's resolved on (cast field-of on (condition, 2)).
+        // A parameter's interface may still be the name of one.
+        The held becomes cast one's resolved on (held).
+        Define negated as cast truth-of on (cast field-of on (condition, 3)).
+        Define answer as cast decided on (held, tested).
+        If answer is "", return.
+        If (answer is "true") is not negated, return.
+        Define how-often as "never".
+        Define instead as "can be".
+        If negated:
+            The how-often becomes "always".
+            The instead becomes "might not be".
+        Done.
+        Insert (a new dead-arm { the line at-line, the column at-column,
+            the message "this arm can never run — '{name}' holds a {cast type-words on (held)}, which is {how-often} a {cast type-words on (tested)}. The body is dead and nothing in the text says so. Remove the arm, or test for something '{name}' {instead}." })
+            into one's dead-arms.
+    Done.
+
     Bind void or failure to check-if unto checker, given (the node statement):
         Define arms as (cast field-of on (statement, 1))'s children.
         // The Otherwise narrows by elimination while every arm tests the same name against a type.
@@ -1011,6 +1052,7 @@ Pull a book on collections.
                 Define held as cast one's declared-type on (the key of pair).
                 Cast one's narrow on (the key of pair, cast meet on (held, the value of pair), conjunct-saved).
             Done.
+            Cast one's note-arm-that-cannot-run on (condition).
             Cast one's enter-scope.
             Cast one's check-block on (cast field-of on (arm, 2)) or pass the failure off.
             Cast one's exit-scope.
@@ -1579,28 +1621,71 @@ Pull a book on collections.
             the member-depths a map from text to number,
             the bound-below a series of map from text to fact,
             the store-now 0,
-            the stores cast fresh-store-book }.
+            the stores cast fresh-store-book,
+            the dead-arms a series of dead-arm }.
         Cast walker's register-prelude on (prelude).
         Return walker.
     Done.
 
     /// "ok", or the failure that says why not.
     /// `ok` — and with `with-tree`, the checked program after it, one statement to a line.
+    /// ★ The checker's own warnings come first, then `style` — the linter's, already worked out —
+    /// as `cufet check` gives them.
     Bind text or failure to checked, given (the node program, the series of node prelude, the fact with-tree,
-            the text source-file, the map from text to node shared-trees):
-        Define handed-on as cast checked-tree on (program, prelude, source-file, shared-trees) or pass the failure off.
-        If with-tree is false, return "ok".
+            the text source-file, the map from text to node shared-trees, the series of text style):
+        Define walker as cast checked-walker on (program, prelude, source-file, shared-trees) or pass the failure off.
         Define out as a chase.
         Insert "ok" into out.
-        For each statement in handed-on's children, repeat:
+        For each said in cast dead-arm-warnings on (walker's dead-arms), repeat:
             Insert "\n" into out.
-            Insert cast shown-tree on (statement) into out.
+            Insert cast one-line on (said) into out.
+        Done.
+        For each said in style, repeat:
+            Insert "\n" into out.
+            Insert cast one-line on (said) into out.
+        Done.
+        If with-tree:
+            For each statement in walker's checked-program's children, repeat:
+                Insert "\n" into out.
+                Insert cast shown-tree on (statement) into out.
+            Done.
         Done.
         Return out converted to text.
     Done.
 
+    /// Each arm that cannot run, as a warning, in the order of where its test is.
+    Bind series of text to dead-arm-warnings, given (the series of dead-arm noted):
+        Define in-order as a series of dead-arm.
+        For each one-noted in noted, repeat:
+            Define rebuilt as a series of dead-arm.
+            Define slotted as false.
+            For each already in in-order, repeat:
+                If slotted is false and (one-noted's line is less than already's line
+                        or (one-noted's line is already's line and one-noted's column is less than already's column)):
+                    Insert one-noted into rebuilt.
+                    The slotted becomes true.
+                Done.
+                Insert already into rebuilt.
+            Done.
+            If slotted is false, insert one-noted into rebuilt.
+            The in-order becomes rebuilt.
+        Done.
+        Define said as a series of text.
+        For each one-sorted in in-order, repeat:
+            Cast warn on (said, one-sorted's line, one-sorted's column, one-sorted's message).
+        Done.
+        Return said.
+    Done.
+
     /// The program as checking hands it on — what `--tree` prints, and what the compiler is given.
     Bind node or failure to checked-tree, given (the node program, the series of node prelude,
+            the text source-file, the map from text to node shared-trees):
+        Define walker as cast checked-walker on (program, prelude, source-file, shared-trees) or pass the failure off.
+        Return walker's checked-program.
+    Done.
+
+    /// The checker, once it has checked the program: its tree, and what it noticed on the way.
+    Bind checker or failure to checked-walker, given (the node program, the series of node prelude,
             the text source-file, the map from text to node shared-trees):
         Define walker as cast fresh-checker on (prelude).
         The walker's source-file becomes source-file.
@@ -1613,6 +1698,6 @@ Pull a book on collections.
         In case of failure:
             Return a failure (cast walker's source-rewritten on (cast walker's written-names on (the message of the failure))).
         Done.
-        Return walker's checked-program.
+        Return walker.
     Done.
 Done.

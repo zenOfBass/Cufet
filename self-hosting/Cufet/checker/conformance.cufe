@@ -255,6 +255,18 @@ Pull a book on collections.
         Done.
         If conforms, return.
         If cast beyond-types on (argument-type), return a failure (cast not-judged on ("a {argument-type's kind} for an interface")).
+        // An interface parameter passed on (GRAMMAR: refused) — not a conformance failure.
+        Define passed-on as argument-type's kind is "InterfaceType".
+        If argument-type's kind is "ObjectType" and cast one's is-interface-name on (cast unquoted on (cast field-of on (argument-type, 1))):
+            The passed-on becomes true.
+        Done.
+        If passed-on:
+            Return a failure (cast refusal-of on (
+                "argument {place} of {reached's display} takes a '{wanted}', and an interface parameter cannot be passed on",
+                "You declared {reached's display} on line {reached's declared-on} with a '{wanted}' parameter",
+                at-row, "pass on a {cast type-words on (argument-type)} parameter",
+                "An interface parameter stands for whichever object this call was given. It can be used here, but not passed on to another function taking an interface: pass the object itself, from where it is made.")).
+        Done.
         Define hint as "Only objects that conform to '{wanted}' can be passed here.".
         If argument-type's kind is "ObjectType":
             Define given-name as cast unquoted on (cast field-of on (argument-type, 1)).

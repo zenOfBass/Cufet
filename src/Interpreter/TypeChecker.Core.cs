@@ -1312,8 +1312,77 @@ public sealed partial class TypeChecker
     {
         var outer = CheckingNow.Value;
         CheckingNow.Value = this;
-        try { return CheckProgram(program); }
+        try
+        {
+            var checkedProgram = CheckProgram(program);
+            foreach (var ((line, column), message) in _armsThatCannotRun) Diagnostics.Warn(message, line, column);
+            return checkedProgram;
+        }
         finally { CheckingNow.Value = outer; }
+    }
+
+    // ── An `If` arm that cannot run ───────────────────────────────────────
+    // ★ Advice, not a refusal (ruled 2026-11-28): the program is well defined — the arm is simply
+    // never entered, and the compiler leaves its body out. Said here rather than in the Linter
+    // because it needs what the name holds, and only checking knows that.
+    // Keyed by where the test is, so a body checked twice says it once, and given in that order,
+    // whatever order the bodies were checked in.
+    private readonly SortedDictionary<(int Line, int Column), string> _armsThatCannotRun = new();
+
+    private void NoteArmThatCannotRun(IExpression condition)
+    {
+        switch (condition)
+        {
+            case IsTypeCheck { Target: VariableReference named } test
+                when HeldNow(named.Name) is { } held && !_armsThatCannotRun.ContainsKey((test.Line, test.Column)):
+                var tested = ResolveParamType(test.Type);
+                held = ResolveParamType(held);   // a parameter's interface may still be the name of one
+                if (Decided(held, tested) is { } holds && holds == test.Negated)
+                    _armsThatCannotRun[(test.Line, test.Column)] =
+                        $"this arm can never run — '{named.Name}' holds a {FormatType(held)}, which is "
+                      + $"{(test.Negated ? "always" : "never")} a {FormatType(tested)}. The body is dead and "
+                      + $"nothing in the text says so. Remove the arm, or test for something '{named.Name}' "
+                      + $"{(test.Negated ? "might not be" : "can be")}.";
+                break;
+            // Every side of an `and` has to hold for the arm to run.
+            case BinaryExpression { Op: TokenType.And } both:
+                NoteArmThatCannotRun(both.Left);
+                NoteArmThatCannotRun(both.Right);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// What `is a <paramref name="tested"/>` says of every value a name held as <paramref name="held"/>
+    /// can have: false when none passes, true when all do, null when it depends on the value.
+    /// </summary>
+    /// <remarks>
+    /// The cases are asked as <see cref="Meet"/> asks them. An interface, an open union and a test
+    /// naming an interface depend on what is passed or put in, so they are never decided here.
+    /// </remarks>
+    private static bool? Decided(CufetType held, CufetType tested)
+    {
+        if (held is InterfaceType or UnionType { Cases: null } || tested is VoidType) return null;
+        IReadOnlyList<CufetType> listed = tested is UnionType { Cases: { } tc } ? tc : [tested];
+        if (listed.Any(t => t is InterfaceType or UnionType { Cases: null })) return null;
+        // ⚠ Opened all the way down: a voidable union holds each of its cases or void —
+        // `voidable (text or number)` is a text as often as not, and taking its inner union as one
+        // case said "never a text" of examples/parsing/config.cufe.
+        var cases = new List<CufetType>();
+        bool Open(CufetType t)
+        {
+            switch (t)
+            {
+                case UnionType { Cases: null }: return false;
+                case UnionType { Cases: { } each }: return each.All(Open);
+                case VoidableType v: cases.Add(CufetType.Void); return Open(v.Inner);
+                default: cases.Add(t); return true;
+            }
+        }
+        if (!Open(held)) return null;
+        bool voidPasses = listed.Any(t => t is VoidType or VoidableType);
+        int passing = cases.Count(c => c is VoidType ? voidPasses : listed.Any(t => Interpreter.StaticMatch(c, t)));
+        return passing == 0 ? false : passing == cases.Count ? true : null;
     }
 
     /// <summary>
@@ -3189,6 +3258,7 @@ public sealed partial class TypeChecker
                         _narrowedVars[narrowedVar] = Meet(HeldNow(narrowedVar), narrowedTo);
                     }
                     var conjunctSaved = Narrow(conjunct);
+                    NoteArmThatCannotRun(arm.Condition);
                     EnterScope();
                     CheckBlock(arm.Body);
                     ExitScope();
