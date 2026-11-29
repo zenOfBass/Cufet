@@ -1156,6 +1156,7 @@ Define counts as a new stack of number { the items a series of number }.
 ### An interface is a parameter type and nothing else
 
 - An interface may be the type of a function's parameter. As the type of a field, an item, a return value or a variable it accepts no conforming value. An interface-typed parameter cannot be given a new value, or passed on to another function taking an interface.
+- A function that takes an interface is only called. Its name read as a value (kept, passed on, put in a series) is refused, and so is a function with no name that takes one.
 - A default method, `Bind <type> to <name> unto <interface>`, is given to every conforming type. Inside it, `one` is the conforming object. A type's own method of that name wins. Two interfaces giving one type the same default is refused.
 - A module that declares an interface hands out only what its interfaces declare (§5). A plain object hands out every method, whatever it declares.
 - To hold different conformers together, use a closed union and `Judge` it back. A catalogue whose type is inferred from mixed values is an open union, and passing one where an interface is wanted is refused. Name the element type.

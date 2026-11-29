@@ -171,6 +171,13 @@ Pull a book on collections.
                     and cast is-source-value on (found's shape) is false:
                 Return a failure (cast axiom-used-as-value on (name, found's shape, cast number-of on (cast field-of on (said, 2)))).
             Done.
+            If found's shape's kind is "FunctionType":
+                Define iface as cast one's interface-taken on ((cast field-of on (found's shape, 1))'s children).
+                If iface is not "":
+                    Return a failure (cast one's interface-function-value on ("'{name}' takes a {iface}", "use '{name}' as a value",
+                        "Call '{name}' directly, as 'cast {name} on (…)'", iface, cast number-of on (cast field-of on (said, 2)))).
+                Done.
+            Done.
             Cast one's note-function-value on (said, found).
             Return found's shape.
         Done.

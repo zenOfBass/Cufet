@@ -60,6 +60,38 @@ Pull a book on collections.
         Return cast made on ("InterfaceType", a series with (cast quoted on (name))).
     Done.
 
+    /// `InterfaceTaken`: the interface the first of these parameter types is, or "". A function
+    /// that takes one can be called but not held as a value: an interface is a parameter type only.
+    Bind text to interface-taken unto checker, given (the series of node taken):
+        For each each-type in taken, repeat:
+            If each-type's kind is "InterfaceType" or each-type's kind is "ObjectType":
+                Define named as cast unquoted on (cast field-of on (each-type, 1)).
+                If (the entry for named in one's interfaces) is not void, return named.
+            Done.
+        Done.
+        Return "".
+    Done.
+
+    /// `InterfaceFunctionValue`: the refusal for a function that takes an interface, met as a value.
+    Bind text to interface-function-value unto checker, given (the text what, the text tried, the text first,
+            the text iface, the number at-row):
+        Define conformers as a series of text.
+        For each pair in one's defs, repeat:
+            If cast conforms-as on (the value of pair, iface), insert the key of pair into conformers.
+        Done.
+        The conformers becomes cast sorted-ordinally on (conformers).
+        Define union as "".
+        If the number of conformers is greater than 1:
+            Define first-one as item 1 of conformers.
+            Define second-one as item 2 of conformers.
+            The union becomes ", like '({first-one} or {second-one})',".
+        Done.
+        Return cast refusal-of on (
+            "{what}, which is an interface, and a function that takes one can be called but not held as a value", "",
+            at-row, tried,
+            "An interface is a parameter type only: each call is worked out for the type it is given. {first}. To hold values of more than one type, take a union of them{union} and 'Judge' it.").
+    Done.
+
     /// A written type with every name of an interface turned into that interface — what C#'s
     /// `ResolveParamType` does to a shell naming one.
     Bind node to resolved unto checker, given (the node shape):

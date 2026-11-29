@@ -612,12 +612,52 @@ public sealed partial class TypeChecker
     {
         if (info.Type is FunctionType function && expr is VariableReference named)
         {
+            if (InterfaceTaken(function.ParameterTypes) is { } iface)
+                throw InterfaceFunctionValue($"'{name}' takes a {iface}", $"use '{name}' as a value",
+                    $"Call '{name}' directly, as 'cast {name} on (…)'", iface, named.Line, named.Column);
             function.Stores.IsValue = true;
             _functionValues.Add((function.Stores, name, named.Line, named.Column));
             if (FunctionParameter(name) is { } parameter && parameter.Owner.Summary is { } owner)
                 _parameterValues.Add((owner, parameter.Index, named.Line, named.Column));
         }
         return info;
+    }
+
+    /// <summary>The interface the first of these parameters is, if one is: a function taking one cannot be a value.</summary>
+    /// <remarks>
+    /// ★ An interface is a parameter type and nothing else (DESIGN, *Objects*): each call is checked,
+    /// and compiled, for the conformer it is given. A function VALUE that takes one is polymorphism
+    /// that travels — called on a cat here and a dog there, after being passed on — and nothing
+    /// represents that. The interpreter ran it, and the compiler refused it or crashed (2026-11-28).
+    /// Only the writer's own interfaces: a built-in one (`module`) is not monomorphized.
+    /// </remarks>
+    private string? InterfaceTaken(IEnumerable<CufetType> parameterTypes)
+    {
+        foreach (var type in parameterTypes)
+        {
+            string? name = type switch
+            {
+                InterfaceType it => it.Name,
+                ObjectType { PositionalTypes.Count: 0, NamedFields.Count: 0, Methods.Count: 0 } shell => shell.Name,
+                _ => null,
+            };
+            if (name != null && _interfaceDefs.TryGetValue(name, out var def) && def.Line > 0) return name;
+        }
+        return null;
+    }
+
+    /// <summary>The refusal for a function that takes an interface, met as a value.</summary>
+    private TypeException InterfaceFunctionValue(string what, string tried, string first, string iface, int line, int column)
+    {
+        var conformers = _objectDefs.Values.Where(o => o.ConformedInterfaces.Contains(iface))
+                                           .Select(o => o.Name).OrderBy(n => n, StringComparer.Ordinal).Take(2).ToList();
+        string union = conformers.Count == 2 ? $", like '({conformers[0]} or {conformers[1]})'," : "";
+        return new TypeException(
+            $"That doesn't work: {what}, which is an interface, and a function that takes one can be called but not held as a value.\n"
+          + $"Here on line {line}, you're trying to {tried}.\n\n"
+          + "An interface is a parameter type only: each call is worked out for the type it is given. "
+          + $"{first}. To hold values of more than one type, take a union of them{union} and 'Judge' it.",
+            line, column);
     }
 
     /// <summary>Whether a value of this type carries a series or a map: itself, or inside it.</summary>

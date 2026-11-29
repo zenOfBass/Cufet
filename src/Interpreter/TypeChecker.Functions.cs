@@ -540,6 +540,12 @@ public sealed partial class TypeChecker
               + "and a stash is an ordinary value — pass it wherever the lambda was going.",
                 suspension.Line, suspension.Column);
 
+        // A function with no name is only ever a value — see InterfaceTaken.
+        if (InterfaceTaken(lambda.Parameters.Select(p => ResolveParamType(p.Type))) is { } iface)
+            throw InterfaceFunctionValue($"a function with no name takes a {iface}",
+                "write a function with no name that takes one",
+                "Write it with 'Bind' and call it by its name", iface, lambda.Line, lambda.Column);
+
         var saved = SaveScopes();
 
         // ⚠ Deliberately NOT ImportTopLevelVisible: a lambda literal is not a detached body. It

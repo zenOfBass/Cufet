@@ -393,6 +393,17 @@ Pull a book on collections.
         // Its statements sit inside an expression, out of sight of the program's own pre-scan.
         Define inner-reach as cast beyond-reach on (body).
         If inner-reach is not "", return a failure (cast not-judged on (inner-reach)).
+        // A function with no name is only ever a value: see `interface-taken`.
+        Define written-types as a series of node.
+        For each parameter in parameters, repeat:
+            Cast one's check-resolves on (cast field-of on (parameter, 1)) or pass the failure off.
+            Insert cast one's resolved on (cast field-of on (parameter, 1)) into written-types.
+        Done.
+        Define iface as cast one's interface-taken on (written-types).
+        If iface is not "":
+            Return a failure (cast one's interface-function-value on ("a function with no name takes a {iface}",
+                "write a function with no name that takes one", "Write it with 'Bind' and call it by its name", iface, at-row)).
+        Done.
 
         Define saved as one's scopes.
         Define saved-types as the number of one's type-scopes.
