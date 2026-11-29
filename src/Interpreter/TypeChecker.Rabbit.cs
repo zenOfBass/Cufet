@@ -180,6 +180,20 @@ public sealed partial class TypeChecker
                 "start a task that might not return a value",
                 "Make sure every path through the task ends with a return statement — or remove the returns to make it fire-and-forget.");
 
+        // ⚠ PROVISIONAL — not a principle. A named task may not give back a function, or anything
+        // holding one. Compiled, a function made inside a task belongs to that task's arena, gone
+        // once the task ends, so the compiler refused it while the interpreter ran it. Nothing in
+        // the repository did it (2026-11-28), so it is refused in both rather than built. If someone
+        // asks for it, lifting this means copying a closure out of a task — that is the real work.
+        if (lts.Name != null && inferredResultType != null && ResultHoldsFunction(inferredResultType, []))
+            throw TypeError(
+                $"'{lts.Name}' gives back a {FormatType(inferredResultType)}, and what a named task gives back cannot hold a function",
+                null,
+                lts.Line, lts.Column,
+                "give back a function from a task",
+                "A function made inside a task belongs to that task, which is gone once it ends. Give back what the "
+              + "function would work out instead, or make the function outside the task.");
+
         lts.Gives = inferredResultType ?? CufetType.Void;
         if (lts.Name != null)
             Scope[lts.Name] = new TypeInfo(

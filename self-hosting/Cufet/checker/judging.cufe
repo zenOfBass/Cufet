@@ -92,7 +92,8 @@ Pull a book on collections.
         the number store-now,
         the number binding-count with default 0,
         the store-book stores,
-        the series of dead-arm dead-arms).
+        the series of dead-arm dead-arms,
+        the fact awaiting-task-name).
 
     /// An `If` arm whose test can never come out true — said after checking, by where the test is.
     Define object dead-arm with (the number line, the number column, the text message).
@@ -1622,7 +1623,8 @@ Pull a book on collections.
             the bound-below a series of map from text to fact,
             the store-now 0,
             the stores cast fresh-store-book,
-            the dead-arms a series of dead-arm }.
+            the dead-arms a series of dead-arm,
+            the awaiting-task-name false }.
         Cast walker's register-prelude on (prelude).
         Return walker.
     Done.

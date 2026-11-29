@@ -804,6 +804,7 @@ State "after".
 - `Pull an automatic rabbit.`, `Pull a sequential rabbit.` and `Pull a parallel rabbit.` (the default) say how its tasks run together; REFERENCE, *Composition modes*. None of the three words is reserved.
 - Every task joins at its rabbit's `Done.`, so no task outlives its rabbit.
 - A task named with `as <name>` gives its result through `the awaited result of <name>`. An unnamed task's `return` value is dropped.
+- A task's name is used only in `the awaited result of <name>`; any other use is refused. A named task whose result is or holds a function is refused. Both are refused because nothing has needed more yet, not on principle, and either may be lifted.
 - A task may await another, and several may await the same one, but only one declared earlier.
 - In an automatic rabbit, each task says what it waits on: `Have dispatcher start a task for an order in orders:`. `order` is the delivery, a `voidable T`; `orders` is the channel. Such a task has no name, runs as the rabbit's own code at its `Done.`, may change names around it, may not `return`, and may not use a name from a block already ended.
 - A task gets a copy of what it captures. Changing a captured name is refused when something outside the task reads that name afterwards; in an automatic rabbit it is allowed.

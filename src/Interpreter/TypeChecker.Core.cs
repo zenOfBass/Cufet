@@ -3981,6 +3981,9 @@ public sealed partial class TypeChecker
         var resolved = t is null or AxiomType ? t : ResolveParamType(t);
         // Set on every read, null included: a node checked again elsewhere must not keep an old answer.
         // A judgement's `it` is narrowed too: its arm says what it is.
+        // A task's name is only waited on — see TaskNameAsValue (provisional).
+        if (expr is VariableReference handleRead && resolved is TaskHandleType && !_awaitingTaskName)
+            throw TaskNameAsValue(handleRead);
         if (expr is VariableReference read)
             read.NarrowedType = _narrowedVars.ContainsKey(read.Name)
                              || (read.Name == "it" && TryLookup(read.Name, out var bound) && bound.Judged) ? resolved : null;

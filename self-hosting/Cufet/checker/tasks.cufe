@@ -63,10 +63,76 @@ Pull a book on collections.
 
     // ── Awaiting ──────────────────────────────────────────────────────────
 
+    // ⚠ PROVISIONAL — not a principle. A task's name is refused anywhere but here because nothing
+    // has needed it to be more: every program in the repository that named a task used the name
+    // only to wait for it (2026-11-28). See `TaskNameAsValue` in C#; if someone asks for handles as
+    // values, this is the rule to lift.
+    Bind text to task-name-as-value, given (the text name, the number at-row):
+        Return cast refusal-of on ("'{name}' names a task, and a task's name is only used to wait for it", "",
+            at-row, "use '{name}' as a value", "Write 'the awaited result of {name}' for what it gives back.").
+    Done.
+
+    /// Whether a value of `shape` holds a function anywhere inside it — `ResultHoldsFunction`.
+    Bind fact to result-holds-function unto checker, given (the node shape, the map from text to fact seen):
+        Define kind as shape's kind.
+        If kind is "FunctionType", return true.
+        If kind is "SeriesType" or kind is "SetType" or kind is "VoidableType" or kind is "FailureType":
+            Return cast one's result-holds-function on (cast field-of on (shape, 1), seen).
+        Done.
+        If kind is "MapType":
+            Return cast one's result-holds-function on (cast field-of on (shape, 1), seen)
+                or cast one's result-holds-function on (cast field-of on (shape, 2), seen).
+        Done.
+        If kind is "RecordType":
+            For each part in (cast field-of on (shape, 1))'s children, repeat:
+                If cast one's result-holds-function on (part, seen), return true.
+            Done.
+            For each pair in (cast field-of on (shape, 2))'s children, repeat:
+                If cast one's result-holds-function on (cast field-of on (pair, 2), seen), return true.
+            Done.
+            Return false.
+        Done.
+        If kind is "UnionType" and cast is-open-union on (shape) is false:
+            For each member in cast union-cases on (shape), repeat:
+                If cast one's result-holds-function on (member, seen), return true.
+            Done.
+            Return false.
+        Done.
+        If kind is "ObjectType":
+            Define named as cast unquoted on (cast field-of on (shape, 1)).
+            If cast is-filled-type on (shape), the named becomes cast filled-type-name on (shape).
+            If (the entry for named in seen) is not void, return false.
+            In seen, the entry for named becomes true.
+            Define definition as cast one's definition-of on (named).
+            If definition is void, return false.
+            For each positional in (cast field-of on (definition, 2))'s children, repeat:
+                If cast one's result-holds-function on (cast one's resolved on (positional), seen), return true.
+            Done.
+            For each pair in (cast field-of on (definition, 3))'s children, repeat:
+                If cast one's result-holds-function on (cast one's resolved on (cast field-of on (pair, 2)), seen), return true.
+            Done.
+            Define embedded as cast embedded-name on (definition).
+            If embedded is not "":
+                Return cast one's result-holds-function on (cast object-type-named on (embedded), seen).
+            Done.
+        Done.
+        Return false.
+    Done.
+
     /// `the awaited result of <task>`.
     Bind node or failure to infer-awaited unto checker, given (the node said):
         Define at-row as cast number-of on (cast field-of on (said, 2)).
-        Define handle as cast one's infer on (cast field-of on (said, 1)) or pass the failure off.
+        Define was-awaiting as one's awaiting-task-name.
+        The one's awaiting-task-name becomes (cast field-of on (said, 1))'s kind is "VariableReference".
+        Define handle as cast unknown-type.
+        Try to:
+            The handle becomes cast one's infer on (cast field-of on (said, 1)).
+        Done.
+        In case of failure:
+            The one's awaiting-task-name becomes was-awaiting.
+            Return a failure (the message of the failure).
+        Done.
+        The one's awaiting-task-name becomes was-awaiting.
         If handle's kind is not "TaskHandleType":
             If cast is-none on (handle), return handle.
             Return a failure (cast refusal-of on ("'the awaited result of' requires a task handle", "",
@@ -189,6 +255,15 @@ Pull a book on collections.
         Define given-name as cast field-of on (statement, 1).
         If cast is-nothing on (given-name), return.
         Define name as cast unquoted on (given-name).
+        // ⚠ PROVISIONAL — not a principle: a named task may not give back a function. Compiled, one
+        // made in the task belongs to its arena, gone when it ends; nothing in the repository did it
+        // (2026-11-28). Lifting it means copying a closure out of a task.
+        If cast is-none on (inferred) is false and cast one's result-holds-function on (inferred, a map from text to fact):
+            Return a failure (cast refusal-of on (
+                "'{name}' gives back a {cast type-words on (inferred)}, and what a named task gives back cannot hold a function", "",
+                at-row, "give back a function from a task",
+                "A function made inside a task belongs to that task, which is gone once it ends. Give back what the function would work out instead, or make the function outside the task.")).
+        Done.
         Define handle as cast plain-type on ("TaskHandleType").
         If cast is-none on (inferred), cast handle's add on (cast nothing).
         Otherwise, cast handle's add on (inferred).

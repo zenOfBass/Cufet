@@ -143,7 +143,8 @@ public class PipelineTaskCapturesFunctionTests : PipelineTestBase
     [Fact]
     public void ATaskGivingBackAFunction_IsStillRefused()
     {
-        // A closure made in the task names an env in the task's own arena, popped as it ends.
+        // A closure made in the task names an env in the task's own arena, popped as it ends. The
+        // CHECKER refuses it now, in both backends — provisionally (TypeChecker.Rabbit.cs).
         const string src = """
             Pull a rabbit.
                 Have rabbit start a task as t:
@@ -154,6 +155,6 @@ public class PipelineTaskCapturesFunctionTests : PipelineTestBase
                 State cast f on (4).
             Done.
             """;
-        Assert.Throws<CompilerException>(() => Compile(src));
+        Assert.Contains("cannot hold a function", Assert.Throws<Cufet.Interpreter.TypeException>(() => Compile(src)).Message);
     }
 }
