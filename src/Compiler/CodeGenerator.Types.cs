@@ -35,6 +35,8 @@ public sealed partial class CodeGenerator
     };
     // Interface-taking callables are NEVER emitted unspecialized (their param has no concrete C type).
     private readonly Dictionary<string, BindStatement> _ifaceFuncs = new();
+    // The book names in force where an interface-taking function in a pull block is written.
+    private readonly Dictionary<string, List<(string Local, string Book)>> _ifaceFuncAliases = new();
     private readonly Dictionary<(string Owner, string Method), BindStatement> _ifaceMethods = new();
     // Requested specializations, keyed by emitted C name. THE DISCOVERY IS THE EMISSION: a call site
     // registers its specialization as it emits (the CAT.2 trick — a walker could miss a site, but the
@@ -687,9 +689,20 @@ static int cufet_str_code_point(const char* s) {
             _funcReturnTypes[bind.Name] = bind.ReturnType;
             _funcTypes[bind.Name] = new FunctionType(bind.Parameters.Select(p => p.Type).ToList(), bind.ReturnType);
             _rabbitBinds.Add(bind);
-            if (HasIfaceParam(bind, IsIfaceParam) && aliases.Count == 0) _ifaceFuncs[bind.Name] = bind;
-            else pullBinds.Add((bind, aliases));
+            pullBinds.Add((bind, aliases));
         }
+
+        // A function in a pull block that takes an interface is copied per conformer, as a top-level
+        // one is, with the block's book names in force while each copy is written. Left here, one in
+        // a `Pull a book` block was emitted once with the interface as its parameter's type, and the
+        // compiler crashed; one in a rabbit's block was too, when a book pull held the rabbit.
+        foreach (var one in pullBinds.ToList())
+            if (HasIfaceParam(one.Bind, IsIfaceParam))
+            {
+                pullBinds.Remove(one);
+                _ifaceFuncs[one.Bind.Name] = one.Bind;
+                _ifaceFuncAliases[one.Bind.Name] = one.Aliases;
+            }
 
         // The whole body emission, as a reusable pass: the CAT.2 discovery pre-pass runs it into a
         // throwaway buffer first so the OPEN-union case set is complete before the real pass emits
@@ -1176,7 +1189,11 @@ static int cufet_str_code_point(const char* s) {
             // function emitter then produces the right signature and body with zero special-casing.
             var spec = req.Bind with { Name = specName, Parameters = concreteParams };
             _ifaceSpecSigs.Add(EmitSpecFunctionSignature(spec, specName));
+            var aliases = _ifaceFuncAliases.TryGetValue(req.Bind.Name, out var a) ? a : [];
+            var outside = aliases.Where(x => !_bookAliases.ContainsKey(x.Local)).ToList();
+            foreach (var (local, book) in outside) _bookAliases[local] = book;
             EmitBind(sb, spec, specName);
+            foreach (var (local, _) in outside) _bookAliases.Remove(local);
         }
         else
         {

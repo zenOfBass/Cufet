@@ -112,6 +112,7 @@ public sealed partial class CodeGenerator
         // Interface specializations are DISCOVERED BY EMITTING, so a discovery iteration registers
         // them too — clear the requests/emitted-set so the real pass emits each exactly once.
         _ifaceSpecReq.Clear(); _ifaceSpecDone.Clear(); _ifaceSpecSigs.Clear();
+        _ifaceClosures.Clear();
         _scopeDepth = 0; _frameUnmakerBase = null;
         // Registration is per-pass: the discovery iteration and the real one each build their own
         // struct lists, so "already registered" has to be forgotten between them.
@@ -712,6 +713,9 @@ public sealed partial class CodeGenerator
             if (k >= 0) return (cases[k], $".val.c{k}");
         }
         if (from is UnionType && to is UnionType) return (from, "");
+        // Narrowed to an interface (what is left after `If g is a cat, return …`): the copy holds a
+        // concrete conformer, which is what the interface stands for here.
+        if (IsIfaceParam(to) && from is ObjectType) return (from, "");
         throw new CompilerException(
             $"internal: a {FormatTypeName(from)} the checker narrowed to {FormatTypeName(to)} cannot be reached in C.");
     }

@@ -835,6 +835,10 @@ public sealed partial class CodeGenerator
     // variables work directly, and C99 compound-literal temporaries are lvalues too.
     private string EmitCall(IExpression funcExpr, IReadOnlyList<IExpression> args)
     {
+        // A nested function taking an interface: the copy for the objects passed (EmitIfaceClosureCall).
+        if (funcExpr is VariableReference ivr && _ifaceClosures.TryGetValue(ivr.Name, out var ic)
+            && _varTypes.TryGetValue(ivr.Name, out var ivt) && ivt is FunctionType ift && TakesInterface(ift))
+            return EmitIfaceClosureCall(ic, MangleName(ivr.Name), args);
         // Recursion inside a nested Bind: its own name → a direct self-call reusing the current env.
         if (funcExpr is VariableReference svr && _closureSelf is { } self && svr.Name == self.Name)
         {
@@ -1180,6 +1184,138 @@ public sealed partial class CodeGenerator
         return $"({cfn}){{ .fn = {clos}, .env = NULL }}";
     }
 
+    // ── A nested function that takes an interface ───────────────────────────
+    // Copied per conformer, as a top-level one is (EmitSpecializedCall), but it is a closure, so
+    // what it captures is gathered ONCE, where it is written, into one env every copy shares. Its
+    // local holds only that env (`void*`, see EmitCTypeRaw): the checker refuses one as a value, so
+    // nothing but a call ever reads it. A call picks the copy for the concrete objects it passes and
+    // writes it out the first time. Inside a copy the function's own name is the same env, so it
+    // calls itself with any conformer. Before this, the closure was emitted once with the interface
+    // as its parameter type and the compiler crashed looking the interface up as an object
+    // (2026-11-28), while the interpreter ran the program.
+    private sealed record IfaceClosure(string Clos, BindStatement Bind, List<string> Free,
+        Dictionary<string, CufetType> FreeTypes, bool CapturesFailure, string? EnvType, CufetType? Ret,
+        HashSet<string> Made);
+
+    private readonly Dictionary<string, IfaceClosure> _ifaceClosures = new();
+
+    private bool TakesInterface(FunctionType ft) => ft.ParameterTypes.Any(IsIfaceParam);
+
+    /// <summary>Where a nested function taking an interface is written: its env, made and filled.
+    /// Gives back what its local holds — the env, or NULL when it captures nothing.</summary>
+    private string EmitIfaceClosureSite(BindStatement nb)
+    {
+        int id = _closureCounter++;
+        var free = ClosureFreeVars(nb.Parameters, nb.Body, out bool capturesFailure);
+        free.Remove(nb.Name);   // its own name is the env itself, not a capture
+        var freeTypes = free.ToDictionary(v => v, v => _varTypes[v]);
+        string? envType = (free.Count > 0 || capturesFailure) ? $"cenv_{id}" : null;
+        const string capFailField = "cf_capfail";
+        if (envType != null)
+        {
+            _closureEnvs.AppendLine($"typedef struct {{");
+            foreach (var v in free) _closureEnvs.AppendLine($"    {EmitCType(freeTypes[v])} {MangleName(v)};");
+            if (capturesFailure) _closureEnvs.AppendLine($"    CufetFailure {capFailField};");
+            _closureEnvs.AppendLine($"}} {envType};");
+        }
+        _ifaceClosures[nb.Name] = new IfaceClosure($"cv_clos{id}", nb, free, freeTypes, capturesFailure, envType,
+            CheckedReturn(nb.ReturnType ?? CufetType.Void), new HashSet<string>(StringComparer.Ordinal));
+        if (envType == null) return "NULL";
+
+        string envVar = $"cf_cenv{id}";
+        _preEmits.Add($"{envType}* {envVar} = ({envType}*)cufet_arena_alloc(sizeof({envType}));");
+        foreach (var v in free)
+        {
+            if (_bindGroup is { } group && group.Members.Contains(v))   // a sibling not made yet
+            {
+                group.Patches.Add((envVar, v));
+                continue;
+            }
+            _preEmits.Add($"{envVar}->{MangleName(v)} = {EmitExpr(new VariableReference(v, nb.Line, 0))};");
+        }
+        if (capturesFailure) _preEmits.Add($"{envVar}->{capFailField} = {_currentFailVar};");
+        return envVar;
+    }
+
+    /// <summary>A call of a nested function taking an interface: the copy for what is passed here.</summary>
+    private string EmitIfaceClosureCall(IfaceClosure c, string envExpr, IReadOnlyList<IExpression> args)
+    {
+        var parameters = c.Bind.Parameters;
+        var concretes = new List<string>();
+        for (int i = 0; i < parameters.Count && i < args.Count; i++)
+        {
+            if (!IsIfaceParam(parameters[i].Type)) continue;
+            if (TypeOf(args[i]) is not ObjectType cot)
+                throw new CompilerException(
+                    $"'{c.Bind.Name}': the '{IfaceParamName(parameters[i].Type)}' parameter must receive a concrete " +
+                    "object at the call site (interfaces are monomorphized — there is no runtime interface value).");
+            concretes.Add(cot.Name);
+        }
+        string copy = c.Clos + SpecSuffix(concretes);
+        if (c.Made.Add(copy)) EmitIfaceClosureCopy(c, copy, concretes);
+        var emitted = args.Select((arg, i) => i < parameters.Count && !IsIfaceParam(parameters[i].Type)
+            ? EmitAsType(arg, parameters[i].Type) : EmitExpr(arg)).ToList();
+        return InOrder(args, emitted, a => $"{copy}({string.Join(", ", new[] { envExpr }.Concat(a))})");
+    }
+
+    /// <summary>One copy of a nested function taking an interface, its interface parameters made
+    /// concrete. The same steps as EmitClosure's function, over the env made at the site.</summary>
+    private void EmitIfaceClosureCopy(IfaceClosure c, string copy, List<string> concretes)
+    {
+        int k = 0;
+        var parameters = c.Bind.Parameters
+            .Select(p => IsIfaceParam(p.Type) ? (Type: (CufetType)ObjType(concretes[k++]), p.Name) : p).ToList();
+        const string capFailField = "cf_capfail";
+        string retC = c.Ret == null ? "void" : EmitCType(c.Ret);
+        string self = MangleName(c.Bind.Name);
+
+        var savedVT = new Dictionary<string, CufetType>(_varTypes);
+        var savedPre = new List<string>(_preEmits); _preEmits.Clear();
+        var savedRet = _currentReturnType; var savedExc = _excOpen; _excOpen = 0;
+        var savedFail = _currentFailVar;
+        _currentFailVar = c.CapturesFailure ? capFailField : null;
+        var savedSelf = _closureSelf; _closureSelf = null;   // its own name is found in _ifaceClosures
+        _currentReturnType = c.Ret;
+        var savedTaskReturn = _currentTaskReturn; _currentTaskReturn = null;
+        _varTypes.Clear();
+        foreach (var v in c.Free) _varTypes[v] = c.FreeTypes[v];
+        _varTypes[c.Bind.Name] = NestedFunctionType(c.Bind);
+        foreach (var (pt, pn) in parameters) _varTypes[pn] = pt;
+        if (c.CapturesFailure) _varTypes["the failure"] = TFailMarker;
+
+        var fnBuf = new StringBuilder();
+        var sigParams = new[] { "void* cf_envp" }.Concat(parameters.Select(p => $"{EmitCType(p.Type)} {MangleName(p.Name)}"));
+        fnBuf.AppendLine($"{retC} {copy}({string.Join(", ", sigParams)}) {{");
+        _closureProtos.AppendLine($"{retC} {copy}({string.Join(", ", sigParams)});");
+        fnBuf.AppendLine($"    void* {self} = cf_envp; (void){self};");
+        if (c.EnvType != null)
+        {
+            fnBuf.AppendLine($"    {c.EnvType}* cf_env = ({c.EnvType}*)cf_envp;");
+            foreach (var v in c.Free)
+            {
+                if (v == "one")
+                    fnBuf.AppendLine($"    {EmitCType(c.FreeTypes[v])} cf_onev_{copy} = cf_env->cv_one; {EmitCType(c.FreeTypes[v])}* cv_one = &cf_onev_{copy};");
+                else
+                    fnBuf.AppendLine($"    {EmitCType(c.FreeTypes[v])} {MangleName(v)} = cf_env->{MangleName(v)};");
+            }
+            if (c.CapturesFailure) fnBuf.AppendLine($"    CufetFailure {capFailField} = cf_env->{capFailField};");
+        }
+        var savedCF = EnterFrame(fnBuf, "    ");
+        var savedGroup = _bindGroup; _bindGroup = null;
+        EmitBlock(fnBuf, c.Bind.Body, "    ");
+        _bindGroup = savedGroup;
+        ExitFrame(savedCF);
+        fnBuf.AppendLine($"}}");
+        fnBuf.AppendLine();
+        _closureFns.Append(fnBuf);
+
+        _preEmits.Clear(); _preEmits.AddRange(savedPre);
+        _currentReturnType = savedRet; _excOpen = savedExc; _currentFailVar = savedFail;
+        _closureSelf = savedSelf; _currentTaskReturn = savedTaskReturn;
+        _varTypes.Clear();
+        foreach (var kv in savedVT) _varTypes[kv.Key] = kv.Value;
+    }
+
     // A captured variable's declaring rabbit depth. Tracked at the in-rabbit birth sites (Define,
     // foreach iterators); anything untracked is a frame-base binding (param / `one` / with-binding),
     // which lives at depth 0 (outer) and is safe to share.
@@ -1487,6 +1623,9 @@ public sealed partial class CodeGenerator
         // this got a compiler exception instead of an answer. Found by the per-type audit.
         TaskHandleType => "cufet_rbox*",
         MatrixType => MatrixCType(),                           // a matrix is an arena pointer (reference type)
+        // A nested function taking an interface is no value (the checker refuses it as one): its
+        // local holds only its captures, and each call picks the copy for what it passes.
+        FunctionType ft when TakesInterface(ft) => "void*",
         FunctionType ft => RegisterFuncStruct(ft),             // a function value is a {fn, env} value struct
         // ★★ An axiom VALUE is the same {fn, env} struct a function value is, pointing at a thunk
         // that marshals, calls the wrapper and converts back. Not a bare C function pointer to the

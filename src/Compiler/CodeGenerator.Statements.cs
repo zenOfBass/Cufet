@@ -620,6 +620,14 @@ public sealed partial class CodeGenerator
                 // captured yet — EmitBlock writes them in once they are made.
                 bool grouped = _bindGroup is { } g && g.Members.Contains(nb.Name);
                 if (grouped) _bindGroup!.Value.Members.Remove(nb.Name);
+                if (TakesInterface(ft))   // copied per conformer at its calls: its local is its env
+                {
+                    string env = EmitIfaceClosureSite(nb);
+                    FlushPreEmits(sb, indent);
+                    string local = MangleName(nb.Name);
+                    sb.AppendLine(grouped ? $"{indent}{local} = {env};" : $"{indent}void* {local} = {env}; (void){local};");
+                    break;
+                }
                 string val = EmitClosure(nb.Parameters, nb.Body, nb.Line, nb.Name, nb.ReturnType ?? CufetType.Void);
                 FlushPreEmits(sb, indent);
                 sb.AppendLine(grouped ? $"{indent}{MangleName(nb.Name)} = {val};"
@@ -1418,20 +1426,48 @@ public sealed partial class CodeGenerator
         if (hadIt) _varTypes["it"] = prevIt!; else _varTypes.Remove("it");
     }
 
+    /// <summary>Whether a condition is false before it runs: an `is a` that cannot hold of what is
+    /// tested, alone or as one side of an `and`.</summary>
+    /// <remarks>
+    /// ★ An arm behind one is never entered, so its body is left out: the condition is still
+    /// emitted, for anything it does. Its reads are narrowed to a type the value cannot have, and
+    /// C has no way to reach that — "internal: … cannot be reached in C". It happens in a copy of a
+    /// function taking an interface (`If g is a cat:` in the copy for a dog) and on a plain value
+    /// (`If n is a text:` on a number). Ruled 2026-11-28: the compiler skips the body.
+    /// </remarks>
+    private bool KnownFalse(IExpression condition) => condition switch
+    {
+        IsTypeCheck tc => KnownIsType(tc) is false,
+        BinaryExpression { Op: TokenType.And } both when TypeOf(both.Left) is not BitsType
+            => KnownFalse(both.Left) || KnownFalse(both.Right),
+        _ => false,
+    };
+
+    /// <summary>What an `is a` says before it runs, or null when it asks the value (a union's or a voidable's).</summary>
+    private bool? KnownIsType(IsTypeCheck tc)
+    {
+        var tt = TypeOf(tc.Target);
+        if (tt is UnionType or VoidableType) return null;
+        bool matches = tc.Type is UnionType { Cases: { } listed }
+            ? FlatCases(listed).Any(c => StaticKindMatches(tt, c is VoidableType cv ? cv.Inner : c))
+            : StaticKindMatches(tt, tc.Type);
+        return tc.Negated ? !matches : matches;
+    }
+
     private void EmitIf(StringBuilder sb, IfStatement ifStmt, string indent)
     {
         var inner = indent + "    ";
         var first = ifStmt.Arms[0];
         string cond0 = EmitExpr(first.Condition);
         sb.AppendLine($"{indent}if ({cond0}) {{");
-        EmitScopedBlock(sb, first.Body, inner);
+        if (!KnownFalse(first.Condition)) EmitScopedBlock(sb, first.Body, inner);
 
         for (int i = 1; i < ifStmt.Arms.Count; i++)
         {
             var arm = ifStmt.Arms[i];
             string condN = EmitExpr(arm.Condition);
             sb.AppendLine($"{indent}}} else if ({condN}) {{");
-            EmitScopedBlock(sb, arm.Body, inner);
+            if (!KnownFalse(arm.Condition)) EmitScopedBlock(sb, arm.Body, inner);
         }
 
         if (ifStmt.ElseBody != null)
