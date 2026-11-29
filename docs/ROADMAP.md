@@ -12,7 +12,7 @@ Where Cufet is going.
 | **Why** the language is like this | [DESIGN.md](DESIGN.md) |
 | How to build, test and contribute | [CONTRIBUTING.md](../CONTRIBUTING.md) |
 
-Cufet is pre-1.0 and may still change. Versioning is semantic: feature arcs bump the minor version, and 1.0.0 will mark the point at which the language is considered stable — a program that works on 1.0 keeps working on every 1.x (DESIGN, *What 1.0 promises*). What stands between: programs the interpreter runs and the compiler refuses — about eighteen "not yet supported by the compiler" paths, and a task reading a function value it captured — each passed by `check` and refused only by the compiler.
+Cufet is pre-1.0 and may still change. Versioning is semantic: feature arcs bump the minor version, and 1.0.0 will mark the point at which the language is considered stable — a program that works on 1.0 keeps working on every 1.x (DESIGN, *What 1.0 promises*). What stands between: programs the interpreter runs and the compiler refuses — about eighteen "not yet supported by the compiler" paths — each passed by `check` and refused only by the compiler.
 
 ## Cufet in Cufet
 

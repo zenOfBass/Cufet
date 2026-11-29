@@ -964,15 +964,17 @@ static int cufet_str_code_point(const char* s) {
             sb.AppendLine($"{EmitFunctionSignature(bind)};");
         sb.AppendLine();
 
+        // ── Named-function value thunks (after the function forward-decls they call) ──
+        // ⚠ Before the task bodies, which may name a function as a value: `(…) but void is dbl`
+        // inside a task read `cv_dbl__fnthunk` before it was declared, and gcc refused the C.
+        EmitFnThunks(sb);
+
         // ── Generated task thread functions (bodies — after the forward decls they may call) ──
         if (_usesConcurrency)
         {
             sb.Append(_closureProtos);
             sb.Append(_taskFns);
         }
-
-        // ── Named-function value thunks (after the function forward-decls they call) ──
-        EmitFnThunks(sb);
 
         // ── Closure functions (cv_clos<id>) — after the env structs + fn forward-decls they use ──
         if (_closureFns.Length > 0)

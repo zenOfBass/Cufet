@@ -726,11 +726,24 @@ public sealed partial class CodeGenerator
     // Registers `t` (and, recursively, the component types its copy body references) for deep-copy
     // helper synthesis, returning its index. `isTop` marks a type used AT a channel/pipe boundary
     // (those additionally get the heapenv/arenacopy/freeenv wrappers). Deduped by TypeSig.
-    private int RegisterChanElem(CufetType t, bool isTop)
+    //
+    // ★ `sharesFunctions`: a FUNCTION value inside `t` is handed over as it is — its `{fn, env}`
+    // copied, its env shared — rather than refused. Only a task's CAPTURES ask for that, and only
+    // they can have it: the env was made where the task was started or further out, and a task is
+    // joined at its rabbit's `Done.`, before that arena is popped, so the env outlives every read.
+    // That is also what the interpreter does — a function value crosses as itself. A channel, a
+    // task's result and an escape copy go the other way: a closure made inside a task and sent
+    // out would name an env in the task's own arena, popped when the task ends. Those are refused
+    // as before — checked BEFORE the registry, since a type first registered for a capture is
+    // found there by every later caller.
+    private int RegisterChanElem(CufetType t, bool isTop, bool sharesFunctions = false)
     {
         // A 1-case union IS that case everywhere else (TypeSig/EmitCType normalize it) — normalize
         // here too, so the copy body isn't emitted against a tag-less C type.
         if (t is UnionType { Cases: { Count: 1 } } u1) t = u1.Cases[0];
+        if (!sharesFunctions && HoldsFunctionValue(t, []))
+            throw new CompilerException(
+                $"a channel of '{FormatTypeName(t)}' is not supported (channel elements are number/bits/fact/text/series/map/record/object/union/voidable/matrix).");
         string sig = TypeSig(t);
         if (isTop) _chanTopElems.Add(sig);
         if (_chanElemReg.TryGetValue(sig, out var existing)) return existing;
@@ -739,35 +752,53 @@ public sealed partial class CodeGenerator
         _chanElemList.Add((idx, t));
         // Ensure the C struct(s) this type needs are registered (idempotent — also done at send/recv
         // via EmitCType, but registering here keeps the closure self-contained).
+        bool s = sharesFunctions;
         switch (t)
         {
-            case SeriesType st: RegisterSeriesStruct(st); RegisterChanElem(st.ElementType, false); break;
-            case MapType mt: RegisterMapStruct(mt); RegisterChanElem(mt.KeyType, false); RegisterChanElem(mt.ValueType, false); break;
-            case VoidableType vt: RegisterVoidableStruct(vt); RegisterChanElem(vt.Inner, false); break;
+            case SeriesType st: RegisterSeriesStruct(st); RegisterChanElem(st.ElementType, false, s); break;
+            case MapType mt: RegisterMapStruct(mt); RegisterChanElem(mt.KeyType, false, s); RegisterChanElem(mt.ValueType, false, s); break;
+            case VoidableType vt: RegisterVoidableStruct(vt); RegisterChanElem(vt.Inner, false, s); break;
             // ⚠ TText as well as the inner type: a failure carries a message and a category, and
             // both are copied across a task boundary now, so their copy helper has to exist.
-            case FailureType ft: RegisterFailableStruct(ft); RegisterChanElem(ft.Inner, false); RegisterChanElem(TText, false); break;
+            case FailureType ft: RegisterFailableStruct(ft); RegisterChanElem(ft.Inner, false, s); RegisterChanElem(TText, false); break;
             case MatrixType: break;   // a matrix crosses as itself; nothing to register
             case ChaseType:  _usesChase  = true; break;
-            case SetType set: RegisterSetStruct(set); RegisterChanElem(set.ElementType, false); break;
+            case SetType set: RegisterSetStruct(set); RegisterChanElem(set.ElementType, false, s); break;
             case RecordType rt:
                 RegisterRecordStruct(rt);
-                foreach (var f in RecordFields(rt)) if (!IsChanPod(f.Type)) RegisterChanElem(f.Type, false);
+                foreach (var f in RecordFields(rt)) if (!IsChanPod(f.Type)) RegisterChanElem(f.Type, false, s);
                 break;
             case ObjectType ot:
-                foreach (var f in ObjectFields(_objectDefs[ot.Name])) if (!IsChanPod(f.Type)) RegisterChanElem(f.Type, false);
+                foreach (var f in ObjectFields(_objectDefs[ot.Name])) if (!IsChanPod(f.Type)) RegisterChanElem(f.Type, false, s);
                 break;
             case UnionType ut:
                 if (ut.Cases != null) RegisterUnionStruct(ut); else MarkOpenUnion();
-                foreach (var c in UnionCases(ut)) if (!IsChanPod(c)) RegisterChanElem(c, false);
+                foreach (var c in UnionCases(ut)) if (!IsChanPod(c)) RegisterChanElem(c, false, s);
                 break;
             case NumberType or BitsType or FactType or TextType: break;
+            case FunctionType when s: break;   // shared as it is — see `sharesFunctions` above
             default:
                 throw new CompilerException(
                     $"a channel of '{FormatTypeName(t)}' is not supported (channel elements are number/bits/fact/text/series/map/record/object/union/voidable/matrix).");
         }
         return idx;
     }
+
+    /// <summary>Whether a value of <paramref name="t"/> holds a function value anywhere inside it.</summary>
+    private bool HoldsFunctionValue(CufetType t, HashSet<string> seen) => t switch
+    {
+        FunctionType   => true,
+        SeriesType st  => HoldsFunctionValue(st.ElementType, seen),
+        SetType set    => HoldsFunctionValue(set.ElementType, seen),
+        MapType mt     => HoldsFunctionValue(mt.KeyType, seen) || HoldsFunctionValue(mt.ValueType, seen),
+        VoidableType v => HoldsFunctionValue(v.Inner, seen),
+        FailureType f  => HoldsFunctionValue(f.Inner, seen),
+        RecordType rt  => RecordFields(rt).Any(x => HoldsFunctionValue(x.Type, seen)),
+        ObjectType ot  => seen.Add(ot.Name) && _objectDefs.TryGetValue(ot.Name, out var od)
+                          && ObjectFields(od).Any(x => HoldsFunctionValue(x.Type, seen)),
+        UnionType { Cases: not null } ut => UnionCases(ut).Any(c => HoldsFunctionValue(c, seen)),
+        _ => false,
+    };
 
     private int ChanIdxOf(CufetType t) => _chanElemReg[TypeSig(t)];
     private string ChanHeapEnv(CufetType t)  => $"cchan_{ChanIdxOf(t)}_heapenv";
@@ -829,7 +860,8 @@ public sealed partial class CodeGenerator
         sb.Append($"static {tc} cchan_{idx}_copy({tc} v, cufet_alloc_fn a) {{ ");
         switch (t)
         {
-            case NumberType or FactType:
+            // A function value is handed over as it is (a task's captures only — RegisterChanElem).
+            case NumberType or FactType or FunctionType:
                 sb.Append("(void)a; return v;");
                 break;
             case TextType:
@@ -933,7 +965,7 @@ public sealed partial class CodeGenerator
         sb.Append($"static void cchan_{idx}_freeheap({tc} v) {{ ");
         switch (t)
         {
-            case NumberType or FactType:
+            case NumberType or FactType or FunctionType:
                 sb.Append("(void)v;");
                 break;
             case TextType:
@@ -1820,7 +1852,8 @@ public sealed partial class CodeGenerator
         // `Send v through ch` already does — the same cchan_<i> family, no new machinery.
         // A TASK HANDLE joins the shared-by-pointer group for the same reason a channel does.
         bool Bridged(string c) => _varTypes[c] is not (NumberType or FactType or ChannelType or TaskHandleType);
-        foreach (var c in caps) if (Bridged(c)) RegisterChanElem(_varTypes[c], isTop: true);
+        // Function values among them are handed over as they are — see RegisterChanElem.
+        foreach (var c in caps) if (Bridged(c)) RegisterChanElem(_varTypes[c], isTop: true, sharesFunctions: true);
 
         // ★ No task-handle special case any more: EmitCType knows the type, so this asks it.
         string CapCType(string c) => Bridged(c) ? "void*" : EmitCType(_varTypes[c]);
