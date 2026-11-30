@@ -153,13 +153,9 @@ public class ExhaustivenessTests
     /// </remarks>
     private static readonly Dictionary<(string Switch, Type Type), string> DeliberateRefusals = new()
     {
-        // Nothing holds a `void`: it is the absence of a value, and `voidable T` is how absence is
-        // carried. A C declaration for it would be a slot for something that never arrives.
-        // ★ A union's `void` CASE is the one exception, and it goes round these rather than through
-        // them: a placeholder byte in the payload, and a tag compare. Narrowed to that case, a value
-        // does print — `void` — so WriteCall has an arm.
-        [("EmitCType", typeof(VoidType))] = "void is not a value a slot can hold",
-        [("EqCall", typeof(VoidType))] = "nothing to compare",
+        // (`void` used to be refused by EmitCType and EqCall here, as "not a value a slot can hold".
+        // Ruled 2026-11-29: void held as a value compiles — a channel's signal, a map used as a set
+        // of keys, a generic filled with void — as the placeholder byte a union's void case uses.)
 
         // A `stash of T` is rewritten to its closure form before any of these see it — NoStashes
         // does that on the way in — so a raw StashType reaching one is a bug in the rewrite, not a

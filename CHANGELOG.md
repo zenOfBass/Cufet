@@ -24,6 +24,7 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 
 ### Fixed
 
+- **`void` held as a value compiles.** `Define x as void.`, a `channel of void` used to signal another task, a `map from text to void` and a generic filled with `void` passed `check` and ran, and `cufet build` refused every one. As the interpreter holds it, a voidable `void` is always `void`: a delivered `void` reads the same as a closed channel, and a map entry that is there the same as one that is not.
 - **A generic object written inside a rabbit, a function or an `If` compiles.** `Define object holder of element with (the element held).` in a block passed `check` and ran, and gcc refused the C: the definition was left in the program with its blank, so the compiler wrote a struct whose field had the type `element`.
 - **A consumer loop in a function that is never a pipe stage compiles.** `For each n from input, …` in a function used in no pipe, and never read as a value, passed `check` and ran, and the compiler guessed that it reads numbers, so gcc refused a body that used `n` as a text. It now compiles as the stop the interpreter gives when such a loop is reached.
 - **A preamble gcc refuses is reported as your C.** An axiom with no result is pasted into the program as written, and when gcc refused it the message said it was a bug in the Cufet compiler. It now says gcc rejected the foreign source, as it already did for an axiom with a result.

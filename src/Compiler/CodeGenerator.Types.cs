@@ -2296,7 +2296,7 @@ static int cufet_str_code_point(const char* s) {
             if (voidableV)
                 sb.AppendLine($"static {cvd} {name}_get({name}* m, {kc} k) {{ {cvd} r = {{0}}; int i = {name}_index(m, k); if (i >= 0) r = m->vals[i]; return r; }}");
             else
-                sb.AppendLine($"static {cvd} {name}_get({name}* m, {kc} k) {{ {cvd} r = {{0}}; int i = {name}_index(m, k); if (i >= 0) {{ r.has = 1; r.val = m->vals[i]; }} return r; }}");
+                sb.AppendLine($"static {cvd} {name}_get({name}* m, {kc} k) {{ {cvd} r = {{0}}; int i = {name}_index(m, k); if (i >= 0) {{ r.has = {(v is VoidType ? 0 : 1)}; r.val = m->vals[i]; }} return r; }}");
             sb.AppendLine($"static int {name}_has({name}* m, {kc} k) {{ return {name}_index(m, k) >= 0; }}");
             // ★ The rest close up behind the removed key, so the map is still visited in the order
             // keys were added and the next one goes on the end — what the interpreter's

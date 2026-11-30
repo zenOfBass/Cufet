@@ -168,6 +168,72 @@ public class PipelineSecondSweepTests : PipelineTestBase
         Assert.Contains(expected, CompileExpectingStop(src));
     }
 
+    // ── `void` as a value (ruled 2026-11-29) ─────────────────────────────────
+    // A name holding void, a channel of void used as a signal, a map from text to void and a
+    // generic filled with void all passed `check` and ran; the compiler refused every one. And, as
+    // the interpreter holds it, a voidable void is always void: a delivered `void` and a closed
+    // channel read the same, as does an entry that is there and one that is not.
+
+    [Fact]
+    public void VoidAsAValue_InANameAMapAndAGeneric()
+    {
+        Same("""
+            Bind number to or-zero, given (the voidable number n), n but void is 0.
+            Define x as void.
+            Define y as x.
+            State x.
+            State x is void.
+            State x is y.
+            State cast or-zero on (x).
+            Define object holder of element with (the element held).
+            Define h as a new holder of void { the held void }.
+            State h's held.
+            """, "void\ntrue\ntrue\n0\nvoid");
+        Same("""
+            Define seen as a map from text to void.
+            In seen, the entry for "a" becomes void.
+            In seen, the entry for "b" becomes void.
+            State the size of seen.
+            State seen.
+            State seen has a key for "a".
+            State seen has a key for "z".
+            State (the entry for "a" in seen) is void.
+            State (the entry for "z" in seen) is void.
+            """, "2\nmap {a: void, b: void}\ntrue\nfalse\ntrue\ntrue");
+    }
+
+    [Fact]
+    public void AChannelOfVoid_IsASignal_AndADeliveredVoidReadsAsVoid()
+    {
+        Same("""
+            Pull a rabbit.
+                Define ready as a channel of void.
+                Define results as a channel of number.
+                Have rabbit start a task:
+                    Define signal as the delivery from ready.
+                    Send 42 through results.
+                Done.
+                Send void through ready.
+                State (the delivery from results) but void is 0.
+            Done.
+            """, "42");
+        Same("""
+            Pull a rabbit.
+                Define finished as a channel of void.
+                Have rabbit start a task:
+                    Send void through finished.
+                    Send void through finished.
+                    Close finished.
+                Done.
+                Define count as 0.
+                While (the delivery from finished) is not void, repeat:
+                    Increment count by 1.
+                Done.
+                State count.
+            Done.
+            """, "0");
+    }
+
     // ── A preamble whose C is wrong ──────────────────────────────────────────
     // `1 + 1` is not C at file scope, so gcc is right to refuse it — but it was reported as "a bug
     // in the Cufet compiler, not in your program". A preamble is the author's C, as a wrapped

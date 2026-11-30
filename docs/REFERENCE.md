@@ -2663,6 +2663,7 @@ Done.
 - A plain `T` widens to `voidable T` automatically (a `number` is accepted where a `voidable number` is wanted) — one-way.
 - `void` is the empty case of any `voidable T`.
 - A `voidable T` does **not** collapse to `T`. Using one where a plain `T` is required is a static type error — you must handle the void case first.
+- A voidable `void` is always `void`: there is nothing to tell a held `void` from an absent one. So `the entry for "a" in seen`, on a `map from text to void`, is `void` whether `"a"` is there or not (`seen has a key for "a"` tells them apart), and `the delivery from` a `channel of void` is `void` whether a `void` was sent or the channel was closed. Waiting on that delivery is how one task signals another that something has happened.
 
 **Testing and handling:**
 

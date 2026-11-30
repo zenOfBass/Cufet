@@ -3188,7 +3188,8 @@ public sealed partial class CodeGenerator
         UnburyExpression ub   => EmitExpr(new CastExpression(ub.Stash, [], ub.Line, ub.Column)),
         // A bare `void` only has meaning where a voidable is expected (return/becomes/args,
         // handled by EmitAsType) or as an `is void` operand (handled in EmitBinary).
-        VoidLiteral           => throw new CompilerException("'void' is only valid where a voidable value is expected."),
+        // Where no voidable or union is expected, `void` is the value of the void type (see EmitCTypeRaw).
+        VoidLiteral           => "((char)0)",
         // A failure literal only has meaning where a T-or-failure is expected (return/coercion).
         FailureLiteral        => throw new CompilerException("'a failure' is only valid where a 'T or failure' is expected (e.g. a return)."),
         _ => throw new CompilerException(
@@ -3260,6 +3261,9 @@ public sealed partial class CodeGenerator
         {
             string cvd = RegisterVoidableStruct(vt);
             if (expr is VoidLiteral)          return $"(({cvd}){{ .has = 0 }})";
+            // A name or a field holding the void type is absent, as the literal is — not present
+            // and holding the placeholder byte. Still worked out, for what it might do on the way.
+            if (TypeOf(expr) is VoidType)     return $"((void)({EmitExpr(expr)}), ({cvd}){{ .has = 0 }})";
             // ★ LOAD-BEARING: passing an already-voidable value straight through is right only
             // because a voidable cannot nest — there is no outer layer left to wrap it into. That
             // is guaranteed at the type, by VoidableType's constructor, and not by this line; if

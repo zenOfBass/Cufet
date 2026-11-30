@@ -661,7 +661,7 @@ public sealed partial class CodeGenerator
     {
         // `bits` belongs here for the same reason number and fact do: CufetBits is a flat value
         // struct (value + base + width) with no pointer in it, so a struct copy IS a deep copy.
-        NumberType or BitsType or FactType => true,
+        NumberType or BitsType or FactType or VoidType => true,
         VoidableType v => IsChanPod(v.Inner),
         // A failable result (`T or failure`) is POD iff its inner T is: the message/category are
         // const char* to STATIC string literals (task failure messages must be static — CONC.C), so
@@ -780,7 +780,7 @@ public sealed partial class CodeGenerator
                 if (ut.Cases != null) RegisterUnionStruct(ut); else MarkOpenUnion();
                 foreach (var c in UnionCases(ut)) if (!IsChanPod(c)) RegisterChanElem(c, false, s);
                 break;
-            case NumberType or BitsType or FactType or TextType: break;
+            case NumberType or BitsType or FactType or TextType or VoidType: break;
             case FunctionType when s: break;   // shared as it is — see `sharesFunctions` above
             default:
                 throw new CompilerException(
@@ -866,7 +866,7 @@ public sealed partial class CodeGenerator
         switch (t)
         {
             // A function value is handed over as it is (a task's captures only — RegisterChanElem).
-            case NumberType or FactType or FunctionType:
+            case NumberType or FactType or FunctionType or VoidType:
                 sb.Append("(void)a; return v;");
                 break;
             case TextType:
@@ -970,7 +970,7 @@ public sealed partial class CodeGenerator
         sb.Append($"static void cchan_{idx}_freeheap({tc} v) {{ ");
         switch (t)
         {
-            case NumberType or FactType or FunctionType:
+            case NumberType or FactType or FunctionType or VoidType:
                 sb.Append("(void)v;");
                 break;
             case TextType:
@@ -1560,6 +1560,7 @@ public sealed partial class CodeGenerator
         // call those three different and disagree with `a is b` on the very same values.
         BitsType   => $"(({a}).value == ({b}).value)",
         FactType   => $"({a} == {b})",
+        VoidType   => $"((void)({a}), (void)({b}), 1)",   // one value only, so every two are equal
         TextType   => $"strcmp({a}, {b}) == 0",
         SeriesType st => $"{RegisterSeriesStruct(st)}_eq({a}, {b})",
         RecordType rt => $"{RegisterRecordStruct(rt)}_eq({a}, {b})",
@@ -1719,6 +1720,9 @@ public sealed partial class CodeGenerator
         // checkpoint: if this thread has a landing pad it unwinds; otherwise the interrupt reads as void.
         _preEmits.Add($"void* cf_de{id} = NULL; int cf_dh{id} = cufet_chan_recv({ch}, &cf_de{id}); if (cf_dh{id} < 0) {{ cufet_checkpoint(); cf_dh{id} = 0; }}");
         _preEmits.Add($"{ec} cf_dv{id} = {{0}}; if (cf_dh{id}) {{ cf_dv{id} = {ChanArenaCopy(elem)}(cf_de{id}); {ChanFreeEnv(elem)}(cf_de{id}); }}");
+        // ★ A voidable void is void (ruled 2026-11-29, as the interpreter holds it): a delivered `void`
+        // and a closed channel read the same. The receive still happens — it is what a signal waits on.
+        if (elem is VoidType) return $"((void)cf_dh{id}, ({cvd}){{ .has = 0 }})";
         return $"(cf_dh{id} ? ({cvd}){{ .has = 1, .val = cf_dv{id} }} : ({cvd}){{ .has = 0 }})";
     }
 
@@ -1744,7 +1748,7 @@ public sealed partial class CodeGenerator
             string b = MangleName(lts.Binder!);
             sb.AppendLine($"{indent}    case {id}: {{");
             sb.AppendLine($"{inner}{cvd} {b} = {{0}}; (void){b};");
-            sb.AppendLine($"{inner}if (cf_sh{n}) {{ {b}.has = 1; {b}.val = {ChanArenaCopy(elem)}(cf_sv{n}); {ChanFreeEnv(elem)}(cf_sv{n}); }}");
+            sb.AppendLine($"{inner}if (cf_sh{n}) {{ {b}.has = {(elem is VoidType ? 0 : 1)}; {b}.val = {ChanArenaCopy(elem)}(cf_sv{n}); {ChanFreeEnv(elem)}(cf_sv{n}); }}");
             bool had = _varTypes.TryGetValue(lts.Binder!, out var saved);
             _varTypes[lts.Binder!] = bt;
             EmitScopedBlock(sb, lts.Body, inner);

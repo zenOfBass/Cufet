@@ -1625,6 +1625,11 @@ public sealed partial class CodeGenerator
         // this got a compiler exception instead of an answer. Found by the per-type audit.
         TaskHandleType => "cufet_rbox*",
         MatrixType => MatrixCType(),                           // a matrix is an arena pointer (reference type)
+        // ★ `void` as a VALUE (ruled 2026-11-29): one that says only that it is there — a channel's
+        // signal, a map used as a set of keys, a generic filled with void. The placeholder byte a
+        // union's void case already holds, always 0. A function that gives nothing back never gets
+        // here: its return type reaches the backend as null, which is C's `void` above.
+        VoidType => "char",
         // A nested function taking an interface is no value (the checker refuses it as one): its
         // local holds only its captures, and each call picks the copy for what it passes.
         FunctionType ft when TakesInterface(ft) => "void*",
