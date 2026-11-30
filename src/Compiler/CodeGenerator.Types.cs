@@ -338,7 +338,10 @@ static int cufet_str_code_point(const char* s) {
         // depth it would have remembered. So a merged arena stays behind as a stub that FORWARDS to
         // where its blocks went. docs/SOUNDNESS.md (obligation O3, and section 9) has the measurement:
         // remembering the depth alone let 82 unsafe programs through in 60,000.
-        runtime.AppendLine("typedef struct CufetArena { void** ptrs; int len; int cap; struct CufetArena* fwd; } CufetArena;");
+        // ★ `fins` are what must run when the arena goes, beyond freeing its blocks: a channel made
+        // outside any rabbit lives as long as the arena current where it was made, as a series made
+        // there does, and is torn down (its queue, mutex and condition) when that arena is popped.
+        runtime.AppendLine("typedef struct CufetArena { void** ptrs; int len; int cap; struct CufetArena* fwd; void (**fins)(void*); void** finp; int nfin; int capfin; } CufetArena;");
         // Thread-local: each pthread bump-allocates in its OWN arena stack (no cross-thread arena
         // contention — sound because nothing mutable is shared; values cross threads via heap copy).
         runtime.AppendLine("static _Thread_local CufetArena* cufet_arenas[CUFET_ARENA_MAX_DEPTH];");
@@ -355,6 +358,19 @@ static int cufet_str_code_point(const char* s) {
         runtime.AppendLine();
         runtime.AppendLine("static void cufet_arena_push(void) {");
         runtime.AppendLine("    cufet_arenas[++cufet_arena_top] = (CufetArena*)calloc(1, sizeof(CufetArena));");
+        runtime.AppendLine("}");
+        runtime.AppendLine();
+        runtime.AppendLine("static void cufet_arena_on_pop(CufetArena* a, void (*fn)(void*), void* p) {");
+        runtime.AppendLine("    if (a->nfin == a->capfin) {");
+        runtime.AppendLine("        a->capfin = a->capfin == 0 ? 4 : a->capfin * 2;");
+        runtime.AppendLine("        a->fins = (void (**)(void*))realloc(a->fins, (size_t)a->capfin * sizeof(*a->fins));");
+        runtime.AppendLine("        a->finp = (void**)realloc(a->finp, (size_t)a->capfin * sizeof(void*));");
+        runtime.AppendLine("    }");
+        runtime.AppendLine("    a->fins[a->nfin] = fn; a->finp[a->nfin++] = p;");
+        runtime.AppendLine("}");
+        runtime.AppendLine("static void cufet_arena_run_fins(CufetArena* a) {");
+        runtime.AppendLine("    while (a->nfin > 0) { --a->nfin; a->fins[a->nfin](a->finp[a->nfin]); }");
+        runtime.AppendLine("    free(a->fins); free(a->finp); a->fins = NULL; a->finp = NULL; a->capfin = 0;");
         runtime.AppendLine("}");
         runtime.AppendLine();
         runtime.AppendLine("static void cufet_arena_track(CufetArena* a, void* p) {");
@@ -415,6 +431,7 @@ static int cufet_str_code_point(const char* s) {
         runtime.AppendLine();
         runtime.AppendLine("static void cufet_arena_pop(void) {");
         runtime.AppendLine("    CufetArena* a = cufet_arenas[cufet_arena_top];");
+        runtime.AppendLine("    cufet_arena_run_fins(a);");
         runtime.AppendLine("    for (int i = 0; i < a->len; i++) free(a->ptrs[i]);");
         runtime.AppendLine("    free(a->ptrs);");
         runtime.AppendLine("    free(a);");
@@ -441,6 +458,8 @@ static int cufet_str_code_point(const char* s) {
         runtime.AppendLine("        p->ptrs = (void**)realloc(p->ptrs, (size_t)p->cap * sizeof(void*));");
         runtime.AppendLine("    }");
         runtime.AppendLine("    for (int i = 0; i < a->len; i++) p->ptrs[p->len++] = a->ptrs[i];");
+        runtime.AppendLine("    for (int i = 0; i < a->nfin; i++) cufet_arena_on_pop(p, a->fins[i], a->finp[i]);   /* its cleanups go down with its blocks */");
+        runtime.AppendLine("    free(a->fins); free(a->finp); a->fins = NULL; a->finp = NULL; a->nfin = 0; a->capfin = 0;");
         runtime.AppendLine("    p->ptrs[p->len++] = a;");
         runtime.AppendLine("    free(a->ptrs);");
         runtime.AppendLine("    a->ptrs = NULL;");

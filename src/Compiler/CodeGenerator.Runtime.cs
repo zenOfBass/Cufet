@@ -2827,6 +2827,18 @@ static void cufet_chan_free(cufet_chan* ch) {   /* frees un-received envelopes (
     cufet_chan_node* n = ch->head; while (n) { cufet_chan_node* x = n->next; if (ch->freeval) ch->freeval(n->val); free(n); n = x; }
     pthread_mutex_destroy(&ch->m); pthread_cond_destroy(&ch->c); free(ch);
 }
+/* A channel made outside any rabbit (ruled 2026-11-30): it lives as long as the arena current where
+   it was made, as a series made there does, and goes when that arena is popped (cufet_arena_on_pop).
+   NOT in the live registry: an exception unwind pops arenas, and that is what frees it — a registry
+   entry as well would let the unwind free it first and the pop free it again. */
+static void cufet_chan_fin(void* p) { cufet_chan_free((cufet_chan*)p); }
+static cufet_chan* cufet_chan_new_in_arena(void (*freeval)(void*)) {
+    cufet_chan* ch = (cufet_chan*)malloc(sizeof(cufet_chan));
+    pthread_mutex_init(&ch->m, NULL); pthread_cond_init(&ch->c, NULL);
+    ch->head = ch->tail = NULL; ch->closed = 0; ch->freeval = freeval;
+    cufet_arena_on_pop(cufet_arena_here(), cufet_chan_fin, ch);
+    return ch;
+}
 /* Interrupt-teardown helper: free every still-live channel (the unwind longjmp'd past their frees). */
 static void cufet_free_all_chans(void) {
     pthread_mutex_lock(&cufet_live_m);

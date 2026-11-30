@@ -625,15 +625,17 @@ public class PipelineLanguageTests : PipelineTestBase
     }
 
     [Fact]
-    public void Refusal_ChannelOutsideRabbit_ExplainsTheRestriction()
+    public void ChannelOutsideRabbit_Compiles()
     {
+        // Was refused ("inside a rabbit"), because a rabbit was what freed a channel. Ruled
+        // 2026-11-30: one made outside any rabbit is freed with the arena current where it was made,
+        // as a series made there is. More in PipelineSecondSweepTests.
         const string src = """
             Define ch as a channel of number.
-            State "unreached".
+            State "reached".
             """;
-        var ex = Assert.Throws<CompilerException>(() => Compile(src));
-        Assert.Contains("inside a rabbit", ex.Message);
-        Assert.DoesNotContain("slice", ex.Message);
+        Assert.Equal("reached", Compile(src));
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
     }
 
     // ── `range` in value position ─────────────────────────────────────────────────────────────

@@ -234,6 +234,64 @@ public class PipelineSecondSweepTests : PipelineTestBase
             """, "0");
     }
 
+    // ── A channel made outside any rabbit (ruled 2026-11-30) ─────────────────
+    // `check` and the interpreter allowed one at the top level or in a function; the compiler
+    // refused it, because a rabbit was what freed a channel. It now lives as long as the arena
+    // current where it was made, as a series made there does, and goes when that arena is popped.
+
+    private const string ChannelsOutsideARabbit = """
+        Define results as a channel of number.
+        Pull a rabbit.
+            Have rabbit start a task:
+                Send 41 through results.
+            Done.
+        Done.
+        State ((the delivery from results) but void is 0) + 1.
+        Define mailbox as a channel of text.
+        Pull a rabbit.
+            Have rabbit start a task:
+                Send "hello" through mailbox.
+            Done.
+        Done.
+        Pull a rabbit.
+            Have rabbit start a task:
+                State (the delivery from mailbox) but void is "none".
+            Done.
+        Done.
+        Bind number to via-channel, given (the number n):
+            Define c as a channel of number.
+            Send n through c.
+            Close c.
+            Return (the delivery from c) but void is 0.
+        Done.
+        Define total as 0.
+        For each n in a series of number with (1, 2, 3, 4, 5), repeat:
+            The total becomes total + cast via-channel on (n).
+        Done.
+        State total.
+        Bind channel of text to made:
+            Define c as a channel of text.
+            Send "inner" through c.
+            Return c.
+        Done.
+        Define outer as cast made.
+        State (the delivery from outer) but void is "none".
+        Pull a rabbit.
+            Define c as cast made.
+            State (the delivery from c) but void is "none".
+        Done.
+        Define left as a channel of text.
+        Send "never read" through left.
+        """;
+
+    [Fact]
+    public void AChannelMadeOutsideARabbit_AtTheTopAndInAFunction() =>
+        Same(ChannelsOutsideARabbit, "42\nhello\n15\ninner\ninner");
+
+    [LinuxFact]
+    public void AChannelMadeOutsideARabbit_IsFreedExactlyOnce_ASan() =>
+        Assert.Equal(Interpret(ChannelsOutsideARabbit), CompileSanitized(ChannelsOutsideARabbit));
+
     // ── A preamble whose C is wrong ──────────────────────────────────────────
     // `1 + 1` is not C at file scope, so gcc is right to refuse it — but it was reported as "a bug
     // in the Cufet compiler, not in your program". A preamble is the author's C, as a wrapped

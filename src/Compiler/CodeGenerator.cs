@@ -1695,9 +1695,17 @@ public sealed partial class CodeGenerator
     private string EmitChannelCreation(ChannelCreation cc)
     {
         _usesConcurrency = true;
-        if (_rabbitCtx.Count == 0)
-            throw new CompilerException("a channel has to be created inside a rabbit — put `Define <name> as a channel of <type>.` inside a `Pull a rabbit. … Done.` block, which is what frees it when the rabbit ends.");
         RegisterChanElem(cc.ElementType, isTop: true);
+        // ★ Outside any rabbit (ruled 2026-11-30): at the top level, or in a function — which pushes
+        // no arena, so its channel lands in the caller's, exactly where a series it made would. The
+        // arena it lands in frees it when popped, so returning one is as safe as returning a series,
+        // and the checker's region rules (a channel is region-bearing) police the rest. It was refused.
+        if (_rabbitCtx.Count == 0)
+        {
+            int fid = _freshId++;
+            _preEmits.Add($"cufet_chan* cf_ch{fid} = cufet_chan_new_in_arena({ChanFreeEnv(cc.ElementType)});");
+            return $"cf_ch{fid}";
+        }
         string ctx = _rabbitCtx[^1];
         int id = _freshId++;
         string tmp = $"cf_ch{id}";

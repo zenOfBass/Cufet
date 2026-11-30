@@ -3682,6 +3682,21 @@ Done.
 
 `Close` is idempotent; sending after a close is a runtime error. A blocked receive wakes when a value arrives, when the channel closes, or when the program is interrupted.
 
+A channel can be made anywhere, not only inside a rabbit. It lasts as long as a series made in the same place: one made at the top of the program lasts for the whole program, so it can collect what a rabbit's tasks send and be read after that rabbit's `Done.`. A function can make one and give it back. As with a series, a channel made inside a rabbit cannot be stored anywhere that outlives that rabbit.
+
+```cufet
+Define results as a channel of number.
+Pull a rabbit.
+    Have rabbit start a task:
+        Send 41 through results.
+    Done.
+Done.
+State ((the delivery from results) but void is 0) + 1.
+```
+```output
+42
+```
+
 #### Composition modes
 
 A word between the article and `rabbit` says how its **tasks** compose. The rabbit's own statements are ordinary sequential code in every mode.
