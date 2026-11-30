@@ -513,8 +513,32 @@ static CufetForeignReal cufet_real_from_double(double cufet_v) {
     {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine(Banner(language, source));
+        sb.AppendLine(PreambleStarts);
         sb.AppendLine(source);
+        sb.AppendLine(PreambleEnds);
         return sb.ToString();
+    }
+
+    // ⚠ The two lines that bracket a preamble, so a complaint inside one can be told from one
+    // about cufet's own C. A preamble has no function name to point at — gcc names only a line —
+    // and `1 + 1` pasted at file scope was reported as "a bug in the Cufet compiler" (2026-11-29).
+    public const string PreambleStarts = "/* axiom source starts */";
+    public const string PreambleEnds = "/* axiom source ends */";
+
+    /// <summary>Does the first error gcc reports in <paramref name="cSource"/> sit inside a preamble?</summary>
+    public static bool BlamesForeignPreamble(string compilerOutput, string cFileName, string cSource)
+    {
+        var at = System.Text.RegularExpressions.Regex.Match(compilerOutput,
+            System.Text.RegularExpressions.Regex.Escape(cFileName) + @":(\d+):(?:\d+:)? error");
+        if (!at.Success) return false;
+        var lines = cSource.Split('\n');
+        for (int i = int.Parse(at.Groups[1].Value) - 2; i >= 0 && i < lines.Length; i--)
+        {
+            var line = lines[i].TrimEnd('\r');
+            if (line == PreambleEnds) return false;
+            if (line == PreambleStarts) return true;
+        }
+        return false;
     }
 
     /// <summary>A stable C identifier for one axiom, so the same axiom is wrapped once.</summary>

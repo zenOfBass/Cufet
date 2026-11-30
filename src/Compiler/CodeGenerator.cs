@@ -565,6 +565,11 @@ public sealed partial class CodeGenerator
     private (CufetType? ResultType, string? ResultCType)? _currentTaskReturn;
     // True while emitting a task body — awaiting a task's result from inside another task is deferred.
     private bool _inTaskBody;
+    // Names read as something other than a cast's function — filled once in Generate.
+    private readonly HashSet<string> _namesReadAsValues = new(StringComparer.Ordinal);
+    // True where a `for each from the input` can never be fed: main, and a named function in no
+    // pipe that is never read as a value. EmitBind and EmitClosure set it per body.
+    private bool _neverAStage = true;
 
     // The `fclose(...)` statements for files opened at or after `fromDepth`, innermost-first (LIFO),
     // as one inline C string. Used at return / failure-goto / propagate / break / continue. Does

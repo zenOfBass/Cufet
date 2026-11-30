@@ -2345,8 +2345,13 @@ public sealed partial class TypeChecker
                 case PullStatement pull:
                     kept.Add(pull with { Body = WithoutTemplates(pull.Body, genericFunctions, templateNames) });
                     continue;
+                // ⚠ A template written INSIDE a block — a rabbit, a function — comes out too. Its
+                // fillings are spliced in at the top level like any other's, but the template
+                // itself was left where it stood, and the compiler emitted a struct for it whose
+                // field was the blank: gcc refused `cd_element`. Found by the 2026-11-29 sweep.
                 default:
-                    kept.Add(stmt);
+                    kept.Add(AstRebuilder.Apply([stmt], t => t,
+                        splice: s => s is ObjectDefinition { TypeParameters.Count: > 0 } ? [] : null)[0]);
                     continue;
             }
         }

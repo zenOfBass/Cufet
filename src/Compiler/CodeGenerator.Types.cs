@@ -289,6 +289,20 @@ static int cufet_str_code_point(const char* s) {
         // Discovering it partway through would leave the blocks above it without either.
         // ★ Namespace-keyed, like every other walk here — see the AST-walk rule.
         _usesForeignRelease = false;
+        // Which names are read as something other than the function of a `cast … on (…)`: a
+        // function named here may be reached as a pipe stage through a value, so its consumer loop
+        // is compiled as a loop (see EmitForEachFromInput).
+        _namesReadAsValues.Clear();
+        var callees = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        AstSearch.Visit(program.Statements, node =>
+        {
+            if (node is CastExpression { Function: VariableReference callee }) callees.Add(callee);
+            if (node is CastStatement { Function: VariableReference called }) callees.Add(called);
+        });
+        AstSearch.Visit(program.Statements, node =>
+        {
+            if (node is VariableReference read && !callees.Contains(read)) _namesReadAsValues.Add(read.Name);
+        });
         AstSearch.Visit(program.Statements, node =>
         {
             if (node is AxiomLiteral { ReleaseAxiom: not null }) _usesForeignRelease = true;

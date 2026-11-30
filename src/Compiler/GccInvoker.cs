@@ -159,7 +159,10 @@ public sealed class GccInvoker
     // repo's own front door came to accuse itself.
     private static string BuildFailureMessage(string cSourcePath, string stderr)
     {
-        if (ForeignC.BlamesForeignSource(stderr))
+        string cSource;
+        try { cSource = File.ReadAllText(cSourcePath); } catch (IOException) { cSource = ""; }
+        if (ForeignC.BlamesForeignSource(stderr)
+            || ForeignC.BlamesForeignPreamble(stderr, Path.GetFileName(cSourcePath), cSource))
             return "gcc rejected the foreign source in this program:\n\n"
                  + $"{stderr}\n\n"
                  + "The C inside [ ... ] is reproduced exactly as written, so this is a complaint "

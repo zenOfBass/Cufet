@@ -2617,6 +2617,8 @@ public sealed partial class CodeGenerator
         // resolved by AnalyzePipes; make it available for the body walk (restored after).
         var savedPipeIn = _currentPipeInputElem;
         _currentPipeInputElem = _stageInputElem.TryGetValue(bind.Name, out var pin) ? pin : null;
+        var savedNeverStage = _neverAStage;
+        _neverAStage = !_stageInputElem.ContainsKey(bind.Name) && !_namesReadAsValues.Contains(bind.Name);
         _varTypes.Clear();
         SeedSharedConstantTypes();
         _currentReturnType = bind.ReturnType;
@@ -2656,6 +2658,7 @@ public sealed partial class CodeGenerator
         _currentReturnType = savedRet;
         _excOpen = savedExcOpen;
         _currentPipeInputElem = savedPipeIn;
+        _neverAStage = savedNeverStage;
     }
 
     /// <summary>
@@ -3490,8 +3493,19 @@ public sealed partial class CodeGenerator
     // (thread-local) input channel until it is closed-and-empty (recv → void), binding each value
     // to the iterator. Same shape as the delivery loop, over the implicit `cufet_pipe_in`. Numbers
     // only this slice. Stop → break, Skip → continue (the loop is a plain C `for(;;)`).
+    //
+    // ★ A loop in a function that can never be a stage — in no pipe, and never read as a value — is
+    // the run-time stop the interpreter gives when it reaches one. GRAMMAR: "A stage used in no pipe
+    // has an unchecked consumer loop", so its element type is unknown, and guessing a number wrote
+    // C gcc refused once the body used it as anything else (2026-11-29 sweep). Outside any function
+    // (main) it is the same stop.
     private void EmitForEachFromInput(StringBuilder sb, ForEachFromInputStatement fi, string indent)
     {
+        if (_currentPipeInputElem == null && _neverAStage)
+        {
+            sb.AppendLine($"{indent}{{ fprintf(stderr, \"%s\\n\", \"'for each from the input' used outside of a pipe on line {fi.Line} — this loop can only appear inside a function that is used as a pipe stage.\"); exit(1); }}");
+            return;
+        }
         _usesConcurrency = true;
         var elem = _currentPipeInputElem ?? TNumber;   // resolved by AnalyzePipes for this stage
         RegisterChanElem(elem, isTop: true);

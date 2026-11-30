@@ -505,9 +505,35 @@ Pull a book on collections.
                 Cast kept's add on (cast with-field on (statement, 2, cast one's without-templates on (cast field-of on (statement, 2)))).
                 Skip.
             Done.
-            Cast kept's add on (statement).
+            Cast kept's add on (cast without-nested-templates on (statement)).
         Done.
         Return kept.
+    Done.
+
+    /// A template written INSIDE a block — a rabbit, a function, an `If` — comes out too: its
+    /// fillings are spliced in at the top level like any other's. `tree` itself when it holds none.
+    Bind node to without-nested-templates, given (the node tree):
+        If cast holds-nested-template on (tree) is false, return tree.
+        Define copy as a new node { the kind tree's kind, the word tree's word, the children a series of node }.
+        For each child in tree's children, repeat:
+            If tree's kind is "list" and cast is-object-template on (child), skip.
+            Cast copy's add on (cast without-nested-templates on (child)).
+        Done.
+        Return copy.
+    Done.
+
+    Bind fact to holds-nested-template, given (the node tree):
+        If tree's kind is "atom", return false.
+        For each child in tree's children, repeat:
+            If tree's kind is "list" and cast is-object-template on (child), return true.
+            If cast holds-nested-template on (child), return true.
+        Done.
+        Return false.
+    Done.
+
+    Bind fact to is-object-template, given (the node statement):
+        If statement's kind is not "ObjectDefinition", return false.
+        Return the number of (cast field-of on (statement, 12))'s children is greater than 0.
     Done.
 
     /// `WithFilledMethods`: each object's template methods taken off and its fillings put on.

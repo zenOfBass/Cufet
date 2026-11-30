@@ -1128,7 +1128,10 @@ public sealed partial class CodeGenerator
         var savedCF = EnterFrame(fnBuf, "    ");
         // Inside the body a sibling is read from this closure's env: the enclosing group is not this one's.
         var savedGroup = _bindGroup; _bindGroup = null;
+        // A closure is a value, so it may be a stage: its consumer loop stays a loop.
+        var savedNeverStage = _neverAStage; _neverAStage = false;
         EmitBlock(fnBuf, body, "    ");
+        _neverAStage = savedNeverStage;
         _bindGroup = savedGroup;
         ExitFrame(savedCF);
         fnBuf.AppendLine($"}}");
