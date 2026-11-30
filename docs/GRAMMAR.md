@@ -638,6 +638,7 @@ Wherever an operation below names a series, a map, a set or a matrix, any expres
 | `s sorted`, `s sorted by <field or function>`, `s in reverse` | read |
 
 - A change to a series that is computed rather than named (`Insert 1 into (s sorted).`) is lost, and nothing reports it. A target that is not a series is refused.
+- `item N of r` and `Item N of r becomes X.` also take a record's or an object's positional fields. When `N` is not written as a number, the read has the type of every positional field, or their union when they differ, and `X` must fit every positional field or the change is refused. A position out of range stops the program when it runs.
 
 ### Map operations
 

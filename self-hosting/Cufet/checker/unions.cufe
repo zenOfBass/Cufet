@@ -416,6 +416,11 @@ Pull a book on collections.
         Define other-type as cast one's infer on (cast field-of on (said, 3)) or pass the failure off.
         If cast is-none on (value-type), return other-type.
         If cast is-none on (other-type), return value-type.
+        Return cast common-type on (value-type, other-type).
+    Done.
+
+    /// `Joined`: the narrowest type both may be stored as — the wider one, or a union of the two.
+    Bind node to common-type, given (the node value-type, the node other-type):
         If cast assignable on (value-type, other-type), return value-type.
         If cast assignable on (other-type, value-type), return other-type.
         // Both sides flattened, so a union on either side does not nest inside the new one.

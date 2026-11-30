@@ -131,8 +131,8 @@ Pull a book on collections.
             Return a failure (cast refusal-of on ("'last' doesn't work on records", "", at-row,
                 "use 'last' on a record", "Use a position like 'the first of ...' or a field name like 'the city of ...'.")).
         Done.
-        If index-said's kind is not "NumberLiteral", return cast unknown-type.
         Define positionals as (cast field-of on (shape, 1))'s children.
+        If index-said's kind is not "NumberLiteral", return cast any-position on (positionals).
         Define spot as cast number-of on (cast field-of on (index-said, 1)).
         // C# truncates toward zero, as a cast to int does.
         Define whole as spot - (spot % 1).
@@ -150,6 +150,33 @@ Pull a book on collections.
         Return item whole of positionals.
     Done.
 
+    /// A position not written as a number could be any of them, so it reads as any of their types:
+    /// the one type when they share it, their union otherwise (ruled 2026-11-29).
+    Bind node to any-position, given (the series of node positionals):
+        If the number of positionals is 0, return cast unknown-type.
+        Define found as item 1 of positionals.
+        For each place in positionals, repeat:
+            The found becomes cast common-type on (found, place).
+        Done.
+        Return found.
+    Done.
+
+    /// What is stored at a position chosen at run time must fit EVERY position.
+    Bind void or failure to fits-every-position unto checker, given (the series of node positionals,
+            the node statement, the text spoken, the number at-row):
+        Define given-type as cast one's infer on (cast field-of on (statement, 3)) or pass the failure off.
+        If cast is-none on (given-type), return.
+        For each place in positionals, repeat:
+            If cast assignable on (place, given-type) is false:
+                Return a failure (cast refusal-of on (
+                    "a position of {spoken} holds a {cast type-words on (place)}, and a {cast type-words on (given-type)} cannot go there",
+                    "The position is worked out when the program runs, so what is stored must fit every position",
+                    at-row, "set a position chosen at run time to a {cast type-words on (given-type)}",
+                    "Write the position as a number ('the first of …', 'item 2 of …') so the checker knows which field it is.")).
+            Done.
+        Done.
+    Done.
+
     /// `item N of <record> becomes …` — the value has to be exactly the field's type.
     Bind void or failure to check-record-item-set unto checker, given (the node shape, the node statement):
         Define target as cast field-of on (statement, 1).
@@ -159,9 +186,14 @@ Pull a book on collections.
             Return a failure (cast refusal-of on ("'last' doesn't work on records", "", at-row,
                 "use 'last' on a record", "Use a position like 'the first of ...' or a field name like 'the city of ...'.")).
         Done.
-        If index-said's kind is not "NumberLiteral", return.
         Define spoken as cast expression-words on (target).
         Define positionals as (cast field-of on (shape, 1))'s children.
+        If index-said's kind is not "NumberLiteral":
+            If the number of positionals is greater than 0:
+                Cast one's fits-every-position on (positionals, statement, spoken, at-row) or pass the failure off.
+            Done.
+            Return.
+        Done.
         Define spot as cast number-of on (cast field-of on (index-said, 1)).
         Define whole as spot - (spot % 1).
         If whole is less than 1 or whole is greater than the number of positionals:

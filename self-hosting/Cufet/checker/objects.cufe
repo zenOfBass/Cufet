@@ -1134,9 +1134,9 @@ Pull a book on collections.
             Return a failure (cast refusal-of on ("'last' doesn't work on objects", "", at-row,
                 "use 'last' on an object", "Use a position like 'the first of ...' or a field name like 'the city of ...'.")).
         Done.
-        If index-said's kind is not "NumberLiteral", return cast unknown-type.
         Define positionals as a series of node.
         Cast one's gather-positionals on (owner, positionals).
+        If index-said's kind is not "NumberLiteral", return cast any-position on (positionals).
         Define spot as cast number-of on (cast field-of on (index-said, 1)).
         // C# truncates toward zero, as a cast to int does.
         Define whole as spot - (spot % 1).

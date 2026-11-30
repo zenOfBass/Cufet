@@ -1388,6 +1388,23 @@ The item n of car becomes "coupe".        ← positional parametric
 
 Assigning the wrong type to a field is a static type error.
 
+**A position held in a name** — `item n of car` — is only known when the program runs, so the checker cannot tell which field it is. Reading one gives the type every positional field has, or, when they differ, their union, which you narrow like any other:
+
+```cufet
+Define pair as a record with ("a", 2).
+For each n in a series of number with (1, 2), repeat:
+    Define v as item n of pair.
+    If v is a number, state v + 1.
+    If v is a text, state v joined to "!".
+Done.
+```
+```output
+a!
+3
+```
+
+Changing one is refused unless the new value fits every positional field: `The item n of pair becomes "b".` is refused, because the second field holds a number. A position out of range stops the program when it runs, as a series item does. The same holds for an object's positional fields.
+
 **Value semantics** — records copy on assignment; assigning a record to a new name gives an independent copy:
 ```cufet-fragment
 Define truck as car.

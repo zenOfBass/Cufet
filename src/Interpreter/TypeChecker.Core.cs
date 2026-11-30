@@ -4688,7 +4688,12 @@ public sealed partial class TypeChecker
         // An arm whose type is unknown tells us nothing; take the one that does.
         if (valueType is null) return altType;
         if (altType   is null) return valueType;
+        return Joined(valueType, altType);
+    }
 
+    /// <summary>The narrowest type both may be stored as: the wider one, or a union of the two.</summary>
+    private CufetType Joined(CufetType valueType, CufetType altType)
+    {
         // Already compatible in one direction — no union needed, and the wider one wins so a
         // narrow arm widening into a declared union stays that union.
         if (IsAssignable(valueType, altType)) return valueType;

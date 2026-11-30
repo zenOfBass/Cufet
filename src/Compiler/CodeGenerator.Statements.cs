@@ -1052,6 +1052,18 @@ public sealed partial class CodeGenerator
             case SeriesSetStatement ss when TypeOf(ss.Series) is RecordType or ObjectType:
             {
                 // Positional field assignment on a record/object: the Nth of x becomes v.
+                if (ss.Index is not NumberLiteral)
+                {
+                    var holder = TypeOf(ss.Series)!;
+                    var positions = PositionsOf(holder);
+                    string target = AddressableReceiver(ss.Series);
+                    FlushPreEmits(sb, indent);
+                    string stores = PositionSwitch(ss.Index, holder, ss.Line,
+                        i => $"({target}).p{i - 1} = {EmitAsType(ss.Value, positions[i - 1])}", null);
+                    FlushPreEmits(sb, indent);
+                    sb.AppendLine($"{indent}{stores}");
+                    break;
+                }
                 string baseExpr = AddressableReceiver(ss.Series);
                 string valExpr  = EmitExpr(ss.Value);
                 FlushPreEmits(sb, indent);
@@ -2354,6 +2366,7 @@ public sealed partial class CodeGenerator
         if (tt is SeriesType st) return st.ElementType;
         // A character is a one-character text — the language has no separate character type.
         if (tt is ChaseType) return CufetType.Text;
+        if (tt is RecordType or ObjectType && sa.Index is not NumberLiteral) return JoinedType(PositionsOf(tt));
         if (tt is RecordType rt) return rt.PositionalTypes[LiteralIndex(sa.Index) - 1];
         if (tt is ObjectType ot) return _objectDefs[ot.Name].PositionalTypes[ObjectPositionalIndex(ot.Name, sa.Index)];
         throw new CompilerException("positional access on this type is not yet supported by the compiler.");
@@ -2535,6 +2548,33 @@ public sealed partial class CodeGenerator
         if (i < 1 || i > pos.Count)
             throw new CompilerException($"'{objName}' has no positional field {i} — access named-field objects by name (the <field> of ...).");
         return i - 1;
+    }
+
+    private IReadOnlyList<CufetType> PositionsOf(CufetType recordOrObject) => recordOrObject is RecordType rt
+        ? rt.PositionalTypes
+        : _objectDefs[((ObjectType)recordOrObject).Name].PositionalTypes;
+
+    // ★ A position chosen at run time (ruled 2026-11-29): a switch over it, one arm per position, each
+    // the access written with that position as a number — so every arm is the field access that
+    // already compiles. An arm READS as the joined type of every position (EmitAsType widens it); a
+    // WRITE stores into that position's own type, which the checker proved the value fits.
+    // Out of range is the interpreter's fault, word for word.
+    private string PositionSwitch(IExpression? index, CufetType recordOrObject, int line,
+                                  Func<int, string> arm, string? resultC)
+    {
+        int count = PositionsOf(recordOrObject).Count;
+        int id = _freshId++;
+        string at = $"cf_pos{id}", made = $"cf_posv{id}";
+        string fault = recordOrObject is ObjectType ot
+            ? $"cufet_raise(cufet_msgf(\"Object '{ot.Name}' has no positional field at position %d (line {line}).\", {at}));"
+            : $"cufet_raise(cufet_msgf(\"This record has {count} positional field(s); there is no position %d (line {line}).\", {at}));";
+        var arms = new StringBuilder();
+        for (int i = 1; i <= count; i++)
+            arms.Append(resultC == null ? $"case {i}: {arm(i)}; break; " : $"case {i}: {made} = {arm(i)}; break; ");
+        string head = $"int {at} = cufet_to_int({EmitExpr(index!)}); ";
+        return resultC == null
+            ? $"{{ {head}switch ({at}) {{ {arms}default: {fault} }} }}"
+            : $"({{ {head}{resultC} {made}; switch ({at}) {{ {arms}default: {fault} memset(&{made}, 0, sizeof {made}); }} {made}; }})";
     }
 
     // A compile-time positional index from an ordinal literal (the first → 1, ...).
@@ -3263,14 +3303,16 @@ public sealed partial class CodeGenerator
     // the source of truth: both arms when they agree, the flattened union of the two when they do
     // not. Deduplicating by signature is what keeps `(number or text) when C, otherwise number`
     // from producing a three-case union with `number` in it twice.
-    private CufetType ConditionalType(ConditionalExpression ce)
-    {
-        var valueType = TypeOf(ce.Value);
-        var altType   = TypeOf(ce.Alternative);
+    private CufetType ConditionalType(ConditionalExpression ce) =>
+        JoinedType([TypeOf(ce.Value), TypeOf(ce.Alternative)]);
 
+    // The type several values share, as the checker's `Joined` gives it: the one type when they
+    // agree, their flattened union when they do not. Also what a position chosen at run time reads.
+    private CufetType JoinedType(IReadOnlyList<CufetType> parts)
+    {
         var cases = new List<CufetType>();
         var seen  = new HashSet<string>();
-        foreach (var part in new[] { valueType, altType })
+        foreach (var part in parts)
             foreach (var one in part switch
                      {
                          UnionType { Cases: not null } u => u.Cases,

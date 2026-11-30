@@ -710,6 +710,13 @@ public sealed partial class CodeGenerator
     {
         // Positional access on a record/object (the first/second/... of x) → a struct field.
         var tt = TypeOf(sa.Target);
+        if (tt is RecordType or ObjectType && sa.Index is not NumberLiteral)
+        {
+            var reads = JoinedType(PositionsOf(tt));
+            return PositionSwitch(sa.Index, tt, sa.Line,
+                i => EmitAsType(sa with { Index = new NumberLiteral(i) }, reads),
+                EmitCType(reads));
+        }
         if (tt is RecordType)
             return $"({EmitExpr(sa.Target)}).p{LiteralIndex(sa.Index) - 1}";
         if (tt is ObjectType ot)

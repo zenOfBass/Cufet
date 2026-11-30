@@ -442,6 +442,8 @@ public sealed partial class TypeChecker
                         $"set position {idx} to a {FormatType(valueType)}",
                         $"Position {idx} has type {FormatType(fieldType)}.");
             }
+            else if (GetAllPositionalTypes(ot) is { Count: > 0 } objectPositions)
+                RequireFitsEveryPosition(objectPositions, seriesSet);
             return;
         }
 
@@ -478,6 +480,8 @@ public sealed partial class TypeChecker
                         $"set position {idx} to a {FormatType(valueType)}",
                         $"Position {idx} has type {FormatType(fieldType)}.");
             }
+            else if (rt.PositionalTypes.Count > 0)
+                RequireFitsEveryPosition(rt.PositionalTypes, seriesSet);
             return;
         }
 
@@ -589,6 +593,30 @@ public sealed partial class TypeChecker
         return new SeriesType(inferred);
     }
 
+    // ★ Ruled 2026-11-29. A position that is not written as a number could be any of them, so what
+    // it reads is any of their types: the one type when they share it, a union of them otherwise,
+    // narrowed like any other union. It was "type unknown", which `State` printed and nothing else
+    // could use — and the compiler refused.
+    private CufetType AnyPosition(IReadOnlyList<CufetType> positions) =>
+        positions.Skip(1).Aggregate(positions[0], Joined);
+
+    // ★ Ruled with it: a value stored at such a position must fit EVERY position, since the checker
+    // cannot say which one it lands in. Nothing checked it, and `The item n of car becomes "b".`
+    // put a text into a number field (2026-11-29 sweep).
+    private void RequireFitsEveryPosition(IReadOnlyList<CufetType> positions, SeriesSetStatement set)
+    {
+        var valueType = InferType(set.Value);
+        if (valueType == null) return;
+        var misfit = positions.FirstOrDefault(p => !IsAssignable(p, valueType));
+        if (misfit == null) return;
+        throw TypeError(
+            $"a position of {FormatExpr(set.Series)} holds a {FormatType(misfit)}, and a {FormatType(valueType)} cannot go there",
+            "The position is worked out when the program runs, so what is stored must fit every position",
+            set.Line, set.Column,
+            $"set a position chosen at run time to a {FormatType(valueType)}",
+            "Write the position as a number ('the first of …', 'item 2 of …') so the checker knows which field it is.");
+    }
+
     private CufetType? InferSeriesAccess(SeriesAccess acc)
     {
         if (acc.Index != null) CheckIndex(acc.Index, acc.Line, acc.Column);
@@ -632,8 +660,7 @@ public sealed partial class TypeChecker
                     null, acc.Line, acc.Column,
                     "access an item by position",
                     "This record has no positional fields. Access fields by name instead.");
-            // Dynamic index — can't check statically; runtime handles it.
-            return null;
+            return AnyPosition(rt.PositionalTypes);
         }
 
         if (targetType is ObjectType ot)
@@ -666,7 +693,7 @@ public sealed partial class TypeChecker
                     null, acc.Line, acc.Column,
                     "access an item by position",
                     $"'{ot.Name}' has no positional fields. Access fields by name instead.");
-            return null;
+            return AnyPosition(GetAllPositionalTypes(ot));
         }
 
         // ★ A position is a field without a name, and a named field is refused through an interface,

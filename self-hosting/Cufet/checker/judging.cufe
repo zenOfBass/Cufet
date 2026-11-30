@@ -1238,10 +1238,15 @@ Pull a book on collections.
         If container's kind is "ObjectType":
             If cast is-nothing on (index-said), return a failure (cast refusal-of on ("'last' doesn't work on objects", "",
                 at-row, "use 'last' on an object", "Use a position like 'the first of ...' or a field name like 'alice's name'.")).
-            If index-said's kind is not "NumberLiteral", return.
             Define owner as cast unquoted on (cast field-of on (container, 1)).
             Define positionals as a series of node.
             Cast one's gather-positionals on (owner, positionals).
+            If index-said's kind is not "NumberLiteral":
+                If the number of positionals is greater than 0:
+                    Cast one's fits-every-position on (positionals, statement, spoken, at-row) or pass the failure off.
+                Done.
+                Return.
+            Done.
             Define spot as cast number-of on (cast field-of on (index-said, 1)).
             Define whole as spot - (spot % 1).
             If whole is less than 1 or whole is greater than the number of positionals:
