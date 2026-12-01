@@ -321,10 +321,9 @@ public class DocBlockTests
     /// still fails.
     /// </para>
     /// <para>
-    /// ⚠⚠ No minimum-pairs floor here, deliberately. The one above asserts `checkedPairs >= 15`
-    /// because it has 15 pairs to lose; this starts with ONE and is built for the lessons that are
-    /// coming, so a floor would either be 1 — which guards nothing — or a number that fails
-    /// today. What it does assert is that every pair it FINDS is right.
+    /// ⚠⚠ No minimum-pairs floor here, deliberately. What it asserts is that every pair it FINDS
+    /// is right. The docs may quote no refusal at all: a message's wording is not part of the 1.0
+    /// promise (DESIGN, *What 1.0 promises*), and REFERENCE states refusals as sentences.
     /// </para>
     /// </remarks>
     [Fact]
@@ -332,7 +331,6 @@ public class DocBlockTests
     {
         var blocks = TaggedBlocks().ToList();
         var wrong  = new List<string>();
-        int pinned = 0;
 
         for (int i = 1; i < blocks.Count; i++)
         {
@@ -356,25 +354,14 @@ public class DocBlockTests
             }
 
             var expected = blocks[i].Source;
-            pinned++;
             if (Words(said) != Words(expected))
                 wrong.Add($"  {blocks[i].File}:{blocks[i].Line}\n" +
                           $"      documented: {Show(Words(expected))}\n" +
                           $"      said:       {Show(Words(said))}");
         }
 
-        // ★★ A FLOOR, added 2026-09-17 — and the note above explaining why there wasn't one is now
-        // out of date rather than wrong. It said a floor "would either be 1, which guards nothing,
-        // or a number that fails today", and with a single pair that was true. MEASURED: there are six.
-        //
-        // ⚠⚠ What it guards is a test that can VANISH. Every pair here is DERIVED from the docs, so
-        // deleting a documented refusal does not fail this test — it removes one, silently, and the
-        // suite stays green with less in it. MEASURED that exact shape in the playground the same
-        // day: a derivation shrank, two tests ceased to exist, and nothing went red.
-        Assert.True(pinned >= 6,
-            $"only {pinned} documented refusal(s) were checked — there were six. A `cufet-refused` "
-            + "block lost its `output` twin, or an `output` block stopped being ADJACENT to it, "
-            + "which silently retires the pin rather than failing it.");
+        // The floor of six pairs (2026-09-17) was removed 2026-11-30, when the REFERENCE trim turned
+        // every quoted refusal into a sentence on purpose.
 
         Assert.True(wrong.Count == 0,
             $"{wrong.Count} documented refusal(s) are not what the language says:\n\n" +

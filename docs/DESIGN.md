@@ -190,6 +190,8 @@ Which capabilities are spelled into the language and which are pulled from a boo
 
 - **There is no iterator concept, and there will not be one.** A stash *is* the iterator: it produces values one at a time, it is a first-class value, and it goes wherever a value goes. Adding a separate steppable-thing abstraction would be a second way to say what a stash already says. `For each` over a stash is therefore not "iterator support" — it is one more source kind on the loop, rewritten in the front end into the drain it stands for.
 
+  **Why "stash", and why it stays in its burrow.** The name is Turing's, and so is the lesson. He converted his savings to silver, buried it in the woods near Bletchley, and wrote down enciphered directions, then never found it again. The note travelled; the silver did not. A stash is the same shape: the value you hold is the note, and what it points at stays in the region whose rabbit buried it, which is why a stash carried out of that region is refused.
+
   **And `For each` over a user-defined object stays refused.** The simple case is already spelled `For each x in obj's items`, and a real structure has *several* orders — a tree has three at least — so no single `For each` could pick the right one. Naming the walk is the better surface, and a walk is a burying function, which is a stash, which the loop above takes. The answer is no for that reason, not for cost.
 
 - **`Pull … Done.` unification — one surface for scoped resources.** Books, rabbits, modules and regions are all pulled the same way: `Pull <thing>.` opens a block and `Done.` closes it, and what was pulled is in scope only inside. The `pull` verb signals "something whose scope is managed here". There is no form without `Done.`
