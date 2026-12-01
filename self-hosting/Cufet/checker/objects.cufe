@@ -1145,7 +1145,7 @@ Pull a book on collections.
             Define fix as "Positions run 1 through {the number of positionals}.".
             If the number of positionals is 0:
                 The said becomes "'{owner}' has no positional fields".
-                The fix becomes "'{owner}' has no positional fields. Access fields by name instead.".
+                The fix becomes "Access its fields by name instead.".
             Done.
             Return a failure (cast refusal-of on (said, "", at-row, "{verb} {whole}", fix)).
         Done.

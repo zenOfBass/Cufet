@@ -430,7 +430,7 @@ public sealed partial class TypeChecker
                         null, seriesSet.Line, seriesSet.Column,
                         $"set position {idx}",
                         allPos.Count == 0
-                            ? $"Object '{ot.Name}' has no positional fields."
+                            ? "Set its fields by name instead."
                             : $"Positions run 1 through {allPos.Count}.");
 
                 var fieldType = allPos[idx - 1];
@@ -468,7 +468,7 @@ public sealed partial class TypeChecker
                         null, seriesSet.Line, seriesSet.Column,
                         $"set position {idx}",
                         rt.PositionalTypes.Count == 0
-                            ? "This record has no positional fields."
+                            ? "Set its fields by name instead."
                             : $"Positions run 1 through {rt.PositionalTypes.Count}.");
 
                 var fieldType = rt.PositionalTypes[idx - 1];
@@ -650,7 +650,7 @@ public sealed partial class TypeChecker
                         null, acc.Line, acc.Column,
                         $"access position {idx}",
                         rt.PositionalTypes.Count == 0
-                            ? "This record has no positional fields. Access fields by name instead."
+                            ? "Access its fields by name instead."
                             : $"Positions run 1 through {rt.PositionalTypes.Count}.");
                 return rt.PositionalTypes[idx - 1];
             }
@@ -659,7 +659,7 @@ public sealed partial class TypeChecker
                     $"{(acc.Target is VariableReference held ? $"'{held.Name}'" : "this record")} has no positional fields",
                     null, acc.Line, acc.Column,
                     "access an item by position",
-                    "This record has no positional fields. Access fields by name instead.");
+                    "Access its fields by name instead.");
             return AnyPosition(rt.PositionalTypes);
         }
 
@@ -683,7 +683,7 @@ public sealed partial class TypeChecker
                         null, acc.Line, acc.Column,
                         $"access position {idx}",
                         allPos.Count == 0
-                            ? $"'{ot.Name}' has no positional fields. Access fields by name instead."
+                            ? "Access its fields by name instead."
                             : $"Positions run 1 through {allPos.Count}.");
                 return allPos[idx - 1];
             }
@@ -692,7 +692,7 @@ public sealed partial class TypeChecker
                     $"'{ot.Name}' has no positional fields",
                     null, acc.Line, acc.Column,
                     "access an item by position",
-                    $"'{ot.Name}' has no positional fields. Access fields by name instead.");
+                    "Access its fields by name instead.");
             return AnyPosition(GetAllPositionalTypes(ot));
         }
 

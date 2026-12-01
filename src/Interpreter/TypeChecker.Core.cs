@@ -3123,6 +3123,17 @@ public sealed partial class TypeChecker
                         "leave the remaining values unhandled",
                         "End it with 'Otherwise, ...'.");
                 }
+                else if (remaining is UnionType { Cases: null })
+                {
+                    // ⚠ Not "does not cover open union": nothing is left over that an arm could name.
+                    // A catalogue made without its cases can hold a value of any type at all.
+                    throw TypeError(
+                        "this judgement has no 'Otherwise'",
+                        "The catalogue this came from was made without listing its types, so it can hold a value of any type, and no list of arms covers them all",
+                        judge.Line, judge.Column,
+                        "leave the other types unhandled",
+                        "End it with 'Otherwise, ...'.");
+                }
                 else if (remaining != null)
                 {
                     throw TypeError(
@@ -4661,6 +4672,11 @@ public sealed partial class TypeChecker
             // source is a union whose cases are all in the target union
             if (source is UnionType us)
                 return us.Cases != null && us.Cases.All(c => ut.Cases.Any(tc => IsAssignable(tc, c)));
+            // ⚠ A voidable is its type or `void`, so it fits a union with a void case that its type
+            // fits. A `voidable (number or text)` was refused by `(number or text or void)`, every
+            // value of it being one the union holds (found 2026-11-28, fixed 2026-11-30).
+            if (source is VoidableType sv)
+                return ut.Cases.Any(c => c is VoidType) && IsAssignable(ut, sv.Inner);
             return false;
         }
         return false;
@@ -4839,10 +4855,14 @@ public sealed partial class TypeChecker
     private static CufetType? RemoveFromUnion(CufetType? unionType, CufetType removedType)
     {
         if (unionType is not UnionType { Cases: { } cases }) return unionType;
+        // ⚠ A tested UNION removes each of its cases: `is not a (number or text)` leaves the rest.
+        // It removed nothing — no case equals the whole list — so the `Otherwise` of `is a (A or B)`
+        // and the arm of `is not a (A or B)` were never narrowed (found 2026-11-28, fixed 2026-11-30).
+        IReadOnlyList<CufetType> removed = removedType is UnionType { Cases: { } listed } ? listed : [removedType];
         // Equals, not `!=`. CufetType subclasses override Equals but not the operator, so `!=`
         // is reference equality — which happened to work for the cached primitive instances and
         // silently failed for any type constructed fresh by the parser.
-        var remaining = cases.Where(c => !c.Equals(removedType)).ToList();
+        var remaining = cases.Where(c => !removed.Any(r => c.Equals(r))).ToList();
         if (remaining.Count == 0) return null;
         if (remaining.Count == 1) return remaining[0];
         // (T or void) normalizes to VoidableType(T)

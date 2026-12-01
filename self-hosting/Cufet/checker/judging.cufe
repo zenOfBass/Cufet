@@ -1254,7 +1254,7 @@ Pull a book on collections.
                 Define fix as "Positions run 1 through {the number of positionals}.".
                 If the number of positionals is 0:
                     The said becomes "{spoken} has no positional fields".
-                    The fix becomes "Object '{owner}' has no positional fields.".
+                    The fix becomes "Set its fields by name instead.".
                 Done.
                 Return a failure (cast refusal-of on (said, "", at-row, "set position {whole}", fix)).
             Done.

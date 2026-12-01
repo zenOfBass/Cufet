@@ -3200,7 +3200,9 @@ public sealed partial class CodeGenerator
     // narrower one the checker has proved it fits (a narrowed read), or the open union. Each case's
     // tag is mapped to the target's tag for the same type, and its payload carried across. A case the
     // target lacks cannot be reached (the checker allowed the store); it is left zeroed.
-    private string Retag(IExpression expr, UnionType from, UnionType to)
+    private string Retag(IExpression expr, UnionType from, UnionType to) => RetagC(EmitExpr(expr), from, to);
+
+    private string RetagC(string fromC, UnionType from, UnionType to)
     {
         var fromCases = UnionCases(from);
         string src = EmitCType(from), dst = EmitCType(to);
@@ -3217,7 +3219,7 @@ public sealed partial class CodeGenerator
                 : $"(({dst}){{ .tag = {j}, .val.c{j} = {held}.val.c{i} }})";
             arms.Append($"case {i}: {made} = {value}; break; ");
         }
-        return $"({{ {src} {held} = {EmitExpr(expr)}; {dst} {made} = {{0}}; switch ({held}.tag) {{ {arms}}} {made}; }})";
+        return $"({{ {src} {held} = {fromC}; {dst} {made} = {{0}}; switch ({held}.tag) {{ {arms}}} {made}; }})";
     }
 
     // Coerces `expr` to `target`, performing the language's one implicit coercion: widening
@@ -3248,6 +3250,18 @@ public sealed partial class CodeGenerator
                 throw new CompilerException(
                     "storing an open catalogue's value into a catalogue with declared cases is not " +
                     "supported — narrow it to one case first (`If v is a number: …`) and store that.");
+            }
+            // ★ A voidable into a union with a void case (2026-11-30): absent is that case's tag,
+            // present is its value put in as a plain value or a union would be.
+            if (et0 is VoidableType ev && UnionCaseIndex(ut, CufetType.Void) is var kv && kv >= 0)
+            {
+                string cvd = RegisterVoidableStruct(ev);
+                int vid = _freshId++;
+                string h = $"cf_vu{vid}", r = $"cf_vur{vid}";
+                string present = ev.Inner is UnionType { Cases: not null } iu
+                    ? RetagC($"{h}.val", iu, ut)
+                    : $"(({cun}){{ .tag = {UnionCaseIndex(ut, ev.Inner)}, .val.c{UnionCaseIndex(ut, ev.Inner)} = {h}.val }})";
+                return $"({{ {cvd} {h} = {EmitExpr(expr)}; {cun} {r}; if (!{h}.has) {r} = (({cun}){{ .tag = {kv} }}); else {r} = {present}; {r}; }})";
             }
             int k = UnionCaseIndex(ut, et0);
             if (k < 0)

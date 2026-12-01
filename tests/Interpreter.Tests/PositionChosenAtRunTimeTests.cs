@@ -83,6 +83,19 @@ public class PositionChosenAtRunTimeTests
         """));
 
     [Theory]
+    [InlineData("Define object box with (the number width).\nDefine b as a new box { the width 2 }.\nState the first of b.\n", "'box' has no positional fields", "Access its fields by name instead.")]
+    [InlineData("Define r as a record with (the width 2).\nDefine n as 1.\nState item n of r.\n", "'r' has no positional fields", "Access its fields by name instead.")]
+    [InlineData("Define r as a record with (the width 2).\nThe first of r becomes 3.\n", "r has no positional fields", "Set its fields by name instead.")]
+    public void NoPositionalFields_IsSaidOnce(string source, string said, string fix)
+    {
+        // The fix line repeated the problem: "'box' has no positional fields." twice (2026-11-30).
+        string message = Refusal(source);
+        Assert.Contains(said, message);
+        Assert.Contains(fix, message);
+        Assert.Equal(1, message.Split("has no positional fields").Length - 1);
+    }
+
+    [Theory]
     [InlineData("Define car as a record with (\"a\", 2).\nDefine n as 2.\nThe item n of car becomes \"b\".\n", "a position of car holds a number, and a text cannot go there")]
     [InlineData("Define object pair with (number, text).\nDefine car as a new pair { 1, \"a\" }.\nDefine n as 1.\nThe item n of car becomes 5.\n", "a position of car holds a text, and a number cannot go there")]
     public void AWriteThatMisfitsAPosition_IsRefused(string source, string expected)

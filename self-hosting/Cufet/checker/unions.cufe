@@ -25,9 +25,16 @@ Pull a book on collections.
     /// beside `void` is a voidable one.
     Bind node to remove-from-union, given (the node shape, the node removed):
         If shape's kind is not "UnionType" or cast is-open-union on (shape), return shape.
+        // A tested UNION removes each of its cases: `is not a (number or text)` leaves the rest.
+        Define taken as a series with (removed).
+        If removed's kind is "UnionType" and cast is-open-union on (removed) is false, the taken becomes cast union-cases on (removed).
         Define remaining as a series of node.
         For each one-case in cast union-cases on (shape), repeat:
-            If cast same-type on (one-case, removed) is false, insert one-case into remaining.
+            Define kept as true.
+            For each one-taken in taken, repeat:
+                If cast same-type on (one-case, one-taken), the kept becomes false.
+            Done.
+            If kept, insert one-case into remaining.
         Done.
         If the number of remaining is 0, return cast unknown-type.
         If the number of remaining is 1, return item 1 of remaining.
@@ -151,6 +158,14 @@ Pull a book on collections.
         If cast is-open-union on (target), return true.
         For each one-case in cast union-cases on (target), repeat:
             If cast assignable on (one-case, source), return true.
+        Done.
+        // A voidable is its type or `void`, so it fits a union with a void case that its type fits.
+        If source's kind is "VoidableType":
+            Define has-void as false.
+            For each one-case in cast union-cases on (target), repeat:
+                If one-case's kind is "VoidType", the has-void becomes true.
+            Done.
+            Return has-void and cast union-takes on (target, cast field-of on (source, 1)).
         Done.
         If source's kind is not "UnionType" or cast is-open-union on (source), return false.
         For each given-case in cast union-cases on (source), repeat:
@@ -400,6 +415,12 @@ Pull a book on collections.
             Return a failure (cast refusal-of on ("this judgement has no 'Otherwise'",
                 "No set of values can be proved to exhaust {cast type-words on (remaining)}, so a judgement that matches values has to say what happens to the rest",
                 at-row, "leave the remaining values unhandled", "End it with 'Otherwise, ...'.")).
+        Done.
+        // Not "does not cover open union": nothing is left over that an arm could name.
+        If cast is-open-union on (remaining):
+            Return a failure (cast refusal-of on ("this judgement has no 'Otherwise'",
+                "The catalogue this came from was made without listing its types, so it can hold a value of any type, and no list of arms covers them all",
+                at-row, "leave the other types unhandled", "End it with 'Otherwise, ...'.")).
         Done.
         Return a failure (cast refusal-of on ("this judgement does not cover {cast type-words on (remaining)}",
             "Every case has to be handled, and {cast type-words on (remaining)} is left over",

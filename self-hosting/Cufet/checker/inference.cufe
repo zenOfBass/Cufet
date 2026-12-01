@@ -672,7 +672,7 @@ Pull a book on collections.
             Define held as "this record".
             If (cast field-of on (said, 1))'s kind is "VariableReference", the held becomes "'{cast expression-words on (cast field-of on (said, 1))}'".
             Return a failure (cast refusal-of on ("{held} has no positional fields", "", at-row, "access an item by position",
-                "This record has no positional fields. Access fields by name instead.")).
+                "Access its fields by name instead.")).
         Done.
         If named-index and target's kind is "ObjectType":
             Define owner as cast unquoted on (cast field-of on (target, 1)).
@@ -680,7 +680,7 @@ Pull a book on collections.
             Cast one's gather-positionals on (owner, positionals).
             If the number of positionals is 0:
                 Return a failure (cast refusal-of on ("'{owner}' has no positional fields", "", at-row, "access an item by position",
-                    "'{owner}' has no positional fields. Access fields by name instead.")).
+                    "Access its fields by name instead.")).
             Done.
         Done.
         If target's kind is "RecordType":

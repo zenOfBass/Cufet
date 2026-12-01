@@ -143,7 +143,7 @@ Pull a book on collections.
             Define fix as "Positions run 1 through {the number of positionals}.".
             If the number of positionals is 0:
                 The said becomes "{shown} has no positional fields".
-                The fix becomes "This record has no positional fields. Access fields by name instead.".
+                The fix becomes "Access its fields by name instead.".
             Done.
             Return a failure (cast refusal-of on (said, "", at-row, "access position {whole}", fix)).
         Done.
@@ -201,7 +201,7 @@ Pull a book on collections.
             Define fix as "Positions run 1 through {the number of positionals}.".
             If the number of positionals is 0:
                 The said becomes "{spoken} has no positional fields".
-                The fix becomes "This record has no positional fields.".
+                The fix becomes "Set its fields by name instead.".
             Done.
             Return a failure (cast refusal-of on (said, "", at-row, "set position {whole}", fix)).
         Done.

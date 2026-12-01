@@ -292,6 +292,39 @@ public class PipelineSecondSweepTests : PipelineTestBase
     public void AChannelMadeOutsideARabbit_IsFreedExactlyOnce_ASan() =>
         Assert.Equal(Interpret(ChannelsOutsideARabbit), CompileSanitized(ChannelsOutsideARabbit));
 
+    // ── What is left of a union, and a voidable going into one (2026-11-30) ──
+    // The checker's half is in Interpreter.Tests/UnionEliminationTests; these are what it lets through.
+
+    [Fact]
+    public void ATestedUnion_Narrows_AndAVoidableGoesIntoAUnionWithAVoidCase()
+    {
+        Same("""
+            Define spots as a series of (number or text or fact) with (1, "a", true).
+            For each v in spots, repeat:
+                If v is not a (number or text):
+                    If v, state "fact true".
+                Done.
+                If v is a (number or text), state "nt".
+                Otherwise:
+                    If v, state "again".
+                Done.
+            Done.
+            """, "nt\nnt\nfact true\nagain");
+        Same("""
+            Define items as a catalogue of (number or text or void).
+            Define ages as a map from text to (number or text) with ("x" : 1, "y" : "why").
+            Insert (the entry for "x" in ages) into items.
+            Insert (the entry for "y" in ages) into items.
+            Insert (the entry for "z" in ages) into items.
+            State items.
+            Define counts as a map from text to number with ("a" : 3).
+            Define slots as a catalogue of (number or fact or void).
+            Insert (the entry for "q" in counts) into slots.
+            Insert (the entry for "a" in counts) into slots.
+            State slots.
+            """, "(1, why, void)\n(void, 3)");
+    }
+
     // ── A preamble whose C is wrong ──────────────────────────────────────────
     // `1 + 1` is not C at file scope, so gcc is right to refuse it — but it was reported as "a bug
     // in the Cufet compiler, not in your program". A preamble is the author's C, as a wrapped
