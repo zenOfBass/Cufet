@@ -53,7 +53,8 @@ public class DocBlockTests
     /// that a new doc is unchecked until it is named here, which is the trade being made knowingly.
     /// </remarks>
     private static readonly string[] DocFiles =
-        ["README.md", "docs/BOOKS.md", "docs/GRAMMAR.md", "docs/REFERENCE.md"];
+        ["README.md", "docs/BOOKS.md", "docs/GRAMMAR.md", "docs/REFERENCE.md",
+         "docs/reference/define.md"];
 
     private static string RepoRoot => FindRepoRoot();
 
