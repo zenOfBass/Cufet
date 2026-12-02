@@ -695,15 +695,19 @@ Pull a book on collections.
                 Cast one's check-for-each on (statement) or pass the failure off.
             Done.
             "SeriesInsertStatement":
+                Cast one's refuse-write-into-permanent on (statement, cast field-of on (statement, 2)) or pass the failure off.
                 Cast one's check-insert on (statement) or pass the failure off.
             Done.
             "SeriesSetStatement":
+                Cast one's refuse-write-into-permanent on (statement, cast field-of on (statement, 1)) or pass the failure off.
                 Cast one's check-series-set on (statement) or pass the failure off.
             Done.
             "SeriesRemoveAtStatement":
+                Cast one's refuse-write-into-permanent on (statement, cast field-of on (statement, 1)) or pass the failure off.
                 Cast one's check-remove-at on (statement) or pass the failure off.
             Done.
             "SeriesRemoveValueStatement":
+                Cast one's refuse-write-into-permanent on (statement, cast field-of on (statement, 1)) or pass the failure off.
                 Cast one's check-remove-value on (statement) or pass the failure off.
             Done.
             "BindStatement":
@@ -756,6 +760,7 @@ Pull a book on collections.
                 Cast one's check-suppress on (statement) or pass the failure off.
             Done.
             "MapSetStatement":
+                Cast one's refuse-write-into-permanent on (statement, cast field-of on (statement, 1)) or pass the failure off.
                 Cast one's check-map-set on (statement) or pass the failure off.
             Done.
             "ExitStatement":
@@ -763,9 +768,11 @@ Pull a book on collections.
             Done.
             // An interface was gathered before anything was checked, and needs nothing more.
             "PossessiveSetStatement":
+                Cast one's refuse-write-into-permanent on (statement, cast field-of on (statement, 1)) or pass the failure off.
                 Cast one's check-possessive-set on (statement) or pass the failure off.
             Done.
             "RecordNamedSetStatement":
+                Cast one's refuse-write-into-permanent on (statement, cast field-of on (statement, 2)) or pass the failure off.
                 Cast one's check-named-set on (statement) or pass the failure off.
             Done.
             "JudgeStatement":
@@ -775,6 +782,7 @@ Pull a book on collections.
                 Cast one's check-seed on (statement) or pass the failure off.
             Done.
             "MatrixSetStatement":
+                Cast one's refuse-write-into-permanent on (statement, cast field-of on (statement, 1)) or pass the failure off.
                 Cast one's check-matrix-set on (statement) or pass the failure off.
             Done.
             "FileWriteStatement":
@@ -1442,6 +1450,14 @@ Pull a book on collections.
             Done.
             The kept becomes declared.
         Done.
+        // ⚠ PROVISIONAL (2026-12-01): nobody has asked for a permanent stash yet. `unbury` moves a
+        // stash on, so a frozen one could never be read, and a copy of one would start over.
+        If permanent and kept's kind is "StashType":
+            Return a failure (cast refusal-of on ("'{name}' is a stash, and a stash can't be permanent",
+                "Each 'unbury' moves a stash on, so a permanent one could never be read",
+                at-row, "make a stash permanent",
+                "Define it without 'permanently'. For now this is refused because nothing has needed it; say so if you do.")).
+        Done.
         // An axiom is permanent whether or not it says so: nothing else could be its value. That is
         // a DECLARED axiom, or a name bound to one (`Define alias as answer.`) — as C# decides it.
         // ⚠ Not every value OF an axiom type: source filled at run time (`c-word on (…)`) is an
@@ -1472,6 +1488,45 @@ Pull a book on collections.
         Otherwise, cast note on (statement, ":ConstantType", cast nothing).
         If gives-container, cast one's note-given on (name, giving, false).
         Cast one's record-stash-local on (name, kept, at-row) or pass the failure off.
+    Done.
+
+    /// A write into what a permanent name holds, or into a permanent field: refused. `permanently`
+    /// freezes the contents as well as the name, so a body may read a permanent value because it
+    /// cannot change (C#'s RefuseWriteIntoPermanent).
+    Bind void or failure to refuse-write-into-permanent unto checker, given (the node statement, the node target):
+        Define place as the entry for statement's kind in cast line-places.
+        If place is void, return.
+        Define at-row as cast number-of on (cast field-of on (statement, place)).
+        Define reached as target.
+        While cast is-access on (reached's kind), repeat:
+            If reached's kind is "PossessiveAccess":
+                Define holder as cast field-of on (reached, 1).
+                Define member as cast unquoted on (cast field-of on (reached, 2)).
+                Define holder-type as cast one's infer on (holder) or pass the failure off.
+                If holder-type's kind is "ObjectType":
+                    Define owner as cast unquoted on (cast field-of on (holder-type, 1)).
+                    If cast one's is-permanent-field on (owner, member):
+                        Define holder-name as "it".
+                        If holder's kind is "VariableReference", the holder-name becomes cast unquoted on (cast field-of on (holder, 1)).
+                        Return a failure (cast refusal-of on ("'{member}' is permanent, and so is everything it holds",
+                            "It is set when the {owner} is made, and what it holds never changes after",
+                            at-row, "change what '{member}' holds",
+                            "Build what you need into a copy: 'Define mine as {holder-name}'s {member}.' gives one you can change.")).
+                    Done.
+                Done.
+            Done.
+            The reached becomes cast accessed on (reached).
+        Done.
+        If reached's kind is not "VariableReference", return.
+        Define name as cast unquoted on (cast field-of on (reached, 1)).
+        Define found as cast one's look-up on (name).
+        If found is void, return.
+        If found's permanent and found's parameter is false and found's shape's kind is not "AxiomType":
+            Return a failure (cast refusal-of on ("'{name}' is permanent, and so is everything it holds",
+                "It was fixed on line {found's line}, and what it holds can't change either",
+                at-row, "change what '{name}' holds",
+                "To work on a changing version, copy it first: 'Define mine as {name}.' gives a copy you can change. If it needs to change itself, define it without 'permanently'.")).
+        Done.
     Done.
 
     Bind void or failure to check-becomes unto checker, given (the node statement):

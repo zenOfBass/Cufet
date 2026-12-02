@@ -193,6 +193,18 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define x as 1.\nThe x becomes \"a\".",
         "Define x as 1.\nThe x becomes 2.\nState x.",
         "Define x as 1 permanently.\nThe x becomes 2.",
+        // A permanent name freezes what it holds: every write into it is refused, through any access.
+        "Define xs as a series of number with (1) permanently.\nInsert 2 into xs.",
+        "Define g as a series of series of number with (a series of number with (1)) permanently.\nInsert 2 into item 1 of g.",
+        "Define m as a map with (\"k\": 1) permanently.\nIn m, the entry for \"j\" becomes 2.",
+        "Define object point with (the number x).\nDefine p as a new point { the x 1 } permanently.\nThe p's x becomes 2.",
+        "Define xs as a series of number with (1, 2) permanently.\nRemove the last item from xs.",
+        "Define xs as a series of number with (1, 2) permanently.\nItem 1 of xs becomes 5.",
+        "Define object bag with (the series of number items permanently).\nDefine b as a new bag { the items a series of number with (1) }.\nInsert 2 into b's items.",
+        "Define log as a series of text permanently.\nBind void to note, given (the text line):\n    Insert line into log.\nDone.",
+        "Define xs as a series of number with (1, 2) permanently.\nState item 1 of xs.\nState the number of xs.",
+        // A stash can't be permanent (provisional).
+        "Bind number to tally, given (the rabbit helper):\n    Have helper bury 1.\nDone.\nPull a rabbit as hopper.\n    Define s as cast tally on (hopper) permanently.\nDone.",
         "Define n as 0.\nRepeat:\n    Increment n by 1.\nUntil n is 3.",
         "Define x as void.\nState x.",
         // A permanent name is known before its line.

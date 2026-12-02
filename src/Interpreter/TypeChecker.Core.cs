@@ -3329,27 +3329,35 @@ public sealed partial class TypeChecker
                 CheckForEach(forEach);
                 break;
             case SeriesInsertStatement add:
+                RefuseWriteIntoPermanent(add.Series, add.Line, add.Column);
                 CheckSeriesAdd(add);
                 break;
             case SeriesRemoveValueStatement removeVal:
+                RefuseWriteIntoPermanent(removeVal.Series, removeVal.Line, removeVal.Column);
                 CheckSeriesRemoveValue(removeVal);
                 break;
             case SeriesSetStatement seriesSet:
+                RefuseWriteIntoPermanent(seriesSet.Series, seriesSet.Line, seriesSet.Column);
                 CheckSeriesSet(seriesSet);
                 break;
             case MatrixSetStatement matrixSet:
+                RefuseWriteIntoPermanent(matrixSet.Matrix, matrixSet.Line, matrixSet.Column);
                 CheckMatrixSet(matrixSet);
                 break;
             case RecordNamedSetStatement recordSet:
+                RefuseWriteIntoPermanent(recordSet.Record, recordSet.Line, recordSet.Column);
                 CheckRecordNamedSet(recordSet);
                 break;
             case PossessiveSetStatement pss:
+                RefuseWriteIntoPermanent(pss.Target, pss.Line, pss.Column);
                 CheckPossessiveSet(pss);
                 break;
             case MapSetStatement mapSet:
+                RefuseWriteIntoPermanent(mapSet.Map, mapSet.Line, mapSet.Column);
                 CheckMapSet(mapSet);
                 break;
             case SeriesRemoveAtStatement removeAt:
+                RefuseWriteIntoPermanent(removeAt.Series, removeAt.Line, removeAt.Column);
                 CheckSeriesRemoveAt(removeAt);
                 break;
             case BindStatement { UntoType: { } } unto:
@@ -3752,6 +3760,15 @@ public sealed partial class TypeChecker
         // the `permanently` carve-out (ImportTopLevelVisible) applying to something that cannot be
         // mutated, which is what makes `Bind number to process-id, get-pid.` see the axiom above it.
         bool permanent = define.Permanent || declared is AxiomType;
+        // ⚠ PROVISIONAL (2026-12-01): nobody has asked for a permanent stash yet. `unbury` moves a
+        // stash on, so a frozen one could never be read, and a copy of one would start over.
+        if (define.Permanent && (declared ?? type) is StashType)
+            throw TypeError(
+                $"'{define.Name}' is a stash, and a stash can't be permanent",
+                "Each 'unbury' moves a stash on, so a permanent one could never be read",
+                define.Line, define.Column,
+                "make a stash permanent",
+                "Define it without 'permanently'. For now this is refused because nothing has needed it; say so if you do.");
         RequireRabbitForAddress(declared ?? type, define.Name, define.Line, define.Column);
         // Read before the name is bound: a shadow's value names the one it hides (O2).
         bool givesContainer = LeadsToContainer(declared ?? type);
@@ -3768,6 +3785,49 @@ public sealed partial class TypeChecker
         define.ConstantType = shared && !reclaimingHoist ? info.Type : null;
         if (given != null) NoteGiven(define.Name, given, replacing: false);
         RecordStashLocal(define.Name, declared ?? type, define.Line, define.Column);
+    }
+
+    /// <summary>A write into what a permanent name holds, or into a permanent field: refused.</summary>
+    /// <remarks>
+    /// ★ `permanently` freezes the CONTENTS, not only the name (decided 2026-12-01). It used to fix
+    /// the name alone, so a function could insert into a permanent series it was allowed to read —
+    /// and two tasks doing that, compiled, lost inserts (measured: 1752–1970 of 2000). A body may
+    /// read a permanent value BECAUSE it cannot change, so it has to be true that it cannot.
+    /// What moves out of a permanent name is a copy, so a write anywhere else touches no constant.
+    /// </remarks>
+    private void RefuseWriteIntoPermanent(IExpression target, int line, int column)
+    {
+        for (var expr = target; ; )
+        {
+            // A field of an object, permanent itself, freezes what it holds the same way.
+            if (expr is PossessiveAccess { Target: var holder, Member: var member }
+                && InferType(holder) is ObjectType ot && IsPermanentInOtOrPromoted(ot, member))
+                throw TypeError(
+                    $"'{member}' is permanent, and so is everything it holds",
+                    $"It is set when the {ot.Name} is made, and what it holds never changes after",
+                    line, column,
+                    $"change what '{member}' holds",
+                    $"Build what you need into a copy: 'Define mine as {(holder is VariableReference h ? h.Name : "it")}'s {member}.' gives one you can change.");
+
+            expr = expr switch
+            {
+                SeriesAccess access     => access.Target,
+                MapLookup lookup        => lookup.Map,
+                PossessiveAccess field  => field.Target,
+                RecordNamedAccess named => named.Record,
+                _                       => null!,
+            };
+            if (expr is null) break;
+        }
+        if (AccessRoot(target) is VariableReference root && TryLookup(root.Name, out var info)
+            && info.Permanent && !info.IsParameter && info.Type is not AxiomType)
+            throw TypeError(
+                $"'{root.Name}' is permanent, and so is everything it holds",
+                $"It was fixed on line {info.EstablishingLine}, and what it holds can't change either",
+                line, column,
+                $"change what '{root.Name}' holds",
+                $"To work on a changing version, copy it first: 'Define mine as {root.Name}.' gives a copy you can change. " +
+                $"If it needs to change itself, define it without 'permanently'.");
     }
 
     private void CheckBecomes(BecomesStatement becomes)
