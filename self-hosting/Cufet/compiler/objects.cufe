@@ -122,7 +122,11 @@ Pull books on collections, and the c-language.
     Bind c-language axiom or failure to c-address unto emitter, given (the node receiver):
         Define c-language address-of, given (the c-language axiom place), as [&(the place)].
         Define c-language kept-at, given (the c-language axiom address), as [(*(the address))].
-        If receiver's kind is "VariableReference", return address-of on (cast one's c-of on (receiver) or pass the failure off).
+        If receiver's kind is "VariableReference":
+            // A permanent value read as a copy is held nowhere: it lives only for the call.
+            If cast keyed-field on (receiver, ":CopiedOut") is not void, return [].
+            Return address-of on (cast one's c-of on (receiver) or pass the failure off).
+        Done.
         If receiver's kind is "SeriesAccess":
             Define target as cast field-of on (receiver, 1).
             Define held as cast one's kind-of on (target) or pass the failure off.

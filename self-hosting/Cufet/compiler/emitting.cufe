@@ -354,6 +354,7 @@ Pull books on collections, and the c-language.
                 Return [0].
             Done.
             "VariableReference":
+                If cast keyed-field on (expression, ":CopiedOut") is not void, return cast one's c-copy-of-permanent on (expression) or pass the failure off.
                 Cast one's kind-of on (expression) or pass the failure off.
                 Define name as cast unquoted on (cast field-of on (expression, 1)).
                 If cast standard-stream-kind on (name) is not "", return cast standard-stream-c on (name).

@@ -1315,6 +1315,7 @@ public sealed partial class TypeChecker
         try
         {
             var checkedProgram = CheckProgram(program);
+            MarkCopiedOut();
             foreach (var ((line, column), message) in _armsThatCannotRun) Diagnostics.Warn(message, line, column);
             return checkedProgram;
         }
@@ -2987,6 +2988,7 @@ public sealed partial class TypeChecker
                 break;
             case StateStatement state:
                 _ = InferType(state.Value);
+                ReadInPlace(state.Value);   // printed, and handed nowhere
                 break;
             case JudgeStatement judge:
             {
@@ -3769,6 +3771,7 @@ public sealed partial class TypeChecker
                 define.Line, define.Column,
                 "make a stash permanent",
                 "Define it without 'permanently'. For now this is refused because nothing has needed it; say so if you do.");
+        if (define.Permanent && CopiedWhenItMoves(declared ?? type)) KeepOwnCopy(define.Value);
         RequireRabbitForAddress(declared ?? type, define.Name, define.Line, define.Column);
         // Read before the name is bound: a shadow's value names the one it hides (O2).
         bool givesContainer = LeadsToContainer(declared ?? type);
@@ -4061,9 +4064,106 @@ public sealed partial class TypeChecker
         if (expr is VariableReference handleRead && resolved is TaskHandleType && !_awaitingTaskName)
             throw TaskNameAsValue(handleRead);
         if (expr is VariableReference read)
+        {
             read.NarrowedType = _narrowedVars.ContainsKey(read.Name)
                              || (read.Name == "it" && TryLookup(read.Name, out var bound) && bound.Judged) ? resolved : null;
+            if (TryLookup(read.Name, out var held) && held.Permanent && !held.IsParameter
+                && held.Type is not AxiomType && CopiedWhenItMoves(held.Type))
+                _permanentReads.Add(read);
+        }
+        NoteReadsInPlace(expr, resolved);
         return resolved;
+    }
+
+    /// <summary>The operands this expression only looks at, given what it gives back.</summary>
+    private void NoteReadsInPlace(IExpression expr, CufetType? result)
+    {
+        switch (expr)
+        {
+            // What is read out is handed on, so the place is only looked at when that holds nothing
+            // changeable: `item 3 of and-table`, but not `item 1 of grid`.
+            case SeriesAccess access:      ReadInPlace(access.Target, result); break;
+            case MapLookup lookup:         ReadInPlace(lookup.Map, result); break;
+            case RecordNamedAccess named:  ReadInPlace(named.Record, result); break;
+            case PossessiveAccess field:   ReadInPlace(field.Target, result); break;
+            case SortExpression sorted:    ReadInPlace(sorted.Series, result); break;
+            case SeriesReverse reversed:   ReadInPlace(reversed.Series, result); break;
+            case RandomItem picked:        ReadInPlace(picked.Series, result); break;
+            // Only counted, tested or printed.
+            case MatrixAccess cell:        ReadInPlace(cell.Matrix); break;
+            case SeriesLength length:      ReadInPlace(length.Series); break;
+            case SetHasMember member:      ReadInPlace(member.Set); break;
+            case MapHasKey hasKey:         ReadInPlace(hasKey.Map); break;
+            case MapHasEntry hasEntry:     ReadInPlace(hasEntry.Map); break;
+            case IsTypeCheck test:         ReadInPlace(test.Target); break;
+            case TextConvert converted:    ReadInPlace(converted.Value); break;
+            // A comparison, `contains` and the like. ⚠ Not an object's or a record's operand: an
+            // overload is handed its operands, and could change what one of them holds.
+            case BinaryExpression { Left: var left, Right: var right } when result is FactType:
+                foreach (var side in new[] { left, right })
+                    if (side is VariableReference read && TryLookup(read.Name, out var info)
+                        && info.Type is not (ObjectType or RecordType))
+                        ReadInPlace(side);
+                break;
+        }
+    }
+
+    // ── Copied when it moves ─────────────────────────────────────────────
+    // ★ `permanently` freezes what a name holds (decided 2026-12-01), and a series or a map is
+    // SHARED by whatever else is given it — so a permanent one handed on would be changed through
+    // the other name. Every read of one is therefore a COPY (VariableReference.CopiedOut), except a
+    // read that only looks: an item that holds nothing changeable, a count, a test, a print.
+    // ★ Decided ONCE, after every body is checked, from two sets that do not care in what order or
+    // how often a node was inferred — so the checker written in Cufet can give the same answer.
+    // A read left out of the second set by mistake only costs a copy; it can never share.
+
+    /// <summary>Every read of a permanent name holding something that could be changed.</summary>
+    private readonly HashSet<VariableReference> _permanentReads = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The reads among them that only look, and hand nothing changeable on.</summary>
+    private readonly HashSet<VariableReference> _readsInPlace = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>A value of this type holds something two names could share and one change.</summary>
+    /// <remarks>A channel is shared on purpose, safely, and is never frozen; a function or a stash
+    /// is not data.</remarks>
+    private bool CopiedWhenItMoves(CufetType? type) =>
+        type is not (null or ChannelType or FunctionType or StashType or AxiomType or AddressType or BookType)
+        && FieldHoldsContainer(type, new HashSet<string>(StringComparer.Ordinal));
+
+    /// <summary>The operand is only looked at here: a read of it hands nothing changeable on.</summary>
+    private void ReadInPlace(IExpression operand)
+    {
+        if (operand is VariableReference read) _readsInPlace.Add(read);
+    }
+
+    /// <summary>The operand is looked into, and what comes out holds nothing changeable.</summary>
+    private void ReadInPlace(IExpression operand, CufetType? result)
+    {
+        if (result is not null && !CopiedWhenItMoves(result)) ReadInPlace(operand);
+    }
+
+    /// <summary>Names a permanent `Define` is given, which it takes a copy of rather than shares.</summary>
+    private readonly HashSet<VariableReference> _ownCopies = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// A permanent name keeps a copy of its own of what it is given: `Define k as xs permanently.`
+    /// shared xs's series, and a later `Insert 5 into xs.` changed the constant.
+    /// </summary>
+    private void KeepOwnCopy(IExpression value)
+    {
+        switch (value)
+        {
+            case ConditionalExpression chosen: KeepOwnCopy(chosen.Value); KeepOwnCopy(chosen.Alternative); return;
+            case ButVoidDefault defaulted:     KeepOwnCopy(defaulted.Voidable); KeepOwnCopy(defaulted.Default); return;
+            case FailureFallback fallback:     KeepOwnCopy(fallback.Fallible); KeepOwnCopy(fallback.Default); return;
+        }
+        if (AccessRoot(value) is VariableReference root) _ownCopies.Add(root);
+    }
+
+    private void MarkCopiedOut()
+    {
+        foreach (var read in _permanentReads) read.CopiedOut = !_readsInPlace.Contains(read);
+        foreach (var read in _ownCopies) read.CopiedOut = true;
     }
 
     // `<bits> at <n> bits`. The impossible case is caught at CHECK time when it is knowable: a

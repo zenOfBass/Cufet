@@ -55,6 +55,16 @@ public sealed record VariableReference(string Name, int Line, int Column) : IExp
     /// again from the same syntax — the ROADMAP's rules-twice entry.
     /// </remarks>
     public CufetType? NarrowedType { get; set; }
+
+    /// <summary>
+    /// A read of a permanent value that hands it on: each backend gives a deep copy instead, so
+    /// nothing reached through another name can change it. Written by the checker.
+    /// </summary>
+    /// <remarks>
+    /// ★ `permanently` freezes what a name holds (2026-12-01). Compiled, the copy is made in the
+    /// program's own region, so it lives as long as the constant the region checks took it for.
+    /// </remarks>
+    public bool CopiedOut { get; set; }
 }
 public sealed record UnaryExpression(TokenType Op, IExpression Operand, int Line, int Column) : IExpression;
 public sealed record BinaryExpression(IExpression Left, TokenType Op, IExpression Right, int Line, int Column) : IExpression;
@@ -150,8 +160,8 @@ public sealed record RecordNamedSetStatement(
 }
 
 public sealed record StateStatement(IExpression Value) : IStatement;
-// Permanent: true when declared with the trailing 'permanently' adverb — the binding
-// (not its contents) can never be reassigned with 'becomes'.
+// Permanent: true when declared with the trailing 'permanently' adverb — the binding can never
+// be reassigned with 'becomes', and what it holds never changes (2026-12-01; it was the binding alone).
 // Shadow: true when declared with the leading 'a shadow' modifier — explicitly shadows an
 // outer binding of the same name. Without this flag, shadowing an outer name is a static error.
 // DeclaredType is set by the explicit form `Define the <type> <name> as <value>.` — the same

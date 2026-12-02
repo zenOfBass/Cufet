@@ -462,6 +462,8 @@ Pull a book on collections.
         Done.
         // Last, as in C#: the blocks stay while anything could still ask where they stand.
         Cast drop-cufet-blocks on (one's checked-program).
+        // Every body is checked: which reads of a permanent value are copies is settled (C#'s Check).
+        Cast mark-copied-out on (one's checked-program).
     Done.
 
     /// Every top-level `permanently` constant, registered before anything is checked — so a body
@@ -675,6 +677,8 @@ Pull a book on collections.
             Done.
             "StateStatement":
                 Cast one's infer on (cast field-of on (statement, 1)) or pass the failure off.
+                // Printed, and handed nowhere.
+                Cast read-in-place on (cast field-of on (statement, 1)).
             Done.
             "IfStatement":
                 Cast one's check-if on (statement) or pass the failure off.
@@ -1093,6 +1097,16 @@ Pull a book on collections.
         Define looped-type as cast one's infer on (looped) or pass the failure off.
         If cast is-none on (looped-type), return.
         Define kind as looped-type's kind.
+        // Looped over in place when what each turn binds holds nothing changeable.
+        Define plain-items as kind is "ChaseType".
+        If kind is "SetType" or kind is "SeriesType":
+            The plain-items becomes cast one's copied-when-it-moves on (cast field-of on (looped-type, 1)) is false.
+        Done.
+        If kind is "MapType":
+            The plain-items becomes cast one's copied-when-it-moves on (cast field-of on (looped-type, 1)) is false
+                and cast one's copied-when-it-moves on (cast field-of on (looped-type, 2)) is false.
+        Done.
+        If plain-items, cast read-in-place on (looped).
         Judge kind, where it is:
             "MapType":
                 Define entry-type as cast plain-type on ("MappingType").
@@ -1458,6 +1472,7 @@ Pull a book on collections.
                 at-row, "make a stash permanent",
                 "Define it without 'permanently'. For now this is refused because nothing has needed it; say so if you do.")).
         Done.
+        If permanent and cast one's copied-when-it-moves on (kept), cast keep-own-copy on (value).
         // An axiom is permanent whether or not it says so: nothing else could be its value. That is
         // a DECLARED axiom, or a name bound to one (`Define alias as answer.`) — as C# decides it.
         // ⚠ Not every value OF an axiom type: source filled at run time (`c-word on (…)`) is an

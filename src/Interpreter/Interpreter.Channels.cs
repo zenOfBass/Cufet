@@ -66,6 +66,29 @@ public sealed partial class Interpreter
         return copy;
     }
 
+    /// <summary>A permanent value handed on (VariableReference.CopiedOut): all of it copied, so
+    /// nothing reached through the copy is the constant's.</summary>
+    /// <remarks>The channel copy, and a matrix's items too, wherever one is held: a matrix is
+    /// changed in place, so a constant's must not be shared either.</remarks>
+    private static object CopyOfPermanent(object value) => value switch
+    {
+        MatrixValue matrix => matrix.Copy(),
+        // Before the map a set is stored as, or the copy would be one.
+        CufetChase or CufetSet => DeepCopyForChannel(value),
+        List<object> list  => list.Select(CopyOfPermanent).ToList(),
+        Dictionary<object, object> dict => dict.ToDictionary(
+            kvp => kvp.Key, kvp => CopyOfPermanent(kvp.Value), CufetKeyComparer.Instance),
+        ObjectValue ov => new ObjectValue(
+            ov.TypeName,
+            ov.PositionalFields.Select(CopyOfPermanent),
+            ov.NamedFields.Select(f => (f.Name, CopyOfPermanent(f.Value))),
+            ov.EmbeddedObject is null ? null : (ObjectValue)CopyOfPermanent(ov.EmbeddedObject)),
+        RecordValue rv => new RecordValue(
+            rv.PositionalFields.Select(CopyOfPermanent),
+            rv.NamedFields.Select(f => (f.Name, CopyOfPermanent(f.Value)))),
+        _ => DeepCopyForChannel(value),
+    };
+
     private static object DeepCopyForChannel(object value) => value switch
     {
         // A buffer is copied as a series is: each side has its own from here.

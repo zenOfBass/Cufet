@@ -754,11 +754,12 @@ public class PipelineRecordObjectTests : PipelineTestBase
     // a closure
     [InlineData("Bind number function given () to mk, given (the text w):\n    Return a function: Return the length of w. Done.\nDone.\nPull a rabbit.\n    Define k as cast mk on (\"abc\" joined to \"d\") permanently.\n    Bind number to f, cast k.\nDone.\nDefine junk as a series of text.\nDefine z as 0.\nWhile z is less than 200, repeat:\n    Insert \"junk{z}\" into junk.\n    Increment z by 1.\nDone.\nState cast f.",
         "4")]
-    // inserted into there and after
-    [InlineData("Pull a rabbit.\n    Define k as a series of number with (1, 2) permanently.\n    Define w as 4.\n    Insert w into k.\nDone.\nInsert 7 into k.\nBind number to f:\n    Return the number of k.\nDone.\nDefine junk as a series of text.\nDefine z as 0.\nWhile z is less than 200, repeat:\n    Insert \"junk{z}\" into junk.\n    Increment z by 1.\nDone.\nState cast f.",
+    // given its items there, among them the rabbit's, and read after (it was inserted into, there and
+    // after, until a permanent series became one that cannot change — 2026-12-01)
+    [InlineData("Pull a rabbit.\n    Define w as 4.\n    Define k as a series of number with (1, 2, w, 7) permanently.\nDone.\nBind number to f:\n    Return the number of k.\nDone.\nDefine junk as a series of text.\nDefine z as 0.\nWhile z is less than 200, repeat:\n    Insert \"junk{z}\" into junk.\n    Increment z by 1.\nDone.\nState cast f.",
         "4")]
     // the rabbit's text inserted
-    [InlineData("Pull a rabbit.\n    Define names as a series of text with (\"a\") permanently.\n    Define w as \"x\" joined to \"y\".\n    Insert w into names.\nDone.\nBind text to f, item 2 of names.\nDefine junk as a series of text.\nDefine z as 0.\nWhile z is less than 200, repeat:\n    Insert \"junk{z}\" into junk.\n    Increment z by 1.\nDone.\nState cast f.",
+    [InlineData("Pull a rabbit.\n    Define w as \"x\" joined to \"y\".\n    Define names as a series of text with (\"a\", w) permanently.\nDone.\nBind text to f, item 2 of names.\nDefine junk as a series of text.\nDefine z as 0.\nWhile z is less than 200, repeat:\n    Insert \"junk{z}\" into junk.\n    Increment z by 1.\nDone.\nState cast f.",
         "xy")]
     // read by the program after
     [InlineData("Pull a rabbit.\n    Define x as 2.\n    Define k as x + 1 permanently.\nDone.\nState k.",
@@ -768,7 +769,7 @@ public class PipelineRecordObjectTests : PipelineTestBase
         "2")]
     // another name for the rabbit's series, read in the block
     [InlineData("Pull a rabbit.\n    Define xs as a series of number with (1, 2).\n    Define k as xs permanently.\n    Insert 5 into xs.\n    State the number of k.\nDone.",
-        "3")]
+        "2")]   // a copy of its own: what xs is given later is not the constant's (it was 3 until 2026-12-01)
     // one hiding the program's
     [InlineData("Define k as 1 permanently.\nBind number to f, k.\nPull a rabbit.\n    Define a shadow k as 2 permanently.\n    State k.\n    State cast f.\nDone.",
         "2\n1")]
@@ -910,7 +911,7 @@ public class PipelineRecordObjectTests : PipelineTestBase
     [InlineData("Pull books on collections, and math.\n    Define g as a chase.\n    Pull a rabbit.\n        Define add as a function: Insert \"abcdefghijklmnopqrstuvwxyz\" into g. Return 1. Done.\n        State cast add.\n    Done.\n    Define junk as a series of text.\n    Define z as 0.\n    While z is less than 200, repeat:\n        Insert \"junk{z}\" joined to \"x\" into junk.\n        Insert \"{z}\" joined to \"y\" into junk.\n        Increment z by 1.\n    Done.\n    State g converted to text.\nDone.\n",
         "1\nabcdefghijklmnopqrstuvwxyz")]
     // chase const
-    [InlineData("Pull books on collections, and math.\n    Define g as a chase.\n    Pull a rabbit.\n        Define k as a chase permanently.\n        Insert \"abc\" into k.\n    Done.\n    Define junk as a series of text.\n    Define z as 0.\n    While z is less than 200, repeat:\n        Insert \"junk{z}\" joined to \"x\" into junk.\n        Insert \"{z}\" joined to \"y\" into junk.\n        Increment z by 1.\n    Done.\n    For each n in range 1 to 40, insert \"ab\" into k.\n    State k converted to text.\nDone.\n",
+    [InlineData("Pull books on collections, and math.\n    Define g as a chase.\n    Pull a rabbit.\n        Define k as a chase permanently.\n    Done.\n    Define junk as a series of text.\n    Define z as 0.\n    While z is less than 200, repeat:\n        Insert \"junk{z}\" joined to \"x\" into junk.\n        Insert \"{z}\" joined to \"y\" into junk.\n        Increment z by 1.\n    Done.\n    Define mine as k.\n    Insert \"abc\" into mine.\n    For each n in range 1 to 40, insert \"ab\" into mine.\n    State mine converted to text.\nDone.\n",
         "abcabababababababababababababababababababababababababababababababababababababababab")]
     // set const of rabbit text
     [InlineData("Pull books on collections, and math.\n    Define g as a chase.\n    Pull a rabbit.\n        Define w as \"xy\" joined to \"z\".\n        Define k as a set of text with (w) permanently.\n    Done.\n    Define junk as a series of text.\n    Define z as 0.\n    While z is less than 200, repeat:\n        Insert \"junk{z}\" joined to \"x\" into junk.\n        Insert \"{z}\" joined to \"y\" into junk.\n        Increment z by 1.\n    Done.\n    State k has \"xyz\".\nDone.\n",

@@ -555,6 +555,9 @@ public sealed partial class Interpreter
         // through every name bound to this matrix.
         public void SetItem(int row, int col, decimal value) =>
             _data[(row - 1) * Cols + (col - 1)] = value;
+
+        /// <summary>A matrix of its own, with the same items.</summary>
+        public MatrixValue Copy() => new(Rows, Cols, (decimal[])_data.Clone());
     }
 
     // A bit pattern. Unsigned and at most 64 bits, which is every C flag set, file mode and
@@ -1785,7 +1788,7 @@ public sealed partial class Interpreter
         AxiomLiteral     ax   => AxiomValue(ax),
         BooleanLiteral   b    => (object)b.Value,
         VariableReference r   => TryLookupValue(r.Name, out var val)
-                                    ? val
+                                    ? (r.CopiedOut ? CopyOfPermanent(val) : val)
                                     : throw new RuntimeException(UndefinedVariableMessage(r.Name, r.Line)),
         UnaryExpression  u    => EvaluateUnary(u),
         BinaryExpression b    => EvaluateBinary(b),

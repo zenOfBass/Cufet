@@ -19,7 +19,7 @@ Pull a book on collections.
             "IsTypeCheck", return a series of text with (":StaticTargetType").
             "SortExpression", return a series of text with (":KeyFunction").
             "ReturnStatement", return a series of text with (":RunsAxiom").
-            "VariableReference", return a series of text with (":NarrowedType").
+            "VariableReference", return a series of text with (":NarrowedType", ":CopiedOut").
             "DefineStatement", return a series of text with (":HasParameterClause", ":Place", ":ConstantType").
             "BecomesStatement" or "SeriesInsertStatement" or "SeriesSetStatement" or "RecordNamedSetStatement"
                     or "PossessiveSetStatement",

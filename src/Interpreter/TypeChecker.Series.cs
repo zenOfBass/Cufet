@@ -10,6 +10,17 @@ public sealed partial class TypeChecker
         if (inferred == null)
             return; // unknown type — runtime catches; skip body to avoid cascading false positives
 
+        // Looped over in place when what each turn binds holds nothing changeable.
+        bool plainItems = inferred switch
+        {
+            ChaseType        => true,
+            SetType set      => !CopiedWhenItMoves(set.ElementType),
+            SeriesType items => !CopiedWhenItMoves(items.ElementType),
+            MapType map      => !CopiedWhenItMoves(map.KeyType) && !CopiedWhenItMoves(map.ValueType),
+            _                => false,
+        };
+        if (plainItems) ReadInPlace(forEach.Series);
+
         // ★ A chase iterates one CHARACTER at a time, each bound as the one-character text a
         // character is spelled as — the same thing `item n of` gives back.
         if (inferred is ChaseType)

@@ -6795,12 +6795,14 @@ public class InterpreterTests
     }
 
     [Fact]
-    public void Permanent_MapEntryMutationStillAllowed()
+    // `permanently` freezes what a name holds (2026-12-01); it used to fix the name alone, and
+    // this test pinned that.
+    public void Permanent_MapEntryMutation_IsRefused()
     {
-        Assert.Equal("31", Run(
+        var ex = Assert.Throws<TypeException>(() => Run(
             "Define ages as a map with (\"alice\" : 30) permanently.\n" +
-            "In ages, the entry for \"alice\" becomes 31.\n" +
-            "State the entry for \"alice\" in ages but void is 0."));
+            "In ages, the entry for \"alice\" becomes 31."));
+        Assert.Contains("'ages' is permanent, and so is everything it holds", ex.Message);
     }
 
     [Fact]
@@ -6812,12 +6814,14 @@ public class InterpreterTests
     }
 
     [Fact]
-    public void Permanent_RecordFieldMutationStillAllowed()
+    // `permanently` freezes what a name holds (2026-12-01); it used to fix the name alone, and
+    // this test pinned that.
+    public void Permanent_RecordFieldMutation_IsRefused()
     {
-        Assert.Equal("2022", Run(
+        var ex = Assert.Throws<TypeException>(() => Run(
             "Define car as a record with (the year 2021) permanently.\n" +
-            "The year of car becomes 2022.\n" +
-            "State the year of car."));
+            "The year of car becomes 2022."));
+        Assert.Contains("'car' is permanent, and so is everything it holds", ex.Message);
     }
 
     [Fact]
@@ -6829,23 +6833,25 @@ public class InterpreterTests
     }
 
     [Fact]
-    public void Permanent_SeriesAddStillAllowed()
+    // `permanently` freezes what a name holds (2026-12-01); it used to fix the name alone, and
+    // this test pinned that.
+    public void Permanent_SeriesAdd_IsRefused()
     {
-        Assert.Equal("90\n85\n70", Run(
+        var ex = Assert.Throws<TypeException>(() => Run(
             "Define scores as a series with (90, 85) permanently.\n" +
-            "Insert 70 into scores.\n" +
-            "For each s in scores, repeat:\n" +
-            "    State s.\n" +
-            "Done."));
+            "Insert 70 into scores."));
+        Assert.Contains("'scores' is permanent, and so is everything it holds", ex.Message);
     }
 
     [Fact]
-    public void Permanent_SeriesElementAssignmentStillAllowed()
+    // `permanently` freezes what a name holds (2026-12-01); it used to fix the name alone, and
+    // this test pinned that.
+    public void Permanent_SeriesElementAssignment_IsRefused()
     {
-        Assert.Equal("100", Run(
+        var ex = Assert.Throws<TypeException>(() => Run(
             "Define scores as a series with (90, 85) permanently.\n" +
-            "The first of scores becomes 100.\n" +
-            "State the first of scores."));
+            "The first of scores becomes 100."));
+        Assert.Contains("'scores' is permanent, and so is everything it holds", ex.Message);
     }
 
     [Fact]

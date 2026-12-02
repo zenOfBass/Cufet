@@ -257,9 +257,10 @@ public class PipelineTopLevelDataTests : PipelineTestBase
         // that: CufetDec and const char* come from the prelude, so numbers, text and facts all
         // worked while a `permanently` lookup table — the most natural shared constant there is —
         // did not build at all. Interpreted it was correct the whole time.
+        // The map gets its entry in its literal: a permanent map cannot be written to (2026-12-01).
         const string src = """
             Define suits as a series of text with ("clubs", "hearts", "spades") permanently.
-            Define weights as a map from text to number permanently.
+            Define weights as a map from text to number with ("clubs": 3) permanently.
 
             Define object hand with (the number slot):
                 Bind text to pick:
@@ -272,7 +273,6 @@ public class PipelineTopLevelDataTests : PipelineTestBase
                 Return item 1 of suits.
             Done.
 
-            In weights, the entry for "clubs" becomes 3.
             Define h as a new hand { the slot 2 }.
             State cast first-suit.
             State cast h's pick.

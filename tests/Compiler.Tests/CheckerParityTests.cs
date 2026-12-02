@@ -203,6 +203,13 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define object bag with (the series of number items permanently).\nDefine b as a new bag { the items a series of number with (1) }.\nInsert 2 into b's items.",
         "Define log as a series of text permanently.\nBind void to note, given (the text line):\n    Insert line into log.\nDone.",
         "Define xs as a series of number with (1, 2) permanently.\nState item 1 of xs.\nState the number of xs.",
+        // A read that hands a permanent value on is a copy (:CopiedOut); one that only looks is not.
+        "Define xs as a series of number with (1) permanently.\nDefine ys as xs.\nInsert 2 into ys.\nState xs.\nState ys.",
+        "Define grid as a series of series of number with (a series of number with (1)) permanently.\nFor each row in grid, insert 5 into row.\nDefine first-row as item 1 of grid.\nState grid.",
+        "Define t as a series of number with (5, 6, 7) permanently.\nState item 2 of t.\nState the number of t.\nFor each n in t, state n.\nIf the number of t is 3, state \"three\".",
+        "Define log as a series of number permanently.\nBind void to grow, given (the series of number xs):\n    Insert 9 into xs.\nDone.\nCast grow on (log).\nState log.",
+        "Define xs as a series of number with (1, 2).\nDefine k as xs permanently.\nInsert 5 into xs.\nState the number of k.",
+        "Define m as a map with (\"k\": 1) permanently.\nDefine m2 as m.\nState the entry for \"k\" in m but void is 0.\nState m has a key for \"k\".",
         // A stash can't be permanent (provisional).
         "Bind number to tally, given (the rabbit helper):\n    Have helper bury 1.\nDone.\nPull a rabbit as hopper.\n    Define s as cast tally on (hopper) permanently.\nDone.",
         "Define n as 0.\nRepeat:\n    Increment n by 1.\nUntil n is 3.",

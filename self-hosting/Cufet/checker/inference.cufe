@@ -11,8 +11,123 @@ Pull a book on collections.
     Bind node or failure to infer unto checker, given (the node said):
         Define found as cast one's infer-core on (said) or pass the failure off.
         If cast one's mentions-interface on (found), the found becomes cast one's resolved on (found).
-        If said's kind is "VariableReference", cast one's note-narrowing on (said, found).
+        If said's kind is "VariableReference":
+            Cast one's note-narrowing on (said, found).
+            Cast one's note-permanent-read on (said).
+        Done.
+        Cast one's note-reads-in-place on (said, found).
         Return found.
+    Done.
+
+    // ── Copied when it moves ─────────────────────────────────────────────
+    // `permanently` freezes what a name holds, so every read of a permanent series, map or the like
+    // is a COPY, except a read that only looks (C#'s `_permanentReads` and `_readsInPlace`). Each is a
+    // mark on the read itself, so it does not matter in what order, or how often, a node was
+    // inferred; `mark-copied-out` turns the marks into `:CopiedOut` once every body is checked.
+
+    /// A read of a permanent name holding something that could be changed.
+    Bind void to note-permanent-read unto checker, given (the node said):
+        Define held as cast one's look-up on (cast unquoted on (cast field-of on (said, 1))).
+        If held is void, return.
+        If held's permanent and held's parameter is false and held's shape's kind is not "AxiomType"
+                and cast one's copied-when-it-moves on (held's shape):
+            Cast note on (said, ":PermanentRead", cast atom on ("true")).
+        Done.
+    Done.
+
+    /// A value of this type holds something two names could share and one change. A channel is
+    /// shared on purpose, safely; a function or a stash is not data.
+    Bind fact to copied-when-it-moves unto checker, given (the node shape):
+        If cast is-nothing on (shape) or cast is-none on (shape), return false.
+        Define kind as shape's kind.
+        If kind is "ChannelType" or kind is "FunctionType" or kind is "StashType" or kind is "AxiomType"
+                or kind is "AddressType" or kind is "BookType":
+            Return false.
+        Done.
+        Return cast one's field-holds-container on (shape, a map from text to fact).
+    Done.
+
+    /// The operand is only looked at: a read of it hands nothing changeable on.
+    Bind void to read-in-place, given (the node operand):
+        If operand's kind is "VariableReference", cast note on (operand, ":ReadInPlace", cast atom on ("true")).
+    Done.
+
+    /// The operand is looked into, and what comes out holds nothing changeable.
+    Bind void to read-in-place-giving unto checker, given (the node operand, the node result):
+        If cast is-nothing on (result) or cast is-none on (result), return.
+        If cast one's copied-when-it-moves on (result) is false, cast read-in-place on (operand).
+    Done.
+
+    /// The operands an expression only looks at, given what it gives back (C#'s `NoteReadsInPlace`).
+    Bind void to note-reads-in-place unto checker, given (the node said, the node result):
+        Define kind as said's kind.
+        // What is read out is handed on, so the place is only looked at when that holds nothing changeable.
+        If kind is "SeriesAccess" or kind is "MapLookup" or kind is "PossessiveAccess" or kind is "SortExpression"
+                or kind is "SeriesReverse" or kind is "RandomItem":
+            Cast one's read-in-place-giving on (cast field-of on (said, 1), result).
+            Return.
+        Done.
+        If kind is "RecordNamedAccess":
+            Cast one's read-in-place-giving on (cast field-of on (said, 2), result).
+            Return.
+        Done.
+        // Only counted, tested or printed.
+        If kind is "MatrixAccess" or kind is "SeriesLength" or kind is "SetHasMember" or kind is "MapHasKey"
+                or kind is "MapHasEntry" or kind is "IsTypeCheck" or kind is "TextConvert":
+            Cast read-in-place on (cast field-of on (said, 1)).
+            Return.
+        Done.
+        // A comparison, `contains` and the like — not an object's or a record's operand: an overload is
+        // handed its operands, and could change what one of them holds.
+        If kind is "BinaryExpression" and cast is-nothing on (result) is false and result's kind is "FactType":
+            For each side in a series of node with (cast field-of on (said, 1), cast field-of on (said, 3)), repeat:
+                If side's kind is "VariableReference":
+                    Define held as cast one's look-up on (cast unquoted on (cast field-of on (side, 1))).
+                    If held is not void and held's shape's kind is not "ObjectType" and held's shape's kind is not "RecordType":
+                        Cast read-in-place on (side).
+                    Done.
+                Done.
+            Done.
+        Done.
+    Done.
+
+    /// A permanent name keeps a copy of its own of what it is given (C#'s `KeepOwnCopy`).
+    Bind void to keep-own-copy, given (the node value):
+        Define kind as value's kind.
+        If kind is "ConditionalExpression":
+            Cast keep-own-copy on (cast field-of on (value, 1)).
+            Cast keep-own-copy on (cast field-of on (value, 3)).
+            Return.
+        Done.
+        If kind is "ButVoidDefault" or kind is "FailureFallback":
+            Cast keep-own-copy on (cast field-of on (value, 1)).
+            Cast keep-own-copy on (cast field-of on (value, 2)).
+            Return.
+        Done.
+        Define rooted as cast access-root on (value).
+        If rooted's kind is "VariableReference", cast note on (rooted, ":OwnCopy", cast atom on ("true")).
+    Done.
+
+    /// Every read the marks above settle, settled: a copy unless it only looks, or one a permanent
+    /// `Define` takes (C#'s `MarkCopiedOut`). The working marks come off.
+    Bind void to mark-copied-out, given (the node tree):
+        If tree's kind is "atom", return.
+        If tree's kind is "VariableReference":
+            Define permanent-read as cast bind-mark on (tree, ":PermanentRead") is "true".
+            Define in-place as cast bind-mark on (tree, ":ReadInPlace") is "true".
+            Define own as cast bind-mark on (tree, ":OwnCopy") is "true".
+            If permanent-read is false and own is false:
+                If in-place, cast note on (tree, ":ReadInPlace", cast nothing).
+                Return.
+            Done.
+            Cast note on (tree, ":PermanentRead", cast nothing).
+            Cast note on (tree, ":ReadInPlace", cast nothing).
+            Cast note on (tree, ":OwnCopy", cast nothing).
+            If own or in-place is false, cast note on (tree, ":CopiedOut", cast atom on ("true")).
+            Otherwise, cast note on (tree, ":CopiedOut", cast nothing).
+            Return.
+        Done.
+        For each child in tree's children, cast mark-copied-out on (child).
     Done.
 
     /// The type a narrowing gave a read, written onto it as C#'s `NarrowedType` — on every read,

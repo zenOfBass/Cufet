@@ -83,6 +83,27 @@ public sealed partial class CodeGenerator
             : $"cchan_{idx}_escapecopy({valueExpr}, {EscapeArenaDepth(d)})";
     }
 
+    /// <summary>A permanent value handed on (<c>VariableReference.CopiedOut</c>): a deep copy of it.</summary>
+    /// <remarks>
+    /// ★ Made in the PROGRAM'S region, arena 0, whatever frame or rabbit this is. The region checks
+    /// took the read for the constant itself, which lives that long; a copy that lived less could
+    /// be kept somewhere that outlives it. ⚠ So a copy made in a loop is kept until the program
+    /// ends — the price of not teaching the region checks a second kind of read.
+    /// ⚠ A type the copy families cannot express is refused here, loudly: sharing it instead would
+    /// be the very hole this closes.
+    /// </remarks>
+    private string EmitCopyOfPermanent(VariableReference read)
+    {
+        string held = NarrowedRead(read) is { } narrowed
+            ? $"({NameRead(read.Name, read.Line)}){narrowed.Access}"
+            : NameRead(read.Name, read.Line);
+        var type = read.NarrowedType ?? TypeOf(read);
+        if (type is null || !TypeChecker.IsRegionBearing(type)) return held;
+        int idx = RegisterChanElem(type, isTop: false);
+        _escapeElems.Add(TypeSig(type));
+        return $"cchan_{idx}_escapecopy({held}, 0)";
+    }
+
     private (int Depth, string? Base, string? ArenaBase, int Rabbit) EnterFrame(StringBuilder sb, string indent)
     {
         var saved = (_scopeDepth, _frameUnmakerBase, _frameArenaBase, _rabbitDepth);
@@ -2847,7 +2868,8 @@ public sealed partial class CodeGenerator
     /// <summary>Whether the C an expression emits names storage, rather than computing a value.</summary>
     private bool IsAddressable(IExpression expr) => expr switch
     {
-        VariableReference   => true,
+        // A permanent value read as a copy is a value, held nowhere: it is handed a temporary.
+        VariableReference v => !v.CopiedOut,
         // A series element is `->data[…]`; a record's positional is a member of its record.
         SeriesAccess sa     => TypeOf(sa.Target) is SeriesType || IsAddressable(sa.Target),
         PossessiveAccess pa => IsStoredMember(pa.Target, pa.Member) && IsAddressable(pa.Target),
@@ -3060,6 +3082,7 @@ public sealed partial class CodeGenerator
                                 : v.Name == "one" && _methodReceiverType != null ? "(*cv_one)"
                                 : v.Name == "input" ? "stdin"   // `the input` = the stdin stream
                                 : v.Name == "output" ? "stdout" // `the output` = the stdout stream
+                                : v.CopiedOut ? EmitCopyOfPermanent(v)
                                 : NarrowedRead(v) is { } nacc ? $"({NameRead(v.Name, v.Line)}){nacc.Access}"
                                // A recursive nested Bind's own name as a VALUE → its closure over the current env.
                                 : _closureSelf is { } cse && v.Name == cse.Name ? $"({RegisterFuncStruct(cse.Type)}){{ .fn = {cse.ClosFn}, .env = cf_envp }}"

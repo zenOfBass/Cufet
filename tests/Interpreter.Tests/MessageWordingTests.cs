@@ -133,9 +133,11 @@ public class MessageWordingTests
     }
 
     /// <summary>A rabbit's series kept in a constant, which outlives the rabbit.</summary>
+    /// <remarks>Refused before its region is asked about now: nothing may be inserted into a
+    /// permanent series at all (2026-12-01). It was the region message.</remarks>
     [Fact]
     public void ARabbitsSeriesKeptInAConstant_IsRefused() =>
-        Assert.StartsWith("That doesn't work: this value lives in a shorter-lived region than its destination", CheckFails(
+        Assert.StartsWith("That doesn't work: 'rows' is permanent, and so is everything it holds", CheckFails(
             "Pull a rabbit.\n    Define rows as a series of series of number with (a series of number with (1, 2)) permanently.\n    Define xs as a series of number with (1, 2).\n    Insert xs into rows.\nDone."));
 
     /// <summary>A rabbit's chase or set kept outside it, refused as a series is.</summary>
