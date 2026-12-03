@@ -679,7 +679,8 @@ Pull a book on collections.
     Done.
 
     /// A method's body: `one` is the object, and otherwise it sees what a top-level function sees.
-    Bind void or failure to check-method-body unto checker, given (the node method, the text owner,
+    /// Reached through `check-method-body` (changing.cufe), which notes what the body changes.
+    Bind void or failure to check-method-body-changing unto checker, given (the node method, the text owner,
             the number owner-row):
         Define filled-origin as the entry for "{owner}'s {cast unquoted on (cast field-of on (method, 1))}" in one's origins.
         If filled-origin is not void:

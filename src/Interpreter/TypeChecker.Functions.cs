@@ -358,13 +358,20 @@ public sealed partial class TypeChecker
         // ★ A FILLED generic body: anything it refuses is refused because of the call that filled
         // it, so the error is re-anchored there. The body's own explanation is kept verbatim — it
         // is the reason, and dropping it would leave "this doesn't work" with no account of why.
-        if (_instantiationOrigin.TryGetValue(bind.Name, out var origin))
+        // A function is no method: nothing in it is noted as changing `one`.
+        var outerChanging = _changingKey;
+        _changingKey = null;
+        try
         {
-            try { CheckBindBody(bind); }
-            catch (TypeException inner) { throw FilledBodyRefused(origin, inner); }
-            return;
+            if (_instantiationOrigin.TryGetValue(bind.Name, out var origin))
+            {
+                try { CheckBindBody(bind); }
+                catch (TypeException inner) { throw FilledBodyRefused(origin, inner); }
+                return;
+            }
+            CheckBindBody(bind);
         }
-        CheckBindBody(bind);
+        finally { _changingKey = outerChanging; }
     }
 
     /// <summary>The error a call gets when the body it filled will not check.</summary>
@@ -1171,6 +1178,7 @@ public sealed partial class TypeChecker
             ? new PossessiveAccess(mpa.Target, resolvedName, mpa.Line, mpa.Column)
             : funcExpr;
         _castTargetNext = lookedUp is PossessiveAccess;
+        if (lookedUp is PossessiveAccess callee) _castCallees.Add(callee);
         var exprType = InferType(lookedUp);
         _castTargetNext = false;
         if (exprType == null) return (null, "this function", callLine, args);

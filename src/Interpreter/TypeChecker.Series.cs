@@ -20,6 +20,7 @@ public sealed partial class TypeChecker
             _                => false,
         };
         if (plainItems) ReadInPlace(forEach.Series);
+        else NoteAliasInMethod(forEach.IteratorName ?? "it", forEach.Series, inferred);
 
         // ★ A chase iterates one CHARACTER at a time, each bound as the one-character text a
         // character is spelled as — the same thing `item n of` gives back.

@@ -244,14 +244,14 @@ Pull a book on collections.
         Define filled-origin as the entry for name in one's origins.
         If filled-origin is not void:
             Try to:
-                Cast one's check-bind-body on (statement).
+                Cast one's check-bind-body-unchanging on (statement).
             Done.
             In case of failure:
                 Return a failure (cast filled-body-refused on (filled-origin, the message of the failure)).
             Done.
             Return.
         Done.
-        Cast one's check-bind-body on (statement) or pass the failure off.
+        Cast one's check-bind-body-unchanging on (statement) or pass the failure off.
     Done.
 
     /// What a body sees: its parameters, and — from the top level — functions and `permanently`
@@ -942,7 +942,7 @@ Pull a book on collections.
 
     /// Hands a checked cast to the store rule: its arguments without the object a method is cast
     /// on, and that object, as `record-call-depth` splits them.
-    Bind void to note-cast unto checker, given (the node callee, the call reached, the node call-args, the number at-row,
+    Bind void or failure to note-cast unto checker, given (the node callee, the call reached, the node call-args, the number at-row,
             the map from text to node memo, the text call-place):
         Define receiver as cast unknown-type.
         Define given-args as call-args's children.
@@ -961,6 +961,13 @@ Pull a book on collections.
         Define receiver-type as cast unknown-type.
         If reached's receivers is greater than 0, the receiver-type becomes the entry for "first" in memo but void is cast unknown-type.
         Otherwise if callee's kind is "PossessiveAccess", the receiver-type becomes the entry for "receiver" in memo but void is cast unknown-type.
+        Define shapes as a series of node.
+        Define counted as 0.
+        For each argument in validated, repeat:
+            Increment counted by 1.
+            Insert (the entry for "argument {counted}" in memo but void is cast unknown-type) into shapes.
+        Done.
+        Cast one's note-changes-at-call on (callee, validated, shapes, receiver, at-row) or pass the failure off.
         Cast one's note-call on (callee, cast one's store-key-of on (reached's depth-key), reached's display,
             validated, receiver, receiver-type, at-row, memo, call-place).
     Done.
@@ -1010,7 +1017,7 @@ Pull a book on collections.
         Define reached as cast one's resolve-cast on (callee, call-args, at-row, filled, memo) or pass the failure off.
         If cast is-none on (reached's shape), return reached's shape.
         Cast one's check-arguments on (reached, call-args, at-row, memo) or pass the failure off.
-        Cast one's note-cast on (callee, reached, call-args, at-row, memo, cast node-place on (said, 3)).
+        Cast one's note-cast on (callee, reached, call-args, at-row, memo, cast node-place on (said, 3)) or pass the failure off.
         Define gives as cast field-of on (reached's shape, 2).
         Define display as reached's display.
         If as-value is false:

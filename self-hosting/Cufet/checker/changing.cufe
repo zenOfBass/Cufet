@@ -1,0 +1,241 @@
+/*  Which methods change `one`, so none is cast on something permanent — `TypeChecker.ChangesOne.cs`
+    in `src/Interpreter/`, where the whole rule and its reasons are written.
+
+    A permanent value's contents are frozen, and a method cast on one runs on a copy: a method that
+    changes `one` would change only the copy and lose it without a word, so the cast is refused.
+    What a method changes is decided from its own body and its own type's other methods, never from
+    anything further away (ruled 2026-12-02). ⚠ PROVISIONAL: a method that only hands `one`'s
+    contents to a helper which only reads them is refused too.
+*/
+
+Pull a book on collections.
+    /// What the rule keeps for the length of one check. Each part is a series or a map, so a copy
+    /// of the book still reaches the one set of them. A method is known by `<owner>'s <name>`.
+    /// `written` and `passed` are a method and a name it writes into, or hands to a call, as `<method>|<name>`;
+    /// the alias and sibling series are kept side by side, one entry each.
+    Define object change-book with (
+        the map from text to fact known,
+        the map from text to fact written,
+        the map from text to fact passed,
+        the series of text alias-methods,
+        the series of text alias-names,
+        the series of text alias-roots,
+        the series of text sibling-callers,
+        the series of text sibling-callees,
+        the series of changing-cast frozen-casts).
+
+    /// A method cast on something frozen, judged once every body is checked.
+    Define object changing-cast with (the text method, the text message, the text context,
+        the text attempt, the text fix, the number line).
+
+    Bind change-book to fresh-change-book:
+        Return a new change-book {
+            the known a map from text to fact,
+            the written a map from text to fact,
+            the passed a map from text to fact,
+            the alias-methods a series of text,
+            the alias-names a series of text,
+            the alias-roots a series of text,
+            the sibling-callers a series of text,
+            the sibling-callees a series of text,
+            the frozen-casts a series of changing-cast }.
+    Done.
+
+    Bind text to change-key, given (the text owner, the text method-name):
+        Return "{owner}'s {method-name}".
+    Done.
+
+    /// What a method's body is checked under, so what it changes is noted against it.
+    Bind void or failure to check-method-body unto checker, given (the node method, the text owner,
+            the number owner-row):
+        Define outer-changing as one's changing.
+        The one's changing becomes cast change-key on (owner, cast unquoted on (cast field-of on (method, 1))).
+        In one's changes's known, the entry for one's changing becomes true.
+        Cast one's check-method-body-changing on (method, owner, owner-row) or pass the failure off.
+        The one's changing becomes outer-changing.
+    Done.
+
+    /// A function is no method: nothing in it is noted as changing `one`.
+    Bind void or failure to check-bind-body-unchanging unto checker, given (the node statement):
+        Define outer-changing as one's changing.
+        The one's changing becomes "".
+        Cast one's check-bind-body on (statement) or pass the failure off.
+        The one's changing becomes outer-changing.
+    Done.
+
+    /// A name the method being checked writes into (`writes`), or hands to a call.
+    Bind void to note-touched unto checker, given (the node said, the fact writes):
+        If one's changing is "", return.
+        Define name as cast root-name on (said).
+        If name is "", return.
+        If writes, in one's changes's written, the entry for "{one's changing}|{name}" becomes true.
+        Otherwise, in one's changes's passed, the entry for "{one's changing}|{name}" becomes true.
+    Done.
+
+    /// `name` now holds `value`: shared with the name it starts from when it holds a container.
+    Bind void to note-alias unto checker, given (the text name, the node value, the node shape):
+        If one's changing is "" or name is "", return.
+        Define root as cast root-name on (value).
+        If root is "", return.
+        If cast one's copied-when-it-moves on (shape) is false, return.
+        Insert one's changing into one's changes's alias-methods.
+        Insert name into one's changes's alias-names.
+        Insert root into one's changes's alias-roots.
+    Done.
+
+    /// A call checked: what it hands over, and, for a method cast on something frozen, the cast to
+    /// judge at the end. `receiver` is `none` for a call of a function; `shapes` are the types of
+    /// `handed-args`, one each.
+    Bind void or failure to note-changes-at-call unto checker, given (the node callee, the series of node handed-args,
+            the series of node shapes, the node receiver, the number at-row):
+        Define member as "".
+        If cast is-none on (receiver) is false:
+            If callee's kind is "PossessiveAccess", the member becomes cast unquoted on (cast field-of on (callee, 2)).
+            Otherwise if callee's kind is "VariableReference", the member becomes cast unquoted on (cast field-of on (callee, 1)).
+        Done.
+
+        If one's changing is not "":
+            Define place as 0.
+            For each argument in handed-args, repeat:
+                Increment place by 1.
+                If cast one's copied-when-it-moves on (item place of shapes), cast one's note-touched on (argument, false).
+            Done.
+            Define sibling as false.
+            If member is not "" and receiver's kind is "VariableReference":
+                If cast unquoted on (cast field-of on (receiver, 1)) is "one":
+                    Define receiver-binding as cast one's look-up on ("one").
+                    If receiver-binding is not void:
+                        If receiver-binding's shape's kind is "ObjectType":
+                            Define own-type as cast unquoted on (cast field-of on (receiver-binding's shape, 1)).
+                            If cast one's method-type-of on (own-type, member) is not void:
+                                Insert one's changing into one's changes's sibling-callers.
+                                Insert cast change-key on (own-type, member) into one's changes's sibling-callees.
+                                The sibling becomes true.
+                            Done.
+                        Done.
+                    Done.
+                Done.
+            Done.
+            If sibling is false and cast is-none on (receiver) is false, cast one's note-touched on (receiver, false).
+        Done.
+
+        If member is "" or cast is-none on (receiver), return.
+        Define receiver-type as cast one's infer on (receiver) or pass the failure off.
+        If receiver-type's kind is not "ObjectType", return.
+        Define method as cast change-key on (cast unquoted on (cast field-of on (receiver-type, 1)), member).
+        // The same two cases `refuse-write-into-permanent` refuses a write into.
+        Define reached as receiver.
+        While cast is-access on (reached's kind), repeat:
+            If reached's kind is "PossessiveAccess":
+                Define holder as cast field-of on (reached, 1).
+                Define frozen-field as cast unquoted on (cast field-of on (reached, 2)).
+                Define holder-type as cast one's infer on (holder) or pass the failure off.
+                If holder-type's kind is "ObjectType":
+                    Define holder-owner as cast unquoted on (cast field-of on (holder-type, 1)).
+                    If cast one's is-permanent-field on (holder-owner, frozen-field):
+                        Define holder-name as "it".
+                        If holder's kind is "VariableReference", the holder-name becomes cast unquoted on (cast field-of on (holder, 1)).
+                        Insert a new changing-cast {
+                            the method method,
+                            the message "'{frozen-field}' is permanent, and '{member}'",
+                            the context "It is set when the {holder-owner} is made, and what it holds never changes after",
+                            the attempt "cast '{member}' on '{frozen-field}'",
+                            the fix "Cast it on a copy: 'Define mine as {holder-name}'s {frozen-field}.' gives one you can change.",
+                            the line at-row } into one's changes's frozen-casts.
+                        Return.
+                    Done.
+                Done.
+            Done.
+            The reached becomes cast accessed on (reached).
+        Done.
+        If reached's kind is not "VariableReference", return.
+        Define name as cast unquoted on (cast field-of on (reached, 1)).
+        Define found as cast one's look-up on (name).
+        If found is void, return.
+        If found's permanent and found's parameter is false and found's shape's kind is not "AxiomType":
+            Insert a new changing-cast {
+                the method method,
+                the message "'{name}' is permanent, and '{member}'",
+                the context "It was fixed on line {found's line}, and what it holds can't change either",
+                the attempt "cast '{member}' on '{name}'",
+                the fix "Cast it on a copy: 'Define mine as {name}.' gives one you can change. If it needs to change itself, define it without 'permanently'.",
+                the line at-row } into one's changes's frozen-casts.
+        Done.
+    Done.
+
+    /// Writes into what `one` holds — or, unless `only-writes`, hands it over — through any name that shares it.
+    Bind fact to changes-directly, given (the change-book kept, the text method, the fact only-writes):
+        Define sharing as a map from text to fact.
+        In sharing, the entry for "one" becomes true.
+        Define grew as true.
+        While grew, repeat:
+            The grew becomes false.
+            Define index as 0.
+            For each alias-method in kept's alias-methods, repeat:
+                Increment index by 1.
+                If alias-method is method:
+                    Define alias as item index of kept's alias-names.
+                    If (the entry for (item index of kept's alias-roots) in sharing) is not void and (the entry for alias in sharing) is void:
+                        In sharing, the entry for alias becomes true.
+                        The grew becomes true.
+                    Done.
+                Done.
+            Done.
+        Done.
+        For each pair in sharing, repeat:
+            If (the entry for "{method}|{the key of pair}" in kept's written) is not void, return true.
+            If only-writes is false and (the entry for "{method}|{the key of pair}" in kept's passed) is not void, return true.
+        Done.
+        Return false.
+    Done.
+
+    /// The methods that change `one` directly, or by casting a sibling that does — and, with
+    /// `unknown-changes`, a sibling never checked here.
+    Bind map from text to fact to settled-changes, given (the change-book kept, the fact only-writes, the fact unknown-changes):
+        Define changing-ones as a map from text to fact.
+        For each pair in kept's known, repeat:
+            If cast changes-directly on (kept, the key of pair, only-writes), in changing-ones, the entry for (the key of pair) becomes true.
+        Done.
+        Define grew as true.
+        While grew, repeat:
+            The grew becomes false.
+            Define index as 0.
+            For each caller in kept's sibling-callers, repeat:
+                Increment index by 1.
+                Define sibling as item index of kept's sibling-callees.
+                If (the entry for caller in changing-ones) is void:
+                    If (the entry for sibling in changing-ones) is not void or (unknown-changes and (the entry for sibling in kept's known) is void):
+                        In changing-ones, the entry for caller becomes true.
+                        The grew becomes true.
+                    Done.
+                Done.
+            Done.
+        Done.
+        Return changing-ones.
+    Done.
+
+    /// Once every body is checked: refuses the first cast on something frozen of a method that
+    /// changes `one` — the first by its line, and on one line the first noted. A method whose body
+    /// was never checked here counts as changing. The words say it CHANGES `one` only when a body
+    /// writes into it; otherwise it MAY — the provisional part, and the words claim no more.
+    Bind void or failure to refuse-casts-that-change-frozen unto checker:
+        Define kept as one's changes.
+        If the number of kept's frozen-casts is 0, return.
+        Define surely as cast settled-changes on (kept, true, false).
+        Define maybe as cast settled-changes on (kept, false, true).
+        Define best as 0.
+        Define index as 0.
+        For each frozen in kept's frozen-casts, repeat:
+            Increment index by 1.
+            If (the entry for frozen's method in maybe) is not void or (the entry for frozen's method in kept's known) is void:
+                If best is 0, the best becomes index.
+                Otherwise if frozen's line is less than (item best of kept's frozen-casts)'s line, the best becomes index.
+            Done.
+        Done.
+        If best is 0, return.
+        Define chosen as item best of kept's frozen-casts.
+        Define verb as " may change it".
+        If (the entry for chosen's method in surely) is not void, the verb becomes " changes it".
+        Return a failure (cast refusal-of on ("{chosen's message}{verb}", chosen's context, chosen's line, chosen's attempt, chosen's fix)).
+    Done.
+Done.

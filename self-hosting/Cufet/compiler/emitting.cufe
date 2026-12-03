@@ -1548,6 +1548,10 @@ Pull books on collections, and the c-language.
             If cast held-element on (union) is not "":
                 Define held-series as cast series-c-name on (cast held-element on (union)).
                 Insert "typedef struct {held-series}_s {held-series};\n" into out.
+                // ⚠ And how it is written and compared, which an object holding one calls first. Found
+                // 2026-12-02: a field `the series of series of number rows` gave C with no prototype.
+                Insert "static void {held-series}_write({held-series}* s);\n" into out.
+                Insert "static int {held-series}_eq({held-series}* a, {held-series}* b);\n" into out.
                 Skip.
             Done.
             If cast is-voidable on (union) or cast is-failable on (union) or cast is-function on (union) or union starts with "thunk:", skip.

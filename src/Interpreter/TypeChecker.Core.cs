@@ -1315,6 +1315,7 @@ public sealed partial class TypeChecker
         try
         {
             var checkedProgram = CheckProgram(program);
+            RefuseCastsThatChangeFrozen();
             MarkCopiedOut();
             foreach (var ((line, column), message) in _armsThatCannotRun) Diagnostics.Warn(message, line, column);
             return checkedProgram;
@@ -3772,6 +3773,7 @@ public sealed partial class TypeChecker
                 "make a stash permanent",
                 "Define it without 'permanently'. For now this is refused because nothing has needed it; say so if you do.");
         if (define.Permanent && CopiedWhenItMoves(declared ?? type)) KeepOwnCopy(define.Value);
+        NoteAliasInMethod(define.Name, define.Value, declared ?? type);
         RequireRabbitForAddress(declared ?? type, define.Name, define.Line, define.Column);
         // Read before the name is bound: a shadow's value names the one it hides (O2).
         bool givesContainer = LeadsToContainer(declared ?? type);
@@ -3800,6 +3802,7 @@ public sealed partial class TypeChecker
     /// </remarks>
     private void RefuseWriteIntoPermanent(IExpression target, int line, int column)
     {
+        NoteWriteInMethod(target);
         for (var expr = target; ; )
         {
             // A field of an object, permanent itself, freezes what it holds the same way.
@@ -3867,6 +3870,7 @@ public sealed partial class TypeChecker
 
         var rhsType = InferType(becomes.Value);
         if (rhsType == null) return;
+        NoteAliasInMethod(becomes.Name, becomes.Value, rhsType);
 
         // A voidable value into a name that holds only present ones: say void, not "a new name".
         if (!IsAssignable(existing.Type, rhsType)
@@ -4085,7 +4089,10 @@ public sealed partial class TypeChecker
             case SeriesAccess access:      ReadInPlace(access.Target, result); break;
             case MapLookup lookup:         ReadInPlace(lookup.Map, result); break;
             case RecordNamedAccess named:  ReadInPlace(named.Record, result); break;
-            case PossessiveAccess field:   ReadInPlace(field.Target, result); break;
+            // ⚠ Not the method a cast calls: that runs on the whole object, and what it gives back
+            // may be the object's own series (measured 2026-12-02: `Define xs as cast t's items-of on ().`
+            // then inserting into xs changed a permanent t, read in place by this case).
+            case PossessiveAccess field when !_castCallees.Contains(field): ReadInPlace(field.Target, result); break;
             case SortExpression sorted:    ReadInPlace(sorted.Series, result); break;
             case SeriesReverse reversed:   ReadInPlace(reversed.Series, result); break;
             case RandomItem picked:        ReadInPlace(picked.Series, result); break;
@@ -4144,6 +4151,8 @@ public sealed partial class TypeChecker
 
     /// <summary>Names a permanent `Define` is given, which it takes a copy of rather than shares.</summary>
     private readonly HashSet<VariableReference> _ownCopies = new(ReferenceEqualityComparer.Instance);
+    /// <summary>The method each cast calls, as `t's total`: not a read of a field.</summary>
+    private readonly HashSet<PossessiveAccess> _castCallees = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// A permanent name keeps a copy of its own of what it is given: `Define k as xs permanently.`

@@ -632,6 +632,16 @@ public sealed partial class TypeChecker
     // whether the method is nested in the object's definition or declared via 'unto'.
     private void CheckMethodBody(BindStatement method, ObjectType objType, int selfLine)
     {
+        // What this body changes is noted under its own name (TypeChecker.ChangesOne).
+        var outerChanging = _changingKey;
+        _changingKey = MethodKey(objType.Name, method.Name);
+        _ = Changing;
+        try { CheckMethodBodyChanging(method, objType, selfLine); }
+        finally { _changingKey = outerChanging; }
+    }
+
+    private void CheckMethodBodyChanging(BindStatement method, ObjectType objType, int selfLine)
+    {
         // ★ A FILLED generic method refuses because of the call that filled it, not because its
         // body is wrong — the body is right for every other filling. Re-anchored there, with the
         // body's own explanation kept underneath. Same treatment CheckBind gives a free function.

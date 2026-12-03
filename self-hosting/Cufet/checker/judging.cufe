@@ -93,7 +93,9 @@ Pull a book on collections.
         the number binding-count with default 0,
         the store-book stores,
         the series of dead-arm dead-arms,
-        the fact awaiting-task-name).
+        the fact awaiting-task-name,
+        the text changing,
+        the change-book changes).
 
     /// An `If` arm whose test can never come out true — said after checking, by where the test is.
     Define object dead-arm with (the number line, the number column, the text message).
@@ -462,6 +464,8 @@ Pull a book on collections.
         Done.
         // Last, as in C#: the blocks stay while anything could still ask where they stand.
         Cast drop-cufet-blocks on (one's checked-program).
+        // Every body is checked: which methods change `one` is settled (C#'s Check).
+        Cast one's refuse-casts-that-change-frozen or pass the failure off.
         // Every body is checked: which reads of a permanent value are copies is settled (C#'s Check).
         Cast mark-copied-out on (one's checked-program).
     Done.
@@ -1106,7 +1110,16 @@ Pull a book on collections.
             The plain-items becomes cast one's copied-when-it-moves on (cast field-of on (looped-type, 1)) is false
                 and cast one's copied-when-it-moves on (cast field-of on (looped-type, 2)) is false.
         Done.
-        If plain-items, cast read-in-place on (looped).
+        If plain-items:
+            Cast read-in-place on (looped).
+        Done.
+        Otherwise:
+            Define aliased-as as "it".
+            If cast is-nothing on (cast field-of on (statement, 1)) is false:
+                The aliased-as becomes cast unquoted on (cast field-of on (statement, 1)).
+            Done.
+            Cast one's note-alias on (aliased-as, looped, looped-type).
+        Done.
         Judge kind, where it is:
             "MapType":
                 Define entry-type as cast plain-type on ("MappingType").
@@ -1473,6 +1486,7 @@ Pull a book on collections.
                 "Define it without 'permanently'. For now this is refused because nothing has needed it; say so if you do.")).
         Done.
         If permanent and cast one's copied-when-it-moves on (kept), cast keep-own-copy on (value).
+        Cast one's note-alias on (name, value, kept).
         // An axiom is permanent whether or not it says so: nothing else could be its value. That is
         // a DECLARED axiom, or a name bound to one (`Define alias as answer.`) — as C# decides it.
         // ⚠ Not every value OF an axiom type: source filled at run time (`c-word on (…)`) is an
@@ -1509,6 +1523,7 @@ Pull a book on collections.
     /// freezes the contents as well as the name, so a body may read a permanent value because it
     /// cannot change (C#'s RefuseWriteIntoPermanent).
     Bind void or failure to refuse-write-into-permanent unto checker, given (the node statement, the node target):
+        Cast one's note-touched on (target, true).
         Define place as the entry for statement's kind in cast line-places.
         If place is void, return.
         Define at-row as cast number-of on (cast field-of on (statement, place)).
@@ -1569,6 +1584,7 @@ Pull a book on collections.
 
         Define given-type as cast one's infer on (value) or pass the failure off.
         If given-type's kind is "none", return.
+        Cast one's note-alias on (name, value, given-type).
 
         If cast assignable on (existing's shape, given-type) is false:
             If cast beyond-types on (given-type) or cast beyond-types on (existing's shape):
@@ -1699,7 +1715,9 @@ Pull a book on collections.
             the store-now 0,
             the stores cast fresh-store-book,
             the dead-arms a series of dead-arm,
-            the awaiting-task-name false }.
+            the awaiting-task-name false,
+            the changing "",
+            the changes cast fresh-change-book }.
         Cast walker's register-prelude on (prelude).
         Return walker.
     Done.

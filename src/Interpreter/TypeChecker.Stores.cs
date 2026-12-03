@@ -539,6 +539,7 @@ public sealed partial class TypeChecker
         int line, int col, IExpression function, CastExpression? cast = null)
     {
         var types = args.Select(InferType).ToList();
+        NoteChangesAtCall(args, types, receiver, function, line, col);
         var castFloor = NoteCallFloors(callee, args, types, receiver, function, out var parts);
         var note = new CallNote
         {

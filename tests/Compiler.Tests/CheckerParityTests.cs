@@ -210,6 +210,24 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define log as a series of number permanently.\nBind void to grow, given (the series of number xs):\n    Insert 9 into xs.\nDone.\nCast grow on (log).\nState log.",
         "Define xs as a series of number with (1, 2).\nDefine k as xs permanently.\nInsert 5 into xs.\nState the number of k.",
         "Define m as a map with (\"k\": 1) permanently.\nDefine m2 as m.\nState the entry for \"k\" in m but void is 0.\nState m has a key for \"k\".",
+        // A method that changes `one` can't be cast on something permanent: it would change only a copy.
+        // Decided from the method's own body and its type's other methods; `via-helper` is the
+        // provisional part — `grow` changes what it is given, but a helper that only read would be refused too.
+        TallyMethods + "State cast t's total on ().\nState cast t's doubled on ().\nState cast t's reads-count on ().",
+        TallyMethods + "Cast t's add on (3).",
+        TallyMethods + "Cast t's add-twice on (3).",
+        TallyMethods + "Cast t's bump on ().",
+        TallyMethods + "Cast t's via-alias on ().",
+        TallyMethods + "Cast t's via-loop on ().",
+        TallyMethods + "Cast t's via-helper on ().",
+        TallyMethods + "Cast add on (t, 3).",
+        TallyMethods + "Define mine as t.\nCast mine's add on (3).\nCast mine's via-loop on ().\nState cast mine's total on ().\nState cast t's total on ().",
+        TallyMethods + "Bind void to poke:\n    Cast t's bump on ().\nDone.",
+        "Define object box with (the series of number items):\n    Bind void to add, given (the number n):\n        Insert n into one's items.\n    Done.\n    Bind number to size:\n        Return the number of one's items.\n    Done.\nDone.\nDefine object shop with (the box sold permanently).\nDefine s as a new shop { the sold a new box { the items a series of number } }.\nState cast s's sold's size on ().\nCast s's sold's add on (2).",
+        // ⚠ PROVISIONAL: handing `one`'s contents to a helper that only reads them is refused too.
+        "Define object tally with (the series of number items):\n    Bind number to size:\n        Return cast count-of on (one's items).\n    Done.\nDone.\nBind number to count-of, given (the series of number xs):\n    Return the number of xs.\nDone.\nDefine t as a new tally { the items a series of number with (1) } permanently.\nState cast t's size on ().",
+        // A method cast on a permanent object runs on a copy, so what it gives back is not the object's own (2026-12-02).
+        "Define object tally with (the series of number items):\n    Bind series of number to items-of:\n        Return one's items.\n    Done.\nDone.\nDefine t as a new tally { the items a series of number with (1) } permanently.\nDefine xs as cast t's items-of on ().\nInsert 9 into xs.\nState t's items.\nState xs.",
         // A stash can't be permanent (provisional).
         "Bind number to tally, given (the rabbit helper):\n    Have helper bury 1.\nDone.\nPull a rabbit as hopper.\n    Define s as cast tally on (hopper) permanently.\nDone.",
         "Define n as 0.\nRepeat:\n    Increment n by 1.\nUntil n is 3.",
@@ -1878,6 +1896,10 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
 
     private const string ProjectBlueprint =
         "Pull a book on blueprints.\n    Bind text to tree:\n        Return <<\ntop\n    lib\n    app\nother\n>>.\n    Done.\nDone.\n";
+    /// <summary>A permanent object, and methods that do and do not change `one`, for the cases cast on it.</summary>
+    private const string TallyMethods =
+        "Define object tally with (the series of number items, the number count, the series of series of number rows).\nBind void to add unto tally, given (the number n):\n    Insert n into one's items.\nDone.\nBind number to total unto tally:\n    Return the number of one's items.\nDone.\nBind number to doubled unto tally:\n    Return (cast one's total on ()) * 2.\nDone.\nBind void to add-twice unto tally, given (the number n):\n    Cast one's add on (n).\n    Cast one's add on (n).\nDone.\nBind void to bump unto tally:\n    Increment one's count by 1.\nDone.\nBind void to via-alias unto tally:\n    Define xs as one's items.\n    Insert 4 into xs.\nDone.\nBind void to via-loop unto tally:\n    For each row in one's rows, insert 1 into row.\nDone.\nBind number to measure, given (the number n):\n    Return n + 1.\nDone.\nBind number to reads-count unto tally:\n    Return cast measure on (one's count).\nDone.\nBind void to grow, given (the series of number xs):\n    Insert 1 into xs.\nDone.\nBind void to via-helper unto tally:\n    Cast grow on (one's items).\nDone.\nDefine t as a new tally { the items a series of number with (1, 2), the count 0, the rows a series of series of number with (a series of number with (5)) } permanently.\n";
+
     private const string ProjectHelper = "Bind number to helper, given (the number n):\n    Return n + 1.\nDone.\n";
     private const string CallsLib = "State cast lib's doubled on (21).";
 

@@ -6855,6 +6855,68 @@ public class InterpreterTests
     }
 
     [Fact]
+    // A method cast on a permanent object runs on a copy, so one that changes `one` is refused
+    // rather than losing the change (2026-12-02).
+    public void Permanent_MethodThatChangesOne_IsRefused()
+    {
+        var ex = Assert.Throws<TypeException>(() => Run("""
+            Define object tally with (the series of number items):
+                Bind void to add, given (the number n):
+                    Insert n into one's items.
+                Done.
+                Bind void to add-twice, given (the number n):
+                    Cast one's add on (n).
+                    Cast one's add on (n).
+                Done.
+            Done.
+            Define t as a new tally { the items a series of number } permanently.
+            Cast t's add-twice on (3).
+            """));
+        Assert.Contains("'t' is permanent, and 'add-twice' changes it", ex.Message);
+    }
+
+    [Fact]
+    public void Permanent_MethodThatOnlyReads_RunsAndACopyMayChange()
+    {
+        var output = Run("""
+            Define object tally with (the series of number items):
+                Bind void to add, given (the number n):
+                    Insert n into one's items.
+                Done.
+                Bind number to total:
+                    Return the number of one's items.
+                Done.
+            Done.
+            Define t as a new tally { the items a series of number with (1) } permanently.
+            Define mine as t.
+            Cast mine's add on (2).
+            State cast mine's total on ().
+            State cast t's total on ().
+            """);
+        Assert.Equal("2\n1", output.Trim().Replace("\r\n", "\n"));
+    }
+
+    [Fact]
+    // Found 2026-12-02: the checker read the receiver of every method cast in place, so a method
+    // giving back one of its series handed out the permanent object's own, and an insert changed it.
+    public void Permanent_MethodGivingBackItsSeries_GivesACopy()
+    {
+        var output = Run("""
+            Define object tally with (the series of number items):
+                Bind series of number to items-of:
+                    Return one's items.
+                Done.
+            Done.
+            Define t as a new tally { the items a series of number with (1) } permanently.
+            Define xs as cast t's items-of on ().
+            Insert 9 into xs.
+            State t's items.
+            State xs.
+            """);
+        Assert.Equal("(1)\n(1, 9)", output.Trim().Replace("\r\n", "\n"));
+    }
+
+    [Fact]
     public void Permanent_ErrorMessageNamesDeclarationLine()
     {
         var ex = Assert.Throws<TypeException>(() => Run(
