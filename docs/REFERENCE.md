@@ -184,7 +184,7 @@ Define y as 10.
 
 ### Constants
 
-`permanently` at the end of a `Define` fixes the name: `becomes`, and `Increment`, are refused on it.
+`permanently` at the end of a `Define` fixes the name and everything it holds: `becomes` and `Increment` are refused on it, and so is any change to what it holds.
 
 ```cufet
 Define max-retries as 3 permanently.
@@ -221,7 +221,28 @@ State cast suit-count.
 2
 ```
 
-`permanently` fixes the name, not what it holds: a permanent series can still be inserted into, and a permanent object's fields still set.
+Inserting into a permanent series, setting an entry of a permanent map or a field of a permanent object, and casting a method that changes the object are all refused:
+
+```cufet-refused
+Define suits as a series of text with ("clubs", "hearts") permanently.
+Insert "spades" into suits.     ← refused: what a permanent name holds can't change
+```
+
+A permanent value handed on, to another name, a function or a loop, is a copy, and the copy can change. Only looking at it, as `item 1 of suits` or `the number of suits` do, copies nothing.
+
+```cufet
+Define suits as a series of text with ("clubs", "hearts") permanently.
+Define mine as suits.
+Insert "spades" into mine.
+State suits.
+State mine.
+```
+```output
+(clubs, hearts)
+(clubs, hearts, spades)
+```
+
+A channel can be permanent and is still sent through. A stash can't be permanent.
 
 ---
 
@@ -1178,7 +1199,7 @@ State cast t on (6).                    → 12
 ```
 `void` is allowed there as the return type, but not as a field's type on its own.
 
-**A read-only field** has `permanently` after its name. It is set when the object is made and never changes after, even inside the object's own methods, through a setter, or through an embedding:
+**A read-only field** has `permanently` after its name. It is set when the object is made and never changes after, and neither does what it holds, even inside the object's own methods, through a setter, or through an embedding. What it holds, handed on, is a copy:
 ```cufet-refused
 Define object user with (the text id permanently, the text name).
 

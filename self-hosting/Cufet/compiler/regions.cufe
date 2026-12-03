@@ -211,7 +211,7 @@ Pull books on collections, and the c-language.
             Done.
             Otherwise, insert part into parts.
         Done.
-        Define plain as cast made on ("VariableReference", parts).
+        Define plain as cast made on (expression's kind, parts).
         Define held as cast one's c-of on (plain) or pass the failure off.
         Define held-kind as cast one's kind-of on (plain) or pass the failure off.
         If cast is-plain-copy on (held-kind) or held-kind is "text", return held.

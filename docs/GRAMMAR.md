@@ -1064,8 +1064,26 @@ Cast run-report on (total).
 Define object user with (the text id permanently, the text name).
 ```
 
-- `permanently` follows the field it fixes, and fixes only that field.
+- `permanently` follows the field it fixes, and fixes only that field, with what it holds.
 - `a new user { … }` gives it its value. Every later write is refused: `alice's id becomes …`, `one's id becomes …` in a method, a write through an embed, and a setter named for it.
+
+### What `permanently` freezes
+
+```cufet-refused
+Define suits as a series of text with ("clubs", "hearts") permanently.
+Define mine as suits.
+Insert "spades" into mine.     ← fine: mine is a copy
+Insert "spades" into suits.    ← refused: what a permanent name holds can't change
+```
+
+- A permanent name freezes everything reached through it. A write rooted at it is refused at any depth: `Insert`, `Remove`, setting an item, an entry, a field or a matrix cell, `Increment` and `Decrement`.
+- A `permanently` field freezes what it holds the same way.
+- A permanent value that moves is a deep copy: given to a name, an argument, a `Return`, an `Insert` or a loop's name, or cast a method on. A read that only looks copies nothing: an item, an entry or a field that holds no container, `the number of`, `has`, `is a`, `State`, and a loop over items that hold no container.
+- `Define … permanently` takes its own copy of a value another name holds.
+- A method cast on a permanent value, or on a permanent field, is refused when it changes `one`: when its body writes into what `one` holds, through `one` or a name that shares it; hands `one`, or anything of it that holds a container, to a call; or casts a method of its own type on `one` that does. A method whose body was not checked counts as changing.
+- A method that only hands `one`'s contents to a helper is refused even when the helper only reads them, and the refusal says the method "may change" it. This is refused because nothing has needed more yet, not on principle, and may be lifted.
+- A channel is exempt: a permanent channel is sent through and read as any other.
+- A stash can't be permanent. This is refused because nothing has needed it yet, not on principle, and may be lifted.
 
 ### `when`
 

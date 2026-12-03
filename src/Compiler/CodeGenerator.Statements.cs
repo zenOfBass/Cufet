@@ -97,7 +97,12 @@ public sealed partial class CodeGenerator
         string held = NarrowedRead(read) is { } narrowed
             ? $"({NameRead(read.Name, read.Line)}){narrowed.Access}"
             : NameRead(read.Name, read.Line);
-        var type = read.NarrowedType ?? TypeOf(read);
+        return EmitCopyOfPermanent(held, read.NarrowedType ?? TypeOf(read));
+    }
+
+    /// <summary>The same for a permanent field (<c>PossessiveAccess.CopiedOut</c>), or any read already emitted.</summary>
+    private string EmitCopyOfPermanent(string held, CufetType? type)
+    {
         if (type is null || !TypeChecker.IsRegionBearing(type)) return held;
         int idx = RegisterChanElem(type, isTop: false);
         _escapeElems.Add(TypeSig(type));
@@ -2870,6 +2875,7 @@ public sealed partial class CodeGenerator
     {
         // A permanent value read as a copy is a value, held nowhere: it is handed a temporary.
         VariableReference v => !v.CopiedOut,
+        PossessiveAccess { CopiedOut: true } => false,
         // A series element is `->data[…]`; a record's positional is a member of its record.
         SeriesAccess sa     => TypeOf(sa.Target) is SeriesType || IsAddressable(sa.Target),
         PossessiveAccess pa => IsStoredMember(pa.Target, pa.Member) && IsAddressable(pa.Target),
@@ -3133,7 +3139,8 @@ public sealed partial class CodeGenerator
                                 => $"cufet_dec_from_ll(({EmitExpr(bwa.Record)}).width)",
         RecordNamedAccess rna => EmitMemberAccess(rna.Record, rna.FieldName),
         ObjectLiteral ol      => EmitObjectLiteral(ol),
-        PossessiveAccess pa   => EmitMemberAccess(pa.Target, pa.Member),
+        PossessiveAccess pa   => pa.CopiedOut ? EmitCopyOfPermanent(EmitMemberAccess(pa.Target, pa.Member), TypeOf(pa))
+                                                : EmitMemberAccess(pa.Target, pa.Member),
         ButVoidDefault bvd    => EmitButVoidDefault(bvd),
         ConditionalExpression ce => EmitConditional(ce),
         SetLiteral sl3        => EmitSetLiteral(sl3),

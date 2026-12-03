@@ -15,6 +15,7 @@ Pull a book on collections.
             Cast one's note-narrowing on (said, found).
             Cast one's note-permanent-read on (said).
         Done.
+        If said's kind is "PossessiveAccess", cast one's note-permanent-field-read on (said, found) or pass the failure off.
         Cast one's note-reads-in-place on (said, found).
         Return found.
     Done.
@@ -35,6 +36,17 @@ Pull a book on collections.
         Done.
     Done.
 
+    /// A read of a permanent field holding something that could be changed: frozen as a permanent
+    /// name is, so what it holds moves on as a copy (2026-12-02).
+    Bind void or failure to note-permanent-field-read unto checker, given (the node said, the node found):
+        If cast one's copied-when-it-moves on (found) is false, return.
+        Define holder-type as cast one's infer on (cast field-of on (said, 1)) or pass the failure off.
+        If holder-type's kind is not "ObjectType", return.
+        If cast one's is-permanent-field on (cast unquoted on (cast field-of on (holder-type, 1)), cast unquoted on (cast field-of on (said, 2))):
+            Cast note on (said, ":PermanentRead", cast atom on ("true")).
+        Done.
+    Done.
+
     /// A value of this type holds something two names could share and one change. A channel is
     /// shared on purpose, safely; a function or a stash is not data.
     Bind fact to copied-when-it-moves unto checker, given (the node shape):
@@ -49,7 +61,9 @@ Pull a book on collections.
 
     /// The operand is only looked at: a read of it hands nothing changeable on.
     Bind void to read-in-place, given (the node operand):
-        If operand's kind is "VariableReference", cast note on (operand, ":ReadInPlace", cast atom on ("true")).
+        If operand's kind is "VariableReference" or operand's kind is "PossessiveAccess":
+            Cast note on (operand, ":ReadInPlace", cast atom on ("true")).
+        Done.
     Done.
 
     /// The operand is looked into, and what comes out holds nothing changeable.
@@ -126,6 +140,15 @@ Pull a book on collections.
             If own or in-place is false, cast note on (tree, ":CopiedOut", cast atom on ("true")).
             Otherwise, cast note on (tree, ":CopiedOut", cast nothing).
             Return.
+        Done.
+        // A permanent field's read, the same — and what it is read out of is marked on its own.
+        If tree's kind is "PossessiveAccess":
+            Define field-read as cast bind-mark on (tree, ":PermanentRead") is "true".
+            Define field-in-place as cast bind-mark on (tree, ":ReadInPlace") is "true".
+            Cast note on (tree, ":PermanentRead", cast nothing).
+            Cast note on (tree, ":ReadInPlace", cast nothing).
+            If field-read and field-in-place is false, cast note on (tree, ":CopiedOut", cast atom on ("true")).
+            Otherwise, cast note on (tree, ":CopiedOut", cast nothing).
         Done.
         For each child in tree's children, cast mark-copied-out on (child).
     Done.

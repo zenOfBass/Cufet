@@ -788,7 +788,18 @@ public sealed record ObjectLiteral(
 }
 
 // alice's greet  /  one's name  — possessive field or method reference
-public sealed record PossessiveAccess(IExpression Target, string Member, int Line, int Column) : IExpression;
+public sealed record PossessiveAccess(IExpression Target, string Member, int Line, int Column) : IExpression
+{
+    /// <summary>
+    /// A read of a permanent field that hands what it holds on: a deep copy instead, as
+    /// <see cref="VariableReference.CopiedOut"/> is for a permanent name. Written by the checker.
+    /// </summary>
+    /// <remarks>
+    /// ★ A permanent field freezes what it holds (2026-12-01), and until 2026-12-02 only a write
+    /// INTO it was refused: `Define mine as b's items.` then `Insert 2 into mine.` changed it.
+    /// </remarks>
+    public bool CopiedOut { get; set; }
+}
 
 // ── Text operations (Slice 1) ─────────────────────────────────────────────────
 

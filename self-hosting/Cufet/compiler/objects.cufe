@@ -146,6 +146,8 @@ Pull books on collections, and the c-language.
         Define named as receiver.
         If receiver's kind is "RecordNamedAccess", the named becomes cast as-possessive on (receiver).
         If named's kind is not "PossessiveAccess", return [].
+        // A permanent field read as a copy is held nowhere, as a permanent name's is.
+        If cast keyed-field on (named, ":CopiedOut") is not void, return [].
         Define holder as cast field-of on (named, 1).
         Define holder-kind as cast one's kind-of on (holder) or pass the failure off.
         Define member as cast unquoted on (cast field-of on (named, 2)).

@@ -284,6 +284,28 @@ public class PipelineTopLevelDataTests : PipelineTestBase
     }
 
     [Fact]
+    public void APermanentField_HandedOn_IsACopy()
+    {
+        // ★ A permanent field freezes what it holds, as a permanent name does (2026-12-02): what it
+        // holds moves on as a copy, made in the program's region, and is read in place when only looked at.
+        const string src = """
+            Define object bag with (the series of series of number rows permanently, the series of number items permanently).
+            Define b as a new bag { the rows a series of series of number with (a series of number with (1)), the items a series of number with (4, 5) }.
+            State item 1 of b's items.
+            State the number of b's items.
+            For each n in b's items, state n.
+            For each row in b's rows, insert 7 into row.
+            State b's rows.
+            Define r as item 1 of b's rows.
+            Insert 8 into r.
+            State b's rows.
+            State r.
+            """;
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
+        Assert.Equal("4\n2\n4\n5\n((1))\n((1))\n(1, 8)", Interpret(src));
+    }
+
+    [Fact]
     public void ATopLevelLambda_IsCallableFromEveryDetachedBody()
     {
         // ★ The checker had always allowed this — every detached body imports anything FunctionType,

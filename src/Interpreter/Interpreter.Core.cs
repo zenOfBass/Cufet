@@ -1814,7 +1814,7 @@ public sealed partial class Interpreter
         BitsAtWidth baw => EvaluateBitsAtWidth(baw),
         RecordNamedAccess rna => EvaluatePlace(rna).Value,
         ObjectLiteral    ol   => EvaluateObjectLiteral(ol),
-        PossessiveAccess pa   => EvaluatePlace(pa).Value,
+        PossessiveAccess pa   => EvaluatePlace(pa).Value,   // a permanent field's copy is made there
         CastExpression   cast => EvaluateCastExpr(cast),
         TextJoin   tj => EvaluateTextJoin(tj),
         ChaseLiteral => new CufetChase(),
@@ -2039,7 +2039,9 @@ public sealed partial class Interpreter
             {
                 var (target, stored) = EvaluatePlace(pa.Target);
                 bool gets = target is ObjectValue ov && FindGetterInObjDefs(ov, pa.Member) != null;
-                return (ReadMember(pa, gets && !stored ? BindCopy(target) : target), stored && !gets);
+                var member = ReadMember(pa, gets && !stored ? BindCopy(target) : target);
+                // A permanent field handed on is a copy, held nowhere.
+                return pa.CopiedOut ? (CopyOfPermanent(member), false) : (member, stored && !gets);
             }
             default:
                 return (Evaluate(expr), false);

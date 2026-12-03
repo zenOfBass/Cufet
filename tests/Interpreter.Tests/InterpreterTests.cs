@@ -6917,6 +6917,22 @@ public class InterpreterTests
     }
 
     [Fact]
+    // Found 2026-12-02: only a write INTO a permanent field was refused, so another name for what
+    // it held could change it.
+    public void PermanentField_HandedOn_IsACopy()
+    {
+        var output = Run("""
+            Define object bag with (the series of number items permanently).
+            Define b as a new bag { the items a series of number with (1) }.
+            Define mine as b's items.
+            Insert 2 into mine.
+            State b's items.
+            State mine.
+            """);
+        Assert.Equal("(1)\n(1, 2)", output.Trim().Replace("\r\n", "\n"));
+    }
+
+    [Fact]
     public void Permanent_ErrorMessageNamesDeclarationLine()
     {
         var ex = Assert.Throws<TypeException>(() => Run(

@@ -24,7 +24,7 @@ An object is copied, so changing the copy leaves the original alone. A series or
 
 **`the <type>`** declares the name's type. The value must fit it, and widens into it. It is the only way to give a name a union type, such as `(number or text)`.
 
-**`permanently`** fixes the name: `becomes`, `Increment` and `Decrement` on it are refused. It fixes the name, not what it holds, so a permanent series can still be inserted into. A permanent name at the top level can be read inside functions and methods, where other top-level names cannot.
+**`permanently`** fixes the name and freezes what it holds: `becomes`, `Increment` and `Decrement` on it are refused, and so is any change to what it holds, such as an `Insert`, setting an item, an entry or a field, or casting a method that changes it. Handed on, it is a copy that can change; only looked at, it is not copied. A permanent name at the top level can be read inside functions and methods, where other top-level names cannot. A stash can't be permanent.
 
 **`a shadow`** defines a name that already exists in an enclosing block. The new name may have a different type, and lasts until the block's `Done.`; the outer name is untouched. `a shadow` with nothing to hide is refused.
 
@@ -112,11 +112,32 @@ State xs.
 (1, 2)
 ```
 
+A permanent series handed on is a copy:
+
+```cufet
+Define suits as a series of text with ("clubs", "hearts") permanently.
+Define mine as suits.
+Insert "spades" into mine.
+State suits.
+State mine.
+```
+```output
+(clubs, hearts)
+(clubs, hearts, spades)
+```
+
 Refused: a name defined twice in one block.
 
 ```cufet-refused
 Define x as 1.
 Define x as 2.
+```
+
+Refused: a change to what a permanent name holds.
+
+```cufet-refused
+Define suits as a series of text with ("clubs", "hearts") permanently.
+Insert "spades" into suits.
 ```
 
 ## See also

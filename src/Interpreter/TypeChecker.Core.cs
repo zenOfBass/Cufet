@@ -4075,6 +4075,10 @@ public sealed partial class TypeChecker
                 && held.Type is not AxiomType && CopiedWhenItMoves(held.Type))
                 _permanentReads.Add(read);
         }
+        // A permanent field is frozen the same way: what it holds moves on as a copy.
+        if (expr is PossessiveAccess field && CopiedWhenItMoves(resolved) && !_castCallees.Contains(field)
+            && InferType(field.Target) is ObjectType holder && IsPermanentInOtOrPromoted(holder, field.Member))
+            _permanentReads.Add(field);
         NoteReadsInPlace(expr, resolved);
         return resolved;
     }
@@ -4125,10 +4129,10 @@ public sealed partial class TypeChecker
     // A read left out of the second set by mistake only costs a copy; it can never share.
 
     /// <summary>Every read of a permanent name holding something that could be changed.</summary>
-    private readonly HashSet<VariableReference> _permanentReads = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<IExpression> _permanentReads = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The reads among them that only look, and hand nothing changeable on.</summary>
-    private readonly HashSet<VariableReference> _readsInPlace = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<IExpression> _readsInPlace = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>A value of this type holds something two names could share and one change.</summary>
     /// <remarks>A channel is shared on purpose, safely, and is never frozen; a function or a stash
@@ -4140,7 +4144,7 @@ public sealed partial class TypeChecker
     /// <summary>The operand is only looked at here: a read of it hands nothing changeable on.</summary>
     private void ReadInPlace(IExpression operand)
     {
-        if (operand is VariableReference read) _readsInPlace.Add(read);
+        if (operand is VariableReference or PossessiveAccess) _readsInPlace.Add(operand);
     }
 
     /// <summary>The operand is looked into, and what comes out holds nothing changeable.</summary>
@@ -4171,7 +4175,12 @@ public sealed partial class TypeChecker
 
     private void MarkCopiedOut()
     {
-        foreach (var read in _permanentReads) read.CopiedOut = !_readsInPlace.Contains(read);
+        foreach (var read in _permanentReads)
+        {
+            bool copied = !_readsInPlace.Contains(read);
+            if (read is VariableReference name) name.CopiedOut = copied;
+            else if (read is PossessiveAccess field) field.CopiedOut = copied;
+        }
         foreach (var read in _ownCopies) read.CopiedOut = true;
     }
 

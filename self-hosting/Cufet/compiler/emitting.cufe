@@ -387,7 +387,11 @@ Pull books on collections, and the c-language.
             "InterruptRequestedExpression", return [(cufet_interrupted ? 1 : 0)].
             "DeliveryExpression", return cast one's c-delivery on (expression) or pass the failure off.
             "AwaitedResultExpression", return cast one's c-awaited on (expression) or pass the failure off.
-            "PossessiveAccess", return cast one's c-possessive on (expression) or pass the failure off.
+            "PossessiveAccess":
+                // A permanent field handed on is a copy, as a permanent name is.
+                If cast keyed-field on (expression, ":CopiedOut") is not void, return cast one's c-copy-of-permanent on (expression) or pass the failure off.
+                Return cast one's c-possessive on (expression) or pass the failure off.
+            Done.
             "TextJoin":
                 Define joined-left as cast one's c-of on (cast field-of on (expression, 1)) or pass the failure off.
                 Define joined-right as cast one's c-of on (cast field-of on (expression, 2)) or pass the failure off.
