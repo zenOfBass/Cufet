@@ -142,4 +142,4 @@ Insert "spades" into suits.
 
 ## See also
 
-`becomes` · `Increment` and `Decrement` · Scope · Union types · Voidable values · Failures
+[`becomes`](becomes.md) · [`Increment` and `Decrement`](increment-and-decrement.md) · [Union types](unions.md) · [Voidable values](voidable.md) · [Failures](failure.md)

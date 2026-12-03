@@ -53,8 +53,33 @@ public class DocBlockTests
     /// that a new doc is unchecked until it is named here, which is the trade being made knowingly.
     /// </remarks>
     private static readonly string[] DocFiles =
-        ["README.md", "docs/BOOKS.md", "docs/GRAMMAR.md", "docs/REFERENCE.md",
-         "docs/reference/define.md"];
+        ["README.md", "docs/BOOKS.md", "docs/GRAMMAR.md", "docs/REFERENCE.md", "docs/reference/access.md",
+         "docs/reference/address.md", "docs/reference/arithmetic.md", "docs/reference/axiom.md",
+         "docs/reference/becomes.md", "docs/reference/bind.md", "docs/reference/bits.md",
+         "docs/reference/blueprints.md", "docs/reference/bury-and-unbury.md",
+         "docs/reference/but-on-failure.md", "docs/reference/but-void-is.md", "docs/reference/cast.md",
+         "docs/reference/catalogue-and-atlas.md", "docs/reference/chance.md", "docs/reference/channel.md",
+         "docs/reference/chase.md", "docs/reference/collections.md", "docs/reference/comments.md",
+         "docs/reference/comparison.md", "docs/reference/converted-to.md", "docs/reference/cufet.md",
+         "docs/reference/define-interface.md", "docs/reference/define-object.md",
+         "docs/reference/define-shorthand.md", "docs/reference/define.md", "docs/reference/exit.md",
+         "docs/reference/fact.md", "docs/reference/failure.md", "docs/reference/files-and-directories.md",
+         "docs/reference/for-each.md", "docs/reference/foreign-source.md", "docs/reference/function.md",
+         "docs/reference/getters-and-setters.md", "docs/reference/holes-in-text.md", "docs/reference/if.md",
+         "docs/reference/increment-and-decrement.md", "docs/reference/index.md", "docs/reference/input.md",
+         "docs/reference/insert.md", "docs/reference/interface.md", "docs/reference/is-a.md",
+         "docs/reference/judge.md", "docs/reference/logic-and-gates.md", "docs/reference/map.md",
+         "docs/reference/math.md", "docs/reference/matrix.md", "docs/reference/methods.md",
+         "docs/reference/number.md", "docs/reference/object.md", "docs/reference/operator-overloads.md",
+         "docs/reference/permanence.md", "docs/reference/pull-a-rabbit.md", "docs/reference/pull.md",
+         "docs/reference/range.md", "docs/reference/record.md", "docs/reference/regex.md",
+         "docs/reference/regions.md", "docs/reference/remove.md", "docs/reference/repeat-until.md",
+         "docs/reference/return.md", "docs/reference/run-and-pipes.md", "docs/reference/send-and-close.md",
+         "docs/reference/series.md", "docs/reference/set.md", "docs/reference/signals.md",
+         "docs/reference/sorting.md", "docs/reference/stash.md", "docs/reference/state.md",
+         "docs/reference/tasks.md", "docs/reference/text-operations.md", "docs/reference/text.md",
+         "docs/reference/try.md", "docs/reference/unions.md", "docs/reference/voidable.md",
+         "docs/reference/when-otherwise.md", "docs/reference/while.md"];
 
     private static string RepoRoot => FindRepoRoot();
 
