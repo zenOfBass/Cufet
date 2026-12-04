@@ -122,12 +122,8 @@ public sealed partial class TypeChecker
         // A type with nothing inside it (`number`, `matrix`) is a singleton, with no public constructor.
         if (nodeType.GetConstructors() is not { Length: > 0 } constructors) return;
         var constructor = constructors.OrderByDescending(c => c.GetParameters().Length).First();
-        // ★ A TYPE TEST only asks what a value is — `is a matrix`, a judgement's `A matrix` arm — and
-        // that needs no book to ask. Only a type a value HAS needs the book.
-        string? tested = node switch { IsTypeCheck => "Type", JudgeArm => "Cases", _ => null };
         foreach (var parameter in constructor.GetParameters())
         {
-            if (string.Equals(parameter.Name, tested, StringComparison.OrdinalIgnoreCase)) continue;
             // ⚠ Ignoring case: a type is a class whose constructor takes `elementType` for `ElementType`.
             if (nodeType.GetProperty(parameter.Name!, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase) is { } property)
                 WalkForBookTypes(property.GetValue(node), pulled, declared, ref current);

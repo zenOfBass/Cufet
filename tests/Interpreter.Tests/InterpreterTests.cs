@@ -6983,6 +6983,9 @@ public class InterpreterTests
     [InlineData("Define m as a map from text to chase.\nState the size of m.", "chase")]
     [InlineData("Define the voidable set of text s as void.", "set")]
     [InlineData("Define object holder with (the series of step plan).\nPull a book on blueprints.\n    State 1.\nDone.", "step")]
+    // 2026-12-04: a type test needs the pull too (the user ruled out exempting it).
+    [InlineData("Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    Judge v, where it is:\n        A matrix, state \"never\".\n        Otherwise, state \"plain\".\n    Done.\nDone.", "matrix")]
+    [InlineData("Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    If v is a chase, state \"c\".\nDone.", "chase")]
     public void BookType_WrittenOutsideItsPull_IsRefused(string source, string name)
     {
         var ex = Assert.Throws<TypeException>(() => Run(source));

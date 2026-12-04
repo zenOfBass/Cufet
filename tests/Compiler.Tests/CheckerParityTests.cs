@@ -252,8 +252,10 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define object holder with (the series of step plan).\nPull a book on blueprints.\n    State 1.\nDone.",
         "Pull a book on collections.\n    Define ms as a series of matrix.\n    Bind number to rows-of, given (the matrix m), the rows of m.\n    Define object holder with (the chase buffer, the set of text seen).\n    State the number of ms.\nDone.",
         "Define object step with (the number n).\nDefine s as a new step { the n 1 }.\nDefine ss as a series of step.\nState s.",
-        // A type TEST names a book's type anywhere: it only asks what a value is.
-        "Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    Judge v, where it is:\n        A matrix, state \"never\".\n        Otherwise, state \"plain\".\n    Done.\n    If v is a matrix, state \"m\".\nDone.",
+        // A type TEST needs the book's pull too (2026-12-04: the user ruled out exempting it).
+        "Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    Judge v, where it is:\n        A matrix, state \"never\".\n        Otherwise, state \"plain\".\n    Done.\nDone.",
+        "Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    If v is a matrix, state \"m\".\nDone.",
+        "Pull a book on collections.\n    Define others as a catalogue with (\"x\").\n    For each v in others, repeat:\n        Judge v, where it is:\n            A matrix, state \"never\".\n            Otherwise, state \"plain\".\n        Done.\n        If v is a chase, state \"c\".\n    Done.\nDone.",
         // A stash can't be permanent (provisional).
         "Bind number to tally, given (the rabbit helper):\n    Have helper bury 1.\nDone.\nPull a rabbit as hopper.\n    Define s as cast tally on (hopper) permanently.\nDone.",
         "Define n as 0.\nRepeat:\n    Increment n by 1.\nUntil n is 3.",

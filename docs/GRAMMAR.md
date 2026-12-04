@@ -739,7 +739,7 @@ Pull a rabbit as hopper.
 - A book is pulled `a book on <name>` or `books on <a>, … and <z>`; anything else is pulled by its name. A book pulled plainly, or anything else pulled as a book, is refused, and so is `Pull books on` naming one that is not a book. To pull both kinds, nest the pulls.
 - The article before a module's name is noise: `Pull a greeting-kit.` is `Pull greeting-kit.`
 - Pulls nest. A `Bind` inside a `Pull` body is a top-level `Bind`.
-- A type a book introduces (`matrix`, `chase` and `set` from `collections`, `step` and `pin` from `blueprints`) is a type only inside that book's pull, wherever a value is given it: a declared type, a parameter's, a field's, an element's. Outside, the word is an ordinary name, and writing it as such a type is refused. A type test, `is a matrix` or a judgement's `A matrix` arm, only asks what a value is, and is allowed anywhere. A `step` or `pin` the program declares itself is its own; `matrix`, `chase` and `set` written as a type always mean the book's.
+- A type a book introduces (`matrix`, `chase` and `set` from `collections`, `step` and `pin` from `blueprints`) is a type only inside that book's pull, wherever it is written: a declared type, a parameter's, a field's, an element's, a type test's (`is a matrix`, a judgement's `A matrix` arm). Outside, the word is an ordinary name, and writing it as a type is refused. A `step` or `pin` the program declares itself is its own; `matrix`, `chase` and `set` written as a type always mean the book's.
 
 **Modules and books.**
 

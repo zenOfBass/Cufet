@@ -815,11 +815,13 @@ public class PipelineUnionBreadthTests : PipelineTestBase
                     Otherwise, state "?".
                 Done.
             Done.
-            Define others as a catalogue with ("x").
-            For each v in others, repeat:
-                Judge v, where it is:
-                    A matrix, state "never".
-                    Otherwise, state "plain".
+            Pull a book on collections.
+                Define others as a catalogue with ("x").
+                For each v in others, repeat:
+                    Judge v, where it is:
+                        A matrix, state "never".
+                        Otherwise, state "plain".
+                    Done.
                 Done.
             Done.
             """;

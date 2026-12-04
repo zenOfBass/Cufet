@@ -94,13 +94,7 @@ Pull a book on collections.
             Define place as the entry for kind in cast line-places.
             If place is not void, the item 1 of current becomes cast number-of on (cast field-of on (said, place)).
         Done.
-        // A type TEST only asks what a value is, which needs no book to ask: the tested
-        // type of `is a` (field 2) and of a judgement's arm (field 1) are not walked.
-        Define tested-field as 0.
-        If kind is "IsTypeCheck", the tested-field becomes 2.
-        If kind is "JudgeArm", the tested-field becomes 1.
         // A note the checker wrote (`:Name value`) is not what was written.
-        Define field-number as 0.
         Define index as 1.
         Define count as the number of said's children.
         While index is not greater than count, repeat:
@@ -109,8 +103,7 @@ Pull a book on collections.
                 Increment index by 2.
             Done.
             Otherwise:
-                Increment field-number by 1.
-                If field-number is not tested-field, cast walk-for-book-types on (here, pulled, declared, current) or pass the failure off.
+                Cast walk-for-book-types on (here, pulled, declared, current) or pass the failure off.
                 Increment index by 1.
             Done.
         Done.
