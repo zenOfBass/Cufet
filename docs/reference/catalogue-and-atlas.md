@@ -19,7 +19,7 @@ an atlas
 
 **Closed or open.** A closed one lists its types, and a value outside them is refused. An open one, with no types given, takes any value: `an atlas` alone has text keys and any value.
 
-**Reading** an item gives a union, narrowed before it is used as one type (`If … is a`, or `Judge`). An atlas lookup is a voidable union: rule out `void` first, then test the type.
+**Reading** an item gives a union, narrowed before it is used as one type (`If … is a`, or `Judge`). An atlas lookup is a voidable union, and `is a` tests what it holds.
 
 **Passing an open one** where an interface is wanted is refused: name the element type.
 

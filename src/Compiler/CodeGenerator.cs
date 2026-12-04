@@ -1200,6 +1200,15 @@ public sealed partial class CodeGenerator
             string test = k < 0 ? "0" : $"(({v}).tag == {k})";
             return tc.Negated ? $"(!{test})" : test;
         }
+        // ⚠ A voidable UNION holds one of its cases, so the tag says which; comparing the union as a
+        // whole never matched a case (found 2026-12-03: `is a text` on a `voidable (number or text)`
+        // holding "hi" was false, in both backends).
+        if (tt is VoidableType { Inner: UnionType } vu)
+        {
+            string heldU = $"cf_is{_freshId++}";
+            string whole = $"({{ {EmitCType(tt)} {heldU} = {EmitExpr(tc.Target)}; {VoidableUnionTest(heldU, vu, tc.Type)}; }})";
+            return tc.Negated ? $"(!{whole})" : whole;
+        }
         if (tt is VoidableType vt)
         {
             string v = EmitExpr(tc.Target);
@@ -1227,11 +1236,29 @@ public sealed partial class CodeGenerator
             return k < 0 ? "0" : $"({v}.tag == {k})";
         }
         var vt = (VoidableType)tt;
+        if (vt.Inner is UnionType) return VoidableUnionTest(v, vt, tested);
         return tested switch
         {
             VoidType         => $"(!{v}.has)",
             VoidableType tv2 => StaticKindMatches(vt.Inner, tv2.Inner) ? "1" : $"(!{v}.has)",
             _                => StaticKindMatches(vt.Inner, tested) ? $"({v}.has)" : "0",
+        };
+    }
+
+    /// <summary>`is a <tested>` on a voidable union held in the C name <paramref name="held"/>.</summary>
+    private string VoidableUnionTest(string held, VoidableType vt, CufetType tested)
+    {
+        var u = (UnionType)vt.Inner;
+        string Present(CufetType one)
+        {
+            int k = u.Cases == null ? MatchCaseInList(_openUnionCases, one) : UnionMatchCase(u, one);
+            return k < 0 ? "0" : $"({held}.has && {held}.val.tag == {k})";
+        }
+        return tested switch
+        {
+            VoidType        => $"(!{held}.has)",
+            VoidableType tv => $"(!{held}.has || {Present(tv.Inner)})",
+            _               => Present(tested),
         };
     }
 

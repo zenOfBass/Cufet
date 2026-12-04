@@ -763,6 +763,16 @@ public sealed partial class TypeChecker
     // Checks the body of a getter: zero-arg, must return the declared type on all paths.
     private void CheckGetterBody(GetterDeclaration getter, ObjectType objType, int selfLine)
     {
+        // A getter is read like a field, and a field read has nowhere to handle a failure. Found
+        // 2026-12-03: one declared `number or failure` was accepted, and `State k's half.` printed
+        // `<failure>` where the same read of a fallible call is refused.
+        if (getter.ReturnType is FailureType)
+            throw TypeError(
+                $"getter '{getter.Name}' can't fail",
+                "A getter is read like a field, and reading a field has nowhere to handle a failure",
+                getter.Line, getter.Column,
+                "declare a getter that can fail",
+                $"Make it a method, 'Bind {FormatType(getter.ReturnType)} to {getter.Name} unto {objType.Name}:', and cast it.");
         var saved = SaveScopes();
 
         ImportTopLevelVisible(saved, ofType: true);

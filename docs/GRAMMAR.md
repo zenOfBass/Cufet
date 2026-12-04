@@ -665,7 +665,7 @@ Making a set needs `Pull a book on collections.` in scope, as a matrix and a cha
 
 - A set holds each value once, and inserting one it holds changes nothing.
 - A set's order is the order its values were first inserted, on both backends. Which types may be a value, and how they compare, are the rules for a map's keys.
-- A set has no positions: `Insert V after the first item of s.` is refused.
+- A set has no positions: `Insert V after the first item of s.` and `Insert V into the start of s.` are refused.
 - `the size of` a set is refused; it is `the number of`. `m has V` on a map is refused; it is `m has a key for V`. `s has a key for V` on a set is refused; it is `s has V`. `has a key for` on anything but a map is refused.
 - A value cannot be removed from a set.
 

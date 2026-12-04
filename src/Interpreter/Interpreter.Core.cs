@@ -2991,6 +2991,16 @@ public sealed partial class Interpreter
         {
             // Void-ness is the one genuinely runtime predicate here; the inner comparison is static.
             bool isVoid = value is VoidValue;
+            // ⚠ Except a voidable UNION, which holds one of its cases, and only the value can say
+            // which. Compared statically, `(number or text)` never matched `text`: found 2026-12-03,
+            // `Define the voidable (number or text) v as "hi".` answered false to `v is a text`.
+            if (sv.Inner is UnionType or InterfaceType)
+                return tested switch
+                {
+                    VoidType        => isVoid,
+                    VoidableType tv => isVoid || RuntimeIsType(value, tv.Inner),
+                    _               => !isVoid && RuntimeIsType(value, tested),
+                };
             return tested switch
             {
                 VoidType        => isVoid,

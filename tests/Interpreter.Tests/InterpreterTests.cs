@@ -6933,6 +6933,49 @@ public class InterpreterTests
     }
 
     [Fact]
+    // Found 2026-12-03: `the start of` a set was accepted, and the value went on the end.
+    public void Set_InsertAtTheStart_IsRefused()
+    {
+        var ex = Assert.Throws<TypeException>(() => Run("""
+            Pull a book on collections.
+                Define s as a set of number with (5).
+                Insert 1 into the start of s.
+            Done.
+            """));
+        Assert.Contains("a set has no positions", ex.Message);
+    }
+
+    [Fact]
+    // Found 2026-12-03: a getter declared `number or failure` was accepted, and reading it printed
+    // `<failure>` with nothing handling it.
+    public void Getter_ThatCanFail_IsRefused()
+    {
+        var ex = Assert.Throws<TypeException>(() => Run("""
+            Define object o with (the number n):
+                Get half as number or failure:
+                    If one's n is 0, return a failure "zero".
+                    Return one's n / 2.
+                Done.
+            Done.
+            Define k as a new o { the n 0 }.
+            State k's half.
+            """));
+        Assert.Contains("getter 'half' can't fail", ex.Message);
+    }
+
+    [Fact]
+    // Found 2026-12-03: a book's type written inside another type, `a series of step`, checked clean
+    // without the book pulled.
+    public void BookType_InsideAWrittenType_NeedsItsPull()
+    {
+        var ex = Assert.Throws<TypeException>(() => Run("""
+            Define ss as a series of step.
+            State the number of ss.
+            """));
+        Assert.Contains("'step' is a type, and this program has not pulled it", ex.Message);
+    }
+
+    [Fact]
     public void Permanent_ErrorMessageNamesDeclarationLine()
     {
         var ex = Assert.Throws<TypeException>(() => Run(

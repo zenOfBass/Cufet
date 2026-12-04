@@ -195,6 +195,31 @@ public class PipelineUnionTests : PipelineTestBase
     // were already allocator-parameterized.
 
     [Fact]
+    public void IsA_OnAVoidableUnion_AsksTheValueHeld()
+    {
+        // Found 2026-12-03 writing the reference pages: a voidable union was compared as a whole, so
+        // no case ever matched — `v is a text` on a `voidable (number or text)` holding "hi" was
+        // false on both backends, and so was an atlas lookup's.
+        const string src = """
+            Define the voidable (number or text) v as "hi".
+            State v is a text.
+            State v is a number.
+            State v is void.
+            State v is a (number or text).
+            State v is not a text.
+            Define m as a map from text to (number or text) with ("x" : 42).
+            Define w as the entry for "x" in m.
+            State w is a number.
+            Define z as the entry for "nope" in m.
+            State z is void.
+            State z is a number.
+            If w is a number, state w + 1.
+            """;
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
+        Assert.Equal("true\nfalse\nfalse\ntrue\nfalse\ntrue\ntrue\nfalse\n43", Interpret(src));
+    }
+
+    [Fact]
     public void Escape_TextBuiltInRabbit_StoredOutward()
     {
         // THE REPORTED REPRODUCER. Was: heap-use-after-free, printed "keeper=keeper=".

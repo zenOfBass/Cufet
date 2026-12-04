@@ -1482,9 +1482,12 @@ public sealed partial class TypeChecker
         if (!ReferenceEquals(dispatched, program.Statements)) program = new Program(dispatched);
 
         _globalScope = _scopes[0];
-        Pass1Hoist(program);
         // ⭐⭐ IN SCOPE FOR THE RESOLVE, AND TAKEN AWAY AGAIN. See RegisterPulledBookTypes.
+        // ⚠ Before the hoist, not after: the hoist resolves a function's declared return type, and
+        // `Bind series of step to blueprint:` inside the pull met no `step` there. That only went
+        // unnoticed while an unpulled book type was waved through rather than refused (2026-12-03).
         var bookTypeNames = RegisterPulledBookTypes(program);
+        Pass1Hoist(program);
         Pass2ResolveTypes();          // resolve all placeholder ObjectType refs in _objectDefs + global scope
         foreach (var name in bookTypeNames) _typeScopes[^1].Remove(name);
         Pass2HoistSharedConstants(program); // top-level `permanently` — visible to bodies checked below

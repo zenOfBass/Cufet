@@ -1655,11 +1655,17 @@ public sealed partial class TypeChecker
         ObjectType { PositionalTypes.Count: 0, NamedFields.Count: 0, Methods.Count: 0,
                     EmbeddedTypeName: null, ConformedInterfaces.Count: 0 } ot
             when TryLookupScopedType(ot.Name, out var scopedType) => scopedType,
-        // Known book-introduced type name but not yet in scope (e.g. matrix before Pull):
-        // leave as-is so the inference pass can surface the correct "Pull first" error.
+        // A book-introduced type name with its book not pulled here. ⚠ Found 2026-12-03: this arm
+        // used to leave the name as it was, for "the inference pass" to refuse — and nothing did
+        // once the name sat inside a written type. `a series of matrix`, `the matrix m` as a
+        // parameter, a `matrix` field and `voidable pin` all checked clean without a pull, though
+        // the name means the type only inside one.
         ObjectType { PositionalTypes.Count: 0, NamedFields.Count: 0, Methods.Count: 0,
                     EmbeddedTypeName: null, ConformedInterfaces.Count: 0 } ot
-            when BuiltinBooks.Values.Any(b => b.IntroducedTypes.ContainsKey(ot.Name)) => type,
+            when BookIntroducing(ot.Name) is { } fromBook => throw new TypeException(
+                $"That doesn't work: '{ot.Name}' is a type, and this program has not pulled it.\n"
+              + $"The '{fromBook}' book introduces it, and the name means the type only inside that pull.\n\n"
+              + $"Wrap it in 'Pull a book on {fromBook}. … Done.'"),
         // Genuinely unknown type name — not defined, not an interface, not a book type:
         ObjectType { PositionalTypes.Count: 0, NamedFields.Count: 0, Methods.Count: 0,
                     EmbeddedTypeName: null, ConformedInterfaces.Count: 0 } ot

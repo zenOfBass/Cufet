@@ -21,7 +21,7 @@ Insert <value> after the <ordinal> of <series>.
 
 **Where it goes.** Without a position, at the end. `the start of` puts it first, and `after item <n> of` after that item. `<n>` is any number expression; one past the end stops the program.
 
-**A set** holds each value once, so inserting one it holds changes nothing. A set has no positions, so `Insert … after` is refused on one.
+**A set** holds each value once, so inserting one it holds changes nothing. A set has no positions, so `Insert … after` and `into the start of` are refused on one.
 
 **A chase** takes a text and appends each of its characters, or a number, which is a character's code point.
 

@@ -208,6 +208,15 @@ public sealed partial class TypeChecker
                     add.Line, add.Column,
                     "insert at a position in a set",
                     $"Write 'Insert <value> into {FormatExpr(add.Series)}.' with no position.");
+            // ⚠ Nor a start. Found 2026-12-03: `Insert 1 into the start of s.` was accepted and the
+            // value went on the end, as if `the start of` had not been written.
+            if (add.ToStart)
+                throw TypeError(
+                    $"{FormatExpr(add.Series)} is a set, and a set has no positions",
+                    "Nothing is inserted at the start of a set — it either holds a value or it does not",
+                    add.Line, add.Column,
+                    "insert at the start of a set",
+                    $"Write 'Insert <value> into {FormatExpr(add.Series)}.' with no position.");
 
             var inserted = InferType(add.Value);
             if (inserted != null && !IsAssignable(setType.ElementType, inserted))

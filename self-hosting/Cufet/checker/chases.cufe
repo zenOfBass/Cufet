@@ -130,6 +130,11 @@ Pull a book on collections.
                 "Nothing is inserted `after` anything in a set — it either holds a value or it does not", at-row,
                 "insert at a position in a set", "Write 'Insert <value> into {spoken}.' with no position.")).
         Done.
+        If (cast field-of on (statement, 4))'s word is "true":
+            Return a failure (cast refusal-of on ("{spoken} is a set, and a set has no positions",
+                "Nothing is inserted at the start of a set — it either holds a value or it does not", at-row,
+                "insert at the start of a set", "Write 'Insert <value> into {spoken}.' with no position.")).
+        Done.
         Define element as cast field-of on (shape, 1).
         Define inserted as cast one's infer on (value) or pass the failure off.
         If cast is-none on (inserted) is false and cast assignable on (element, inserted) is false:

@@ -131,6 +131,13 @@ Pull a book on collections.
         Define returned as cast field-of on (getter, 2).
         Define body as cast field-of on (getter, 3).
         Define at-row as cast getter-row on (getter).
+        // A getter is read like a field, and reading a field has nowhere to handle a failure.
+        If returned's kind is "FailureType":
+            Return a failure (cast refusal-of on ("getter '{getter-name}' can't fail",
+                "A getter is read like a field, and reading a field has nowhere to handle a failure", at-row,
+                "declare a getter that can fail",
+                "Make it a method, 'Bind {cast type-words on (returned)} to {getter-name} unto {owner}:', and cast it.")).
+        Done.
         Cast one's check-member-body on (owner, self-row, cast listed, at-row, false, returned, body, "", false) or pass the failure off.
         If cast is-reference-type on (returned):
             In one's getter-signatures, the entry for "{owner}\t{getter-name}" becomes

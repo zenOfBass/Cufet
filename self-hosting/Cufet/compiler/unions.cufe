@@ -296,6 +296,15 @@ static int the equal(the type-c a, the type-c b) { if (a.tag != b.tag) return 0;
         Define held as cast one's kind-of on (target) or pass the failure off.
         Define tested as cast one's kind-of-type on (cast field-of on (condition, 2)) or pass the failure off.
         Define inverted as (cast field-of on (condition, 3))'s word is "true".
+        // A voidable is void, or holds its inner value: `is a void` asks the first, anything else
+        // asks whether it holds a match. ⚠ Found 2026-12-03: a voidable fell to the kind comparison
+        // below, so `is a number` on a voidable number holding 1 was false, and on a voidable union
+        // no case ever matched.
+        If cast is-voidable on (held):
+            Define voidable-checked as cast one's c-voidable-check on (target, held, tested) or pass the failure off.
+            If inverted, return negated on (voidable-checked).
+            Return voidable-checked.
+        Done.
         If cast is-union on (held) is false:
             Define same as held is tested.
             If same is not inverted, return [1].
@@ -317,6 +326,43 @@ static int the equal(the type-c a, the type-c b) { if (a.tag != b.tag) return 0;
         Define checked as tag-checked on (cast union-c-name on (held), target-c, tests).
         If inverted, return negated on (checked).
         Return checked.
+    Done.
+
+    /// `is a <tested>` on a voidable: `void` when it holds nothing, and otherwise whether what it
+    /// holds matches — by its tag when it holds a union, and known here when it holds one type.
+    Bind c-language axiom or failure to c-voidable-check unto emitter, given (the node target, the text held, the text tested):
+        Define target-c as cast one's c-of on (target) or pass the failure off.
+        Define type-c as cast voidable-c-name on (held).
+        Define c-language void-only, given (the term type-c, the c-language axiom target),
+            as [({ the type-c cf_v = the target; !cf_v.has; })].
+        If tested is "void", return void-only on (type-c, target-c).
+        Define void-matches as cast is-voidable on (tested).
+        Define wanted as tested.
+        If void-matches, the wanted becomes cast voidable-inner on (tested).
+        Define wanted-cases as a series of text.
+        If cast is-union on (wanted), the wanted-cases becomes cast kind-cases on (wanted).
+        Otherwise, insert wanted into wanted-cases.
+        Define inner as cast voidable-inner on (held).
+        Define c-language tag-is, given (the number tag), as [cf_v.value.tag == the tag].
+        Define c-language known, given (the number answer), as [the answer].
+        Define c-language or-also, given (the c-language axiom tests, the c-language axiom extra), as [the tests || the extra].
+        Define present as cast no-c.
+        For each one-case in wanted-cases, repeat:
+            Define test as known on (0).
+            If cast is-union on (inner):
+                Define tag as cast case-tag on (inner, one-case).
+                If tag is not less than 0, the test becomes tag-is on (tag).
+            Done.
+            Otherwise if inner is one-case, the test becomes known on (1).
+            If cast is-no-c on (present), the present becomes test.
+            Otherwise, the present becomes or-also on (present, test).
+        Done.
+        Define c-language present-checked, given (the term type-c, the c-language axiom target, the c-language axiom tests),
+            as [({ the type-c cf_v = the target; cf_v.has && (the tests); })].
+        Define c-language void-or-present, given (the term type-c, the c-language axiom target, the c-language axiom tests),
+            as [({ the type-c cf_v = the target; !cf_v.has || (the tests); })].
+        If void-matches, return void-or-present on (type-c, target-c, present).
+        Return present-checked on (type-c, target-c, present).
     Done.
 
     /// `is` / `is not` with a union on either side: the same case, holding equal values.

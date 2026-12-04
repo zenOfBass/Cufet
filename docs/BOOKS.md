@@ -244,12 +244,12 @@ Done.
 
 **A set is a map with the value removed**, and it is stored as exactly that: the element keyed to itself. So what may be an element, how elements compare, and the iteration order are the map's answers already — see [Maps in REFERENCE.md](REFERENCE.md#maps) for which types may be a key.
 
-Four refusals, each naming the word it wants rather than the type it got:
+Five refusals, each naming the word it wants rather than the type it got:
 
 - `the size of <set>` → *write `the number of`*. A set reads as a collection of things, so it takes the series spelling.
 - `<map> has X` → *write `has a key for`*. A set holds things; a map holds keys.
 - `<set> has a key for X` → *write `has X`*, the other way round.
-- `Insert X after the first item of <set>` → a set has no positions.
+- `Insert X after the first item of <set>` and `Insert X into the start of <set>` → a set has no positions.
 
 **There is no removal.** Nothing has needed to take something back out yet, and a spelling invented without a caller is one that has to be lived with.
 

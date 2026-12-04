@@ -21,7 +21,7 @@ Done.
 
 ## Semantics
 
-**Two shapes.** A `step` is a record of `the text name`, `the series of text needs`, `the series of text makes` and `the series of text runs`; a `pin` is `the text name`, `the text source` and `the text commit`. Inside the pull, each is a name for that record shape, not a new type: a step is built with `a record with (…)`.
+**Two shapes.** A `step` is a record of `the text name`, `the series of text needs`, `the series of text makes` and `the series of text runs`; a `pin` is `the text name`, `the text source` and `the text commit`. Each is a name for that record shape, not a new type: a step is built with `a record with (…)`. Like any book's type, each name means the type only inside the pull.
 
 **`blueprint`** gives the steps. `runs` is the command, program first. `needs` are paths that must exist first; `makes` are paths it produces, which is how another step comes to need it. The order is worked out from those; there are no edges to write. Every path is relative to the project's root, the folder holding `blueprint.cufe`.
 
@@ -53,6 +53,12 @@ Pull a book on blueprints.
                 the runs a series of text with ("build/cufetsh", "--version"))).
     Done.
 Done.
+```
+
+Refused: `step` outside the pull.
+
+```cufet-refused
+Define steps as a series of step.
 ```
 
 Refused: the checksum outside the pull.

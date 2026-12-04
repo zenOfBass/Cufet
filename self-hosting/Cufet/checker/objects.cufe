@@ -360,9 +360,14 @@ Pull a book on collections.
             Done.
             If (the entry for name in one's defs) is not void, return.
             If cast one's is-interface-name on (name), return.
-            // A type a book introduces resolves to it inside the pull, and outside is left as the
-            // name it is — C# refuses it later, where it is used, in its own words.
-            If cast book-introducing on (name) is not "", return.
+            // A type a book introduces resolves to it inside the pull, and is refused outside it.
+            // ⚠ It used to be left as the name it was, for something later to refuse, and nothing
+            // did once the name sat inside a written type (2026-12-03: `a series of step`).
+            Define from-book as cast book-introducing on (name).
+            If from-book is not "":
+                If cast one's has-scoped-type on (name in lowercase), return.
+                Return a failure "error\tThat doesn't work: '{name}' is a type, and this program has not pulled it.\nThe '{from-book}' book introduces it, and the name means the type only inside that pull.\n\nWrap it in 'Pull a book on {from-book}. … Done.'".
+            Done.
             If cast is-bundled-module on (name):
                 Return a failure (cast not-judged on ("a type named for a book")).
             Done.

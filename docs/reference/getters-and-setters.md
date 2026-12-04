@@ -21,7 +21,7 @@ Set <name> unto <type> given (…):
 
 ## Semantics
 
-**A getter** is read like a field: `circle's area`, or `the area of circle`. Its body reaches the object through `one`, and must give back a value on every path. A getter cannot share a name with a field.
+**A getter** is read like a field: `circle's area`, or `the area of circle`. Its body reaches the object through `one`, and must give back a value on every path. A getter cannot fail: one declared `… or failure` is refused, since a field read has nowhere to handle one; make it a method. A getter cannot share a name with a field.
 
 **A setter** runs when its name is given a value: `sensor's display becomes 100.`, or `The display of sensor becomes 100.`. It takes one parameter, the value given, and cannot fail: it may clamp, convert or ignore a value, and a value that must be refused is refused by the caller first.
 

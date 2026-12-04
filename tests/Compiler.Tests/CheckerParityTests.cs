@@ -233,6 +233,15 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define object bag with (the series of number items permanently).\nBind void to grow, given (the series of number xs):\n    Insert 9 into xs.\nDone.\nDefine b as a new bag { the items a series of number with (1) }.\nCast grow on (b's items).\nState b's items.",
         "Define object bag with (the series of series of number rows permanently, the series of number items permanently).\nDefine b as a new bag { the rows a series of series of number with (a series of number with (1)), the items a series of number with (4, 5) }.\nState item 1 of b's items.\nState the number of b's items.\nFor each n in b's items, state n.\nFor each row in b's rows, insert 7 into row.\nState b's rows.\nDefine r as item 1 of b's rows.\nInsert 8 into r.\nState b's rows.\nState r.",
         "Define object box with (the series of number items):\n    Bind series of number to items-of:\n        Return one's items.\n    Done.\nDone.\nDefine object shop with (the box sold permanently).\nDefine s as a new shop { the sold a new box { the items a series of number with (1) } }.\nDefine xs as cast s's sold's items-of on ().\nInsert 9 into xs.\nState s's sold's items.\nState xs.\nDefine object holder with (the bag inner permanently).\nDefine object bag with (the series of number items).\nDefine h as a new holder { the inner a new bag { the items a series of number with (3) } } permanently.\nDefine ys as h's inner's items.\nInsert 4 into ys.\nState h's inner's items.",
+        // A set has no positions: neither `after` nor `the start of` (found 2026-12-03: `start` went to the end).
+        "Pull a book on collections.\n    Define s as a set of number with (5).\n    Insert 1 into the start of s.\nDone.",
+        // A getter can't fail: it is read like a field (found 2026-12-03: `State k's half.` printed `<failure>`).
+        "Define object o with (the number n):\n    Get half as number or failure:\n        If one's n is 0, return a failure \"zero\".\n        Return one's n / 2.\n    Done.\nDone.\nDefine k as a new o { the n 4 }.\nState k's half.",
+        "Define object o with (the number n).\nGet half unto o as number or failure, one's n / 2.\nState 1.",
+        // A book's type means the type only inside its pull (found 2026-12-03: written inside another type, it leaked).
+        "Define ss as a series of step.\nState the number of ss.",
+        "Bind number to count-steps, given (the series of step plan), the number of plan.\nState 1.",
+        "Pull a book on blueprints.\n    Bind series of step to blueprint:\n        Return a series of step.\n    Done.\nDone.",
         // A stash can't be permanent (provisional).
         "Bind number to tally, given (the rabbit helper):\n    Have helper bury 1.\nDone.\nPull a rabbit as hopper.\n    Define s as cast tally on (hopper) permanently.\nDone.",
         "Define n as 0.\nRepeat:\n    Increment n by 1.\nUntil n is 3.",
