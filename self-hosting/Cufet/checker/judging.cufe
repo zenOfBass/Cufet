@@ -393,6 +393,7 @@ Pull a book on collections.
     Done.
 
     Bind void or failure to check-program unto checker, given (the node written):
+        Define written-copy as cast copied-tree on (written).
         // A module's carried types become ordinary top-level objects before anything else.
         Define program as cast one's lift-carried-types on (written).
         // Held for the question a task's captured write asks: does anything outside it read the name?
@@ -466,6 +467,8 @@ Pull a book on collections.
         Cast drop-cufet-blocks on (one's checked-program).
         // Every body is checked: which methods change `one` is settled (C#'s Check).
         Cast one's refuse-casts-that-change-frozen or pass the failure off.
+        // A book's type written outside its pull, asked of the program as written (C#'s Check).
+        If one's rechecked is false, cast refuse-book-types-outside-their-pull on (written-copy) or pass the failure off.
         // Every body is checked: which reads of a permanent value are copies is settled (C#'s Check).
         Cast mark-copied-out on (one's checked-program).
     Done.

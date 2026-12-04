@@ -27,7 +27,7 @@ Done.
 
 **`transpose`** gives a new matrix with rows and columns swapped.
 
-**The types** `matrix`, `set` and `chase` exist only where the book is pulled. Outside its block, each word is an ordinary name, and making one is refused.
+**The types** `matrix`, `set` and `chase` exist only where the book is pulled. Outside its block, each word is an ordinary name: writing one as a type, as a parameter's, a field's or an element's, is refused, and so is making one.
 
 ## Examples
 

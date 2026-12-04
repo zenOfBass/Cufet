@@ -6975,6 +6975,41 @@ public class InterpreterTests
         Assert.Contains("'step' is a type, and this program has not pulled it", ex.Message);
     }
 
+    [Theory]
+    // Found 2026-12-03: a book's type written as a type (a parameter, a field, an element) checked
+    // clean with no pull anywhere; only building a value of it was refused.
+    [InlineData("Bind number to f, given (the matrix m), 1.\nState 1.", "matrix")]
+    [InlineData("Define object holder with (the matrix grid).\nState 1.", "matrix")]
+    [InlineData("Define m as a map from text to chase.\nState the size of m.", "chase")]
+    [InlineData("Define the voidable set of text s as void.", "set")]
+    [InlineData("Define object holder with (the series of step plan).\nPull a book on blueprints.\n    State 1.\nDone.", "step")]
+    public void BookType_WrittenOutsideItsPull_IsRefused(string source, string name)
+    {
+        var ex = Assert.Throws<TypeException>(() => Run(source));
+        Assert.Contains($"'{name}' is a type, and this program has not pulled it", ex.Message);
+    }
+
+    [Fact]
+    public void BookType_WrittenInsideItsPull_OrDeclaredByTheProgram_IsFine()
+    {
+        Assert.Equal("matrix((0, 0), (1, 0))", Run("""
+            Pull a book on collections.
+                Bind void to light, given (the matrix board, the number r, the number c):
+                    The item at (r, c) of board becomes 1.
+                Done.
+                Define board as a matrix with 2 by 2 filled with 0.
+                Cast light on (board, 2, 1).
+                State board.
+            Done.
+            """).Trim());
+        Assert.Equal("step(n: 1)\n1", Run("""
+            Define object step with (the number n).
+            Bind number to size-of, given (the step s), s's n.
+            State a new step { the n 1 }.
+            State cast size-of on (a new step { the n 1 }).
+            """).Trim().Replace("\r\n", "\n"));
+    }
+
     [Fact]
     public void Permanent_ErrorMessageNamesDeclarationLine()
     {

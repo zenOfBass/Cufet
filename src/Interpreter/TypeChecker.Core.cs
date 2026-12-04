@@ -1316,6 +1316,7 @@ public sealed partial class TypeChecker
         {
             var checkedProgram = CheckProgram(program);
             RefuseCastsThatChangeFrozen();
+            RefuseBookTypesOutsideTheirPull(program.Statements);
             MarkCopiedOut();
             foreach (var ((line, column), message) in _armsThatCannotRun) Diagnostics.Warn(message, line, column);
             return checkedProgram;

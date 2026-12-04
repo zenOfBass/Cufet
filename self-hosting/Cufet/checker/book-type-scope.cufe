@@ -1,0 +1,118 @@
+/*  A book's type, written anywhere, means the type only inside that book's pull —
+    `TypeChecker.BookTypeScope.cs` in `src/Interpreter/`, where the reasons are written.
+
+    Asked of the program AS WRITTEN, once checking is done, walking it in the order C# walks it:
+    a node's fields in order, every list, and every written type and the types inside it (an
+    object type only for what fills it). The line reported is that of the node most recently
+    entered whose kind `line-places` lists, kept and not restored on the way out, as C# keeps it.
+*/
+
+Pull a book on collections.
+    /// The book a written type belongs to, or "". A name the program declares itself is its own.
+    Bind text to book-of-written-type, given (the node shape, the map from text to fact declared):
+        Define kind as shape's kind.
+        If kind is "MatrixType" or kind is "ChaseType" or kind is "SetType", return "collections".
+        If kind is "ObjectType":
+            Define name as cast unquoted on (cast field-of on (shape, 1)).
+            If (the entry for name in declared) is not void, return "".
+            Return cast book-introducing on (name).
+        Done.
+        Return "".
+    Done.
+
+    Bind text to written-type-name, given (the node shape):
+        If shape's kind is "MatrixType", return "matrix".
+        If shape's kind is "ChaseType", return "chase".
+        If shape's kind is "SetType", return "set".
+        Return (cast unquoted on (cast field-of on (shape, 1))) in lowercase.
+    Done.
+
+    /// The program as written, kept apart: checking rewrites nodes in place (a field's written type
+    /// resolved where it stands), and this walk asks what the writer wrote, as C#'s does.
+    Bind node to copied-tree, given (the node said):
+        Define parts as a series of node.
+        For each child in said's children, insert cast copied-tree on (child) into parts.
+        Return a new node { the kind said's kind, the word said's word, the children parts }.
+    Done.
+
+    /// Every object, interface and shorthand the program declares, by name.
+    Bind void to gather-declared, given (the node said, the map from text to fact declared):
+        If said's kind is "atom", return.
+        If said's kind is "ObjectDefinition" or said's kind is "InterfaceDefinition" or said's kind is "ShorthandDefinition":
+            In declared, the entry for (cast unquoted on (cast field-of on (said, 1))) becomes true.
+        Done.
+        For each child in said's children, cast gather-declared on (child, declared).
+    Done.
+
+    /// Refuses the first type a book introduces written outside that book's pull.
+    Bind void or failure to refuse-book-types-outside-their-pull, given (the node written):
+        Define declared as a map from text to fact.
+        Cast gather-declared on (written, declared).
+        Define current as a series of number with (0).
+        Cast walk-for-book-types on (written, a series of text, declared, current) or pass the failure off.
+    Done.
+
+    Bind fact to has-book, given (the series of text pulled, the text book):
+        For each one-book in pulled, repeat:
+            If one-book is book, return true.
+        Done.
+        Return false.
+    Done.
+
+    /// `current` holds one number: the line of the node most recently entered that has one.
+    Bind void or failure to walk-for-book-types, given (the node said, the series of text pulled,
+            the map from text to fact declared, the series of number current):
+        Define kind as said's kind.
+        If kind is "atom", return.
+        If kind ends with "Type":
+            Define book as cast book-of-written-type on (said, declared).
+            If book is not "" and cast has-book on (pulled, book) is false:
+                Define name as cast written-type-name on (said).
+                Return a failure (cast refusal-of on ("'{name}' is a type, and this program has not pulled it",
+                    "The '{book}' book introduces it, and the name means the type only inside that pull",
+                    item 1 of current, "use '{name}' outside a '{book}' pull", "Wrap it in 'Pull a book on {book}. … Done.'")).
+            Done.
+            // An object type is nominal, and may hold itself: only its filling is written here.
+            If kind is "ObjectType":
+                Cast walk-for-book-types on (cast field-of on (said, 2), pulled, declared, current) or pass the failure off.
+                Return.
+            Done.
+        Done.
+        If kind is "PullStatement":
+            The item 1 of current becomes cast number-of on (cast field-of on (said, 3)).
+            Define widened as a series of text.
+            For each one-book in pulled, insert one-book into widened.
+            For each pair in (cast field-of on (said, 1))'s children, repeat:
+                Insert (cast unquoted on (cast field-of on (pair, 1))) in lowercase into widened.
+            Done.
+            For each inner in (cast field-of on (said, 2))'s children, repeat:
+                Cast walk-for-book-types on (inner, widened, declared, current) or pass the failure off.
+            Done.
+            Return.
+        Done.
+        If kind is not "list":
+            Define place as the entry for kind in cast line-places.
+            If place is not void, the item 1 of current becomes cast number-of on (cast field-of on (said, place)).
+        Done.
+        // A type TEST only asks what a value is, which needs no book to ask: the tested
+        // type of `is a` (field 2) and of a judgement's arm (field 1) are not walked.
+        Define tested-field as 0.
+        If kind is "IsTypeCheck", the tested-field becomes 2.
+        If kind is "JudgeArm", the tested-field becomes 1.
+        // A note the checker wrote (`:Name value`) is not what was written.
+        Define field-number as 0.
+        Define index as 1.
+        Define count as the number of said's children.
+        While index is not greater than count, repeat:
+            Define here as item index of said's children.
+            If here's kind is "atom" and here's word starts with ":" and index is less than count:
+                Increment index by 2.
+            Done.
+            Otherwise:
+                Increment field-number by 1.
+                If field-number is not tested-field, cast walk-for-book-types on (here, pulled, declared, current) or pass the failure off.
+                Increment index by 1.
+            Done.
+        Done.
+    Done.
+Done.
