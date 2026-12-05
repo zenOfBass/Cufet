@@ -40,7 +40,7 @@ public class RefusedExampleTests
         { "chance.md", "chance without its pull", "State a random number from 1 to 6.",
           "the chance book is not in scope" },
         { "channel.md", "a channel with no type", "Define c as a channel.",
-          "'channel' isn't defined" },
+          "a channel needs the type it carries" },
         { "chase.md", "a chase without the book", "Define out as a chase.",
           "'chase' is a type, and this program has not pulled it" },
         { "comments.md", "a block comment that never closes", "/* opened\nState 1.",

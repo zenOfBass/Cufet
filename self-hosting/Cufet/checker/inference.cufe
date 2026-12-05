@@ -373,6 +373,7 @@ Pull a book on collections.
                 Done.
             Done.
             If cast one's is-module-name on (name) is false:
+                If name is "channel", return a failure (cast channel-without-its-type on (at-row)).
                 Return a failure (cast refusal-of on ("'{name}' isn't defined",
                     "A function or method uses the names it can see where it is WRITTEN — plus any module its caller pulled, and no module is named this",
                     at-row, "use '{name}' here",
@@ -427,11 +428,20 @@ Pull a book on collections.
                 "Put this line inside 'Pull a book on {name}.', before its 'Done.'.")).
         Done.
 
+        If name is "channel", return a failure (cast channel-without-its-type on (at-row)).
         Return a failure (cast refusal-of on ("'{name}' isn't defined",
             "Nothing later in this block can give it a value — a name has to exist before it is used",
             at-row, "use '{name}' here",
             "Define it first: 'Define {name} as <value>.' — or check the spelling.")).
     Done.
+
+    /// `channel` means a channel only in `a channel of <type>`; without the `of` it reads as a name.
+    /// Asked only once `channel` is known to be undefined, so a program's own `channel` is untouched.
+    Bind text to channel-without-its-type, given (the number at-row),
+        cast refusal-of on ("a channel needs the type it carries",
+            "A channel is written 'a channel of <type>', and the type says what may be sent through it",
+            at-row, "make a channel without its type",
+            "Write 'a channel of number', or of whatever it will carry.").
 
     // ── Operators ─────────────────────────────────────────────────────────
 

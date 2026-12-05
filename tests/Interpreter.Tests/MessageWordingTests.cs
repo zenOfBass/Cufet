@@ -285,4 +285,23 @@ public class MessageWordingTests
         Assert.DoesNotContain("Check which it is first", message);
         Assert.Contains("If you meant arithmetic, both sides need to be numbers.", message);
     }
+
+    // Found 2026-12-04: `a channel` without `of` said "'channel' isn't defined … Define it first:
+    // 'Define channel as <value>.'", sending the writer off to make a variable.
+    [Theory]
+    [InlineData("Define c as a channel.")]
+    [InlineData("Bind void to f:\n    Define c as a channel.\nDone.")]
+    public void AChannelWithoutItsType_SaysTheTypeIsMissing(string source)
+    {
+        var message = CheckFails(source);
+        Assert.Contains("a channel needs the type it carries", message);
+        Assert.Contains("Write 'a channel of number', or of whatever it will carry.", message);
+        Assert.DoesNotContain("isn't defined", message);
+    }
+
+    [Fact]
+    public void AProgramsOwnChannel_IsStillJustAVariable()
+    {
+        new TypeChecker().Check(new Parser(new CufetLexer("Define channel as 3.\nDefine c as channel.\nState c.").Tokenize()).Parse());
+    }
 }

@@ -27,6 +27,7 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 
 ### Fixed
 
+- **`a channel` without `of` says the type is missing.** `Define c as a channel.` was told "'channel' isn't defined" and advised `Define channel as <value>.`, since `channel` is a word only in `a channel of <type>`. It now says *a channel needs the type it carries* and shows `a channel of number`. A program's own variable called `channel` is untouched. Both checkers.
 - **`is a` on a voidable union answers from what it holds.** `Define the voidable (number or text) v as "hi".` answered `false` to `v is a text`, and to every other case, on both backends; so did a lookup in a map or an atlas whose values are a union. The compiler written in Cufet also answered `false` to `is a number` on a plain `voidable number` holding one.
 - **A set refuses `Insert … into the start of`.** It was accepted and the value went on the end, as if `the start of` had not been written; `Insert … after` a set was already refused.
 - **A getter that can fail is refused.** One declared `number or failure` was accepted, and `State k's half.` printed `<failure>` with nothing handling it, where the same read of a fallible call is refused. A getter is read like a field, so it has nowhere to handle a failure: make it a method.
