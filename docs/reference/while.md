@@ -23,7 +23,7 @@ Skip.
 
 **`Stop.`** leaves the innermost loop at once. **`Skip.`** goes to its next turn. Both work in every kind of loop, and both are refused outside one.
 
-**Each turn is a block**: a name defined in the body is gone at the end of the turn.
+**Each turn is a block**: a variable defined in the body is gone at the end of the turn.
 
 **A loop with no way out** runs for ever. `While true, repeat:` with a `Stop` inside is the usual way to loop until something happens.
 

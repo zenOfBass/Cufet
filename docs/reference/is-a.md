@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`is a` tests which type a value holds, and narrows a name to that type where the test is true.
+`is a` tests which type a value holds, and narrows a variable to that type where the test is true.
 
 ## Syntax
 
@@ -19,13 +19,13 @@
 
 **It gives a `fact`**: true when the value holds that type. `void` names a type here: `x is a void` tests for absence, as `x is void` does.
 
-**Narrowing.** In `If <name> is a <type>`, the name has that type in the arm that follows, and, for a closed union, `Otherwise` has what is left. `is not a` narrows the arm to everything else, and a lone arm's `Otherwise` to the type tested. A union may be tested at once: `is a (number or text)`.
+**Narrowing.** In `If <name> is a <type>`, the variable has that type in the arm that follows, and, for a closed union, `Otherwise` has what is left. `is not a` narrows the arm to everything else, and a lone arm's `Otherwise` to the type tested. A union may be tested at once: `is a (number or text)`.
 
-**A group of tests on one name**, `x is a number or x is a fact`, narrows to those cases, and `Otherwise` to the rest. Tests on different names, or a negated one in a group, narrow nothing.
+**A group of tests on one variable**, `x is a number or x is a fact`, narrows to those cases, and `Otherwise` to the rest. Tests on different variables, or a negated one in a group, narrow nothing.
 
 **Each side of an `and`** is checked knowing what the sides before it proved: `x is a number and x > 5`.
 
-**What narrows** is a name. To narrow what an expression gives, name it first, or `Judge` it.
+**What narrows** is a variable. To narrow what an expression gives, put it in a variable first, or `Judge` it.
 
 **A test that can never be true**, such as `n is a text` on a number, is allowed, and `cufet check` warns that the arm cannot run.
 

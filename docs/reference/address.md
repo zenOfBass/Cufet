@@ -17,7 +17,7 @@ the text at <address>
 
 **It only comes from C**: a C axiom declared `voidable address` gives one. There is no address-of operator, and one type of address: a `char*` and a `FILE*` are the same type here. NULL arrives as `void`.
 
-**Held only inside a rabbit.** Holding one outside any rabbit's block is refused, and so is storing one where it would outlive the rabbit open where it was got: in a series, a map or a name made further out.
+**Held only inside a rabbit.** Holding one outside any rabbit's block is refused, and so is storing one where it would outlive the rabbit open where it was got: in a series, a map or a variable made further out.
 
 **`the text at <address>`** is the only read through one. It copies the C string into the rabbit's region, as a `voidable text`; a void address reads as `void`.
 

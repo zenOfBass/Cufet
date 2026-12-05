@@ -22,7 +22,7 @@ Done.
 
 **What lives in one**: a series, a map, a set, a chase, a matrix, a channel, a stash and an address are made in the region open where they are made, and so are the records and objects that hold them.
 
-**The outward-only rule.** A value may be stored somewhere that lives at least as long as it, and not somewhere that lives shorter. Storing a value from inside a region into a name, a series, a map or a field that outlives it is refused, by `becomes`, `Insert`, setting an entry or a field, and through a function, a method or a getter that gives it back: what a call gives back is as short-lived as what it could be made from. Where the checker cannot tell, it takes the deepest argument, which can refuse a safe program but never accepts an unsafe one.
+**The outward-only rule.** A value may be stored somewhere that lives at least as long as it, and not somewhere that lives shorter. Storing a value from inside a region into a variable, a series, a map or a field that outlives it is refused, by `becomes`, `Insert`, setting an entry or a field, and through a function, a method or a getter that gives it back: what a call gives back is as short-lived as what it could be made from. Where the checker cannot tell, it takes the deepest argument, which can refuse a safe program but never accepts an unsafe one.
 
 **Returning a value out of a region** is allowed; it stays valid for the caller.
 

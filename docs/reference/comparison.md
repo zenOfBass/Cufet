@@ -23,7 +23,7 @@ Comparisons ask whether two values are equal, or which is larger, and give a `fa
 
 **`=` only compares.** Setting is `becomes`; `x = 5.` as a statement is refused, pointing at it.
 
-**`x is the <name>`** compares with the value of that name, as `x is <name>` does. **`x is a <type>`** is a type test, not a comparison (see `is a`).
+**`x is the <name>`** compares with the value of that variable, as `x is <name>` does. **`x is a <type>`** is a type test, not a comparison (see `is a`).
 
 **Not written**: `!=`, `is equal to`, and `is more than`, which is refused with a pointer to `is greater than`.
 

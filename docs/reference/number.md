@@ -19,7 +19,7 @@ the number <name>
 
 **Exact decimal.** `0.1 + 0.2` is `0.3`, and arithmetic means the same interpreted and compiled. A number holds up to 28 places after the point and 29 digits in all.
 
-**A literal** is digits, an optional fraction, and an optional exponent: `1.5e3` is `1500`. The `e` counts only when a digit, or a sign and a digit, follows it, so `2 * e` reads a name called `e`. A literal with more places than a number holds rounds, half to even, so `1e-40` is `0`. One larger than the largest number, `79228162514264337593543950335`, is refused. `0755` is seven hundred and fifty-five; a pattern of bits is written `0o755` (see bits).
+**A literal** is digits, an optional fraction, and an optional exponent: `1.5e3` is `1500`. The `e` counts only when a digit, or a sign and a digit, follows it, so `2 * e` reads a variable called `e`. A literal with more places than a number holds rounds, half to even, so `1e-40` is `0`. One larger than the largest number, `79228162514264337593543950335`, is refused. `0755` is seven hundred and fifty-five; a pattern of bits is written `0o755` (see bits).
 
 **Printing** gives the shortest form: `1.5 + 0.5` prints `2`.
 

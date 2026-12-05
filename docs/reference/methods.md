@@ -20,7 +20,7 @@ Done.
 
 ## Semantics
 
-**`one`** is the object the method was called on: not a copy, wherever that object is held, a name, a field or an item of a series. A change to `one's <field>` changes that object.
+**`one`** is the object the method was called on: not a copy, wherever that object is held, a variable, a field or an item of a series. A change to `one's <field>` changes that object.
 
 **A field** is reached only as `one's <field>`. A bare field name is refused.
 

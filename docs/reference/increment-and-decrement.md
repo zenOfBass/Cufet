@@ -15,13 +15,13 @@ Decrement <target> by <amount>.
 
 `Increment <target> by <amount>.` means `<target> becomes <target> + <amount>.`, and `Decrement` is the same with `-`.
 
-**`<target>`** is a name, or a field reached with `'s`: `count`, `one's tally`, `player's score`. Anything else, such as `item 1 of xs` or `the score of player`, is refused.
+**`<target>`** is a variable, or a field reached with `'s`: `count`, `one's tally`, `player's score`. Anything else, such as `item 1 of xs` or `the score of player`, is refused.
 
 **`<amount>`** is any expression that gives a number.
 
 **Numbers only.** `Increment` on a text is refused; a series grows with `Insert`.
 
-**A permanent name** is refused, as `becomes` on it is, and so is a permanent field.
+**A permanent variable** is refused, as `becomes` on it is, and so is a permanent field.
 
 ## Examples
 
@@ -52,7 +52,7 @@ Define word as "a".
 Increment word by 1.
 ```
 
-Refused: a permanent name.
+Refused: a permanent variable.
 
 ```cufet-refused
 Define limit as 3 permanently.

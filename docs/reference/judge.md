@@ -23,7 +23,7 @@ Done.
 
 **An arm** names types (`A number`, `A num-node`, `A number or a text`) or values, then takes a comma and one statement, or a colon and a block.
 
-**A type arm** narrows `it` to the types it names, and only `it`: a name the subject was read from keeps its own type. Over a closed union, arms that name every case need no `Otherwise`, and a case no arm covers is refused. Over anything else, `Otherwise` is required.
+**A type arm** narrows `it` to the types it names, and only `it`: a variable the subject was read from keeps its own type. Over a closed union, arms that name every case need no `Otherwise`, and a case no arm covers is refused. Over anything else, `Otherwise` is required.
 
 **A voidable** is its type or `void`, so `A number` and `A void` cover a `voidable number`.
 

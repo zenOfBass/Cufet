@@ -35,9 +35,9 @@ Yield.
 
 **Something going wrong.** A task that can `return a failure` gives `T or failure`, and the await must handle it. An exception is raised where the task is awaited, so a `Try` around the await catches it. A fault nobody awaited is reported at the rabbit's `Done.`, after every task has joined.
 
-**What a task touches.** A task gets a copy of every name it captures. Changing a captured name is refused when something outside the task reads it afterwards, a number as much as a series: send the result through a channel, or return it from a named task. A name the task defines itself is its own.
+**What a task touches.** A task gets a copy of every variable it captures. Changing a captured variable is refused when something outside the task reads it afterwards, a number as much as a series: send the result through a channel, or return it from a named task. A variable the task defines itself is its own.
 
-**In an automatic rabbit**, each task names the channel it waits on: `for an order in orders`, where `order` is the delivery, a `voidable T`. At the rabbit's `Done.`, the first channel with something wins, and only that task runs, as the rabbit's own code: it may change the names around it, may not `return`, and has no name. A closed, empty channel is ready too, with a `void` delivery.
+**In an automatic rabbit**, each task names the channel it waits on: `for an order in orders`, where `order` is the delivery, a `voidable T`. At the rabbit's `Done.`, the first channel with something wins, and only that task runs, as the rabbit's own code: it may change the variables around it, may not `return`, and has no name. A closed, empty channel is ready too, with a `void` delivery.
 
 **`Yield.`** lets other tasks run, and is a point where an interrupt is noticed.
 
@@ -94,7 +94,7 @@ cancelling ticket 17
 packing kale
 ```
 
-Refused: a task changing a name read after it.
+Refused: a task changing a variable read after it.
 
 ```cufet-refused
 Define tally as 0.

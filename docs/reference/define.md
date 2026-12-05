@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`Define` gives a name to a value. The name lasts until the end of the block it is written in.
+`Define` creates a variable and gives it a value. The variable lasts until the end of the block it is written in.
 
 ## Syntax
 
@@ -16,30 +16,30 @@ The articles `a` and `the` may be left out: `Define shadow x as 2.` means `Defin
 
 **`<name>`** starts with a lowercase letter and may have dashes inside: `receipt-total`. `a`, `an` and `the` cannot be names.
 
-**`<value>`** is any expression. Without a type, the name takes the value's type, for life: after `Define x as 42.`, giving `x` a text is refused.
+**`<value>`** is any expression. Without a type, the variable takes the value's type, for life: after `Define x as 42.`, giving `x` a text is refused.
 
 A value that can fail must be handled where it is defined, with `but on failure <default>`, `or pass the failure off`, or a `Try` around it.
 
-An object is copied, so changing the copy leaves the original alone. A series or a map is shared: both names reach the same one.
+An object is copied, so changing the copy leaves the original alone. A series or a map is shared: both variables reach the same one.
 
-**`the <type>`** declares the name's type. The value must fit it, and widens into it. It is the only way to give a name a union type, such as `(number or text)`.
+**`the <type>`** declares the variable's type. The value must fit it, and widens into it. It is the only way to give a variable a union type, such as `(number or text)`.
 
-**`permanently`** fixes the name and freezes what it holds: `becomes`, `Increment` and `Decrement` on it are refused, and so is any change to what it holds, such as an `Insert`, setting an item, an entry or a field, or casting a method that changes it. Handed on, it is a copy that can change; only looked at, it is not copied. A permanent name at the top level can be read inside functions and methods, where other top-level names cannot. A stash can't be permanent.
+**`permanently`** fixes the variable and freezes what it holds: `becomes`, `Increment` and `Decrement` on it are refused, and so is any change to what it holds, such as an `Insert`, setting an item, an entry or a field, or casting a method that changes it. Handed on, it is a copy that can change; only looked at, it is not copied. A permanent variable at the top level can be read inside functions and methods, where other top-level variables cannot. A stash can't be permanent.
 
-**`a shadow`** defines a name that already exists in an enclosing block. The new name may have a different type, and lasts until the block's `Done.`; the outer name is untouched. `a shadow` with nothing to hide is refused.
+**`a shadow`** defines a variable whose name already exists in an enclosing block. The new variable may have a different type, and lasts until the block's `Done.`; the outer variable is untouched. `a shadow` with nothing to hide is refused.
 
-**Scope.** The name exists from its `Define` until the `Done.` of the block it is in. It is refused:
+**Scope.** The variable exists from its `Define` until the `Done.` of the block it is in. It is refused:
 
 - before its `Define`, even later in the same block;
 - a second time in the same block;
-- inside a block, when an enclosing block has the same name, unless it is `a shadow`;
+- inside a block, when an enclosing block has a variable of the same name, unless it is `a shadow`;
 - inside an object's body. A value an object keeps is a field, declared in its `with (…)`.
 
-A function's body does not see the top-level names around it, except permanent ones, so defining one of the same name there is not a clash.
+A function's body does not see the top-level variables around it, except permanent ones, so defining one of the same name there is not a clash.
 
 ## Examples
 
-A name takes its value's type:
+A variable takes its value's type:
 
 ```cufet
 Define total as 0.
@@ -126,14 +126,14 @@ State mine.
 (clubs, hearts, spades)
 ```
 
-Refused: a name defined twice in one block.
+Refused: a variable defined twice in one block.
 
 ```cufet-refused
 Define x as 1.
 Define x as 2.
 ```
 
-Refused: a change to what a permanent name holds.
+Refused: a change to what a permanent variable holds.
 
 ```cufet-refused
 Define suits as a series of text with ("clubs", "hearts") permanently.

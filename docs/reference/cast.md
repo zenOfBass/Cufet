@@ -18,7 +18,7 @@ Cast <function> on (…) or pass the failure off.
 
 ## Semantics
 
-**`<function>`** is anything that holds a function: its name, a name holding a function value, an item of a series of functions, a field, or a method.
+**`<function>`** is anything that holds a function: its name, a variable holding a function value, an item of a series of functions, a field, or a method.
 
 **`on (…)`** gives the arguments in order, and is left out when there are none. A single argument may be written without brackets: `Cast describe on car.`
 

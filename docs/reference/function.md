@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A function is a value: held in a name, passed, kept in a series or a field, given back, and cast. A function with no name is written in place.
+A function is a value: held in a variable, passed, kept in a series or a field, given back, and cast. A function with no name is written in place.
 
 ## Syntax
 
@@ -15,13 +15,13 @@ the series of <type> function given (the <type>) <name>
 
 ## Semantics
 
-**A function's type** is what it gives back and what it takes: `the number function f given (the number)` is a parameter `f` taking a function from a number to a number. One held in a name keeps its full type, so a call with the wrong arguments is refused through any name.
+**A function's type** is what it gives back and what it takes: `the number function f given (the number)` is a parameter `f` taking a function from a number to a number. One held in a variable keeps its full type, so a call with the wrong arguments is refused through any variable.
 
 **A named function as a value**: its name, without `cast`. `Define op as plus.` holds it, and `cast op on (3, 4)` calls it.
 
 **A function with no name**, `a function given (…): … Done`, is usable anywhere a function value is. Its body always ends with `Done`, without a period. What it gives back is worked out from its body.
 
-**Capturing.** A function with no name, or one bound inside another function, captures the names around it. A captured number, text, fact, record or object is a copy taken when the function is made, so later changes on either side are not seen by the other. A captured series or map is shared.
+**Capturing.** A function with no name, or one bound inside another function, captures the variables around it. A captured number, text, fact, record or object is a copy taken when the function is made, so later changes on either side are not seen by the other. A captured series or map is shared.
 
 **Where the name sits** tells two types apart: `the series of number function make given (the number)` is a function giving a series of numbers, and `the series of number function given (the number) ops` is a series of functions.
 
@@ -77,7 +77,7 @@ State seen.
 (1)
 ```
 
-Refused: a call with the wrong arguments, through a name.
+Refused: a call with the wrong arguments, through a variable.
 
 ```cufet-refused
 Bind number to double, given (the number x), x * 2.

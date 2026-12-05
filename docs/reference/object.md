@@ -20,7 +20,7 @@ the <field> of <object>
 
 **Fields** are read with `'s` or `the … of`, and methods called with `Cast`. Inside a method, the object is `one`.
 
-**A value.** Assigning, passing, or taking one out of a series copies it, fields and embedded objects with it; a series or map field is shared with the original. A method called on a name, a field or an item changes that object, not a copy. An object nothing holds, such as a call's result, is a value of its own.
+**A value.** Assigning, passing, or taking one out of a series copies it, fields and embedded objects with it; a series or map field is shared with the original. A method called on a variable, a field or an item changes that object, not a copy. An object nothing holds, such as a call's result, is a value of its own.
 
 **Its type is its name.** Two types with the same fields and different names are different types, and a value of one is not accepted where the other is.
 

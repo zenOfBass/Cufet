@@ -22,13 +22,13 @@ Done.
 
 **`unbury <stash>`** runs the function to its next `bury` and gives that value, as a `voidable <type>`. Once the function has reached its end it gives `void`, and goes on giving `void`.
 
-**`For each <name> in <stash>`** takes every value left, until the stash gives `void`. The name holds a plain value. Over an endless stash, `Stop` ends the loop.
+**`For each <name> in <stash>`** takes every value left, until the stash gives `void`. The variable holds a plain value. Over an endless stash, `Stop` ends the loop.
 
 **A burying body has no `Return`**: it ends by reaching its end. Every local survives a resumption, and `If`, `While`, `Repeat … Until`, `For each` over a series or a stash, `Stop`, `Skip` and narrowing all work inside it.
 
-**Refused in a burying body**: `Return`; `bury` inside `Try`, a rabbit's `Pull`, a task or a file block; `bury` inside `For each` over a map; `Define a shadow`; one name used at two types; a `Judge` inside a `Judge` whose `it` has another type; and `bury` in the `Otherwise` of a judgement with type arms over a subject that is not a closed union.
+**Refused in a burying body**: `Return`; `bury` inside `Try`, a rabbit's `Pull`, a task or a file block; `bury` inside `For each` over a map; `Define a shadow`; one variable used at two types; a `Judge` inside a `Judge` whose `it` has another type; and `bury` in the `Otherwise` of a judgement with type arms over a subject that is not a closed union.
 
-**A stash is a value**: a name, a parameter, an item of a series, a field. It is not a collection: it cannot be counted, indexed or read twice.
+**A stash is a value**: it may be held in a variable, a parameter, an item of a series or a field. It is not a collection: it cannot be counted, indexed or read twice.
 
 **A stash lives in the region of the rabbit that buried it**, and is gone with it. Carrying it out of that rabbit's block is refused. A stash cannot be permanent.
 

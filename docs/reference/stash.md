@@ -18,9 +18,9 @@ unbury <stash>
 
 **`unbury`** gives the next value as a `voidable <type>`, and `void` for ever once the function has ended. `For each` over a stash takes every value left.
 
-**A value.** A stash goes where a value does: a name, a parameter, an item of a series, a field of an object. It is not a collection: it cannot be counted, indexed or read twice.
+**A value.** A stash goes where a value does: a variable, a parameter, an item of a series, a field of an object. It is not a collection: it cannot be counted, indexed or read twice.
 
-**Shared** when stored: two names for one stash unbury the same values.
+**Shared** when stored: two variables holding one stash unbury the same values.
 
 **Its region** is the rabbit's that buried it, and it is gone with that rabbit. Carrying it out of the block is refused. A stash cannot be permanent; this is refused because nothing has needed it yet, and may be lifted.
 

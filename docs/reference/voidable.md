@@ -21,7 +21,7 @@ voidable <type>
 
 **`voidable <type>`** and `(<type> or void)` are the same type.
 
-**One way only.** A `<type>` goes wherever a `voidable <type>` does, but not the other way: the `void` case is handled first. Using a voidable as its plain type (adding it, giving it to a plain name, using it as a condition) is refused.
+**One way only.** A `<type>` goes wherever a `voidable <type>` does, but not the other way: the `void` case is handled first. Using a voidable as its plain type (adding it, giving it to a plain variable, using it as a condition) is refused.
 
 **Handling it**:
 
@@ -31,7 +31,7 @@ voidable <type>
 
 **A voidable `void`** is always `void`: on a `map from text to void`, `the entry for "a"` is `void` whether `"a"` is there or not (`has a key for` tells them apart).
 
-**Narrowing belongs to a name.** To narrow what an expression gives, such as a map lookup, name it first.
+**Narrowing belongs to a variable.** To narrow what an expression gives, such as a map lookup, put it in a variable first.
 
 **Printing** `void` gives `void`.
 

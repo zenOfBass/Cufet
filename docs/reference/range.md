@@ -13,7 +13,7 @@ range <start> to <end> counting by <step>
 
 ## Semantics
 
-**It is a `series of number`**, and goes anywhere a series does: a `For each`, a name, an argument.
+**It is a `series of number`**, and goes anywhere a series does: a `For each`, a variable, an argument.
 
 **The end** is included when a step lands on it. An end below the start gives an empty series, so `range 1 to the number of xs` is right for an empty `xs`. Written out with both ends as numbers, such as `range 100 to 1`, it is refused.
 

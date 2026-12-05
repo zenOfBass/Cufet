@@ -23,7 +23,7 @@
 
 **The type.** Two sides of one type give that type. Two sides of different types give their union; to make that an error, declare the type: `Define the number fee as …`. One type and `void` give a voidable.
 
-**It is how a `permanently` name** gets a value that depends on a condition.
+**It is how a `permanently` variable** gets a value that depends on a condition.
 
 ## Examples
 

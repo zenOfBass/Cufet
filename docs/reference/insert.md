@@ -15,7 +15,7 @@ Insert <value> after the <ordinal> of <series>.
 
 ## Semantics
 
-**`<series>`** is any expression that gives a series, a catalogue, a set or a chase: a name, `one's items`, `the cards of hand`.
+**`<series>`** is any expression that gives a series, a catalogue, a set or a chase: a variable, `one's items`, `the cards of hand`.
 
 **`<value>`** must fit what it holds: inserting a text into a series of numbers is refused. A record is checked against the series' record shape.
 

@@ -16,7 +16,7 @@ Until <fact>.
 
 **`Until <fact>.`** closes the block in place of `Done.`. The fact is checked after each turn, and the loop ends when it is true.
 
-**The fact cannot read a name the body defined**: the turn's block has ended by then. Define it before `Repeat:`.
+**The fact cannot read a variable the body defined**: the turn's block has ended by then. Define it before `Repeat:`.
 
 **`Stop.`** and **`Skip.`** work as in `While`. `Skip` goes on to the `Until` check.
 

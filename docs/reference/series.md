@@ -22,7 +22,7 @@ the series of <type> <name>
 
 **Changing it**: `Insert` (at the end, the start, or after an item), `Remove` (by position or value), and `Item <n> of s becomes <value>.`. A change to a computed series, such as `(s sorted)`, is lost without a word.
 
-**Shared.** A series stored in another name, a field, an argument or another series is the same series: a change through one is seen through all. `becomes` on a name points it at another series, and leaves the old one to the other names.
+**Shared.** A series stored in another variable, a field, an argument or another series is the same series: a change through one is seen through all. `becomes` on a variable points it at another series, and leaves the old one to the other variables.
 
 **What is taken out** goes by its own type: a record or an object is a copy, and a series inside a series is shared.
 

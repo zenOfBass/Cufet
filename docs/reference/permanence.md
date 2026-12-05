@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`permanently` fixes a name, or a field, and everything it holds. A permanent name at the top level is the one kind of top-level data a function may read.
+`permanently` fixes a variable, or a field, and everything it holds. A permanent variable at the top level is the one kind of top-level data a function may read.
 
 ## Syntax
 
@@ -13,13 +13,13 @@ Define object <type> with (the <type> <field> permanently, …).
 
 ## Semantics
 
-**Fixed.** A permanent name cannot be given a new value: `becomes`, `Increment` and `Decrement` on it are refused.
+**Fixed.** A permanent variable cannot be given a new value: `becomes`, `Increment` and `Decrement` on it are refused.
 
 **Frozen.** What it holds cannot change either. Every write rooted at it is refused, at any depth: `Insert`, `Remove`, setting an item, an entry, a field or a matrix cell.
 
-**Copied when it moves.** A permanent value given to another name, an argument, a `Return`, an `Insert` or a loop's name, or cast a method on, is a deep copy, which may change. A read that only looks copies nothing: an item, an entry or a field that holds no container, `the number of`, `has`, `is a`, `State`, and a loop over items that hold no container. A `Define … permanently` takes its own copy of a value another name holds.
+**Copied when it moves.** A permanent value given to another variable, an argument, a `Return`, an `Insert` or a loop's variable, or cast a method on, is a deep copy, which may change. A read that only looks copies nothing: an item, an entry or a field that holds no container, `the number of`, `has`, `is a`, `State`, and a loop over items that hold no container. A `Define … permanently` takes its own copy of a value another variable holds.
 
-**A method that changes `one`** cannot be cast on a permanent value or a permanent field: it would change only the copy. A method changes `one` when its body writes into what `one` holds, through `one` or a name that shares it; hands `one`, or anything of it holding a container, to a call; or casts a method of its own type on `one` that does. A method that only hands `one`'s contents to a helper is refused even when the helper only reads them, and the refusal says the method "may change" it: refused because nothing has needed more yet, not on principle, and it may be lifted.
+**A method that changes `one`** cannot be cast on a permanent value or a permanent field: it would change only the copy. A method changes `one` when its body writes into what `one` holds, through `one` or a variable that shares it; hands `one`, or anything of it holding a container, to a call; or casts a method of its own type on `one` that does. A method that only hands `one`'s contents to a helper is refused even when the helper only reads them, and the refusal says the method "may change" it: refused because nothing has needed more yet, not on principle, and it may be lifted.
 
 **A permanent field** is set when the object is made, and neither it nor what it holds changes after, even inside the object's own methods, through a setter, or through an embedding. What it holds, handed on, is a copy.
 

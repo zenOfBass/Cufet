@@ -35,7 +35,7 @@ Anything else is refused. A text is not a source: put it in a chase, or `split b
 
 **A map** gives its entries in the order each key was first added. A removed key leaves the rest in order; a new one goes on the end.
 
-**`<name>`** belongs to the loop, even when a name outside it is the same; it is gone at `Done.`. A reserved word cannot be the name, but `item` can. **With no name**, the item is `it`, and the innermost loop's `it` wins.
+**`<name>`** belongs to the loop, even when a variable outside it has the same name; it is gone at `Done.`. A reserved word cannot be the name, but `item` can. **With no name**, the item is `it`, and the innermost loop's `it` wins.
 
 **A record or an object** is copied into `<name>`, so changing it leaves the collection alone. A series inside a series is shared.
 
@@ -87,7 +87,7 @@ e
 y
 ```
 
-The loop's name is its own:
+The loop's variable is its own:
 
 ```cufet
 Define n as 7.

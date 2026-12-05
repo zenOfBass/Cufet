@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`becomes` gives a new value to a name that already exists, or to a place inside a value: a field, an item, a map's entry or a matrix's cell.
+`becomes` gives a new value to a variable that already exists, or to a place inside a value: a field, an item, a map's entry or a matrix's cell.
 
 ## Syntax
 
@@ -15,15 +15,15 @@ The item at (<row>, <column>) of <matrix> becomes <value>.
 In <map>, the entry for <key> becomes <value>.
 ```
 
-`The` may be left out before a name: `The x becomes 2.` means `x becomes 2.`
+`The` may be left out before a variable: `The x becomes 2.` means `x becomes 2.`
 
 ## Semantics
 
-**`<name>`** must already be defined, by `Define`, a parameter or a loop. Its type is fixed for life, so the value must fit it: the type of the name's first value, or the type its `Define` declared. A value that might be void is refused for a name that is not voidable; `but void is <default>` says what to use instead.
+**`<name>`** must be a variable that already exists, from `Define`, a parameter or a loop. Its type is fixed for life, so the value must fit it: the type of the variable's first value, or the type its `Define` declared. A value that might be void is refused for a variable that is not voidable; `but void is <default>` says what to use instead.
 
-**A permanent name** is refused. So is a change to anything it holds.
+**A permanent variable** is refused. So is a change to anything it holds.
 
-**A name shared with another**, as two names of one series are, is pointed at the new value. The other name keeps the old one. A parameter works the same way: giving it a new value leaves the caller's untouched.
+**A variable sharing a value with another**, as two variables holding one series do, is pointed at the new value. The other variable keeps the old one. A parameter works the same way: giving it a new value leaves the caller's untouched.
 
 **A field** is replaced in place. A field with a setter runs the setter. A `permanently` field is refused.
 
@@ -31,13 +31,13 @@ In <map>, the entry for <key> becomes <value>.
 
 **A map's entry** is added, or replaced if the key is already there.
 
-**A value from a shorter-lived region** is refused: a series made inside `Pull a rabbit.` can't be given to a name from outside it, since it is gone at the rabbit's `Done.`.
+**A value from a shorter-lived region** is refused: a series made inside `Pull a rabbit.` can't be given to a variable from outside it, since it is gone at the rabbit's `Done.`.
 
 `=` compares, and never assigns. `x = 5.` as a statement is refused, pointing at `becomes`.
 
 ## Examples
 
-A name takes a new value of its type:
+A variable takes a new value of its type:
 
 ```cufet
 Define total as 0.
@@ -49,7 +49,7 @@ State total.
 10
 ```
 
-A name shared with another is pointed elsewhere, and the other keeps the old value:
+A variable sharing a series with another is pointed elsewhere, and the other keeps the old value:
 
 ```cufet
 Define xs as a series of number with (1).
@@ -112,7 +112,7 @@ Define x as 1.
 x becomes "one".
 ```
 
-Refused: a permanent name.
+Refused: a permanent variable.
 
 ```cufet-refused
 Define limit as 10 permanently.

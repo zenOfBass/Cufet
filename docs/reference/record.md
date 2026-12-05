@@ -25,7 +25,7 @@ item <n> of <record>
 
 **Setting**: `The make of car becomes "Toyota".`, `The first of car becomes "coupe".`. A field takes only its own type.
 
-**A position held in a name**, `item n of car`, is only known when the program runs. Reading it gives the type of every positional field, or their union; setting it is refused unless the value fits every positional field. A position out of range stops the program.
+**A position held in a variable**, `item n of car`, is only known when the program runs. Reading it gives the type of every positional field, or their union; setting it is refused unless the value fits every positional field. A position out of range stops the program.
 
 **Copied** when stored: `Define truck as car.` makes a separate record. A series or map inside it is shared with the original.
 

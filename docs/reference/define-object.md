@@ -52,7 +52,7 @@ Define object <name> with (…) and <interface> and as a <type>.
 
 **Where it may be written**: anywhere. An object type belongs to the program wherever it is declared, and is usable before and after that place. Declaring one name twice makes the second the type, and `cufet check` warns that nothing reaches the first.
 
-**An unmaker**, `Bind unmaking a <type> to <name>: … Done.`, runs when a name holding such an object goes out of scope at its block's `Done.`, and on every other way out of the block. It is written at the top level, takes no parameters, cannot fail, and there is one per type. It belongs to the name, not to the object, so it may run more than once; a function's own body and the program's top level are not blocks, so what they define is never unmade.
+**An unmaker**, `Bind unmaking a <type> to <name>: … Done.`, runs when a variable holding such an object goes out of scope at its block's `Done.`, and on every other way out of the block. It is written at the top level, takes no parameters, cannot fail, and there is one per type. It belongs to the variable, not to the object, so it may run more than once; a function's own body and the program's top level are not blocks, so what they define is never unmade.
 
 ## Examples
 

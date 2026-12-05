@@ -17,7 +17,7 @@ the channel of <type> <name>
 
 **Used** with `Send … through`, `the delivery from` and `Close` (see Send and Close), and waited on by a task in an automatic rabbit.
 
-**Shared.** The channel itself is shared by every name and task that holds it; each value sent through it is copied.
+**Shared.** The channel itself is shared by every variable and task that holds it; each value sent through it is copied.
 
 **A `channel of void`** carries only the fact that something happened.
 

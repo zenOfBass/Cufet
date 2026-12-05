@@ -33,7 +33,7 @@ Done.
 
 **Order.** Functions may be written in any order, and may call themselves and each other.
 
-**What a body sees**: its parameters, the program's functions, and its `permanently` constants. Other top-level names are not visible, and reading one is refused. A function written inside another function sees everything around it, and captures it (see function).
+**What a body sees**: its parameters, the program's functions, and its `permanently` constants. Other top-level variables are not visible, and reading one is refused. A function written inside another function sees everything around it, and captures it (see function).
 
 **Where it may be written**: at the top level, directly inside a `Pull` block (where it is top-level), inside another function, and as a method in an object. Inside an `If`, a loop, a `Try` or a `With` it is refused.
 

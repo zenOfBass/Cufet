@@ -22,7 +22,7 @@ One page for each statement, type, operator and book, each with the same parts: 
 
 ## Statements
 
-- **Names and values:** [`Define`](define.md) · [`becomes`](becomes.md) · [`Increment` and `Decrement`](increment-and-decrement.md) · [`State`](state.md)
+- **Variables and values:** [`Define`](define.md) · [`becomes`](becomes.md) · [`Increment` and `Decrement`](increment-and-decrement.md) · [`State`](state.md)
 - **Choosing:** [`If`](if.md) · [`Judge`](judge.md)
 - **Looping:** [`While`](while.md) · [`Repeat … Until`](repeat-until.md) · [`For each`](for-each.md)
 - **Collections:** [`Insert`](insert.md) · [`Remove`](remove.md)

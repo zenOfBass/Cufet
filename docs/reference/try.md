@@ -32,7 +32,7 @@ Suppress the exception.
 
 **An exception is raised again after its handler**, unless the handler says `Suppress the exception.`, always spelled that way whatever the handler named it. Then the program carries on after the `Try`, and what the handler's block opened is closed or unmade on the way out.
 
-**A name made in the body** is usable after the `Try` when every handler leaves, by returning, or by stopping, skipping or exiting as a guard does. A handler that can carry on past the `Try` ends the body's names at its `Done.`, and using one after is refused. An exception handler that does not `Suppress` counts as leaving.
+**A variable made in the body** is usable after the `Try` when every handler leaves, by returning, or by stopping, skipping or exiting as a guard does. A handler that can carry on past the `Try` ends the body's variables at its `Done.`, and using one after is refused. An exception handler that does not `Suppress` counts as leaving.
 
 **Some statements can fail and give nothing back**, and must be inside a `Try`, or end `… or pass the failure off.` in a fallible function: `Run …`, `Write`/`Append … to the file`, `Make the directory`, `Remove the file`/`directory`, `With the file … open`, and `The current directory becomes …`.
 
@@ -79,7 +79,7 @@ Division by zero on line 2.
 carried on
 ```
 
-A name from the body, used after a `Try` whose handler leaves:
+A variable from the body, used after a `Try` whose handler leaves:
 
 ```cufet
 Bind number or failure to halve, given (the number n):
