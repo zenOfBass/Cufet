@@ -56,13 +56,6 @@ record(hatchback, make: Honda, year: 2022)
 Ford
 ```
 
-Refused: a field set to another type.
-
-```cufet-refused
-Define car as a record with (the make "Honda").
-The make of car becomes 7.
-```
-
 ## See also
 
 [object](object.md) · [series](series.md) · [map](map.md) (records as keys) · [`becomes`](becomes.md) · [Access](access.md)

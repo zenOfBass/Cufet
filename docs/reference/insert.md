@@ -64,13 +64,6 @@ Done.
 Hi!
 ```
 
-Refused: a value of the wrong type.
-
-```cufet-refused
-Define scores as a series of number.
-Insert "ten" into scores.
-```
-
 ## See also
 
 [`Remove`](remove.md) · [`becomes`](becomes.md) (setting an item) · [series](series.md) · [set](set.md) · [chase](chase.md) · [Regions](regions.md) · [Permanence](permanence.md)

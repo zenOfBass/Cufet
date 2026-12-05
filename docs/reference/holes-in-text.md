@@ -44,19 +44,6 @@ a brace: { and }
 {"not": "a hole"}
 ```
 
-Refused: an empty hole.
-
-```cufet-refused
-State "nothing {} here".
-```
-
-Refused: a record in a hole.
-
-```cufet-refused
-Define car as a record with (the make "Honda").
-State "car: {car}".
-```
-
 ## See also
 
 [text](text.md) · [`converted to`](converted-to.md) · [Text operations](text-operations.md) · [`State`](state.md)

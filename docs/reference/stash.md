@@ -54,17 +54,6 @@ Done.
 11
 ```
 
-Refused: a stash made permanent.
-
-```cufet-refused
-Bind number to tally, given (the rabbit helper):
-    Have helper bury 1.
-Done.
-Pull a rabbit as hopper.
-    Define s as cast tally on (hopper) permanently.
-Done.
-```
-
 ## See also
 
 [`Bury` and `unbury`](bury-and-unbury.md) · [Pull a rabbit](pull-a-rabbit.md) · [Voidable values](voidable.md) · [Regions](regions.md)

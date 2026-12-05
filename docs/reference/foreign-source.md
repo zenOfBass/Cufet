@@ -77,14 +77,6 @@ Done.
 static int int_eq(int a, int b) { return a == b; }
 ```
 
-Refused: an axiom without its tag.
-
-```cufet-refused
-Pull a book on the c-language.
-    Define get-pid as [getpid()].
-Done.
-```
-
 ## See also
 
 [axiom](axiom.md) · [address](address.md) · [cufet](cufet.md) · [regex](regex.md) · [Pull a rabbit](pull-a-rabbit.md)

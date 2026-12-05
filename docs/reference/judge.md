@@ -94,15 +94,6 @@ Judge thing, where it is:
 Done.
 ```
 
-Refused: value arms without `Otherwise`.
-
-```cufet-refused
-Define command as "cd".
-Judge command, where it is:
-    "cd", state "change directory".
-Done.
-```
-
 ## See also
 
 [`If`](if.md) · [`is a`](is-a.md) · [Unions](unions.md) · [Voidable values](voidable.md) · [Define object](define-object.md) (an enumeration)

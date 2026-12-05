@@ -47,12 +47,6 @@ true
 only
 ```
 
-Refused: chance without its pull.
-
-```cufet-refused
-State a random number from 1 to 6.
-```
-
 ## See also
 
 [Pull](pull.md) · [series](series.md)

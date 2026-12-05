@@ -57,13 +57,6 @@ Ada
 (apple, pear, fig)
 ```
 
-Refused: a key that is neither a number nor a text.
-
-```cufet-refused
-Define flags as a series of fact with (true, false).
-State flags sorted by a function given (the fact f): Return f. Done.
-```
-
 ## See also
 
 [series](series.md) · [range](range.md) · [chase](chase.md) · [function](function.md)

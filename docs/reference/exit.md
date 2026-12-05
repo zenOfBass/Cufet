@@ -34,12 +34,6 @@ State "never reached".
 checking
 ```
 
-Refused: a status out of range.
-
-```cufet-refused
-Exit with 300.
-```
-
 ## See also
 
 [Signals](signals.md) · [`Try`](try.md) · [Define object](define-object.md) (unmakers)

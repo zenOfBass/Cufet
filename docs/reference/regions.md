@@ -52,18 +52,6 @@ State totals.
 (1, 3, 6)
 ```
 
-Refused: storing a value made inside into a series that outlives it, through a function.
-
-```cufet-refused
-Bind series of number to smuggle, given (the series of number s), s.
-
-Define outer as a series of number.
-Pull a rabbit.
-    Define inner as a series of number with (1, 2, 3).
-    outer becomes cast smuggle on (inner).
-Done.
-```
-
 ## See also
 
 [Pull a rabbit](pull-a-rabbit.md) · [Tasks](tasks.md) · [Pull](pull.md) · [`Bury` and `unbury`](bury-and-unbury.md) · [address](address.md) · [Permanence](permanence.md)

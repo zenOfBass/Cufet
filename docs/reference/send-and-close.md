@@ -51,13 +51,6 @@ Done.
 30
 ```
 
-Refused: a value of the wrong type.
-
-```cufet-refused
-Define results as a channel of number.
-Send "ten" through results.
-```
-
 ## See also
 
 [channel](channel.md) · [Tasks](tasks.md) · [Pull a rabbit](pull-a-rabbit.md) · [Voidable values](voidable.md)

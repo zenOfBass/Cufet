@@ -61,12 +61,6 @@ Define u as a new vec2 { the x 1, the y 2 }.
 State 3 * u.
 ```
 
-Refused: overloading numbers.
-
-```cufet-refused
-Bind overloading +, given (the lhs is a number, the rhs is a number), 0.
-```
-
 ## See also
 
 [Arithmetic](arithmetic.md) · [Methods](methods.md) · [Define object](define-object.md) · [`Bind`](bind.md)

@@ -45,14 +45,6 @@ point(x: 5, y: 2)
 true
 ```
 
-Refused: two object types with the same fields.
-
-```cufet-refused
-Define object point with (the number x).
-Define object spot with (the number x).
-Define the point p as a new spot { the x 1 }.
-```
-
 ## See also
 
 [Define object](define-object.md) · [Methods](methods.md) · [Getters and setters](getters-and-setters.md) · [record](record.md) · [interface](interface.md) · [Unions](unions.md)

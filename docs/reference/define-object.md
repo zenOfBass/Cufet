@@ -145,13 +145,6 @@ Refused: a field holding the object itself.
 Define object node with (the text label, the voidable node next).
 ```
 
-Refused: a field left out.
-
-```cufet-refused
-Define object point with (the number x, the number y).
-Define p as a new point { the x 1 }.
-```
-
 ## See also
 
 [Methods](methods.md) · [Getters and setters](getters-and-setters.md) · [object](object.md) · [Define interface](define-interface.md) · [`Bind`](bind.md) (named makers) · [Pull](pull.md) (modules) · [Permanence](permanence.md) · [Define shorthand](define-shorthand.md)

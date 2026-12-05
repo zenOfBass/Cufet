@@ -49,13 +49,6 @@ not // a comment
 10
 ```
 
-Refused: a block comment that never closes.
-
-```cufet-refused
-/* opened
-State 1.
-```
-
 ## See also
 
 [text](text.md) · [Bind](bind.md) · [Pull](pull.md)

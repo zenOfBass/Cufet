@@ -55,18 +55,6 @@ Pull a book on blueprints.
 Done.
 ```
 
-Refused: `step` outside the pull.
-
-```cufet-refused
-Define steps as a series of step.
-```
-
-Refused: the checksum outside the pull.
-
-```cufet-refused
-Define mark as blueprints's checksum of ("blueprint.cufe").
-```
-
 ## See also
 
 [Pull](pull.md) · [Files and directories](files-and-directories.md) · [`Run` and pipes](run-and-pipes.md)

@@ -44,15 +44,6 @@ For each one-shape in all, state cast area on (one-shape).
 9
 ```
 
-Refused: making one.
-
-```cufet-refused
-Define object circle with (the number radius).
-Define object square with (the number side).
-Define shorthand shape as (circle or square).
-Define s as a new shape { the radius 1 }.
-```
-
 ## See also
 
 [Unions](unions.md) · [Define object](define-object.md) · [`Judge`](judge.md)

@@ -45,20 +45,6 @@ State t's total.
 17
 ```
 
-Refused: a text.
-
-```cufet-refused
-Define word as "a".
-Increment word by 1.
-```
-
-Refused: a permanent variable.
-
-```cufet-refused
-Define limit as 3 permanently.
-Increment limit by 1.
-```
-
 ## See also
 
 [`becomes`](becomes.md) · [`Insert`](insert.md) · [Arithmetic](arithmetic.md) · [Permanence](permanence.md)

@@ -96,19 +96,6 @@ State tally's place.
 4
 ```
 
-Refused: a block holding a function, cited inside a function.
-
-```cufet-refused
-Pull a book on cufet.
-    Define cufet helper-block as [
-        Bind number to helper, 1.
-    ].
-    Bind void to place-it:
-        Cite helper-block.
-    Done.
-Done.
-```
-
 ## See also
 
 [Foreign source (axiom)](foreign-source.md) · [regex](regex.md) · [Pull](pull.md) · [function](function.md)

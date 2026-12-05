@@ -48,13 +48,6 @@ If x is a number and x is greater than 40, state "big".
 big
 ```
 
-Refused: a union used as one type without a test.
-
-```cufet-refused
-Define the (number or text) x as 42.
-State the length of x.
-```
-
 ## See also
 
 [Unions](unions.md) · [Voidable values](voidable.md) · [`If`](if.md) · [`Judge`](judge.md) · [Comparison](comparison.md)

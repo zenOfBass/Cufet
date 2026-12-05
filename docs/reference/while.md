@@ -70,12 +70,6 @@ State i.
 3
 ```
 
-Refused: `Stop` outside a loop.
-
-```cufet-refused
-Stop.
-```
-
 ## See also
 
 [`Repeat … Until`](repeat-until.md) · [`For each`](for-each.md) · [`If`](if.md) · [Comparison](comparison.md)

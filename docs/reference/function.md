@@ -77,14 +77,6 @@ State seen.
 (1)
 ```
 
-Refused: a call with the wrong arguments, through a variable.
-
-```cufet-refused
-Bind number to double, given (the number x), x * 2.
-Define op as double.
-State cast op on ("two").
-```
-
 ## See also
 
 [`Bind`](bind.md) · [`Cast`](cast.md) · [Sorting](sorting.md) (key functions) · [Foreign source (axiom)](foreign-source.md)

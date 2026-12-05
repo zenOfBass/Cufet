@@ -67,12 +67,6 @@ State cast to-positive on (-3) but on failure 0.
 0
 ```
 
-Refused: a `Return` outside any body.
-
-```cufet-refused
-Return 5.
-```
-
 ## See also
 
 [`Bind`](bind.md) · [Failure](failure.md) · [`Try`](try.md) · [Tasks](tasks.md) · [`Bury` and `unbury`](bury-and-unbury.md)

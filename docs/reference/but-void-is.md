@@ -39,13 +39,6 @@ State total.
 37
 ```
 
-Refused: a default of another type.
-
-```cufet-refused
-Define ages as a map with ("ada" : 36).
-State the entry for "bo" in ages but void is "none".
-```
-
 ## See also
 
 [Voidable values](voidable.md) · [`but on failure` and `or pass the failure off`](but-on-failure.md) · [`when … otherwise`](when-otherwise.md) · [map](map.md)

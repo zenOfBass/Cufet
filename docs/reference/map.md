@@ -70,12 +70,6 @@ State the entry for a record with (2, 3) in grid but void is "-".
 treasure
 ```
 
-Refused: a series as a key.
-
-```cufet-refused
-Define m as a map from series of number to text.
-```
-
 ## See also
 
 [`For each`](for-each.md) · [`Remove`](remove.md) · [`becomes`](becomes.md) · [Voidable values](voidable.md) · [catalogue and atlas](catalogue-and-atlas.md) · [set](set.md)

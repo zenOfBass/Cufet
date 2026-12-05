@@ -39,12 +39,6 @@ State range 1 to none.
 ()
 ```
 
-Refused: a range written out backwards.
-
-```cufet-refused
-State range 10 to 1.
-```
-
 ## See also
 
 [series](series.md) · [`For each`](for-each.md) · [Sorting](sorting.md)

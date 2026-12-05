@@ -49,13 +49,6 @@ two
 3
 ```
 
-Refused: a side of the wrong type, once the type is declared.
-
-```cufet-refused
-Define big as true.
-Define the number size as 10 when big, otherwise "small".
-```
-
 ## See also
 
 [`If`](if.md) · [`but void is`](but-void-is.md) · [Unions](unions.md) · [Permanence](permanence.md)

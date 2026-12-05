@@ -71,12 +71,6 @@ Done.
 Division by zero on line 2.
 ```
 
-Refused: arithmetic on text.
-
-```cufet-refused
-State "1" + 1.
-```
-
 ## See also
 
 [number](number.md) · [bits](bits.md) · [matrix](matrix.md) · [Operator overloads](operator-overloads.md) · [Increment and Decrement](increment-and-decrement.md) · [Comparison](comparison.md)

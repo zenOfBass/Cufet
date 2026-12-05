@@ -50,12 +50,6 @@ true
 0xF
 ```
 
-Refused: a gate on numbers.
-
-```cufet-refused
-State 5 and 3.
-```
-
 ## See also
 
 [Comparison](comparison.md) · [fact](fact.md) · [bits](bits.md) · [`If`](if.md)

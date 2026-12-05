@@ -87,13 +87,6 @@ State mine.
 (1, 9)
 ```
 
-Refused: a function that gives back nothing, used as a value.
-
-```cufet-refused
-Bind void to shout, given (the text word), State word.
-Define result as cast shout on ("hi").
-```
-
 ## See also
 
 [`Bind`](bind.md) · [Methods](methods.md) · [function](function.md) · [Failure](failure.md) · [`but on failure` and `or pass the failure off`](but-on-failure.md) · [Foreign source (axiom)](foreign-source.md)

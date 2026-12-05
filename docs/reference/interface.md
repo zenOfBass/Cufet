@@ -44,16 +44,6 @@ BEEP, Ada
 The house welcomes Ada
 ```
 
-Refused: an interface as a return type, accepting no conforming value.
-
-```cufet-refused
-Define interface greeter for the text function greet, given (the text name).
-Define object robot with (the number id) and greeter:
-    Bind text to greet, given (the text name), "BEEP".
-Done.
-Bind greeter to make-one, a new robot { the id 1 }.
-```
-
 ## See also
 
 [Define interface](define-interface.md) · [Define object](define-object.md) · [Unions](unions.md) · [`Judge`](judge.md)

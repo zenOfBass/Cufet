@@ -73,27 +73,6 @@ Done.
 point(across: 0, up: 0)
 ```
 
-Refused: a book pulled without `a book on`.
-
-```cufet-refused
-Pull math.
-    State math's pi.
-Done.
-```
-
-Refused: a module's type used after its block.
-
-```cufet-refused
-Define object shapes with () and module:
-    Define object point with (the number across, the number up).
-Done.
-
-Pull shapes.
-    Define here as a new point { the across 3, the up 4 }.
-Done.
-Define there as a new point { the across 1, the up 1 }.
-```
-
 ## See also
 
 [Pull a rabbit](pull-a-rabbit.md) · [Define object](define-object.md) · [Define interface](define-interface.md) · [math](math.md) · [collections](collections.md) · [chance](chance.md) · [cufet](cufet.md) · [Foreign source (axiom)](foreign-source.md) · [regex](regex.md) · [blueprints](blueprints.md)

@@ -58,12 +58,6 @@ State 10 converted to binary.
 0b1010
 ```
 
-Refused: comparing bits with a number.
-
-```cufet-refused
-State 0xFF = 255.
-```
-
 ## See also
 
 [Logic and gates](logic-and-gates.md) · [Arithmetic](arithmetic.md) · [`converted to`](converted-to.md) · [number](number.md)

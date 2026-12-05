@@ -48,13 +48,6 @@ State ages.
 map {bo: 24}
 ```
 
-Refused: a permanent series.
-
-```cufet-refused
-Define suits as a series of text with ("clubs", "hearts") permanently.
-Remove "clubs" from suits.
-```
-
 ## See also
 
 [`Insert`](insert.md) · [series](series.md) · [map](map.md) · [chase](chase.md) · [Files and directories](files-and-directories.md) · [Permanence](permanence.md)

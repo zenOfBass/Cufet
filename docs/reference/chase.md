@@ -48,12 +48,6 @@ Wörld!
 (W, ö, r, l, d, !)
 ```
 
-Refused: a chase without the book.
-
-```cufet-refused
-Define out as a chase.
-```
-
 ## See also
 
 [collections](collections.md) · [text](text.md) · [series](series.md) · [`Insert`](insert.md) · [`For each`](for-each.md)

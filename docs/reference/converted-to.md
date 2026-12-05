@@ -54,12 +54,6 @@ Score: 95
 0o12
 ```
 
-Refused: a record converted to text.
-
-```cufet-refused
-State a record with (the make "Honda") converted to text.
-```
-
 ## See also
 
 [text](text.md) · [number](number.md) · [bits](bits.md) · [Holes in text](holes-in-text.md) · [chase](chase.md)

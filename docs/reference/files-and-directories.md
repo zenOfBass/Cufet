@@ -84,12 +84,6 @@ Done.
 not-found
 ```
 
-Refused: a write outside a `Try`.
-
-```cufet-refused
-Append "x" to the file "log.txt".
-```
-
 ## See also
 
 [`Try`](try.md) · [Failure](failure.md) · [Input](input.md) · [`Run` and pipes](run-and-pipes.md) · [`Remove`](remove.md)

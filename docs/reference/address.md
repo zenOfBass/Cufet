@@ -39,15 +39,6 @@ Pull a book on the c-language.
 Done.
 ```
 
-Refused: an address held outside a rabbit.
-
-```cufet-refused
-Pull a book on the c-language.
-    Define c-language voidable address copy-of, given (the text word), as [strdup(the word)].
-    Define held as cast copy-of on ("hello").
-Done.
-```
-
 ## See also
 
 [Foreign source (axiom)](foreign-source.md) · [Pull a rabbit](pull-a-rabbit.md) · [Regions](regions.md) · [axiom](axiom.md)

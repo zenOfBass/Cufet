@@ -41,12 +41,6 @@ false
 (true, false)
 ```
 
-Refused: a number where a fact is asked for.
-
-```cufet-refused
-While 1, State "forever".
-```
-
 ## See also
 
 [Comparison](comparison.md) · [Logic and gates](logic-and-gates.md) · [`If`](if.md) · [`While`](while.md)

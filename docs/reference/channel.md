@@ -38,12 +38,6 @@ State ((the delivery from results) but void is 0) + 1.
 42
 ```
 
-Refused: a channel with no type.
-
-```cufet-refused
-Define c as a channel.
-```
-
 ## See also
 
 [Send and Close](send-and-close.md) · [Tasks](tasks.md) · [Pull a rabbit](pull-a-rabbit.md) · [Permanence](permanence.md)

@@ -105,20 +105,6 @@ set to 25
 25
 ```
 
-Refused: a value of another type.
-
-```cufet-refused
-Define x as 1.
-x becomes "one".
-```
-
-Refused: a permanent variable.
-
-```cufet-refused
-Define limit as 10 permanently.
-limit becomes 20.
-```
-
 ## See also
 
 [`Define`](define.md) · [`Increment` and `Decrement`](increment-and-decrement.md) · [Getters and setters](getters-and-setters.md) · [Permanence](permanence.md) · [Regions](regions.md) · [Voidable values](voidable.md) · [Files and directories](files-and-directories.md) (`The current directory becomes …`)

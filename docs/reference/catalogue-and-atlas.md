@@ -48,13 +48,6 @@ Done.
 hi!
 ```
 
-Refused: a value outside a closed catalogue's types.
-
-```cufet-refused
-Define items as a catalogue of (number or text) with (42, "hello").
-Insert true into items.
-```
-
 ## See also
 
 [series](series.md) · [map](map.md) · [Unions](unions.md) · [`Judge`](judge.md) · [`is a`](is-a.md)

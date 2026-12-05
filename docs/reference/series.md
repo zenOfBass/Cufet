@@ -66,12 +66,6 @@ State the suit of item 1 of deck.
 Clubs
 ```
 
-Refused: an empty series with no type.
-
-```cufet-refused
-Define empty as a series.
-```
-
 ## See also
 
 [`Insert`](insert.md) · [`Remove`](remove.md) · [`For each`](for-each.md) · [range](range.md) · [Sorting](sorting.md) · [Access](access.md) · [catalogue and atlas](catalogue-and-atlas.md) · [Regions](regions.md)

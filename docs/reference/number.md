@@ -48,12 +48,6 @@ State -(3 - 10).
 7
 ```
 
-Refused: a number too large to hold.
-
-```cufet-refused
-State 100000000000000000000000000000.
-```
-
 ## See also
 
 [Arithmetic](arithmetic.md) · [Comparison](comparison.md) · [`converted to`](converted-to.md) · [bits](bits.md) · [math](math.md)

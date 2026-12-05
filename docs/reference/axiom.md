@@ -49,12 +49,6 @@ Done.
 104
 ```
 
-Refused: an axiom type that says nothing about its result, but takes something.
-
-```cufet-refused
-Bind void to run-it, given (the c-language axiom given (the text) job), State 1.
-```
-
 ## See also
 
 [Foreign source (axiom)](foreign-source.md) · [cufet](cufet.md) · [regex](regex.md) · [address](address.md) · [function](function.md)

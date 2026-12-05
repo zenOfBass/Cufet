@@ -74,14 +74,6 @@ State d's level.
 10
 ```
 
-Refused: a getter sharing a field's name.
-
-```cufet-refused
-Define object point with (the number x):
-    Get x as number, 5.
-Done.
-```
-
 ## See also
 
 [Methods](methods.md) · [Define object](define-object.md) · [`becomes`](becomes.md) · [Permanence](permanence.md)

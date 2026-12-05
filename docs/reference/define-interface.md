@@ -63,13 +63,6 @@ area 25
 a circle
 ```
 
-Refused: an object that says it conforms and lacks a method.
-
-```cufet-refused
-Define interface greeter for the void function greet, given (the text name).
-Define object robot with (the number id) and greeter.
-```
-
 Refused: an interface as a variable's type.
 
 ```cufet-refused
