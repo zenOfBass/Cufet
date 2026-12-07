@@ -19,6 +19,7 @@
 import * as esbuild from 'esbuild';
 import { spawn } from 'node:child_process';
 import { convertTheme, chromeStylesheet } from './build-theme.mjs';
+import { buildReference } from './build-reference.mjs';
 import { cp, mkdir, readFile, rm, readdir, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -175,6 +176,19 @@ for (const file of ['index.html', 'app.css', 'tutorial.html', 'tutorial.css'])
 // Android and iOS. Shipping Noto's own SVG pins it. Copied from vendor/ rather than kept in web/ so
 // the asset has one home, next to the licence it arrived with.
 await cp(join(here, 'vendor', 'noto-emoji', 'emoji_u1f407.svg'), join(out, 'rabbit.svg'));
+
+// The language reference, docs/reference/*.md, as pages under reference/. Coloured here by the
+// grammar and theme copied above, so its examples look as they do in the editor. A link to a page
+// that does not exist, or a page the index leaves out, stops the build.
+const referencePages = await buildReference({
+    docsDir: join(here, '..', 'docs', 'reference'),
+    outDir: join(out, 'reference'),
+    grammarPath: join(here, '..', 'editors', 'vscode', 'syntaxes', 'cufet.tmLanguage.json'),
+    onigWasmPath: join(here, 'node_modules', 'vscode-oniguruma', 'release', 'onig.wasm'),
+    themePath: join(here, 'vendor', 'arctic-candy-dark', 'Arctic Candy Darker-color-theme.json'),
+    cssPath: join(here, 'web', 'reference.css'),
+});
+console.log(`reference:      ${referencePages.length} pages`);
 
 // GitHub Pages runs everything through Jekyll unless told not to, and Jekyll drops files and
 // folders whose names begin with an underscore. The runtime lives in _framework/, so without

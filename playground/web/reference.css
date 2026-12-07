@@ -1,0 +1,257 @@
+/*
+  The language reference's pages (site/reference/), built by build-reference.mjs.
+
+  ★ The palette comes from theme-chrome.css, generated from the same VS Code theme as the editor,
+  and the code colours from code.css, generated from that theme too. Nothing here picks a colour of
+  its own; the values in :root are only fallbacks for a missing generated sheet, as in app.css.
+*/
+
+@font-face {
+    font-family: 'JetBrains Mono';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'JetBrains Mono';
+    font-style: italic;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/jetbrains-mono-latin-400-italic.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'JetBrains Mono';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'JetBrains Mono';
+    font-style: italic;
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/jetbrains-mono-latin-700-italic.woff2') format('woff2');
+}
+
+:root {
+    --mono: 'JetBrains Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
+
+    --bg:          #14161a;
+    --bg-raised:   #121416;
+    --bg-sunken:   #121416;
+    --line:        #0f1013a1;
+    --text:        #d1d2d4;
+    --muted:       #b7b9bbbb;
+    --faint:       #5d5f62;
+    --accent:      #84c5e4;
+    --accent-text: #14161a;
+    --link:        #63c0ff;
+    --error:       #e55454;
+
+    --side-width: 250px;
+    --page-width: 46rem;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+}
+
+a { color: var(--link); }
+
+/* ---- header: the playground's bar ---- */
+
+.bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 18px;
+    background: var(--bg-raised);
+    border-bottom: 1px solid var(--line);
+}
+
+.brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.mark { width: 20px; height: 20px; }
+
+.brand .name { font-size: 18px; font-weight: 650; letter-spacing: 0.01em; }
+
+.brand .tagline {
+    color: var(--faint);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.bar nav { display: flex; gap: 16px; flex-shrink: 0; }
+
+.bar nav a { color: var(--muted); font-size: 14px; text-decoration: none; }
+
+.bar nav a:hover,
+.bar nav a:focus-visible { color: var(--text); text-decoration: underline; }
+
+/* ---- two columns: the contents, and the page ---- */
+
+.layout {
+    display: grid;
+    grid-template-columns: var(--side-width) minmax(0, 1fr);
+}
+
+.side {
+    position: sticky;
+    top: 49px;
+    height: calc(100vh - 49px);
+    overflow-y: auto;
+    padding: 18px 16px 40px 18px;
+    background: var(--bg-sunken);
+    border-right: 1px solid var(--line);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.side h2 {
+    margin: 20px 0 6px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.side h3 {
+    margin: 10px 0 2px;
+    color: var(--faint);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.side ul { list-style: none; margin: 0; padding: 0; }
+
+.side a {
+    display: block;
+    padding: 2px 8px;
+    margin-left: -8px;
+    border-radius: 4px;
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.side a:hover,
+.side a:focus-visible { color: var(--text); background: var(--bg); }
+
+.side a.here { color: var(--accent-text); background: var(--accent); }
+
+.side-home { font-weight: 600; }
+
+.side code { font-family: var(--mono); font-size: 0.92em; }
+
+/* ---- the page ---- */
+
+.page {
+    max-width: var(--page-width);
+    padding: 28px 40px 80px;
+}
+
+.page h1 { margin: 0 0 18px; font-size: 30px; font-weight: 650; }
+
+.page h2 {
+    margin: 34px 0 10px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+    font-size: 20px;
+    font-weight: 650;
+}
+
+.page code {
+    font-family: var(--mono);
+    font-size: 0.9em;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: var(--bg-sunken);
+}
+
+.page table { border-collapse: collapse; margin: 14px 0; font-size: 15px; }
+
+.page th, .page td {
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+
+.page th { background: var(--bg-raised); }
+
+/* ---- code blocks ---- */
+
+.code {
+    margin: 14px 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg-raised);
+    overflow: hidden;
+}
+
+.code pre {
+    margin: 0;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.code pre code { padding: 0; background: none; font-size: inherit; }
+
+.code-label {
+    padding: 3px 14px;
+    border-bottom: 1px solid var(--line);
+    color: var(--faint);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* An example's output sits straight under it, as the playground's output pane sits by its editor. */
+.code.program + .code.output { margin-top: -8px; }
+
+.code.output { background: var(--bg); }
+
+.code.output pre { color: var(--muted); }
+
+.code.refused { border-left: 3px solid var(--error); }
+
+.code.refused .code-label { color: var(--error); }
+
+.code.syntax { background: var(--bg-sunken); }
+
+/* ---- narrow screens: the contents go above the page ---- */
+
+@media (max-width: 820px) {
+    .layout { display: block; }
+    .side { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--line); }
+    .page { padding: 20px 18px 60px; }
+    .brand .tagline { display: none; }
+}
