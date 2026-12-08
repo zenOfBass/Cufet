@@ -133,6 +133,7 @@ const theme = await convertTheme(
 // The editor's half is fetched at runtime; the page's half is a stylesheet, so the chrome is
 // correct at first paint instead of flashing a placeholder palette while JSON loads.
 await writeFile(join(out, 'cufet-theme.json'), JSON.stringify(theme.monaco));
+await writeFile(join(out, 'cufet-textmate-theme.json'), JSON.stringify(theme.textmate));
 await writeFile(join(out, 'theme-chrome.css'), chromeStylesheet(theme.chrome));
 
 console.log(`\ntheme: ${theme.monaco.rules.length} token rules, ` +

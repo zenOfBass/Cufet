@@ -5,9 +5,9 @@
 // grammar and VS Code theme the playground's editor uses. A reader's browser runs no script to see
 // a highlighted example, and an example looks on the page exactly as it does in the editor.
 //
-// ★ Colouring goes through vscode-textmate's own theme support, not the Monaco rules build-theme.mjs
-// makes: the registry matches a theme against the full scope stack, as VS Code does, and hands back
-// a colour per token. That is the editor's colouring, not an imitation of it.
+// ★ Colouring goes through vscode-textmate's own theme support: the registry matches the theme
+// against the full scope stack, as VS Code does, and hands back a colour per token. The playground's
+// editor colours the same way (web/textmate-colours.js), so an example looks the same in both.
 //
 // ⚠ A broken link stops the build. A page linking to one that does not exist is a reference that
 // lies, and it is cheaper to refuse it here than to find it on the site.
@@ -17,6 +17,7 @@ import textmate from 'vscode-textmate';
 import oniguruma from 'vscode-oniguruma';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { convertTheme } from './build-theme.mjs';
 
 const { Registry, INITIAL, parseRawGrammar } = textmate;
 
@@ -31,15 +32,8 @@ async function makeHighlighter({ grammarPath, onigWasmPath, themePath }) {
         await oniguruma.loadWASM(wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.byteLength));
         onigLoaded = true;
     }
-    const vs = JSON.parse(await readFile(themePath, 'utf8'));
-    // A VS Code theme's top-level colours become the default rule: what is not otherwise matched.
-    const theme = {
-        name: vs.name,
-        settings: [
-            { settings: { foreground: vs.colors?.['editor.foreground'], background: vs.colors?.['editor.background'] } },
-            ...(vs.tokenColors ?? []),
-        ],
-    };
+    // The theme as vscode-textmate takes it, built where the playground's editor gets it from.
+    const theme = (await convertTheme(themePath)).textmate;
     const grammarText = await readFile(grammarPath, 'utf8');
     const scopeName = JSON.parse(grammarText).scopeName;
     const registry = new Registry({

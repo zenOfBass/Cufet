@@ -128,6 +128,9 @@ export async function convertTheme(themePath) {
         if (vs.colors?.[key]) colors[key] = vs.colors[key];
 
     return {
+        // ★ Since 2026-12-07 these rules colour only the SEMANTIC layer (names the front end
+        // classifies, whose types are spelled as scopes). The grammar's tokens are coloured by
+        // vscode-textmate matching `textmate` below; see web/textmate-colours.js.
         monaco: {
             // "type" is optional in a VS Code theme; fall back to reading the background, since a
             // light base under a dark background is far more wrong than the reverse.
@@ -135,6 +138,16 @@ export async function convertTheme(themePath) {
             inherit: true,   // anything this theme does not colour keeps Monaco's own defaults
             rules,
             colors,
+        },
+        // The theme as vscode-textmate takes it: the editor's own colours as the default, then the
+        // token rules untouched. vscode-textmate does its own matching, as VS Code does, so nothing
+        // here is converted.
+        textmate: {
+            name: vs.name,
+            settings: [
+                { settings: { foreground: vs.colors?.['editor.foreground'], background: vs.colors?.['editor.background'] } },
+                ...(vs.tokenColors ?? []),
+            ],
         },
         chrome: chromeVars(vs.colors ?? {}),
     };

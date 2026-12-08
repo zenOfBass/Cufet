@@ -10,8 +10,9 @@
 import * as monaco from 'monaco-editor/editor/editor.api';
 import { loadWASM, OnigScanner, OnigString } from 'vscode-oniguruma';
 import { Registry, INITIAL, parseRawGrammar } from 'vscode-textmate';
-import type { StateStack } from 'vscode-textmate';
+import type { IRawTheme, StateStack } from 'vscode-textmate';
 import type { RequestKind } from './protocol';
+import { monacoRulesFor, monacoTokens } from './textmate-colours.js';
 
 // ★ Semantic tokens do not work in standalone Monaco without these next three lines, and NOTHING
 // reports that they are missing. The two facts behind them, both read out of monaco-editor 0.56.0:
@@ -200,13 +201,14 @@ export async function startHighlighting(
     editor: monaco.editor.IStandaloneCodeEditor,
     ask: (kind: RequestKind, source: string) => Promise<string | null>,
 ): Promise<void> {
-    const [wasm, grammarSource, theme] = await Promise.all([
+    const [wasm, grammarSource, theme, textmateTheme] = await Promise.all([
         fetch('./onig.wasm').then(r => r.arrayBuffer()),
         fetch('./cufet.tmLanguage.json').then(r => r.text()),
         // ⚠ A fetched JSON body is `any` by construction — no amount of strictness makes a network
         // response knowable. It is asserted, not validated: a malformed theme is a build mistake
-        // (build-theme.mjs produces this file), and Monaco rejecting it says so plainly enough.
+        // (build-theme.mjs produces these files), and Monaco rejecting it says so plainly enough.
         fetch('./cufet-theme.json').then(r => r.json() as Promise<monaco.editor.IStandaloneThemeData>),
+        fetch('./cufet-textmate-theme.json').then(r => r.json() as Promise<IRawTheme>),
     ]);
 
     await loadWASM(wasm);
@@ -220,6 +222,9 @@ export async function startHighlighting(
             scopeName === 'source.cufet'
                 ? parseRawGrammar(grammarSource, 'cufet.tmLanguage.json')
                 : null),
+        // The registry matches the theme itself, against each token's whole scope stack, as VS
+        // Code does. See web/textmate-colours.js for why Monaco no longer does the matching.
+        theme: textmateTheme,
     });
 
     const grammar = await registry.loadGrammar('source.cufet');
@@ -229,7 +234,14 @@ export async function startHighlighting(
     // linked in the page head — so only the editor's half is set here. Semantic highlighting is
     // switched on at the top of this file, NOT here: a standalone theme drops the flag on the
     // floor. See the note there.
-    monaco.editor.defineTheme('arctic-candy-darker', theme);
+    //
+    // Two sets of rules in one theme: the converted ones still colour the semantic layer, whose
+    // token types are scope names; the generated ones paint the grammar's tokens in the colours
+    // the registry chose. Their names (`tm5-0`) cannot collide with a scope.
+    monaco.editor.defineTheme('arctic-candy-darker', {
+        ...theme,
+        rules: [...theme.rules, ...monacoRulesFor(registry.getColorMap())],
+    });
     monaco.editor.setTheme('arctic-candy-darker');
 
     monaco.languages.setTokensProvider(LANGUAGE_ID, {
@@ -239,16 +251,12 @@ export async function startHighlighting(
         // asserted at exactly these two points and nowhere else.
         getInitialState: () => INITIAL as unknown as monaco.languages.IState,
         tokenize(line: string, state: monaco.languages.IState): monaco.languages.ILineTokens {
-            const result = grammar.tokenizeLine(line, state as unknown as StateStack);
+            // ⚠ NOT the innermost scope, as this used to hand Monaco: that lost every colour VS Code
+            // takes from an OUTER scope (code inside a string's `{…}` showed as plain text). Each
+            // token comes back already matched, and is named for the colour it was given.
+            const result = grammar.tokenizeLine2(line, state as unknown as StateStack);
             return {
-                // TextMate gives each token the whole stack of scopes that applies to it; Monaco
-                // matches a single string. The INNERMOST scope is the most specific one, and
-                // Monaco's own theme matching is prefix-based on the dots, so a rule for
-                // "comment" still catches "comment.line.double-slash.cufet".
-                tokens: result.tokens.map(t => ({
-                    startIndex: t.startIndex,
-                    scopes: t.scopes[t.scopes.length - 1] ?? '',
-                })),
+                tokens: monacoTokens(result.tokens),
                 endState: result.ruleStack as unknown as monaco.languages.IState,
             };
         },
