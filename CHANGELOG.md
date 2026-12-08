@@ -4,7 +4,7 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 
 ---
 
-## [Unreleased]
+## [0.31.0] — 2026-12-07
 
 ### Added
 
