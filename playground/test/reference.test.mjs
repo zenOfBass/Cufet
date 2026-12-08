@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildReference } from '../build-reference.mjs';
+import { search, snippetHtml } from '../web/reference-search-core.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const playground = join(here, '..');
@@ -20,7 +21,7 @@ const inputs = {
     grammarPath: join(repoRoot, 'editors', 'vscode', 'syntaxes', 'cufet.tmLanguage.json'),
     onigWasmPath: join(playground, 'node_modules', 'vscode-oniguruma', 'release', 'onig.wasm'),
     themePath: join(playground, 'vendor', 'arctic-candy-dark', 'Arctic Candy Darker-color-theme.json'),
-    cssPath: join(playground, 'web', 'reference.css'),
+    webDir: join(playground, 'web'),
 };
 
 let outDir;
@@ -105,6 +106,69 @@ test('the playground links to these pages, not to the Markdown on GitHub', () =>
     assert.equal(link, './reference/index.html', 'the playground\'s Reference link');
     // build.mjs writes the pages to site/reference/, beside the playground's own index.html.
     assert.ok(slugs.includes('index'), 'the reference has no index page for the link to reach');
+});
+
+// ── Search ──────────────────────────────────────────────────────────────────────────────────────
+
+const searchIndex = () => JSON.parse(readFileSync(join(outDir, 'search.json'), 'utf8'));
+
+test('the search index holds every section of every page, and each one\'s link lands on it', () => {
+    const entries = searchIndex();
+    for (const slug of slugs.filter(s => s !== 'index')) {
+        const html = readFileSync(join(outDir, `${slug}.html`), 'utf8');
+        const main = /<main[^>]*>([\s\S]*)<\/main>/.exec(html)[1];
+        const headings = [...main.matchAll(/<h[12] id="([^"]+)"/g)].map(m => m[1]);
+        const ids = entries.filter(e => e.page === slug).map(e => e.id);
+        assert.deepEqual(ids, headings, `${slug}'s sections in the search index`);
+    }
+    assert.ok(!entries.some(e => e.page === 'index'), 'the contents page should not be searched');
+    const examples = entries.find(e => e.page === 'becomes' && e.heading === 'Examples');
+    assert.match(examples?.text ?? '', /\bbecomes\b/, 'an Examples section should hold its examples\' code');
+});
+
+test('a page found by its title comes before the pages that only mention it', () => {
+    const entries = searchIndex();
+    const first = search(entries, 'define');
+    assert.equal(first[0].page, 'define', 'the Define page first');
+    assert.equal(first[0].heading, first[0].title, '…at its top, not one of its sections');
+    const titled = first.slice(1, 4).map(e => e.title).sort();
+    assert.deepEqual(titled, ['Define interface', 'Define object', 'Define shorthand']);
+    assert.deepEqual(search(entries, 'Define')[0], first[0], 'capitals do not matter');
+});
+
+test('a section is found by its heading together with its page', () => {
+    const [first] = search(searchIndex(), 'series syntax');
+    assert.equal(first.page, 'series');
+    assert.equal(first.heading, 'Syntax');
+});
+
+test('every word of a search must appear, and an empty search finds nothing', () => {
+    const entries = searchIndex();
+    const found = search(entries, 'channel close');
+    assert.ok(found.length > 0, 'nothing found for "channel close"');
+    for (const e of found) {
+        const all = `${e.title} ${e.heading} ${e.text}`.toLowerCase();
+        assert.ok(all.includes('channel') && all.includes('close'), `${e.page} › ${e.heading} lacks a word`);
+    }
+    assert.deepEqual(search(entries, 'zzzqqq'), []);
+    assert.deepEqual(search(entries, '   '), []);
+});
+
+test('a snippet marks the words found and escapes the page\'s own text', () => {
+    const html = snippetHtml('Write <a> & then Define it.', ['define']);
+    assert.equal(html, 'Write &lt;a&gt; &amp; then <mark>Define</mark> it.');
+    const long = snippetHtml(`${'word '.repeat(60)}needle ${'word '.repeat(60)}`.trim(), ['needle']);
+    assert.ok(long.startsWith('…') && long.endsWith('…') && long.includes('<mark>needle</mark>'), long);
+});
+
+test('every page carries the search box, hidden until its script shows it', () => {
+    for (const slug of ['index', 'define']) {
+        const html = readFileSync(join(outDir, `${slug}.html`), 'utf8');
+        assert.match(html, /<div class="search" role="search" hidden>/, `${slug}.html's search box`);
+        assert.match(html, /<script type="module" src="\.\/reference-search\.js"><\/script>/);
+    }
+    for (const file of ['reference-search.js', 'reference-search-core.js', 'search.json'])
+        assert.ok(existsSync(join(outDir, file)), `${file} was not written`);
 });
 
 function tinyReference(pages) {

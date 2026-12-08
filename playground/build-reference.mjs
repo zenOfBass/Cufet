@@ -162,16 +162,19 @@ function makeMarkdown(highlight) {
 
     // Every heading gets an id, so a section can be linked to: `## See also` becomes `#see-also`.
     // A repeated heading on one page gets `-2`, `-3`, … rather than an id that is not unique.
-    md.renderer.rules.heading_open = (tokens, idx, options, env, self) => {
-        const text = tokens[idx + 1].children.filter(t => t.type === 'text' || t.type === 'code_inline')
-            .map(t => t.content).join('');
-        const base = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'section';
-        env.ids ??= new Map();
-        const seen = env.ids.get(base) ?? 0;
-        env.ids.set(base, seen + 1);
-        tokens[idx].attrSet('id', seen ? `${base}-${seen + 1}` : base);
-        return self.renderToken(tokens, idx, options);
-    };
+    // Given while parsing, not rendering, so the search index reads the same ids the page has.
+    md.core.ruler.push('heading_ids', state => {
+        const ids = new Map();
+        for (let i = 0; i < state.tokens.length; i++) {
+            const token = state.tokens[i];
+            if (token.type !== 'heading_open') continue;
+            const base = plainText(state.tokens[i + 1]).toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'section';
+            const seen = ids.get(base) ?? 0;
+            ids.set(base, seen + 1);
+            token.attrSet('id', seen ? `${base}-${seen + 1}` : base);
+        }
+    });
 
     // A link to another page is to its HTML; the anchor, if any, comes along.
     const defaultLink = md.renderer.rules.link_open ?? ((t, i, o, e, self) => self.renderToken(t, i, o));
@@ -185,6 +188,40 @@ function makeMarkdown(highlight) {
         return defaultLink(tokens, idx, options, env, self);
     };
     return md;
+}
+
+/** An inline token's words, without their markup: `Define` for "`Define`", a link's text for a link. */
+function plainText(inline) {
+    return (inline?.children ?? [])
+        .map(t => t.type === 'text' || t.type === 'code_inline' ? t.content
+            : t.type === 'softbreak' || t.type === 'hardbreak' ? ' ' : '')
+        .join('');
+}
+
+// ── Search ──────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A page's sections, as the search reads them: one entry per `#` or `##` heading, holding the
+ * words of everything up to the next — prose, examples and output alike. A `###` stays inside its
+ * section. See web/reference-search-core.js for what is done with them.
+ */
+function searchEntries(tokens, page, title) {
+    const entries = [];
+    let current = null;
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (token.type === 'heading_open' && (token.tag === 'h1' || token.tag === 'h2')) {
+            const heading = token.tag === 'h1' ? title : plainText(tokens[i + 1]);
+            current = { page, id: token.attrGet('id'), title, heading, text: [] };
+            entries.push(current);
+            i++;
+            continue;
+        }
+        if (!current) continue;
+        if (token.type === 'inline') current.text.push(plainText(token));
+        else if (token.type === 'fence' || token.type === 'code_block') current.text.push(token.content);
+    }
+    return entries.map(e => ({ ...e, text: e.text.join(' ').replace(/\s+/g, ' ').trim() }));
 }
 
 function pageHtml({ title, side, body, isIndex }) {
@@ -207,6 +244,11 @@ function pageHtml({ title, side, body, isIndex }) {
       <span class="name">Cufet</span>
       <span class="tagline">Language Reference</span>
     </a>
+    <div class="search" role="search" hidden>
+      <input type="search" placeholder="Search  ( / )" aria-label="Search the reference" autocomplete="off" spellcheck="false"
+             role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results">
+      <ul id="search-results" class="search-results" role="listbox" aria-label="Search results" hidden></ul>
+    </div>
     <nav>
       <a class="contents-link" href="./index.html">Contents</a>
       <a href="../index.html">Playground</a>
@@ -225,6 +267,7 @@ ${body}
     const side = document.querySelector('.side'), here = side?.querySelector('.here');
     if (here) side.scrollTop = here.offsetTop - side.clientHeight / 2;
   </script>
+  <script type="module" src="./reference-search.js"></script>
 </body>
 </html>
 `;
@@ -233,11 +276,11 @@ ${body}
 // ── The build ───────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Writes every page of docs/reference/ as HTML into `outDir`, with its stylesheets.
- * Returns the slugs written. Throws on a link to a page that does not exist, or a page the index
- * does not list.
+ * Writes every page of docs/reference/ as HTML into `outDir`, with its stylesheets, the search
+ * index, and the search box's scripts (from `webDir`, with reference.css). Returns the slugs
+ * written. Throws on a link to a page that does not exist, or a page the index does not list.
  */
-export async function buildReference({ docsDir, outDir, grammarPath, onigWasmPath, themePath, cssPath }) {
+export async function buildReference({ docsDir, outDir, grammarPath, onigWasmPath, themePath, webDir }) {
     const { highlight, css } = await makeHighlighter({ grammarPath, onigWasmPath, themePath });
     const md = makeMarkdown(highlight);
 
@@ -252,16 +295,22 @@ export async function buildReference({ docsDir, outDir, grammarPath, onigWasmPat
 
     await mkdir(outDir, { recursive: true });
     const broken = [];
+    const searchIndex = [];
     for (const file of files) {
         const slug = file.slice(0, -3);
         const source = (await readFile(join(docsDir, file), 'utf8')).replace(/\r\n/g, '\n');
-        const title = /^# (.+)$/m.exec(source)?.[1] ?? slug;
         const env = { links: [] };
-        const body = md.render(source, env);
+        // Parsed once: the page and its search entries read the same tokens, so the same ids.
+        const tokens = md.parse(source, env);
+        const h1 = tokens.findIndex(t => t.type === 'heading_open' && t.tag === 'h1');
+        const title = h1 >= 0 ? plainText(tokens[h1 + 1]) : slug;
+        const body = md.renderer.render(tokens, md.options, env);
         for (const target of env.links)
             if (!slugs.has(target)) broken.push(`${file} links to ${target}.md`);
+        // The contents page is a list of links to the others; searching it finds only their names.
+        if (slug !== 'index') searchIndex.push(...searchEntries(tokens, slug, title));
         await writeFile(join(outDir, `${slug}.html`), pageHtml({
-            title: md.renderInline(title).replace(/<[^>]+>/g, ''),
+            title,
             side: sideHtml(sections, md, slug),
             body,
             isIndex: slug === 'index',
@@ -271,6 +320,8 @@ export async function buildReference({ docsDir, outDir, grammarPath, onigWasmPat
 
     await writeFile(join(outDir, 'code.css'),
         `/* Generated from the vendored VS Code theme by build-reference.mjs. Do not edit. */\n${css}\n`);
-    await writeFile(join(outDir, 'reference.css'), await readFile(cssPath, 'utf8'));
+    await writeFile(join(outDir, 'search.json'), JSON.stringify(searchIndex));
+    for (const name of ['reference.css', 'reference-search.js', 'reference-search-core.js'])
+        await writeFile(join(outDir, name), await readFile(join(webDir, name), 'utf8'));
     return [...slugs];
 }

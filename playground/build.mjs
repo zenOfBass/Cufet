@@ -186,7 +186,7 @@ const referencePages = await buildReference({
     grammarPath: join(here, '..', 'editors', 'vscode', 'syntaxes', 'cufet.tmLanguage.json'),
     onigWasmPath: join(here, 'node_modules', 'vscode-oniguruma', 'release', 'onig.wasm'),
     themePath: join(here, 'vendor', 'arctic-candy-dark', 'Arctic Candy Darker-color-theme.json'),
-    cssPath: join(here, 'web', 'reference.css'),
+    webDir: join(here, 'web'),
 });
 console.log(`reference:      ${referencePages.length} pages`);
 
