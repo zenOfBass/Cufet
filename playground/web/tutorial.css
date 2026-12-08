@@ -195,7 +195,9 @@ body.sorting main { grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
 }
 
 .tile.dragging { opacity: 0.4; }
-.tile code { flex: 1; white-space: pre; }
+/* `font-family: inherit`, because the browser's own style for <code> sets a monospace of its own
+   and the tile's JetBrains Mono never reached the line (found 2026-12-07). */
+.tile code { flex: 1; white-space: pre; font-family: inherit; }
 .tile button { padding: 2px 8px; font-size: 12px; }
 
 /* ── the output box ──────────────────────────────────────────────────────────────────────── */
