@@ -107,14 +107,18 @@ export async function convertTheme(themePath) {
     for (const entry of vs.tokenColors ?? []) {
         const fg = ruleColor(entry.settings?.foreground);
         const bg = ruleColor(entry.settings?.background);
-        const fontStyle = entry.settings?.fontStyle || undefined;
-        if (!fg && !bg && !fontStyle) continue;
+        // ⚠ An EMPTY fontStyle is a setting, not a missing one: it switches off a style a broader
+        // rule turned on. This theme makes `constant` bold and gives `constant.numeric` "", so a
+        // number is NOT bold in VS Code. Monaco reads "" the same way, but only if it is passed on;
+        // dropped, Monaco inherited the bold and every number in the editor was bold.
+        const fontStyle = entry.settings?.fontStyle;
+        if (!fg && !bg && fontStyle === undefined) continue;
 
         for (const token of selectorsOf(entry.scope)) {
             const rule = { token };
             if (fg) rule.foreground = fg;
             if (bg) rule.background = bg;
-            if (fontStyle) rule.fontStyle = fontStyle;
+            if (fontStyle !== undefined) rule.fontStyle = fontStyle;
             rules.push(rule);
         }
     }

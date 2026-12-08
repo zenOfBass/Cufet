@@ -57,6 +57,9 @@
 
 html, body { height: 100%; margin: 0; }
 
+/* The browser's own scrollbars are light; these take the theme's colours. The editor draws its own. */
+html { scrollbar-color: var(--faint) var(--bg-sunken); }
+
 body {
     display: flex;
     flex-direction: column;

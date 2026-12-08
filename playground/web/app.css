@@ -74,6 +74,9 @@ html, body {
     margin: 0;
 }
 
+/* The browser's own scrollbars are light; these take the theme's colours. The editor draws its own. */
+html { scrollbar-color: var(--faint) var(--bg-sunken); }
+
 body {
     display: flex;
     flex-direction: column;
@@ -120,7 +123,7 @@ body {
 }
 
 .tagline {
-    color: var(--faint);
+    color: var(--muted);
     font-size: 13px;
     /* The first thing to go when the header runs out of room; the name and the links matter more. */
     overflow: hidden;
@@ -190,7 +193,7 @@ main {
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--faint);
+    color: var(--muted);
 }
 
 /* The example menu, in the page header beside the links.
@@ -250,7 +253,7 @@ main {
     font-weight: 600;
     letter-spacing: 0.09em;
     text-transform: uppercase;
-    color: var(--faint);
+    color: var(--muted);
 }
 .menu-panel h3:first-child { margin-top: 2px; }
 
@@ -364,7 +367,7 @@ button.is-stop {
     padding: 7px 18px;
     background: var(--bg-raised);
     border-top: 1px solid var(--line);
-    color: var(--faint);
+    color: var(--muted);
     font-size: 12px;
 }
 
