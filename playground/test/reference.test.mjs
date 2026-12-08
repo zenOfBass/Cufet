@@ -67,6 +67,46 @@ test('every page lists the whole contents down its side, and marks itself', () =
     assert.match(html, /href="\.\/define\.html" class="here" aria-current="page"/);
 });
 
+test('every heading can be linked to, and no id repeats on a page', () => {
+    for (const page of readdirSync(outDir).filter(f => f.endsWith('.html'))) {
+        const html = readFileSync(join(outDir, page), 'utf8');
+        // The contents down the side have h2/h3 too; only the page's own headings must carry an id.
+        const main = /<main[^>]*>([\s\S]*)<\/main>/.exec(html)?.[1] ?? '';
+        const own = [...main.matchAll(/<h[1-6]( id="([^"]+)")?>/g)];
+        assert.ok(own.length > 0, `${page} has no headings`);
+        const ids = own.map(m => m[2]);
+        assert.ok(ids.every(Boolean), `${page} has a heading without an id`);
+        assert.equal(new Set(ids).size, ids.length, `${page} repeats a heading id: ${ids.join(', ')}`);
+    }
+    assert.match(readFileSync(join(outDir, 'define.html'), 'utf8'), /<h2 id="see-also">See also<\/h2>/);
+});
+
+test('the skip link reaches the page, past the header and the contents', () => {
+    const html = readFileSync(join(outDir, 'define.html'), 'utf8');
+    const skip = html.indexOf('<a class="skip" href="#content">');
+    assert.ok(skip >= 0, 'no skip link');
+    assert.ok(skip < html.indexOf('<header') && skip < html.indexOf('<nav class="side"'), 'the skip link is not the first stop');
+    assert.match(html, /<main class="page" id="content">/);
+});
+
+test('a repeated heading on one page gets an id of its own', async () => {
+    const inputs = tinyReference({
+        'index.md': '# Contents\n\n## Types\n\n[one](one.md)\n',
+        'one.md': '# one\n\n## Notes\n\n## Notes\n',
+    });
+    await buildReference(inputs);
+    const html = readFileSync(join(inputs.outDir, 'one.html'), 'utf8');
+    assert.match(html, /<h2 id="notes">Notes<\/h2>[\s\S]*<h2 id="notes-2">Notes<\/h2>/);
+});
+
+test('the playground links to these pages, not to the Markdown on GitHub', () => {
+    const playgroundPage = readFileSync(join(playground, 'web', 'index.html'), 'utf8');
+    const link = /<a href="([^"]+)">Reference<\/a>/.exec(playgroundPage)?.[1];
+    assert.equal(link, './reference/index.html', 'the playground\'s Reference link');
+    // build.mjs writes the pages to site/reference/, beside the playground's own index.html.
+    assert.ok(slugs.includes('index'), 'the reference has no index page for the link to reach');
+});
+
 function tinyReference(pages) {
     const dir = mkdtempSync(join(tmpdir(), 'cufet-reference-src-'));
     for (const [name, text] of Object.entries(pages)) writeFileSync(join(dir, name), text);

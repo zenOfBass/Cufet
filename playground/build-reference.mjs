@@ -160,6 +160,19 @@ function makeMarkdown(highlight) {
         return `<figure class="code ${fence.kind}">${label}<pre><code>${body}</code></pre></figure>\n`;
     };
 
+    // Every heading gets an id, so a section can be linked to: `## See also` becomes `#see-also`.
+    // A repeated heading on one page gets `-2`, `-3`, … rather than an id that is not unique.
+    md.renderer.rules.heading_open = (tokens, idx, options, env, self) => {
+        const text = tokens[idx + 1].children.filter(t => t.type === 'text' || t.type === 'code_inline')
+            .map(t => t.content).join('');
+        const base = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'section';
+        env.ids ??= new Map();
+        const seen = env.ids.get(base) ?? 0;
+        env.ids.set(base, seen + 1);
+        tokens[idx].attrSet('id', seen ? `${base}-${seen + 1}` : base);
+        return self.renderToken(tokens, idx, options);
+    };
+
     // A link to another page is to its HTML; the anchor, if any, comes along.
     const defaultLink = md.renderer.rules.link_open ?? ((t, i, o, e, self) => self.renderToken(t, i, o));
     md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
@@ -187,6 +200,7 @@ function pageHtml({ title, side, body, isIndex }) {
   <link rel="stylesheet" href="./code.css">
 </head>
 <body>
+  <a class="skip" href="#content">Skip to content</a>
   <header class="bar">
     <a class="brand" href="./index.html">
       <img class="mark" src="../rabbit.svg" alt="" width="20" height="20">
@@ -194,16 +208,23 @@ function pageHtml({ title, side, body, isIndex }) {
       <span class="tagline">Language Reference</span>
     </a>
     <nav>
+      <a class="contents-link" href="./index.html">Contents</a>
       <a href="../index.html">Playground</a>
       <a href="https://github.com/zenOfBass/Cufet">GitHub</a>
     </nav>
   </header>
   <div class="layout">
 ${side}
-    <main class="page">
+    <main class="page" id="content">
 ${body}
     </main>
   </div>
+  <script>
+    // The contents list is long: scroll it so this page's own entry is in view. Without the script
+    // the list still works, it just starts at the top.
+    const side = document.querySelector('.side'), here = side?.querySelector('.here');
+    if (here) side.scrollTop = here.offsetTop - side.clientHeight / 2;
+  </script>
 </body>
 </html>
 `;
