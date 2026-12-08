@@ -152,10 +152,13 @@ A contribution should leave all tests passing and should add tests for any new b
 
 Each document answers exactly one question, so there is exactly one right place for any given change. Nothing restates another document — that is what let docs/ROADMAP.md drift until it listed shipped features as planned.
 
+The one deliberate exception is the language reference, which is kept twice: as pages in docs/reference/, one per entry, for people (the website is built from them), and as docs/REFERENCE.md, the whole language in one file, for tools and LLMs. They say the same things, so a change to one is made in the other in the same commit.
+
 | What changed | What to update |
 |---|---|
 | New syntax or keyword | docs/GRAMMAR.md (§ appropriate section) |
-| New built-in behavior | docs/REFERENCE.md (relevant section) |
+| New built-in behavior | docs/REFERENCE.md (relevant section), and its page in docs/reference/ |
+| A new statement, type, operator or book | a new page in docs/reference/, linked from its index.md (the site's build refuses a page the index leaves out), and docs/REFERENCE.md |
 | A book member, or anything a `Pull a book on …` admits | docs/BOOKS.md |
 | Anything user-visible at all | CHANGELOG.md `[Unreleased]` |
 | A new design decision, or the reasoning behind one | docs/DESIGN.md |

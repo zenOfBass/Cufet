@@ -173,7 +173,7 @@ In case of failure:
 Done.
 ```
 
-For the language in depth — every statement, the type system, records, objects, functions, collections, bit patterns, error handling, I/O, regions, concurrency, pipes and modules — see **[REFERENCE.md](docs/REFERENCE.md)**. [GRAMMAR.md](docs/GRAMMAR.md) states the rules precisely and collects the sharp edges, and [BOOKS.md](docs/BOOKS.md) covers the books Cufet ships with — including `the c-language`, the one that admits C source.
+For the language in depth — every statement, the type system, records, objects, functions, collections, bit patterns, error handling, I/O, regions, concurrency, pipes and modules — see the **[language reference](https://zenofbass.github.io/Cufet/reference/)**, one searchable page per statement, type, operator and book (the same pages are in [docs/reference/](docs/reference/index.md)), or all of it in one file in [REFERENCE.md](docs/REFERENCE.md). [GRAMMAR.md](docs/GRAMMAR.md) states the rules precisely and collects the sharp edges, and [BOOKS.md](docs/BOOKS.md) covers the books Cufet ships with — including `the c-language`, the one that admits C source.
 
 ---
 
@@ -271,11 +271,12 @@ tools/                                — programs written IN Cufet, and the scr
   terminals/                          — the terminal book: raw mode, keys, a line editor
   shell.cufe                          — a working command shell
 docs/                                 — REFERENCE, BOOKS, GRAMMAR, DESIGN, SOUNDNESS, ROADMAP
+  reference/                          — the reference as one page per entry; the website is built from it
 ```
 
 The lexer, parser, and type checker are **shared** by both backends, so a program that type-checks does so identically whether it is interpreted or compiled.
 
-See [REFERENCE.md](docs/REFERENCE.md) for the complete language reference. See [BOOKS.md](docs/BOOKS.md) for the bundled books — `math`, `collections`, `chance`, and `the c-language`. See [GRAMMAR.md](docs/GRAMMAR.md) for the grammar and constraints reference — reserved keywords, object field scope rules, expression vs condition contexts, and sharp edges for writing Cufet correctly upfront. See [DESIGN.md](docs/DESIGN.md) for why the language is shaped the way it is. See [ROADMAP.md](docs/ROADMAP.md) for what comes next. See [CHANGELOG.md](CHANGELOG.md) for version history. See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute.
+See the [language reference](https://zenofbass.github.io/Cufet/reference/) ([docs/reference/](docs/reference/index.md)), or [REFERENCE.md](docs/REFERENCE.md) for the same in one file. See [BOOKS.md](docs/BOOKS.md) for the bundled books — `math`, `collections`, `chance`, and `the c-language`. See [GRAMMAR.md](docs/GRAMMAR.md) for the grammar and constraints reference — reserved keywords, object field scope rules, expression vs condition contexts, and sharp edges for writing Cufet correctly upfront. See [DESIGN.md](docs/DESIGN.md) for why the language is shaped the way it is. See [ROADMAP.md](docs/ROADMAP.md) for what comes next. See [CHANGELOG.md](CHANGELOG.md) for version history. See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute.
 
 ---
 
