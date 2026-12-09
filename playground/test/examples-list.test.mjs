@@ -61,6 +61,21 @@ test('the list is not empty and every entry is actually served', () => {
     }
 });
 
+test('the menu shows each example by a label, not its file name', () => {
+    // A file name is all one word ("averageseries"). The menu is read by someone choosing what to
+    // try, so every entry carries a label of words, and no two read the same.
+    for (const example of listed) {
+        assert.ok(typeof example.label === 'string' && example.label.trim().length > 0,
+            `${example.path} has no label, so the menu would show nothing for it`);
+        assert.ok(example.label !== example.name || /\s|[A-Z]/.test(example.label),
+            `${example.path} is labelled with its file name, "${example.label}"`);
+    }
+    const labels = listed.map(e => e.label);
+    assert.deepEqual(labels.filter((l, i) => labels.indexOf(l) !== i), [], 'two examples share a label');
+    const source = readFileSync(join(here, '..', 'web', 'app.ts'), 'utf8');
+    assert.match(source, /item\.textContent = example\.label;/, 'the menu does not show the label');
+});
+
 test('every listed example runs here', () => {
     const broken = [];
     for (const example of listed) {

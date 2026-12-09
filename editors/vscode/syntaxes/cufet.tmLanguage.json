@@ -108,12 +108,12 @@
     },
 
     "interpolation": {
-      "comment": "A hole holds a full expression, including nested strings with holes of their own — hence $self.",
-      "name": "meta.interpolation.cufet",
+      "comment": "A hole holds a full expression, including nested strings with holes of their own — hence $self. Named with the conventional embedded scopes, so a theme that colours code inside a string colours it here too, as it does in other languages' grammars; one that does not falls back to the string's colour.",
+      "name": "meta.embedded.line.cufet",
       "begin": "\\{",
       "end": "\\}",
-      "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.cufet" } },
-      "endCaptures":   { "0": { "name": "punctuation.section.interpolation.end.cufet" } },
+      "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.cufet" } },
+      "endCaptures":   { "0": { "name": "punctuation.section.embedded.end.cufet" } },
       "patterns": [ { "include": "$self" } ]
     },
 

@@ -329,27 +329,85 @@ await writeFile(join(out, "seed-manifest.json"), JSON.stringify(assetPaths, null
 //   circuits/          a project, in pieces. No file of it stands alone in this menu.
 //   pennies, bookkeeping, spans     a book or module only declares, so Run prints nothing. The
 //                      programs that pull them are listed, and still find them: seeding is above.
+//
+// ★ Each file has a LABEL, which is what the menu shows. A file name is all one word
+// ("averageseries"), and a reader looking for something to try reads a menu, not a directory.
 const ON_THE_SITE = {
-    basics: ["averageseries", "evenfiltergreaterthan", "fibonacci", "fizzbuzz", "geometry",
-        "largestinseries", "towerofhanoi"],
-    algorithms: ["beamforming", "dijkstra", "easter", "huffmancoding", "markov", "montecarlo", "nqueens",
-        "reversiblelogic", "wordfreq"],
-    parsing: ["config", "json", "logtriage", "precedence", "readings", "recursivedescent", "semver"],
-    structures: ["arbtree", "binarysearchtree", "cards", "renderer"],
-    language: ["axioms", "basket", "booking", "dispatch", "documentation", "generics",
-        "interfacedefaults", "interfaces", "lambdas", "ledger", "lifecycle", "patterns",
-        "permanently", "rawtext", "stashes", "workshop"],
-    concurrency: ["actor-mailbox", "channel-deepcopy", "dispatcher", "parallelsum", "sensor-averages", "work-queue"],
-    systems: ["interruptible", "permissions", "search"],
+    basics: [
+        ["averageseries", "Average of a series"],
+        ["evenfiltergreaterthan", "Even numbers above five"],
+        ["fibonacci", "Fibonacci numbers"],
+        ["fizzbuzz", "FizzBuzz"],
+        ["geometry", "Geometry, with operators you declare"],
+        ["largestinseries", "Largest in a series"],
+        ["towerofhanoi", "Tower of Hanoi"],
+    ],
+    algorithms: [
+        ["beamforming", "Beamforming"],
+        ["dijkstra", "Shortest paths (Dijkstra)"],
+        ["easter", "The date of Easter"],
+        ["huffmancoding", "Huffman coding"],
+        ["markov", "Markov chain babble"],
+        ["montecarlo", "Monte Carlo pi"],
+        ["nqueens", "N queens"],
+        ["reversiblelogic", "Reversible logic gates"],
+        ["wordfreq", "Word frequencies"],
+    ],
+    parsing: [
+        ["config", "A config file reader"],
+        ["json", "A JSON parser"],
+        ["logtriage", "Log triage"],
+        ["precedence", "Which version is newest (semver)"],
+        ["readings", "Checking an instrument log"],
+        ["recursivedescent", "A recursive descent parser"],
+        ["semver", "Is this a version? (semver)"],
+    ],
+    structures: [
+        ["arbtree", "An expression tree"],
+        ["binarysearchtree", "A binary search tree"],
+        ["cards", "A deck of cards"],
+        ["renderer", "A markup renderer"],
+    ],
+    language: [
+        ["axioms", "Axioms: source held under a name"],
+        ["basket", "Pulling a book that pulls another"],
+        ["booking", "A module's type, used elsewhere"],
+        ["dispatch", "Several functions under one name"],
+        ["documentation", "Documentation comments"],
+        ["generics", "Generics: leaving a blank"],
+        ["interfacedefaults", "Default methods on an interface"],
+        ["interfaces", "Interfaces"],
+        ["lambdas", "Functions as values"],
+        ["ledger", "A program across two files"],
+        ["lifecycle", "An object's whole life"],
+        ["patterns", "Design patterns"],
+        ["permanently", "Permanent constants"],
+        ["rawtext", "Raw text"],
+        ["stashes", "Stashes"],
+        ["workshop", "A lifetime you write yourself"],
+    ],
+    concurrency: [
+        ["actor-mailbox", "An actor with a mailbox"],
+        ["channel-deepcopy", "What a channel copies"],
+        ["dispatcher", "Waiting on two channels"],
+        ["parallelsum", "A sum in parallel"],
+        ["sensor-averages", "Sensor averages at once"],
+        ["work-queue", "A work queue"],
+    ],
+    systems: [
+        ["interruptible", "A job Ctrl+C stops cleanly"],
+        ["permissions", "Unix file permissions"],
+        ["search", "A script with a command line"],
+    ],
 };
 
 const examples = [];
-for (const [group, names] of Object.entries(ON_THE_SITE)) {
+for (const [group, entries] of Object.entries(ON_THE_SITE)) {
     await mkdir(join(out, "examples", group), { recursive: true });
-    for (const name of names) {
+    for (const [name, label] of entries) {
         const path = `examples/${group}/${name}.cufe`;
         await cp(join(here, "..", path), join(out, path));
-        examples.push({ path, group, name });
+        examples.push({ path, group, name, label });
     }
 }
 

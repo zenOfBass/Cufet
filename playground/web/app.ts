@@ -120,7 +120,8 @@ function setOutput(text: string, kind: OutputKind): void {
 interface Example {
     path: string;
     group: string;
-    name: string;
+    name: string;    // the file's name, which is all one word
+    label: string;   // what the menu shows
 }
 
 const menuButton = element<HTMLButtonElement>('examples-button');
@@ -152,7 +153,7 @@ async function loadExampleList(): Promise<void> {
         }
         const item = document.createElement('button');
         item.type = 'button';
-        item.textContent = example.name;
+        item.textContent = example.label;
         item.dataset['path'] = example.path;
         item.setAttribute('role', 'menuitem');
         item.addEventListener('click', () => { closeMenu(); void openExample(example.path); });
