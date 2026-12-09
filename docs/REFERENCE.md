@@ -2240,26 +2240,30 @@ Done.
 - Ctrl+C reaches every program. If this program does not handle interrupts, they are all stopped with it; if it does, each is left to answer the interrupt itself, and the pipe waits for them.
 - Only the first program may take `with input`, and no run takes both `with input` and `with the terminal`.
 
-A pipeline built when the program runs, from a list, is an ordinary loop, and runs one program at a time:
+**A pipe built when the program runs** is a `series of series of text` given to `run`. Each inner series is one program, followed by its arguments, and the list runs as a written pipe does, by the same rules:
 
 ```cufet
-Define stages as a series of text with ("sort", "uniq", "head").
+Define stages as a series of series of text.
+Insert (a series of text with ("sort")) into stages.
+Insert (a series of text with ("uniq")) into stages.
+Insert (a series of text with ("head", "-n", "2")) into stages.
 Try to:
-    Define carried as "delta
+    Define kept as run stages with input "delta
 alpha
 charlie
-bravo
+alpha
 ".
-    For each stage in the stages, repeat:
-        Define step as run stage with input carried.
-        The carried becomes the output of step.
-    Done.
-    State carried.
+    State the output of kept.
 Done.
 In case of failure:
     State "one of them is missing".
 Done.
 ```
+
+- It is given back as the record a pipe gives, or run as a statement, `Run stages.`, which shows what the last program writes as it comes.
+- `with input` feeds the first program. The arguments are in the list, so `with arguments` is refused, and so is `with the terminal`.
+- An empty list, or a program with no name, is a failure, with category `"not-found"`: neither can be known until the program runs.
+- A list is a whole pipe, so it cannot be one stage of a written one. That is refused because nothing has needed it yet, and may be lifted.
 
 #### The exit status
 

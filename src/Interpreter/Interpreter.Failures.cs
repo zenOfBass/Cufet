@@ -311,7 +311,19 @@ public sealed partial class Interpreter
 
     private object EvaluateRunExpr(RunExpression run)
     {
-        var program = (string)Evaluate(run.Program);
+        // A series of series of text is a whole pipe, built when the program runs.
+        var named = Evaluate(run.Program);
+        if (named is CufetSeries list)
+        {
+            var fed = run.Input == null ? null : (string)Evaluate(run.Input);
+            var (output, errors, exitCode) = RunPipeList(list, fed, run.Line, live: false);
+            return new RecordValue([], [
+                ("errors",    (object)errors),
+                ("exit-code", (object)(decimal)exitCode),
+                ("output",    (object)output),
+            ]);
+        }
+        var program = (string)named;
         var args    = RunArguments(run.Args, run.ArgsSeries);
         // Evaluated out here beside the program and the arguments, not inside the try: a fault while
         // working out WHAT to feed the child is the program's own, not a launch that failed.
@@ -429,7 +441,14 @@ public sealed partial class Interpreter
     /// </remarks>
     private void ExecuteRunStatement(RunStatement run)
     {
-        var program = (string)Evaluate(run.Program);
+        // A series of series of text is a whole pipe: run live, as `Run A | run B.` is.
+        var named = Evaluate(run.Program);
+        if (named is CufetSeries list)
+        {
+            RunPipeList(list, null, run.Line, live: true);
+            return;
+        }
+        var program = (string)named;
         var args    = RunArguments(run.Args, run.ArgsSeries);
         try
         {

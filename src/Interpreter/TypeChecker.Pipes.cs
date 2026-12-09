@@ -46,7 +46,7 @@ public sealed partial class TypeChecker
             // Use _inFailureHandledContext to suppress the must-handle error for run exprs.
             var prevCtx = _inFailureHandledContext;
             _inFailureHandledContext = true;
-            try { foreach (var s in stages) InferType(s); }
+            try { foreach (var s in stages) { InferType(s); RefuseListAsStage((RunExpression)s); } }
             finally { _inFailureHandledContext = prevCtx; }
             return;
         }
@@ -194,6 +194,22 @@ public sealed partial class TypeChecker
                     "Drop 'with input', or move it to the first stage.");
     }
 
+    /// <summary>A pipe from a list is a whole pipe, so it is never one stage of a written one.</summary>
+    /// <remarks>
+    /// Refused rather than joined in, because nothing has wanted it: a pipe whose programs are known
+    /// only when it runs puts all of them in the list. It may be lifted if a program needs it.
+    /// </remarks>
+    private void RefuseListAsStage(RunExpression stage)
+    {
+        if (IsPipeList(InferType(stage.Program)))
+            throw TypeError(
+                "a pipe from a list cannot be one stage of another pipe",
+                "A series of series of text is a whole pipe already",
+                stage.Line, stage.Column,
+                "put a pipe from a list inside a written pipe",
+                "Put every program in the list, and run the list on its own.");
+    }
+
     private CufetType? InferSubprocessPipeExpr(PipeExpression pipe)
     {
         var stages = FlattenPipe(pipe);
@@ -211,7 +227,7 @@ public sealed partial class TypeChecker
         // must-handle error — the pipe itself carries the FailureType wrapper.
         var savedCtx = _inFailureHandledContext;
         _inFailureHandledContext = true;
-        try { foreach (var s in stages) InferType(s); }
+        try { foreach (var s in stages) { InferType(s); RefuseListAsStage((RunExpression)s); } }
         finally { _inFailureHandledContext = savedCtx; }
 
         // The pipe's type mirrors a single 'run' in the same context.

@@ -284,6 +284,8 @@ Pull books on collections, and the c-language.
     /// `run <program> with arguments …` as C — the runtime's own call, the one `cufet build` makes:
     /// the program's output and errors kept apart, or, `with the terminal`, its own.
     Bind c-language axiom or failure to c-run unto emitter, given (the node expression):
+        Define program-kind as cast one's kind-of on (cast field-of on (expression, 1)) or pass the failure off.
+        If program-kind is "series of series of text", return cast one's c-run-list on (expression) or pass the failure off.
         Define kind as cast one's run-kind or pass the failure off.
         Define record-kind as cast failable-inner on (kind).
         Define record-c as cast record-c-name on (record-kind).
@@ -321,6 +323,26 @@ Pull books on collections, and the c-language.
         Define c-language program-run, given (the c-language axiom program, the c-language axiom argv, the term type-c, the c-language axiom call, the c-language axiom finished),
             as [({ const char* cf_pg = the program; the argv the type-c cf_run; memset(&cf_run, 0, sizeof cf_run); const char* cf_so = 0; const char* cf_se = 0; int cf_ex = 0; CufetFailure cf_e; if (the call) { the finished } else cf_run.failure = cf_e; cf_run; })].
         Return program-run on (program-c, argv-c, type-c, call-c, done-c).
+    Done.
+
+    /// `run <series of series of text>` — a pipe whose programs are known only when it runs, each
+    /// inner series one program and its arguments, unpacked into the arrays cufet_run_pipeline takes.
+    /// A list that names nothing to run is a failure, worded as the interpreter words it.
+    Bind c-language axiom or failure to c-run-list unto emitter, given (the node expression):
+        Define kind as cast one's run-kind or pass the failure off.
+        Define record-c as cast record-c-name on (cast failable-inner on (kind)).
+        Define type-c as cast failable-c-name on (kind).
+        Define list-c as cast one's c-of on (cast field-of on (expression, 1)) or pass the failure off.
+        Define input-c as c-verbatim on ([NULL]).
+        If cast is-nothing on (cast field-of on (expression, 7)) is false:
+            The input-c becomes cast one's c-of on (cast field-of on (expression, 7)) or pass the failure off.
+        Done.
+        Define c-language list-done, given (the term record-c, the term errors, the term exit-code, the term output),
+            as [cf_run.ok = 1; cf_run.value = (the record-c){ .the errors = cf_se, .the exit-code = cufet_dec_from_ll(cf_ex), .the output = cf_so };].
+        Define done-c as list-done on (record-c, cast c-name on ("errors"), cast c-name on ("exit-code"), cast c-name on ("output")).
+        Define c-language list-run, given (the term type-c, the term list-type, the term stage-type, the c-language axiom list, the c-language axiom input, the c-language axiom finished),
+            as [({ the type-c cf_run; memset(&cf_run, 0, sizeof cf_run); const char* cf_so = 0; const char* cf_se = 0; int cf_ex = 0; CufetFailure cf_e; the list-type* cf_pl = the list; int cf_pn = cf_pl->len; const char* cf_pmiss = cf_pn == 0 ? "a pipe from a list has no programs in it" : NULL; const char** cf_pgs = (const char**)cufet_arena_alloc(sizeof(char*) * (size_t)(cf_pn + 1)); char*** cf_avs = (char***)cufet_arena_alloc(sizeof(char**) * (size_t)(cf_pn + 1)); for (int cf_pi = 0; cf_pi < cf_pn && !cf_pmiss; cf_pi++) { the stage-type* cf_ps = cf_pl->data[cf_pi]; if (cf_ps->len == 0) { char* cf_pm = (char*)cufet_arena_alloc(64); snprintf(cf_pm, 64, "program %d of the pipe has no name", cf_pi + 1); cf_pmiss = cf_pm; break; } char** cf_pa = (char**)cufet_arena_alloc(sizeof(char*) * (size_t)(cf_ps->len + 1)); for (int cf_pj = 0; cf_pj < cf_ps->len; cf_pj++) cf_pa[cf_pj] = (char*)cf_ps->data[cf_pj]; cf_pa[cf_ps->len] = (char*)0; cf_pgs[cf_pi] = cf_pa[0]; cf_avs[cf_pi] = cf_pa; } if (cf_pmiss) { cf_run.failure.message = cf_pmiss; cf_run.failure.category = "not-found"; } else if (cufet_run_pipeline(cf_pn, cf_pgs, (char* const* const*)cf_avs, the input, 0, &cf_so, &cf_se, &cf_ex, &cf_e)) { the finished } else cf_run.failure = cf_e; cf_run; })].
+        Return list-run on (type-c, cast series-c-name on ("series of text"), cast series-c-name on ("text"), list-c, input-c, done-c).
     Done.
 
     /// The programs a pipe runs, left to right — `run "seq" | run "grep" | run "wc"`.

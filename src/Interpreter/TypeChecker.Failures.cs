@@ -439,17 +439,56 @@ public sealed partial class TypeChecker
         }
     }
 
-    private CufetType InferRunExpr(RunExpression run)
+    /// <summary>A <c>series of series of text</c>: a pipe of programs, built when the program runs.</summary>
+    internal static bool IsPipeList(CufetType? type) =>
+        type is SeriesType { ElementType: SeriesType { ElementType: var element } } && element == CufetType.Text;
+
+    /// <summary>
+    /// What a run is given to run: a program's name, or — a <c>series of series of text</c> — a
+    /// whole pipe, each inner series one program and its arguments.
+    /// </summary>
+    /// <remarks>
+    /// ★ The list form exists for a pipe whose programs are known only when the program runs: a
+    /// shell running the line it was typed (2026-12-08). <c>run A | run B</c> fixes its stages in
+    /// the source. A list carries each program's arguments inside it, so <c>with arguments</c> has
+    /// nowhere to go; and a pipe's output goes to its next stage, so it cannot be given the terminal.
+    /// </remarks>
+    private void CheckRunProgram(IExpression program, IReadOnlyList<IExpression> args, IExpression? argsSeries,
+                                 bool withTerminal, int line, int column, string example)
     {
-        var programType = InferType(run.Program);
+        var programType = InferType(program);
+        if (IsPipeList(programType))
+        {
+            if (args.Count > 0 || argsSeries != null)
+                throw TypeError(
+                    "a pipe from a list carries each program's arguments in the list",
+                    "Each inner series is one program and its arguments, in order",
+                    line, column,
+                    "give a pipe from a list 'with arguments'",
+                    "Put each program's arguments after its name, in its own series: (\"grep\", \"-v\", \"3\").");
+            if (withTerminal)
+                throw TypeError(
+                    "a pipe from a list cannot say 'with the terminal'",
+                    "A pipe carries each program's output to the next one, and 'with the terminal' "
+                    + "sends it to the screen instead",
+                    line, column,
+                    "give a pipe the terminal",
+                    "Drop 'with the terminal'. Written as a statement, 'Run <the list>.', the last program's output goes to the screen as it comes.");
+            return;
+        }
         if (programType != null && programType != CufetType.Text)
             throw TypeError(
                 "the program to run must be text",
-                null, run.Line, run.Column,
+                null, line, column,
                 $"use a {FormatType(programType)} as the program name",
-                "Write the program name as a text literal like \"ls\", or use a text variable.");
+                $"Write the program name as a text literal like \"{example}\", or use a text variable.");
 
-        CheckRunArguments(run.Args, run.ArgsSeries, run.Line, run.Column);
+        CheckRunArguments(args, argsSeries, line, column);
+    }
+
+    private CufetType InferRunExpr(RunExpression run)
+    {
+        CheckRunProgram(run.Program, run.Args, run.ArgsSeries, run.WithTerminal, run.Line, run.Column, "ls");
 
         if (run.Input != null)
         {
@@ -499,15 +538,7 @@ public sealed partial class TypeChecker
     /// </remarks>
     private void CheckRunStatement(RunStatement run)
     {
-        var programType = InferType(run.Program);
-        if (programType != null && programType != CufetType.Text)
-            throw TypeError(
-                "the program to run must be text",
-                null, run.Line, run.Column,
-                $"use a {FormatType(programType)} as the program name",
-                "Write the program name as a text literal like \"vim\", or use a text variable.");
-
-        CheckRunArguments(run.Args, run.ArgsSeries, run.Line, run.Column);
+        CheckRunProgram(run.Program, run.Args, run.ArgsSeries, withTerminal: false, run.Line, run.Column, "vim");
 
         // ⚠ Handled the same way as the expression form. Wanting no result does not make a launch
         // infallible — the program may not exist either way.

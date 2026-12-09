@@ -574,6 +574,8 @@ The one place streaming backends could still disagree is a stage cut off by the 
 
 **Stages start last to first.** When a stage cannot be started, the stages before it have never run, and the first stage is the one that can read the program's own input or act before the failure is known. The stages after it have been started, but wait on input nobody has given them, and are stopped with none.
 
+**A pipe built when the program runs is `run` given a `series of series of text`.** A written pipe fixes its programs in the source, and a shell running a typed line cannot. The type alone says the list is a pipe, each inner series a program and its arguments, so the form needs no new word.
+
 The FUNCTION pipe still differs between backends (buffered interpreted, one thread per stage compiled), and legitimately: each channel is FIFO, so what it prints is the same either way.
 
 **Headers and LINK FLAGS are one feature, not two.** The bundled header set covers what links by default, so binding a library of your own is the gap — and shipping headers alone would be worse than shipping nothing: `#include <sqlite3.h>` gets the declarations and then fails at "undefined reference", i.e. a feature that cannot work for the case that motivates it.

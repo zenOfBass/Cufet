@@ -243,14 +243,42 @@ Pull a book on collections.
         Done.
     Done.
 
+    /// A `series of series of text`: a pipe of programs, built when the program runs.
+    Bind fact to is-pipe-list, given (the node type),
+        type's kind is "SeriesType" and (cast field-of on (type, 1))'s kind is "SeriesType" and (cast field-of on (cast field-of on (type, 1), 1))'s kind is "TextType".
+
+    /// What a run is given to run — `CheckRunProgram`: a program's name, or a whole pipe as a list,
+    /// each inner series one program and its arguments. A list carries the arguments, so `with
+    /// arguments` has nowhere to go, and a pipe's output goes on to its next program, not the screen.
+    Bind void or failure to check-run-program unto checker, given (the node program, the node listed-args, the node args-series,
+            the fact terminal, the number at-row, the text example):
+        Define program-type as cast one's infer on (program) or pass the failure off.
+        If cast is-pipe-list on (program-type):
+            If the number of listed-args's children is greater than 0 or cast is-nothing on (args-series) is false:
+                Return a failure (cast refusal-of on ("a pipe from a list carries each program's arguments in the list",
+                    "Each inner series is one program and its arguments, in order",
+                    at-row, "give a pipe from a list 'with arguments'",
+                    "Put each program's arguments after its name, in its own series: (\"grep\", \"-v\", \"3\").")).
+            Done.
+            If terminal:
+                Return a failure (cast refusal-of on ("a pipe from a list cannot say 'with the terminal'",
+                    "A pipe carries each program's output to the next one, and 'with the terminal' sends it to the screen instead",
+                    at-row, "give a pipe the terminal",
+                    "Drop 'with the terminal'. Written as a statement, 'Run <the list>.', the last program's output goes to the screen as it comes.")).
+            Done.
+            Return.
+        Done.
+        Cast require-kind on (program-type, "TextType", "the program to run must be text", at-row,
+            "use a {cast type-words on (program-type)} as the program name",
+            "Write the program name as a text literal like \"{example}\", or use a text variable.") or pass the failure off.
+        Cast one's check-run-arguments on (listed-args, args-series, at-row) or pass the failure off.
+    Done.
+
     /// `run <program> [with arguments …] [with the terminal] [with input <text>]`.
     Bind node or failure to infer-run unto checker, given (the node said):
         Define at-row as cast number-of on (cast field-of on (said, 4)).
-        Define program-type as cast one's infer on (cast field-of on (said, 1)) or pass the failure off.
-        Cast require-kind on (program-type, "TextType", "the program to run must be text", at-row,
-            "use a {cast type-words on (program-type)} as the program name",
-            "Write the program name as a text literal like \"ls\", or use a text variable.") or pass the failure off.
-        Cast one's check-run-arguments on (cast field-of on (said, 2), cast field-of on (said, 3), at-row) or pass the failure off.
+        Cast one's check-run-program on (cast field-of on (said, 1), cast field-of on (said, 2), cast field-of on (said, 3),
+            cast truth-of on (cast field-of on (said, 6)), at-row, "ls") or pass the failure off.
         Define fed as cast field-of on (said, 7).
         If cast is-nothing on (fed) is false:
             If cast truth-of on (cast field-of on (said, 6)):
@@ -271,11 +299,8 @@ Pull a book on collections.
     /// `Run <program> [with arguments …].` — for its effect; the launch can still fail.
     Bind void or failure to check-run-statement unto checker, given (the node statement):
         Define at-row as cast number-of on (cast field-of on (statement, 4)).
-        Define program-type as cast one's infer on (cast field-of on (statement, 1)) or pass the failure off.
-        Cast require-kind on (program-type, "TextType", "the program to run must be text", at-row,
-            "use a {cast type-words on (program-type)} as the program name",
-            "Write the program name as a text literal like \"vim\", or use a text variable.") or pass the failure off.
-        Cast one's check-run-arguments on (cast field-of on (statement, 2), cast field-of on (statement, 3), at-row) or pass the failure off.
+        Cast one's check-run-program on (cast field-of on (statement, 1), cast field-of on (statement, 2), cast field-of on (statement, 3),
+            false, at-row, "vim") or pass the failure off.
         If one's in-try or one's handled, return.
         Return a failure (cast refusal-of on ("running a program can fail — you must handle the failure", "", at-row,
             "run a program without handling the launch failure", "Wrap it in 'Try to: / In case of failure:'.")).
@@ -328,6 +353,18 @@ Pull a book on collections.
         Done.
     Done.
 
+    /// A pipe from a list is a whole pipe, so it is never one stage of a written one — `RefuseListAsStage`.
+    /// Refused because nothing has wanted it yet; it may be lifted.
+    Bind void or failure to refuse-list-as-stage unto checker, given (the node stage):
+        Define program-type as cast one's infer on (cast field-of on (stage, 1)) or pass the failure off.
+        If cast is-pipe-list on (program-type):
+            Return a failure (cast refusal-of on ("a pipe from a list cannot be one stage of another pipe",
+                "A series of series of text is a whole pipe already",
+                cast number-of on (cast field-of on (stage, 4)), "put a pipe from a list inside a written pipe",
+                "Put every program in the list, and run the list on its own.")).
+        Done.
+    Done.
+
     /// Each stage's program and arguments, with the launch failure waived per stage.
     Bind void or failure to check-pipe-stages unto checker, given (the series of node stages):
         Define earlier as one's handled.
@@ -335,6 +372,7 @@ Pull a book on collections.
         For each stage in stages, repeat:
             Try to:
                 Cast one's infer on (stage).
+                Cast one's refuse-list-as-stage on (stage).
             Done.
             In case of failure:
                 The one's handled becomes earlier.

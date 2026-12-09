@@ -262,6 +262,15 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "State the entry.",
         "Bind void to f:\n    State the entry.\nDone.",
         "Define entry as 3.\nDefine delivery as entry.\nState delivery.",
+        // A pipe from a list (2026-12-08): run as a value and as a statement, and the three refusals.
+        "Define stages as a series of series of text.\nTry to:\n    Define r as run stages with input \"x\".\n    State the output of r.\nDone.\nIn case of failure:\n    State \"no\".\nDone.",
+        "Define stages as a series of series of text.\nTry to:\n    Run stages.\nDone.\nIn case of failure:\n    State \"no\".\nDone.",
+        "Define stages as a series of series of text.\nTry to:\n    Define r as run stages with arguments (\"x\").\nDone.\nIn case of failure:\n    State \"no\".\nDone.",
+        "Define stages as a series of series of text.\nTry to:\n    Run stages with arguments (\"x\").\nDone.\nIn case of failure:\n    State \"no\".\nDone.",
+        "Define stages as a series of series of text.\nTry to:\n    Define r as run stages with the terminal.\nDone.\nIn case of failure:\n    State \"no\".\nDone.",
+        "Define stages as a series of series of text.\nTry to:\n    Define r as run stages | run \"wc\".\nDone.\nIn case of failure:\n    State \"no\".\nDone.",
+        "Define stages as a series of series of text.\nTry to:\n    Run \"seq\" | run stages.\nDone.\nIn case of failure:\n    State \"no\".\nDone.",
+        "Define stages as a series of number.\nTry to:\n    Run stages.\nDone.\nIn case of failure:\n    State \"no\".\nDone.",
         // A type TEST needs the book's pull too (2026-12-04: the user ruled out exempting it).
         "Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    Judge v, where it is:\n        A matrix, state \"never\".\n        Otherwise, state \"plain\".\n    Done.\nDone.",
         "Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    If v is a matrix, state \"m\".\nDone.",

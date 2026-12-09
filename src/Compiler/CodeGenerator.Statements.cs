@@ -561,6 +561,19 @@ public sealed partial class CodeGenerator
                 break;
             }
 
+            case RunStatement listRun when IsPipeList(TypeOf(listRun.Program)):
+            {
+                // `Run <series of series of text>.` — a pipe built when the program runs, run LIVE as
+                // `Run A | run B.` is. A launch failure routes to the enclosing Try, or aborts.
+                string raw = EmitRunRaw(new RunExpression(listRun.Program, [], null, listRun.Line, listRun.Column), live: true);
+                FlushPreEmits(sb, indent);
+                if (_currentTryHandler is { } h)
+                    sb.AppendLine($"{indent}if ({raw}.is_failure) {{ {FailureGotoBody(h, $"{raw}.message", $"{raw}.category")} }}");
+                else
+                    sb.AppendLine($"{indent}if ({raw}.is_failure) {{ fprintf(stderr, \"%s\\n\", {raw}.message); exit(1); }}");
+                break;
+            }
+
             case RunStatement runStmt:
             {
                 // ★ Launched for its effect: the child inherits stdio, so nothing is captured and
@@ -3692,6 +3705,47 @@ public sealed partial class CodeGenerator
         sb.AppendLine($"{indent}}}");
     }
 
+    /// <summary>A <c>series of series of text</c>: a pipe of programs, built when the program runs.</summary>
+    private static bool IsPipeList(CufetType type) =>
+        type is SeriesType { ElementType: SeriesType { ElementType: var element } } && element == TText;
+
+    /// <summary>
+    /// <c>run &lt;series of series of text&gt;</c>: unpacks the list into the arrays
+    /// cufet_run_pipeline takes, each inner series a program's argv, and runs it as a written pipe.
+    /// </summary>
+    /// <remarks>
+    /// ⚠ A list that names nothing to run is a failure, worded as the interpreter's RunPipeList
+    /// words it, and found before anything starts: an empty list, or the first empty program.
+    /// Unpacked inline rather than in the runtime, because the series structs are named per program.
+    /// </remarks>
+    private void EmitRunListRaw(RunExpression run, bool live, string raw, string cfl, string cr,
+                                string fErr, string fExit, string fOut, int id)
+    {
+        string outer = RegisterSeriesStruct(new SeriesType(new SeriesType(TText)));
+        string inner = RegisterSeriesStruct(new SeriesType(TText));
+        _preEmits.Add($"{outer}* cf_pl{id} = {EmitExpr(run.Program)};");
+        _preEmits.Add(run.Input == null
+            ? $"const char* cf_pin{id} = NULL;"
+            : $"const char* cf_pin{id} = {EmitExpr(run.Input)};");
+        var b = new StringBuilder();
+        b.Append($"{cfl} {raw} = {{0}}; {{ const char* cf_so{id}; const char* cf_se{id}; int cf_ex{id}; CufetFailure cf_e{id}; ");
+        b.Append($"int cf_pn{id} = cf_pl{id}->len; const char* cf_pmiss{id} = cf_pn{id} == 0 ? \"a pipe from a list has no programs in it\" : NULL; ");
+        b.Append($"const char** cf_pgs{id} = (const char**)cufet_arena_alloc(sizeof(char*) * (size_t)(cf_pn{id} + 1)); ");
+        b.Append($"char*** cf_avs{id} = (char***)cufet_arena_alloc(sizeof(char**) * (size_t)(cf_pn{id} + 1)); ");
+        b.Append($"for (int cf_pi{id} = 0; cf_pi{id} < cf_pn{id} && !cf_pmiss{id}; cf_pi{id}++) {{ ");
+        b.Append($"{inner}* cf_ps{id} = cf_pl{id}->data[cf_pi{id}]; ");
+        b.Append($"if (cf_ps{id}->len == 0) {{ char* cf_pm{id} = (char*)cufet_arena_alloc(64); snprintf(cf_pm{id}, 64, \"program %d of the pipe has no name\", cf_pi{id} + 1); cf_pmiss{id} = cf_pm{id}; break; }} ");
+        b.Append($"char** cf_pa{id} = (char**)cufet_arena_alloc(sizeof(char*) * (size_t)(cf_ps{id}->len + 1)); ");
+        b.Append($"for (int cf_pj{id} = 0; cf_pj{id} < cf_ps{id}->len; cf_pj{id}++) cf_pa{id}[cf_pj{id}] = (char*)cf_ps{id}->data[cf_pj{id}]; ");
+        b.Append($"cf_pa{id}[cf_ps{id}->len] = (char*)0; cf_pgs{id}[cf_pi{id}] = cf_pa{id}[0]; cf_avs{id}[cf_pi{id}] = cf_pa{id}; }} ");
+        b.Append($"if (cf_pmiss{id}) {{ {raw}.is_failure = 1; {raw}.message = cf_pmiss{id}; {raw}.category = \"not-found\"; }} ");
+        b.Append($"else if (cufet_run_pipeline(cf_pn{id}, cf_pgs{id}, (char* const* const*)cf_avs{id}, cf_pin{id}, {(live ? 1 : 0)}, &cf_so{id}, &cf_se{id}, &cf_ex{id}, &cf_e{id})) {{ ");
+        b.Append($"{raw}.is_failure = 0; {raw}.val = ({cr}){{ .{fErr} = cf_se{id}, .{fExit} = cufet_dec_from_ll(cf_ex{id}), .{fOut} = cf_so{id} }}; ");
+        b.Append($"}} else {{ {raw}.is_failure = 1; {raw}.message = cf_e{id}.message; {raw}.category = cf_e{id}.category; }} ");
+        b.Append("}");
+        _preEmits.Add(b.ToString());
+    }
+
     // Builds the raw fallible run result (a `cfl` of the run-result record). A single `run` runs the
     // command; a pipe runs every stage at once through cufet_run_pipeline, each one's output handed
     // to the next as it comes (matching the interpreter): stderr in stage order, rightmost-nonzero
@@ -3706,6 +3760,13 @@ public sealed partial class CodeGenerator
         int id = _freshId++;
         string raw = $"cf_run{id}";
         var stages = expr is PipeExpression pipe ? FlattenPipeStages(pipe) : new List<RunExpression> { (RunExpression)expr };
+
+        // `run <series of series of text>`: the whole pipe is a list, known only when it runs.
+        if (stages.Count == 1 && IsPipeList(TypeOf(stages[0].Program)))
+        {
+            EmitRunListRaw(stages[0], live, raw, cfl, cr, fErr, fExit, fOut, id);
+            return raw;
+        }
 
         // Emit each stage's program + argv temps as separate preemit lines first (their operands
         // may add their own preemits), then the one run/chain block referencing those temps.

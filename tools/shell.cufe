@@ -644,64 +644,60 @@ Pull a book on the c-language.
                                     Done.
                                 Done.
 
-                                /*  ⚠⚠ A PIPE OR A REDIRECT GOES THE CAPTURING WAY, and job control does not reach it. Each
-                                    stage runs to completion and its output is handed to the next, so nothing streams and a
-                                    piped line cannot be suspended. `yes | head -1` would not finish. Cufet's WRITTEN pipe,
-                                    `run A | run B`, streams — but its stages are fixed in the source, and a line typed here
-                                    has as many as it has. A pipe built from a list when the program runs is a loop over
-                                    `run … with input`, one program at a time, and closing that is a language question
-                                    rather than a shell one.
+                                /*  ⚠⚠ A PIPE OR A REDIRECT GOES THE CAPTURING WAY, and job control does not reach it. The
+                                    programs of a piped line run at once, as a pipe from a list (`run <series of series of
+                                    text>`), each one's output handed to the next as it comes, so `yes | head -1` finishes.
+                                    But the last one's output is kept and printed when the line ends, and a piped line
+                                    cannot be suspended.
 
-                                    ★ A sentinel `|` is appended so the loop has one copy of the run instead of two: every
-                                    segment now ends on a bar, including the last. */
+                                    ★ A sentinel `|` is appended so the loop has one copy of the gathering instead of two:
+                                    every segment now ends on a bar, including the last. */
                                 If crossings is greater than 0:
                                     Define walk as kept.
                                     Insert "|" into walk.
                                     Define stage as a series of text.
+                                    Define stages as a series of series of text.
 
                                     For each word in walk, repeat:
                                         If word is not "|", insert word into stage.
                                         If word is "|":
-                                            If broken is false:
-                                                If the number of stage is 0, state "cufetsh: nothing to run between the bars".
-                                                If the number of stage is 0, the broken becomes true.
-                                                If the number of stage is greater than 0:
-                                                    Define head as item 1 of stage.
-                                                    Define rest as a series of text.
-                                                    /*  This guard is REDUNDANT now and kept only because it is harmless: `range 2 to 1`
-                                                        is empty, so a single-word stage adds nothing with or without it. It was written
-                                                        when a range turned around and this loop would have run backwards. */
-                                                    If the number of stage is greater than 1:
-                                                        For each spot in range 2 to (the number of stage), repeat:
-                                                            Define standing-for as cast expanded on (item spot of stage).
-                                                            For each one-name in standing-for, repeat:
-                                                                Insert one-name into rest.
-                                                            Done.
+                                            If the number of stage is 0, the broken becomes true.
+                                            If the number of stage is greater than 0:
+                                                Define program as a series of text with (item 1 of stage).
+                                                /*  This guard is REDUNDANT now and kept only because it is harmless: `range 2 to 1`
+                                                    is empty, so a single-word stage adds nothing with or without it. It was written
+                                                    when a range turned around and this loop would have run backwards. */
+                                                If the number of stage is greater than 1:
+                                                    For each spot in range 2 to (the number of stage), repeat:
+                                                        Define standing-for as cast expanded on (item spot of stage).
+                                                        For each one-name in standing-for, repeat:
+                                                            Insert one-name into program.
                                                         Done.
                                                     Done.
-
-                                                    Try to:
-                                                        /*  ⚠ The FIRST stage of an unredirected pipeline is fed "", which is an
-                                                            immediate end of input rather than the keyboard. A shell would let it read
-                                                            what you type; reading the terminal here would eat the shell's own next
-                                                            line, so the honest v1 is to say there is nothing rather than steal it. */
-                                                        Define step as run head with arguments rest with input carried.
-                                                        The carried becomes the output of step.
-                                                        Cast terminals's put on (the errors of step).
-                                                    Done.
-                                                    In case of failure:
-                                                        State "cufetsh: {the message of the failure}".
-                                                        The broken becomes true.
-                                                    Done.
                                                 Done.
+                                                Insert program into stages.
                                             Done.
                                             The stage becomes a series of text.
                                         Done.
                                     Done.
 
-                                    /*  `put`, not `State` — the captured output already ends in whatever newline the program
-                                        wrote, and State would add a second. */
-                                    If broken is false, cast terminals's put on (carried).
+                                    If broken, state "cufetsh: nothing to run between the bars".
+                                    If broken is false:
+                                        Try to:
+                                            /*  ⚠ The FIRST program of an unredirected pipeline is fed "", which is an
+                                                immediate end of input rather than the keyboard. A shell would let it read
+                                                what you type; reading the terminal here would eat the shell's own next
+                                                line, so the honest v1 is to say there is nothing rather than steal it. */
+                                            Define piped as run stages with input carried.
+                                            /*  `put`, not `State` — the captured output already ends in whatever newline
+                                                the program wrote, and State would add a second. */
+                                            Cast terminals's put on (the errors of piped).
+                                            Cast terminals's put on (the output of piped).
+                                        Done.
+                                        In case of failure:
+                                            State "cufetsh: {the message of the failure}".
+                                        Done.
+                                    Done.
                                 Done.
 
                                 /*  A redirect with no pipe still needs running, and the loop above never fires for it. */

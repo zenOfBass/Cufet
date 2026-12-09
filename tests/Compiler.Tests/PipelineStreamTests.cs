@@ -544,6 +544,39 @@ public class PipelineStreamTests : PipelineTestBase
         finally { File.Delete(marker); }
     }
 
+    [LinuxFact]
+    public void Subprocess_PipeFromAList_RunsAsAWrittenPipeDoes()
+    {
+        // `run <series of series of text>`: a pipe whose programs are known only when it runs, as a
+        // shell's typed line is. As a value, as a statement, fed with `with input`, and with an end
+        // that stops reading.
+        const string src = """
+            Define stages as a series of series of text.
+            Insert (a series of text with ("seq", "1", "9")) into stages.
+            Insert (a series of text with ("grep", "-v", "3")) into stages.
+            Insert (a series of text with ("wc", "-l")) into stages.
+            Define endless as a series of series of text.
+            Insert (a series of text with ("yes")) into endless.
+            Insert (a series of text with ("head", "-n", "2")) into endless.
+            Define shout as a series of series of text.
+            Insert (a series of text with ("tr", "a-z", "A-Z")) into shout.
+            Try to:
+                Define counted as run stages.
+                State "counted=[{the output of counted}] exit={the exit-code of counted}".
+                Run stages.
+                Run endless.
+                Define shouted as run shout with input "fed in".
+                State "shouted=[{the output of shouted}]".
+            Done.
+            In case of failure:
+                State "failed: {the message of the failure}".
+            Done.
+            """;
+        string interpreted = InterpretRaw(src);
+        Assert.Equal("counted=[8\n] exit=0\n8\ny\ny\nshouted=[FED IN]\n", interpreted);
+        Assert.Equal(interpreted, CompileRaw(src));
+    }
+
     // ── CONC.A+B: threads + structured join + thread-local arena + channels ──
     // LINUX-ONLY (pthreads; mingw has no fork/threads). The interpreter is NOT a bit-oracle here
     // (cooperative → it deadlocks/masks races), so we assert the DETERMINISTIC INVARIANT the

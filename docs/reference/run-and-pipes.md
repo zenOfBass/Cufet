@@ -15,6 +15,7 @@ run <program> with the terminal
 Run <program> with arguments (…).
 <stage> | <stage> | <stage>.
 run <program> | run <program>.
+run <series of series of text>
 Output <value>.
 For each <name> from the input:
     <statements>
@@ -44,7 +45,9 @@ Done.
 - When a program ends, one before it that still has output to hand on is stopped, so `yes | head` finishes. Its status does not count toward `exit-code`.
 - If a program cannot be started, the pipe fails. The programs before it are never started, and the ones after it are stopped before any input has reached them.
 - Ctrl+C reaches every program. If this program does not handle interrupts, they are all stopped with it; if it does, each answers the interrupt itself, and the pipe waits for them.
-- A pipe built from a list when the program runs is a loop over `run … with input`, and runs one program at a time.
+
+
+**A pipe built when the program runs** is a `series of series of text` given to `run`: each inner series is a program followed by its arguments, and the list runs as a written pipe does. `with input` feeds the first program; `with arguments` and `with the terminal` are refused. An empty list, or a program with no name, is a `"not-found"` failure, because neither can be known before the program runs. A list cannot be one stage of a written pipe. That is refused because nothing has needed it yet, and may be lifted.
 
 A pipe is all functions or all `run`s, never a mix.
 

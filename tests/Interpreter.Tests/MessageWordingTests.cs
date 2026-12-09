@@ -320,6 +320,35 @@ public class MessageWordingTests
         Assert.DoesNotContain("isn't defined", message);
     }
 
+    // A pipe from a list (2026-12-08): what it cannot be given, said in the list's own terms.
+    [Theory]
+    [InlineData("Define r as run stages with arguments (\"x\").", "a pipe from a list carries each program's arguments in the list")]
+    [InlineData("Run stages with arguments (\"x\").", "a pipe from a list carries each program's arguments in the list")]
+    [InlineData("Define r as run stages with the terminal.", "a pipe from a list cannot say 'with the terminal'")]
+    [InlineData("Define r as run stages | run \"wc\".", "a pipe from a list cannot be one stage of another pipe")]
+    [InlineData("Run \"seq\" | run stages.", "a pipe from a list cannot be one stage of another pipe")]
+    public void APipeFromAList_IsRefusedWhatItCannotTake(string line, string headline)
+    {
+        var message = CheckFails($"Define stages as a series of series of text.\nTry to:\n    {line}\nDone.\nIn case of failure:\n    State \"no\".\nDone.");
+        Assert.Contains(headline, message);
+    }
+
+    [Theory]
+    [InlineData("Define r as run stages with input \"x\".\n    State the output of r.")]
+    [InlineData("Run stages.")]
+    public void APipeFromAList_RunsAsAValueAndAsAStatement(string lines)
+    {
+        new TypeChecker().Check(new Parser(new CufetLexer(
+            $"Define stages as a series of series of text.\nTry to:\n    {lines}\nDone.\nIn case of failure:\n    State \"no\".\nDone.").Tokenize()).Parse());
+    }
+
+    [Fact]
+    public void ARunGivenAnythingElse_IsStillToldTheProgramMustBeText()
+    {
+        var message = CheckFails("Define stages as a series of number.\nTry to:\n    Run stages.\nDone.\nIn case of failure:\n    State \"no\".\nDone.");
+        Assert.Contains("the program to run must be text", message);
+    }
+
     [Fact]
     public void AProgramsOwnEntryOrDelivery_IsStillJustAVariable()
     {

@@ -135,7 +135,32 @@ public sealed partial class Interpreter
             programs[i]  = (string)Evaluate(run.Program);
             arguments[i] = RunArguments(run.Args, run.ArgsSeries);
         }
+        return RunPrograms(programs, arguments, firstInput, line, live);
+    }
 
+    /// <summary>
+    /// <c>run &lt;series of series of text&gt;</c>: a pipe whose programs are known only when the
+    /// program runs, each inner series one program and its arguments. Run as a written pipe is.
+    /// </summary>
+    /// <remarks>
+    /// ⚠ The two ways a list can name nothing to run are failures, as a program that is not there
+    /// is, because neither can be known before the program runs. The compiled runtime words them
+    /// identically (<c>cufet_run_pipe_list</c>).
+    /// </remarks>
+    private (string Output, string Errors, int ExitCode) RunPipeList(CufetSeries list, string? firstInput, int line, bool live)
+    {
+        var stages = list.Select(stage => ((CufetSeries)stage).Select(word => (string)word).ToArray()).ToArray();
+        if (stages.Length == 0)
+            throw new FailureUnwind(new FailureValue("a pipe from a list has no programs in it", "not-found"));
+        for (int i = 0; i < stages.Length; i++)
+            if (stages[i].Length == 0)
+                throw new FailureUnwind(new FailureValue($"program {i + 1} of the pipe has no name", "not-found"));
+        return RunPrograms(stages.Select(s => s[0]).ToArray(), stages.Select(s => s[1..]).ToArray(), firstInput, line, live);
+    }
+
+    private (string Output, string Errors, int ExitCode) RunPrograms(string[] programs, string[][] arguments, string? firstInput, int line, bool live)
+    {
+        int n = programs.Length;
         var procs = new Process?[n];
         try
         {

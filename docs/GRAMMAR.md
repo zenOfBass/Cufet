@@ -999,6 +999,18 @@ run "echo" with arguments ("hello") | run "cat".
 - Ctrl+C: if the program does not handle interrupts, every stage is stopped; if it does, the pipe waits for every stage.
 - A pipe of `run`s need not be handled: a failure to launch ends the program as an unhandled failure.
 
+### Pipe from a list
+
+```cufet-fragment
+Run stages.
+```
+
+- `run <series of series of text>` is a subprocess pipe: each inner series is one program followed by its arguments, run by every rule above.
+- As a value it may take `with input`, which feeds the first program. `with arguments` and `with the terminal` are refused.
+- An empty list, or an inner series with no program, is a failure when it runs, category `"not-found"`: `a pipe from a list has no programs in it`, `program N of the pipe has no name`.
+- A list cannot be a stage of a written pipe. Refused because nothing has needed it yet; it may be lifted.
+- Like a single `run`, it must be handled.
+
 ### `with arguments`
 
 ```cufet-fragment
