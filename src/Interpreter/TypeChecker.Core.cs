@@ -2002,7 +2002,7 @@ public sealed partial class TypeChecker
                     $"use '{vr.Name}' outside a pull on it",
                     $"Put this line inside 'Pull a book on {vr.Name}.', before its 'Done.'.");
 
-            if (ChannelWithoutItsType(vr) is { } missingType) throw missingType;
+            if (WordWithoutItsPhrase(vr) is { } missingType) throw missingType;
             throw TypeError(
                 $"'{vr.Name}' isn't defined",
                 "Nothing later in this block can give it a value — a name has to exist before it is used",
@@ -2037,7 +2037,7 @@ public sealed partial class TypeChecker
                 $"use '{vr.Name}' on its own",
                 $"Write 'one's {vr.Name}' — 'one' is the {owner.Name} the method was called on.");
 
-        if (!IsModuleName(vr.Name) && ChannelWithoutItsType(vr) is { } noType)
+        if (!IsModuleName(vr.Name) && WordWithoutItsPhrase(vr) is { } noType)
             throw noType;
         if (!IsModuleName(vr.Name))
             throw TypeError(
@@ -5328,18 +5328,31 @@ public sealed partial class TypeChecker
     // exception rather than only in the prose, so an editor gets it without reading English.
     // internal, not private: CiteExpansion refuses in the same voice, and one voice is the point.
     // The alternative was a second error shape for the one pass that runs before the checker does.
-    /// ★ `channel` is a contextual word: it means a channel only in `a channel of <type>`. Without
-    /// the `of`, `a channel` reads as a name, and "'channel' isn't defined … Define it first" sent the
-    /// writer off to make a variable. Found 2026-12-04, writing docs/reference/channel.md. Asked only
-    /// once `channel` is known to be undefined, so a program's own `channel` is untouched.
-    private static TypeException? ChannelWithoutItsType(VariableReference vr) =>
-        vr.Name == "channel"
-            ? TypeError("a channel needs the type it carries",
-                "A channel is written 'a channel of <type>', and the type says what may be sent through it",
-                vr.Line, vr.Column,
-                "make a channel without its type",
-                "Write 'a channel of number', or of whatever it will carry.")
-            : null;
+    /// ★ `channel`, `delivery` and `entry` are contextual words: each means something only in its
+    /// phrase — `a channel of <type>`, `the delivery from <channel>`, `the entry for <key> in <map>`.
+    /// Without the rest of it, the word reads as a name, and "'channel' isn't defined … Define it
+    /// first" sent the writer off to make a variable. Found 2026-12-04 for `channel`, writing
+    /// docs/reference/channel.md; the other two 2026-12-08. Asked only once the word is known to be
+    /// undefined, so a program's own variable of that name is untouched.
+    private static TypeException? WordWithoutItsPhrase(VariableReference vr) => vr.Name switch
+    {
+        "channel" => TypeError("a channel needs the type it carries",
+            "A channel is written 'a channel of <type>', and the type says what may be sent through it",
+            vr.Line, vr.Column,
+            "make a channel without its type",
+            "Write 'a channel of number', or of whatever it will carry."),
+        "delivery" => TypeError("a delivery needs the channel it comes from",
+            "A delivery is written 'the delivery from <channel>', and is the next value sent through that channel",
+            vr.Line, vr.Column,
+            "take a delivery without its channel",
+            "Write 'the delivery from orders', naming the channel."),
+        "entry" => TypeError("an entry needs a key and a map",
+            "An entry is written 'the entry for <key> in <map>', and is what the map holds for that key",
+            vr.Line, vr.Column,
+            "read an entry without its key and map",
+            "Write 'the entry for name in ages', naming the key and the map."),
+        _ => null,
+    };
 
     internal static TypeException TypeError(
         string context,

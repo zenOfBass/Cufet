@@ -304,4 +304,25 @@ public class MessageWordingTests
     {
         new TypeChecker().Check(new Parser(new CufetLexer("Define channel as 3.\nDefine c as channel.\nState c.").Tokenize()).Parse());
     }
+
+    // Found 2026-12-08: `the delivery` and `the entry` without the rest of their phrase said
+    // "'delivery' isn't defined", as `a channel` without `of` did.
+    [Theory]
+    [InlineData("State the delivery.", "a delivery needs the channel it comes from", "Write 'the delivery from orders', naming the channel.")]
+    [InlineData("Bind void to f:\n    State the delivery.\nDone.", "a delivery needs the channel it comes from", "Write 'the delivery from orders', naming the channel.")]
+    [InlineData("State the entry.", "an entry needs a key and a map", "Write 'the entry for name in ages', naming the key and the map.")]
+    [InlineData("Bind void to f:\n    State the entry.\nDone.", "an entry needs a key and a map", "Write 'the entry for name in ages', naming the key and the map.")]
+    public void AWordWithoutTheRestOfItsPhrase_SaysWhatIsMissing(string source, string headline, string fix)
+    {
+        var message = CheckFails(source);
+        Assert.Contains(headline, message);
+        Assert.Contains(fix, message);
+        Assert.DoesNotContain("isn't defined", message);
+    }
+
+    [Fact]
+    public void AProgramsOwnEntryOrDelivery_IsStillJustAVariable()
+    {
+        new TypeChecker().Check(new Parser(new CufetLexer("Define entry as 3.\nDefine delivery as entry.\nState delivery.").Tokenize()).Parse());
+    }
 }

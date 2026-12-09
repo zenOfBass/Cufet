@@ -10,6 +10,10 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 
 - **A pipe of programs runs them all at once, as a shell does.** `run A | run B` ran each program to its end and handed its whole output to the next, so `yes | head -n 1` never finished and a long pipeline held every stage's output in memory. Now every program starts together and what each writes is handed to the next as it comes, interpreted and compiled, on Linux and Windows. As a value, the record is what it was: the last program's `output`, every program's `errors` in the order the programs are written, and the last nonzero status as `exit-code`. As a statement, the last program's output and every program's errors go out as they are written, instead of after the pipe has finished. When a program ends, one before it that still has output to hand on is stopped, and its status does not count, so `yes | head` reports 0 rather than SIGPIPE's 141. A program that cannot be started fails the pipe: the programs before it never start, and the ones after it are stopped before any input reaches them. A pipe built from a list when the program runs is still a loop, one program at a time. The compiler written in Cufet builds pipes the same way.
 
+### Fixed
+
+- **`the delivery` and `the entry` without the rest of their phrase say what is missing.** `State the delivery.` was told "'delivery' isn't defined" and advised to define it, as `a channel` without `of` was until 0.31.0. Each word means something only in its phrase: `the delivery from <channel>` and `the entry for <key> in <map>`. Now `a delivery needs the channel it comes from` and `an entry needs a key and a map`, each showing the phrase written out. A program's own variable of either name is untouched. Both checkers.
+
 ## [0.31.0] — 2026-12-07
 
 ### Added

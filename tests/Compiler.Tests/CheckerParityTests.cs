@@ -256,6 +256,12 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define c as a channel.",
         "Bind void to f:\n    Define c as a channel.\nDone.",
         "Define channel as 3.\nDefine c as channel.\nState c.",
+        // `the delivery` and `the entry` without the rest of their phrase do the same (2026-12-08).
+        "State the delivery.",
+        "Bind void to f:\n    State the delivery.\nDone.",
+        "State the entry.",
+        "Bind void to f:\n    State the entry.\nDone.",
+        "Define entry as 3.\nDefine delivery as entry.\nState delivery.",
         // A type TEST needs the book's pull too (2026-12-04: the user ruled out exempting it).
         "Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    Judge v, where it is:\n        A matrix, state \"never\".\n        Otherwise, state \"plain\".\n    Done.\nDone.",
         "Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    If v is a matrix, state \"m\".\nDone.",

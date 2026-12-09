@@ -373,7 +373,7 @@ Pull a book on collections.
                 Done.
             Done.
             If cast one's is-module-name on (name) is false:
-                If name is "channel", return a failure (cast channel-without-its-type on (at-row)).
+                If cast needs-its-phrase on (name), return a failure (cast word-without-its-phrase on (name, at-row)).
                 Return a failure (cast refusal-of on ("'{name}' isn't defined",
                     "A function or method uses the names it can see where it is WRITTEN — plus any module its caller pulled, and no module is named this",
                     at-row, "use '{name}' here",
@@ -428,20 +428,38 @@ Pull a book on collections.
                 "Put this line inside 'Pull a book on {name}.', before its 'Done.'.")).
         Done.
 
-        If name is "channel", return a failure (cast channel-without-its-type on (at-row)).
+        If cast needs-its-phrase on (name), return a failure (cast word-without-its-phrase on (name, at-row)).
         Return a failure (cast refusal-of on ("'{name}' isn't defined",
             "Nothing later in this block can give it a value — a name has to exist before it is used",
             at-row, "use '{name}' here",
             "Define it first: 'Define {name} as <value>.' — or check the spelling.")).
     Done.
 
-    /// `channel` means a channel only in `a channel of <type>`; without the `of` it reads as a name.
-    /// Asked only once `channel` is known to be undefined, so a program's own `channel` is untouched.
-    Bind text to channel-without-its-type, given (the number at-row),
-        cast refusal-of on ("a channel needs the type it carries",
+    /// `channel`, `delivery` and `entry` each mean something only in their phrase — `a channel of
+    /// <type>`, `the delivery from <channel>`, `the entry for <key> in <map>` — and without the rest
+    /// of it the word reads as a name. Asked only once the word is known to be undefined, so a
+    /// program's own variable of that name is untouched.
+    Bind fact to needs-its-phrase, given (the text name),
+        name is "channel" or name is "delivery" or name is "entry".
+
+    Bind text to word-without-its-phrase, given (the text name, the number at-row):
+        If name is "delivery":
+            Return cast refusal-of on ("a delivery needs the channel it comes from",
+                "A delivery is written 'the delivery from <channel>', and is the next value sent through that channel",
+                at-row, "take a delivery without its channel",
+                "Write 'the delivery from orders', naming the channel.").
+        Done.
+        If name is "entry":
+            Return cast refusal-of on ("an entry needs a key and a map",
+                "An entry is written 'the entry for <key> in <map>', and is what the map holds for that key",
+                at-row, "read an entry without its key and map",
+                "Write 'the entry for name in ages', naming the key and the map.").
+        Done.
+        Return cast refusal-of on ("a channel needs the type it carries",
             "A channel is written 'a channel of <type>', and the type says what may be sent through it",
             at-row, "make a channel without its type",
             "Write 'a channel of number', or of whatever it will carry.").
+    Done.
 
     // ── Operators ─────────────────────────────────────────────────────────
 
