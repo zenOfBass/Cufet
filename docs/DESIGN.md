@@ -390,6 +390,7 @@ What the toolchain is, and what it declines to become.
 
 - **The wording of a message is not part of it.** A refusal stays a refusal, but what it says may get better.
 - **For a concurrent program it covers results, not scheduling.** What the language makes certain is promised — a refusal, the join at `Done.`, a channel's order, an awaited result, and output that does not depend on which task ran first. Which task ran first, and which worker took which item, is not: compiled, tasks are threads, and the interpreter runs them one at a time.
+- **How a program is built is not part of it, and cannot take anything away.** Separate compilation, if it comes, only makes builds faster: a program that builds whole builds the same way, with the same output and the same refusals. Three things are sound today because the compiler sees the whole program: dispatch proves coverage by seeing every version of a name, an open union numbers its cases knowing all of them, and a generic is built once for each filling the program contains. Each stays whole-program at link time, from what every file records of itself. That is the build's work, and no program is refused for it.
 
 ## Memory and concurrency
 

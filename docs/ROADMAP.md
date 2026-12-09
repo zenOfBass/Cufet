@@ -50,7 +50,7 @@ All need a design session before they can be ordered against anything. They are 
 
 ### Tooling
 
-- **Separate compilation.** Compiling files independently and linking the results, rather than resolving them and compiling together. *Blocker:* three things are sound only because the whole program compiles at once, and it reopens all three: dispatch proves coverage by seeing every version of a name, the open-union representation bounds its tag set whole-program, and a generic is monomorphized from every filling the program contains.
+- **Separate compilation.** Compiling files independently and linking the results, rather than resolving them and compiling together. *Ruled:* it may not refuse a program that builds whole (DESIGN, *What 1.0 promises*). So the three things that are sound only because the whole program compiles at once stay whole-program at LINK time, from what each file records: dispatch proves coverage over every file's versions of a name, an open union's case numbers are given when the files are linked, and a generic is built late, once for each filling any file records.
 
   **The trigger:** builds getting slow enough to notice. A small program takes about 2 seconds, and the compiler written in Cufet 53 (measured 2026-11-23).
 
