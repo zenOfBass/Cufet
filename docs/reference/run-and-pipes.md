@@ -37,7 +37,14 @@ Done.
 
 **Interpreted**, each stage runs to its end before the next starts; **compiled**, the stages run at once. What a linear pipe prints is the same either way.
 
-**A subprocess pipe** joins `run`s: each one's output is the next one's input, and the last one's is this program's. Only the first may take `with input`. It need not be handled: a failure to launch ends the program.
+**A subprocess pipe** joins `run`s, as a shell does: they all start at once, and what each one writes is handed to the next as it comes. Only the first may take `with input`. It need not be handled: a failure to launch ends the program.
+
+- As a value it gives back the record one `run` does: the last program's `output`, every program's `errors` in the order the programs are written, and as `exit-code` the last nonzero status.
+- As a statement, the last program writes straight to this program's output and every program to its errors, as they go. Which program's errors come first is not promised.
+- When a program ends, one before it that still has output to hand on is stopped, so `yes | head` finishes. Its status does not count toward `exit-code`.
+- If a program cannot be started, the pipe fails. The programs before it are never started, and the ones after it are stopped before any input has reached them.
+- Ctrl+C reaches every program. If this program does not handle interrupts, they are all stopped with it; if it does, each answers the interrupt itself, and the pipe waits for them.
+- A pipe built from a list when the program runs is a loop over `run … with input`, and runs one program at a time.
 
 A pipe is all functions or all `run`s, never a mix.
 

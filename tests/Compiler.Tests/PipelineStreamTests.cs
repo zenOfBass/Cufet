@@ -381,8 +381,8 @@ public class PipelineStreamTests : PipelineTestBase
     [LinuxFact]
     public void Subprocess_Pipe_MatchesInterpreter()
     {
-        // run X | run Y: stdout → next stdin (buffered-sequential), pipefail exit (rightmost
-        // nonzero), aggregated stderr; a stage's launch failure fails the whole pipe.
+        // run X | run Y: every stage at once, stdout → next stdin as it comes, pipefail exit
+        // (rightmost nonzero), stderr in stage order; a stage's launch failure fails the whole pipe.
         const string src = """
             Try to:
                 Define r as run "echo" with arguments ("hello") | run "cat".
@@ -415,6 +415,133 @@ public class PipelineStreamTests : PipelineTestBase
             State "after".
             """;
         Assert.Equal(InterpretRaw(src), CompileRaw(src));
+    }
+
+    // ── Streaming pipes: what running every stage at once has to answer ─────────────────────────
+    //
+    // ★ Each asserts the expected text AND that the two backends agree, because agreeing alone would
+    // pass two backends that are wrong the same way. A buffered pipe HANGS on the first two (`yes`
+    // never ends), which is the failure these exist to catch.
+
+    [LinuxFact]
+    public void Subprocess_PipeWhoseEndStopsReading_Finishes_AndTheStoppedStageDoesNotCount()
+    {
+        // `yes` is stopped once `head` has ended. Its status — SIGPIPE's 141, had it found out for
+        // itself — is not the pipe's: it ended for the pipe's sake.
+        const string src = """
+            Try to:
+                Define r as run "yes" | run "head" with arguments ("-n", "2").
+                State "output=[{the output of r}] exit={the exit-code of r}".
+            Done.
+            In case of failure:
+                State "failed".
+            Done.
+            """;
+        string interpreted = InterpretRaw(src);
+        Assert.Equal("output=[y\ny\n] exit=0\n", interpreted);
+        Assert.Equal(interpreted, CompileRaw(src));
+    }
+
+    [LinuxFact]
+    public void Subprocess_PipeStatementWhoseEndStopsReading_Finishes()
+    {
+        const string src = """
+            Try to:
+                Run "yes" | run "head" with arguments ("-n", "3").
+            Done.
+            In case of failure:
+                State "failed".
+            Done.
+            State "after".
+            """;
+        string interpreted = InterpretRaw(src);
+        Assert.Equal("y\ny\ny\nafter\n", interpreted);
+        Assert.Equal(interpreted, CompileRaw(src));
+    }
+
+    [LinuxFact]
+    public void Subprocess_AStageThatIgnoresSigpipe_IsStoppedTheSameWay()
+    {
+        // ★ The case that decided the design: a program that ignores SIGPIPE gets a write error
+        // instead, and exits 1 by its own choice. Straight OS pipes would have left that 1 in the
+        // compiled pipe's exit-code; handing each stage's output on through the parent lets both
+        // backends see the hop fail and stop the stage themselves.
+        const string src = """
+            Try to:
+                Define r as run "python3" with arguments ("-c", "import signal\nsignal.signal(signal.SIGPIPE, signal.SIG_IGN)\nwhile True: print('y', flush=True)") | run "head" with arguments ("-n", "1").
+                State "output=[{the output of r}] exit={the exit-code of r}".
+            Done.
+            In case of failure:
+                State "failed: {the message of the failure}".
+            Done.
+            """;
+        string interpreted = InterpretRaw(src);
+        Assert.Equal("output=[y\n] exit=0\n", interpreted);
+        Assert.Equal(interpreted, CompileRaw(src));
+    }
+
+    [LinuxFact]
+    public void Subprocess_AStageThatEndsOnItsOwn_StillCounts()
+    {
+        // `false` writes nothing and ends before `true` does: not stopped, so its 1 is the pipe's.
+        const string src = """
+            Try to:
+                Define r as run "false" | run "true".
+                State "exit={the exit-code of r}".
+            Done.
+            In case of failure:
+                State "failed".
+            Done.
+            """;
+        string interpreted = InterpretRaw(src);
+        Assert.Equal("exit=1\n", interpreted);
+        Assert.Equal(interpreted, CompileRaw(src));
+    }
+
+    [LinuxFact]
+    public void Subprocess_PipeErrors_AreJoinedInStageOrder()
+    {
+        // Both stages write to their errors, and the second may well get there first now that they
+        // run at once. `errors` still reads stage by stage.
+        const string src = """
+            Try to:
+                Define r as run "cat" with arguments ("missing-one") | run "cat" with arguments ("-", "missing-two").
+                State "errors=[{the errors of r}] exit={the exit-code of r}".
+            Done.
+            In case of failure:
+                State "failed".
+            Done.
+            """;
+        string interpreted = InterpretRaw(src);
+        Assert.Equal("errors=[cat: missing-one: No such file or directory\ncat: missing-two: No such file or directory\n] exit=1\n", interpreted);
+        Assert.Equal(interpreted, CompileRaw(src));
+    }
+
+    [LinuxFact]
+    public void Subprocess_AStageThatCannotStart_FailsThePipe_BeforeAnyStageBeforeItRuns()
+    {
+        // Started last to first: `no-such-zzz` is found missing before `touch` is ever started, so
+        // the marker is never made. `wc`, started before it, has had no input and is stopped
+        // without printing anything. Started first to last, `touch` would run before the failure
+        // was known — and a first stage is the one that can read this program's own input.
+        string marker = Path.Combine(Path.GetTempPath(), "cufet-pipe-marker-" + Guid.NewGuid().ToString("N"));
+        string src = $$"""
+            Try to:
+                Run "touch" with arguments ("{{marker}}") | run "no-such-zzz" | run "wc" with arguments ("-l").
+            Done.
+            In case of failure:
+                State "caught: {the message of the failure}".
+            Done.
+            """;
+        try
+        {
+            string interpreted = InterpretRaw(src);
+            Assert.Equal("caught: the program 'no-such-zzz' was not found\n", interpreted);
+            Assert.False(File.Exists(marker), "interpreted, the stage before the missing one was started");
+            Assert.Equal(interpreted, CompileRaw(src));
+            Assert.False(File.Exists(marker), "compiled, the stage before the missing one was started");
+        }
+        finally { File.Delete(marker); }
     }
 
     // ── CONC.A+B: threads + structured join + thread-local arena + channels ──

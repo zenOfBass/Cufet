@@ -26,3 +26,7 @@ State "(0 above: non-zero exit ignored, stderr not leaked into pipe)".
 State "-- 7. large output / no-deadlock: seq 1..50000 | wc -l --".
 Run "seq" with arguments ("1", "50000") | run "wc" with arguments ("-l").
 State "(50000 above: concurrent stdout drain, no OS pipe buffer deadlock)".
+
+State "-- 8. an end that stops reading: yes | head -n 3 --".
+Run "yes" | run "head" with arguments ("-n", "3").
+State "(3 lines above: the stages run at once, and yes is stopped once head has ended)".

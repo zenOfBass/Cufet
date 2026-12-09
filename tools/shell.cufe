@@ -646,9 +646,11 @@ Pull a book on the c-language.
 
                                 /*  ⚠⚠ A PIPE OR A REDIRECT GOES THE CAPTURING WAY, and job control does not reach it. Each
                                     stage runs to completion and its output is handed to the next, so nothing streams and a
-                                    piped line cannot be suspended. `yes | head -1` would not finish. That is the shape Cufet's
-                                    pipelines already have — the runtime feeds a child's input from TEXT — and closing it means
-                                    real concurrent pipes, which is a language question rather than a shell one.
+                                    piped line cannot be suspended. `yes | head -1` would not finish. Cufet's WRITTEN pipe,
+                                    `run A | run B`, streams — but its stages are fixed in the source, and a line typed here
+                                    has as many as it has. A pipe built from a list when the program runs is a loop over
+                                    `run … with input`, one program at a time, and closing that is a language question
+                                    rather than a shell one.
 
                                     ★ A sentinel `|` is appended so the loop has one copy of the run instead of two: every
                                     segment now ends on a bar, including the last. */

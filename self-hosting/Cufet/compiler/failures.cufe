@@ -238,7 +238,7 @@ Pull books on collections, and the c-language.
             Return cast one's c-unwrapped on (run-c, cast one's run-kind or pass the failure off).
         Done.
         If kind is "PipeExpression":
-            Define piped-c as cast one's c-run-pipe on (expression) or pass the failure off.
+            Define piped-c as cast one's c-run-pipe on (expression, false) or pass the failure off.
             Return cast one's c-unwrapped on (piped-c, cast one's run-kind or pass the failure off).
         Done.
         If kind is "FailurePropagate", return cast one's c-pass-off on (cast field-of on (expression, 1)) or pass the failure off.
@@ -348,10 +348,12 @@ Pull books on collections, and the c-language.
         Return stage-ready on ("cf_pg{place}", program-c, "cf_av{place}", spelled-out).
     Done.
 
-    /// `run … | run …` — each program run in turn, fed what the one before it wrote, as the
-    /// interpreter runs them: the errors of all of them, the last non-zero exit, the last output.
-    /// A program that cannot be started is the pipe's failure.
-    Bind c-language axiom or failure to c-run-pipe unto emitter, given (the node expression):
+    /// `run … | run …` — every program at once, each one's output handed to the next as it comes
+    /// (cufet_run_pipeline), as the interpreter runs them: the errors of all of them in program
+    /// order, the last non-zero exit of the ones that ended on their own, the last output. `live`
+    /// is the statement form, whose output and errors go straight out and are not kept. A program
+    /// that cannot be started is the pipe's failure.
+    Bind c-language axiom or failure to c-run-pipe unto emitter, given (the node expression, the fact live):
         Define kind as cast one's run-kind or pass the failure off.
         Define record-c as cast record-c-name on (cast failable-inner on (kind)).
         Define type-c as cast failable-c-name on (kind).
@@ -362,31 +364,32 @@ Pull books on collections, and the c-language.
             The first-input becomes cast one's c-of on (cast field-of on (item 1 of stages, 7)) or pass the failure off.
         Done.
         Define c-language stage-added, given (the c-language axiom earlier, the c-language axiom stage), as [the earlier the stage].
-        Define c-language stage-chained, given (the c-language axiom earlier, the term program, the term argv),
-            as [the earlier if (cf_ok) { if (cufet_run_capture(the program, the argv, cf_cur, &cf_so, &cf_se, &cf_ex, &cf_e)) { cf_eagg = cufet_str_concat(cf_eagg, cf_se); if (cf_ex != 0) cf_code = cf_ex; cf_cur = cf_so; } else { cf_run.failure = cf_e; cf_ok = 0; } }].
-        Define chained as cast no-c.
+        Define c-language stage-listed, given (the c-language axiom earlier, the number index, the term program, the term argv),
+            as [the earlier cf_pgs[the index] = the program; cf_avs[the index] = the argv;].
+        Define table as cast no-c.
         Define place as 0.
         For each stage in stages, repeat:
             Increment place by 1.
             The prepared becomes stage-added on (prepared, cast one's c-run-stage on (stage, place) or pass the failure off).
-            The chained becomes stage-chained on (chained, "cf_pg{place}", "cf_av{place}").
+            The table becomes stage-listed on (table, place - 1, "cf_pg{place}", "cf_av{place}").
         Done.
+        Define live-c as 0.
+        If live, the live-c becomes 1.
         Define c-language pipe-done, given (the term record-c, the term errors, the term exit-code, the term output),
-            as [cf_run.ok = 1; cf_run.value = (the record-c){ .the errors = cf_eagg, .the exit-code = cufet_dec_from_ll(cf_code), .the output = cf_cur ? cf_cur : "" };].
+            as [cf_run.ok = 1; cf_run.value = (the record-c){ .the errors = cf_se, .the exit-code = cufet_dec_from_ll(cf_ex), .the output = cf_so };].
         Define done-c as pipe-done on (record-c, cast c-name on ("errors"), cast c-name on ("exit-code"), cast c-name on ("output")).
-        Define c-language pipe-run, given (the c-language axiom prepared, the term type-c, the c-language axiom first-input, the c-language axiom chained, the c-language axiom finished),
-            as [({ the prepared the type-c cf_run; memset(&cf_run, 0, sizeof cf_run); const char* cf_so = 0; const char* cf_se = 0; int cf_ex = 0; CufetFailure cf_e; const char* cf_cur = the first-input; const char* cf_eagg = ""; int cf_code = 0; int cf_ok = 1; the chained if (cf_ok) { the finished } cf_run; })].
-        Return pipe-run on (prepared, type-c, first-input, chained, done-c).
+        Define c-language pipe-run, given (the c-language axiom prepared, the term type-c, the number count, the c-language axiom table, the c-language axiom first-input, the number live, the c-language axiom finished),
+            as [({ the prepared the type-c cf_run; memset(&cf_run, 0, sizeof cf_run); const char* cf_so = 0; const char* cf_se = 0; int cf_ex = 0; CufetFailure cf_e; enum { cf_pn = the count }; const char* cf_pgs[cf_pn]; char* const* cf_avs[cf_pn]; the table if (cufet_run_pipeline(cf_pn, cf_pgs, cf_avs, the first-input, the live, &cf_so, &cf_se, &cf_ex, &cf_e)) { the finished } else cf_run.failure = cf_e; cf_run; })].
+        Return pipe-run on (prepared, type-c, the number of stages, table, first-input, live-c, done-c).
     Done.
 
-    /// `run … | run ….` written as a statement — what the last program wrote goes to this program's
-    /// output, and what they all said on their errors to its errors, as a shell has it.
+    /// `run … | run ….` written as a statement — what the last program writes goes straight to this
+    /// program's output as it comes, and what they all say on their errors to its errors, as a shell
+    /// has it. So nothing comes back to be shown afterwards.
     Bind void or failure to emit-run-pipe unto emitter, given (the node statement):
         Define kind as cast one's run-kind or pass the failure off.
-        Define piped-c as cast one's c-run-pipe on (statement) or pass the failure off.
-        Define record-kind as cast failable-inner on (kind).
-        Define c-language run-shown, given (the term errors, the term output), as [fputs(cf_pr.value.the errors, stderr); fputs(cf_pr.value.the output, stdout);].
-        Define shown as run-shown on (cast c-name on ("errors"), cast c-name on ("output")).
+        Define piped-c as cast one's c-run-pipe on (statement, true) or pass the failure off.
+        Define shown as cast no-c.
         If cast one's current-try is not "":
             Define c-language failable-name-piped-form, given (the term failable-c-name, the c-language axiom piped-c, the term current-try-cf-failure, the c-language axiom leaving, the term current-try-cf-try, the c-language axiom shown),
                 as [{ the failable-c-name cf_pr = the piped-c; if (!cf_pr.ok) { the current-try-cf-failure = cf_pr.failure; the leaving goto the current-try-cf-try; } the shown }].

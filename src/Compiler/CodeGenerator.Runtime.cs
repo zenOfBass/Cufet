@@ -2015,6 +2015,218 @@ static int cufet_run_capture(const char* program, char* const argv[], const char
     *out_stdout = os; *out_stderr = es;
     return 1;
 }
+
+/* What a pipe keeps of what its programs wrote: a buffer that grows, freed once copied out. */
+typedef struct { char* data; size_t len; size_t cap; } CufetPipeKept;
+static void cufet_pipe_keep(CufetPipeKept* k, const char* bytes, size_t n) {
+    if (k->len + n + 1 > k->cap) {
+        size_t cap = k->cap ? k->cap : 256;
+        while (k->len + n + 1 > cap) cap *= 2;
+        k->data = (char*)realloc(k->data, cap); k->cap = cap;
+    }
+    memcpy(k->data + k->len, bytes, n); k->len += n;
+}
+static const char* cufet_pipe_kept_text(CufetPipeKept* k) {
+    char* s = (char*)cufet_arena_alloc(k->len + 1);
+    if (k->len) memcpy(s, k->data, k->len);
+    s[k->len] = '\0';
+    free(k->data); k->data = NULL; k->len = k->cap = 0;
+    return s;
+}
+
+/* One hop of a pipe: everything one program writes, handed on to the next. */
+typedef struct { HANDLE from; HANDLE to; HANDLE writer; volatile LONG cut; } CufetPipeHop;
+
+/* ★ A thread per hop, because a Windows anonymous pipe cannot be asked whether a WRITE would
+   block — PeekNamedPipe answers only for reading. The thread may block on either end and nothing
+   else waits on it. It touches no arena: its buffer is its own stack. */
+static DWORD WINAPI cufet_pipe_hop_run(LPVOID arg) {
+    CufetPipeHop* h = (CufetPipeHop*)arg;
+    char buf[65536];
+    for (;;) {
+        DWORD got = 0;
+        if (!ReadFile(h->from, buf, (DWORD)sizeof(buf), &got, NULL) || got == 0) break;
+        DWORD at = 0;
+        while (at < got) {
+            DWORD put = 0;
+            if (!WriteFile(h->to, buf + at, got - at, &put, NULL)) {
+                /* The next program has ended: this one is stopped, for the pipe's sake. */
+                InterlockedExchange(&h->cut, 1);
+                TerminateProcess(h->writer, 1);
+                goto done;
+            }
+            at += put;
+        }
+    }
+done:
+    CloseHandle(h->to);   /* the next program's end of input */
+    return 0;
+}
+
+/* `run A | run B | …` on Windows: every program at once, each one's output handed to the next as
+   it comes. The POSIX twin below says why it is shaped this way; this is the same design with
+   CreateProcess and a thread per hop where that one has fork and a poll loop.
+
+   ⚠⚠ Every pipe is created NOT inheritable, and each program's own three ends are made
+   inheritable only around its own CreateProcess. A child inherits EVERY inheritable handle, so a
+   program holding a copy of another hop's write end keeps that hop from ever reaching its end —
+   the pipe hangs at the end of a run that finished. */
+static int cufet_run_pipeline(int n, const char* const programs[], char* const* const argvs[],
+                              const char* stdin_data, int live,
+                              const char** out_stdout, const char** out_stderr, int* out_exit,
+                              CufetFailure* err) {
+    SECURITY_ATTRIBUTES sa;
+    sa.nLength = sizeof(sa); sa.lpSecurityDescriptor = NULL; sa.bInheritHandle = FALSE;
+    HANDLE* child_in  = (HANDLE*)calloc((size_t)n, sizeof(HANDLE));
+    HANDLE* child_out = (HANDLE*)calloc((size_t)n, sizeof(HANDLE));
+    HANDLE* child_err = (HANDLE*)calloc((size_t)n, sizeof(HANDLE));
+    HANDLE* feed      = (HANDLE*)calloc((size_t)n, sizeof(HANDLE));   /* into program i, i > 0 */
+    HANDLE* drain     = (HANDLE*)calloc((size_t)n, sizeof(HANDLE));   /* out of program i */
+    HANDLE* errs      = (HANDLE*)calloc((size_t)n, sizeof(HANDLE));   /* program i's errors, kept */
+    HANDLE* proc      = (HANDLE*)calloc((size_t)n, sizeof(HANDLE));
+    HANDLE in_h = NULL;
+    int ok = 1;
+    const char* failed_program = programs[0];
+    int failed_errno = EIO;
+
+    for (int i = 1; i < n && ok; i++) ok = CreatePipe(&child_in[i], &feed[i], &sa, 0);
+    for (int i = 0; i < n && ok; i++)
+        if (i < n - 1 || !live) ok = CreatePipe(&drain[i], &child_out[i], &sa, 0);
+    for (int i = 0; i < n && ok && !live; i++) ok = CreatePipe(&errs[i], &child_err[i], &sa, 0);
+    /* ★ A temp file for the first program's input, as cufet_run_capture has it: writing into a pipe
+       would block as soon as the input outgrew the pipe and nobody was reading it yet. */
+    if (ok && stdin_data) {
+        char dir[MAX_PATH], name[MAX_PATH];
+        DWORD dn = GetTempPathA((DWORD)sizeof(dir), dir);
+        if (dn == 0 || dn > sizeof(dir) || GetTempFileNameA(dir, "cft", 0, name) == 0) ok = 0;
+        else {
+            in_h = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, &sa,
+                               CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL);
+            if (in_h == INVALID_HANDLE_VALUE) { in_h = NULL; ok = 0; }
+            else {
+                DWORD wrote = 0; DWORD len = (DWORD)strlen(stdin_data);
+                if (len) WriteFile(in_h, stdin_data, len, &wrote, NULL);
+                SetFilePointer(in_h, 0, NULL, FILE_BEGIN);
+            }
+        }
+    }
+
+    /* ⚠⚠ FLUSHED BEFORE THE CHILDREN, for the same measured reason as the terminal form. */
+    fflush(NULL);
+    /* ★ Started LAST TO FIRST, so when a program cannot be started, the ones before it have never
+       run. The ones after it are waiting on input nobody has given them, and are stopped with none. */
+    for (int i = n - 1; i >= 0 && ok; i--) {
+        HANDLE hin  = i > 0 ? child_in[i] : (in_h ? in_h : GetStdHandle(STD_INPUT_HANDLE));
+        HANDLE hout = child_out[i] ? child_out[i] : GetStdHandle(STD_OUTPUT_HANDLE);
+        HANDLE herr = child_err[i] ? child_err[i] : GetStdHandle(STD_ERROR_HANDLE);
+        HANDLE ours[3] = { i > 0 ? child_in[i] : in_h, child_out[i], child_err[i] };
+        for (int k = 0; k < 3; k++) if (ours[k]) SetHandleInformation(ours[k], HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+        STARTUPINFOA si; ZeroMemory(&si, sizeof(si)); si.cb = sizeof(si);
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdInput = hin; si.hStdOutput = hout; si.hStdError = herr;
+        PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof(pi));
+        BOOL started = CreateProcessA(NULL, cufet_win_command_line(argvs[i]), NULL, NULL,
+                                      TRUE, 0, NULL, NULL, &si, &pi);
+        DWORD launch_error = started ? 0 : GetLastError();
+        for (int k = 0; k < 3; k++) if (ours[k]) SetHandleInformation(ours[k], HANDLE_FLAG_INHERIT, 0);
+        if (!started) {
+            ok = 0; failed_program = programs[i]; failed_errno = cufet_win_launch_errno(launch_error);
+            break;
+        }
+        proc[i] = pi.hProcess;
+        CloseHandle(pi.hThread);
+    }
+
+    /* Our copies of the children's ends go now: while we hold them no pipe can report its end. */
+    for (int i = 0; i < n; i++) {
+        if (child_in[i])  CloseHandle(child_in[i]);
+        if (child_out[i]) CloseHandle(child_out[i]);
+        if (child_err[i]) CloseHandle(child_err[i]);
+    }
+    if (in_h) CloseHandle(in_h);
+
+    if (!ok) {
+        for (int i = 0; i < n; i++)
+            if (proc[i]) { TerminateProcess(proc[i], 1); WaitForSingleObject(proc[i], INFINITE); CloseHandle(proc[i]); }
+        for (int i = 0; i < n; i++) {
+            if (feed[i])  CloseHandle(feed[i]);
+            if (drain[i]) CloseHandle(drain[i]);
+            if (errs[i])  CloseHandle(errs[i]);
+        }
+        free(child_in); free(child_out); free(child_err); free(feed); free(drain); free(errs); free(proc);
+        *err = cufet_launch_failure(failed_program, failed_errno);
+        return 0;
+    }
+
+    CufetPipeHop* hops = (CufetPipeHop*)calloc((size_t)n, sizeof(CufetPipeHop));
+    HANDLE* threads = (HANDLE*)calloc((size_t)n, sizeof(HANDLE));
+    for (int i = 0; i < n - 1; i++) {
+        hops[i].from = drain[i]; hops[i].to = feed[i + 1]; hops[i].writer = proc[i]; hops[i].cut = 0;
+        threads[i] = CreateThread(NULL, 0, cufet_pipe_hop_run, &hops[i], 0, NULL);
+        if (!threads[i]) cufet_pipe_hop_run(&hops[i]);   /* no thread to be had: hand it on here */
+    }
+
+    /* Kept output: the last program's, and every program's errors. Read only what is already
+       there, as cufet_run_capture does, so no one pipe is waited on while another fills. */
+    CufetPipeKept out_kept = {0};
+    CufetPipeKept* err_kept = (CufetPipeKept*)calloc((size_t)n, sizeof(CufetPipeKept));
+    if (!live) {
+        int open_count = n + 1;
+        HANDLE* watched = (HANDLE*)calloc((size_t)n + 1, sizeof(HANDLE));
+        watched[0] = drain[n - 1];
+        for (int i = 0; i < n; i++) watched[i + 1] = errs[i];
+        while (open_count > 0) {
+            int moved = 0;
+            for (int w = 0; w <= n; w++) {
+                if (!watched[w]) continue;
+                DWORD avail = 0;
+                if (!PeekNamedPipe(watched[w], NULL, 0, NULL, &avail, NULL)) {
+                    CloseHandle(watched[w]); watched[w] = NULL; open_count--; continue;
+                }
+                if (avail == 0) continue;
+                char tmp[4096];
+                DWORD want = avail > (DWORD)sizeof(tmp) ? (DWORD)sizeof(tmp) : avail;
+                DWORD got = 0;
+                if (!ReadFile(watched[w], tmp, want, &got, NULL) || got == 0) {
+                    CloseHandle(watched[w]); watched[w] = NULL; open_count--; continue;
+                }
+                cufet_pipe_keep(w == 0 ? &out_kept : &err_kept[w - 1], tmp, (size_t)got);
+                moved = 1;
+            }
+            if (!moved && open_count > 0) Sleep(1);
+        }
+        free(watched);
+    }
+
+    for (int i = 0; i < n - 1; i++) {
+        if (threads[i]) { WaitForSingleObject(threads[i], INFINITE); CloseHandle(threads[i]); }
+        CloseHandle(drain[i]);
+    }
+    int code_kept = 0;
+    for (int i = 0; i < n; i++) {
+        WaitForSingleObject(proc[i], INFINITE);
+        DWORD code = 0;
+        if (!GetExitCodeProcess(proc[i], &code)) code = (DWORD)-1;
+        CloseHandle(proc[i]);
+        /* pipefail: the last non-zero status, from a program that ended on its own. */
+        if (!(i < n - 1 && hops[i].cut) && code != 0) code_kept = (int)code;
+    }
+    *out_exit = code_kept;
+
+    if (live) { *out_stdout = ""; *out_stderr = ""; }
+    else {
+        *out_stdout = cufet_pipe_kept_text(&out_kept);
+        CufetPipeKept all = {0};
+        for (int i = 0; i < n; i++) {
+            if (err_kept[i].len) cufet_pipe_keep(&all, err_kept[i].data, err_kept[i].len);
+            free(err_kept[i].data);
+        }
+        *out_stderr = cufet_pipe_kept_text(&all);
+    }
+    free(err_kept); free(hops); free(threads);
+    free(child_in); free(child_out); free(child_err); free(feed); free(drain); free(errs); free(proc);
+    return 1;
+}
 #endif
 
 #if defined(__unix__) || defined(__APPLE__)
@@ -2147,6 +2359,229 @@ static int cufet_run_capture(const char* program, char* const argv[], const char
     char* es = (char*)cufet_arena_alloc(el + 1); memcpy(es, eb, el); es[el] = '\0';
     free(ob); free(eb);
     *out_stdout = os; *out_stderr = es;
+    return 1;
+}
+
+#include <signal.h>
+
+/* What a pipe keeps of what its programs wrote: a buffer that grows, freed once copied out. */
+typedef struct { char* data; size_t len; size_t cap; } CufetPipeKept;
+static void cufet_pipe_keep(CufetPipeKept* k, const char* bytes, size_t n) {
+    if (k->len + n + 1 > k->cap) {
+        size_t cap = k->cap ? k->cap : 256;
+        while (k->len + n + 1 > cap) cap *= 2;
+        k->data = (char*)realloc(k->data, cap); k->cap = cap;
+    }
+    memcpy(k->data + k->len, bytes, n); k->len += n;
+}
+static const char* cufet_pipe_kept_text(CufetPipeKept* k) {
+    char* s = (char*)cufet_arena_alloc(k->len + 1);
+    if (k->len) memcpy(s, k->data, k->len);
+    s[k->len] = '\0';
+    free(k->data); k->data = NULL; k->len = k->cap = 0;
+    return s;
+}
+
+/* Both ends close on exec: a child keeps only what dup2 put on 0, 1 and 2, which dup2 leaves open.
+   A child holding a copy of some other hop's write end would keep that hop from ever ending. */
+static int cufet_pipe_private(int p[2]) {
+    if (pipe(p) < 0) return 0;
+    fcntl(p[0], F_SETFD, FD_CLOEXEC); fcntl(p[1], F_SETFD, FD_CLOEXEC);
+    return 1;
+}
+static void cufet_close_if(int* fd) { if (*fd >= 0) { close(*fd); *fd = -1; } }
+
+/* One hop of a pipe: everything one program writes, held until the next one takes it. */
+typedef struct { int from; int to; char* buf; size_t len; size_t at; int cut; } CufetPipeHop;
+
+/* `run A | run B | …`: every program at once, each one's output handed to the next AS IT COMES,
+   the way a shell runs a pipeline. `live` is the statement form — the last program's output and
+   every program's errors go straight to this program's own, and nothing is kept. Otherwise the
+   last program's output is kept, and every program's errors, joined in program order whatever
+   order they arrived in. 1 on success, 0 when a program could not be started (*err set).
+
+   ★★ EACH HOP PASSES THROUGH THIS PROCESS, and that is how the two backends agree on a pipe whose
+   end stops reading (`yes | head -1`). When the next program has ended, handing it more fails;
+   the program that wrote it is then STOPPED, and its exit status does not count toward the pipe's,
+   because it ended for the pipe's sake rather than its own. A direct OS pipe would leave the writer
+   to find out for itself, and how is the platform's: SIGPIPE here (status 141, which bash's
+   pipefail would report), a write error and any exit code it likes on Windows, exit 1 from a
+   program that ignores SIGPIPE. The interpreter passes output through itself for the same
+   reason, and decides "stopped" by the same test (Interpreter.Pipes.cs, RunSubprocessPipeline).
+   A program that never writes again after the next one ends is not stopped: it finishes, and its
+   status counts.
+
+   ★ Started LAST TO FIRST, so when a program cannot be started, the ones before it have never
+   run — and the first is the one that can read this program's own input, or act before the
+   failure is known. The ones after it were started, but are waiting on input nobody has given
+   them, and are stopped with none.
+
+   ⚠ SIGPIPE is IGNORED while the pipe runs, or this process would die of the very write that tells
+   it a program has ended; it is put back afterwards. Each child sets it back to the default before
+   its exec, because an ignored signal stays ignored across exec and the child would never get it.
+
+   ⚠ An interrupt reaches every program from the terminal. poll and waitpid are retried across it,
+   so the pipe waits for them to go, as a single launch does (cufet_wait_for). */
+static int cufet_run_pipeline(int n, const char* const programs[], char* const* const argvs[],
+                              const char* stdin_data, int live,
+                              const char** out_stdout, const char** out_stderr, int* out_exit,
+                              CufetFailure* err) {
+    int* child_in  = (int*)malloc(sizeof(int) * (size_t)n);
+    int* child_out = (int*)malloc(sizeof(int) * (size_t)n);
+    int* child_err = (int*)malloc(sizeof(int) * (size_t)n);
+    int* feed      = (int*)malloc(sizeof(int) * (size_t)n);   /* into program i, i > 0 */
+    int* drain     = (int*)malloc(sizeof(int) * (size_t)n);   /* out of program i */
+    int* errs      = (int*)malloc(sizeof(int) * (size_t)n);   /* program i's errors, kept */
+    pid_t* pid     = (pid_t*)calloc((size_t)n, sizeof(pid_t));
+    for (int i = 0; i < n; i++) child_in[i] = child_out[i] = child_err[i] = feed[i] = drain[i] = errs[i] = -1;
+    int ok = 1, failed = 0, failed_errno = EIO;
+    int p[2];
+    for (int i = 1; i < n && ok; i++)
+        if ((ok = cufet_pipe_private(p))) { child_in[i] = p[0]; feed[i] = p[1]; }
+    for (int i = 0; i < n && ok; i++)
+        if (i < n - 1 || !live)
+            if ((ok = cufet_pipe_private(p))) { drain[i] = p[0]; child_out[i] = p[1]; }
+    for (int i = 0; i < n && ok && !live; i++)
+        if ((ok = cufet_pipe_private(p))) { errs[i] = p[0]; child_err[i] = p[1]; }
+    /* ★ A temp file for the first program's input, as cufet_run_capture has it: writing into a pipe
+       would block as soon as the input outgrew the pipe and nobody was reading it yet. */
+    FILE* infile = NULL; int infd = -1;
+    if (ok && stdin_data) {
+        infile = tmpfile();
+        if (!infile) ok = 0;
+        else { fputs(stdin_data, infile); fflush(infile); rewind(infile); infd = fileno(infile); fcntl(infd, F_SETFD, FD_CLOEXEC); }
+    }
+
+    struct sigaction ignore, before;
+    memset(&ignore, 0, sizeof(ignore)); ignore.sa_handler = SIG_IGN; sigemptyset(&ignore.sa_mask);
+    sigaction(SIGPIPE, &ignore, &before);
+    /* ⚠⚠ FLUSHED BEFORE THE FORKS, for the same measured reason as the terminal form. */
+    fflush(NULL);
+
+    for (int i = n - 1; i >= 0 && ok; i--) {
+        int xp[2];
+        if (!cufet_pipe_private(xp)) { ok = 0; failed = i; break; }
+        pid_t child = fork();
+        if (child < 0) { close(xp[0]); close(xp[1]); ok = 0; failed = i; break; }
+        if (child == 0) {
+            signal(SIGPIPE, SIG_DFL);
+            int in = i > 0 ? child_in[i] : infd;
+            if (in >= 0) dup2(in, 0);
+            if (child_out[i] >= 0) dup2(child_out[i], 1);
+            if (child_err[i] >= 0) dup2(child_err[i], 2);
+            execvp(programs[i], argvs[i]);
+            int e = errno; ssize_t w = write(xp[1], &e, sizeof(e)); (void)w; _exit(127);
+        }
+        pid[i] = child;
+        close(xp[1]);
+        int child_errno = 0; ssize_t xn;
+        while ((xn = read(xp[0], &child_errno, sizeof(child_errno))) < 0 && errno == EINTR) { }
+        close(xp[0]);
+        if (xn > 0) {   /* exec failed in the child: it could not be started */
+            int st; cufet_wait_for(child, &st); pid[i] = 0;
+            ok = 0; failed = i; failed_errno = child_errno;
+        }
+    }
+
+    /* Our copies of the children's ends go now: while we hold them no pipe can report its end. */
+    for (int i = 0; i < n; i++) { cufet_close_if(&child_in[i]); cufet_close_if(&child_out[i]); cufet_close_if(&child_err[i]); }
+    if (infile) fclose(infile);
+
+    if (!ok) {
+        for (int i = 0; i < n; i++) if (pid[i] > 0) kill(pid[i], SIGKILL);
+        for (int i = 0; i < n; i++) if (pid[i] > 0) { int st; cufet_wait_for(pid[i], &st); }
+        for (int i = 0; i < n; i++) { cufet_close_if(&feed[i]); cufet_close_if(&drain[i]); cufet_close_if(&errs[i]); }
+        sigaction(SIGPIPE, &before, NULL);
+        free(child_in); free(child_out); free(child_err); free(feed); free(drain); free(errs); free(pid);
+        *err = cufet_launch_failure(programs[failed], failed_errno);
+        return 0;
+    }
+
+    for (int i = 1; i < n; i++) fcntl(feed[i], F_SETFL, fcntl(feed[i], F_GETFL) | O_NONBLOCK);
+    CufetPipeHop* hops = (CufetPipeHop*)calloc((size_t)n, sizeof(CufetPipeHop));
+    for (int i = 0; i < n - 1; i++) {
+        hops[i].from = drain[i]; hops[i].to = feed[i + 1];
+        hops[i].buf = (char*)malloc(65536);
+    }
+    CufetPipeKept out_kept = {0};
+    CufetPipeKept* err_kept = (CufetPipeKept*)calloc((size_t)n, sizeof(CufetPipeKept));
+    int last_out = live ? -1 : drain[n - 1];
+
+    /* One poll over everything still moving. A hop with bytes in hand waits to WRITE them; one with
+       none waits to READ more. Kept streams wait to be read. */
+    struct pollfd* pf = (struct pollfd*)malloc(sizeof(struct pollfd) * (size_t)(2 * n + 1));
+    int* what = (int*)malloc(sizeof(int) * (size_t)(2 * n + 1));   /* hop i: i; errs i: n + i; last: -1 */
+    for (;;) {
+        int m = 0;
+        for (int i = 0; i < n - 1; i++) {
+            CufetPipeHop* h = &hops[i];
+            if (h->len > 0 && h->to >= 0)        { pf[m].fd = h->to;   pf[m].events = POLLOUT; what[m++] = i; }
+            else if (h->len == 0 && h->from >= 0) { pf[m].fd = h->from; pf[m].events = POLLIN;  what[m++] = i; }
+        }
+        for (int i = 0; i < n; i++) if (errs[i] >= 0) { pf[m].fd = errs[i]; pf[m].events = POLLIN; what[m++] = n + i; }
+        if (last_out >= 0) { pf[m].fd = last_out; pf[m].events = POLLIN; what[m++] = -1; }
+        if (m == 0) break;
+        if (poll(pf, (nfds_t)m, -1) < 0) { if (errno == EINTR) continue; break; }
+        for (int k = 0; k < m; k++) {
+            if (!pf[k].revents) continue;
+            char tmp[4096];
+            if (what[k] == -1 || what[k] >= n) {
+                int* fd = what[k] == -1 ? &last_out : &errs[what[k] - n];
+                ssize_t r = read(*fd, tmp, sizeof(tmp));
+                if (r > 0) cufet_pipe_keep(what[k] == -1 ? &out_kept : &err_kept[what[k] - n], tmp, (size_t)r);
+                else if (r == 0 || (errno != EINTR && errno != EAGAIN)) cufet_close_if(fd);
+                continue;
+            }
+            CufetPipeHop* h = &hops[what[k]];
+            if (pf[k].fd == h->from) {
+                ssize_t r = read(h->from, h->buf, 65536);
+                if (r > 0) { h->len = (size_t)r; h->at = 0; }
+                else if (r == 0 || (errno != EINTR && errno != EAGAIN)) {
+                    cufet_close_if(&h->from);
+                    cufet_close_if(&h->to);   /* the next program's end of input */
+                }
+            } else {
+                ssize_t w = write(h->to, h->buf + h->at, h->len - h->at);
+                if (w > 0) {
+                    h->at += (size_t)w;
+                    if (h->at == h->len) { h->len = h->at = 0; }
+                } else if (w < 0 && errno != EINTR && errno != EAGAIN) {
+                    /* The next program has ended: this one is stopped, for the pipe's sake. */
+                    h->cut = 1; h->len = h->at = 0;
+                    kill(pid[what[k]], SIGKILL);
+                    cufet_close_if(&h->from);
+                    cufet_close_if(&h->to);
+                }
+            }
+        }
+    }
+    free(pf); free(what);
+    for (int i = 0; i < n - 1; i++) { cufet_close_if(&hops[i].from); cufet_close_if(&hops[i].to); free(hops[i].buf); }
+    cufet_close_if(&last_out);
+    for (int i = 0; i < n; i++) cufet_close_if(&errs[i]);
+
+    int code_kept = 0;
+    for (int i = 0; i < n; i++) {
+        int st; cufet_wait_for(pid[i], &st);
+        /* pipefail: the last non-zero status, from a program that ended on its own. */
+        int code = cufet_exit_status(st);
+        if (!(i < n - 1 && hops[i].cut) && code != 0) code_kept = code;
+    }
+    sigaction(SIGPIPE, &before, NULL);
+    *out_exit = code_kept;
+
+    if (live) { *out_stdout = ""; *out_stderr = ""; }
+    else {
+        *out_stdout = cufet_pipe_kept_text(&out_kept);
+        CufetPipeKept all = {0};
+        for (int i = 0; i < n; i++) {
+            if (err_kept[i].len) cufet_pipe_keep(&all, err_kept[i].data, err_kept[i].len);
+            free(err_kept[i].data);
+        }
+        *out_stderr = cufet_pipe_kept_text(&all);
+    }
+    free(err_kept); free(hops);
+    free(child_in); free(child_out); free(child_err); free(feed); free(drain); free(errs); free(pid);
     return 1;
 }
 #endif

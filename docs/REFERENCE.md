@@ -2221,7 +2221,26 @@ In case of failure:
 Done.
 ```
 
-A pipeline built when the program runs is an ordinary loop:
+**`run A | run B`** is a pipe of programs, as a shell has it: they all start at once, and what each one writes is handed to the next as it comes.
+
+```cufet
+Try to:
+    Define counted as run "seq" with arguments ("1", "5") | run "grep" with arguments ("-v", "3") | run "wc" with arguments ("-l").
+    State the output of counted.
+Done.
+In case of failure:
+    State "one of them is missing".
+Done.
+```
+
+- As a value it gives back the record one `run` does: the last program's `output`, every program's `errors` joined in the order the programs are written, and as `exit-code` the last nonzero status (what a shell calls `pipefail`).
+- As a statement, `Run A | run B.`, the last program writes straight to this program's output and every program to its errors, as they go. Which program's errors come first is not promised.
+- When a program ends, one before it that still has output to hand on is stopped, so `Run "yes" | run "head" with arguments ("-n", "1").` finishes. A program stopped that way ended for the pipe's sake, and its status does not count toward `exit-code`.
+- If a program cannot be started, the pipe fails. The programs before it are never started, and the ones after it are stopped before any input has reached them.
+- Ctrl+C reaches every program. If this program does not handle interrupts, they are all stopped with it; if it does, each is left to answer the interrupt itself, and the pipe waits for them.
+- Only the first program may take `with input`, and no run takes both `with input` and `with the terminal`.
+
+A pipeline built when the program runs, from a list, is an ordinary loop, and runs one program at a time:
 
 ```cufet
 Define stages as a series of text with ("sort", "uniq", "head").
@@ -2241,8 +2260,6 @@ In case of failure:
     State "one of them is missing".
 Done.
 ```
-
-Only the first stage of a written `|` pipe may take `with input`, and no run takes both `with input` and `with the terminal`.
 
 #### The exit status
 

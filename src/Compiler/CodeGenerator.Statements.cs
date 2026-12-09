@@ -549,18 +549,15 @@ public sealed partial class CodeGenerator
 
             case PipeExpression pipeStmt:
             {
-                // Bare `run X | run Y.` statement — run the pipeline, write its final stdout to
-                // stdout and aggregated stderr to stderr (the shell pattern). A launch failure
-                // routes to the enclosing Try, or aborts.
-                string raw = EmitRunRaw(pipeStmt);
+                // Bare `run X | run Y.` statement — run the pipeline LIVE: the last stage writes
+                // straight to stdout and every stage to stderr, as they go (the shell pattern), so
+                // nothing comes back to print. A launch failure routes to the enclosing Try, or aborts.
+                string raw = EmitRunRaw(pipeStmt, live: true);
                 FlushPreEmits(sb, indent);
-                string cr = RegisterRecordStruct(RunResultRecordType);
-                string fOut = MangleName("output"), fErr = MangleName("errors");
                 if (_currentTryHandler is { } h)
                     sb.AppendLine($"{indent}if ({raw}.is_failure) {{ {FailureGotoBody(h, $"{raw}.message", $"{raw}.category")} }}");
                 else
                     sb.AppendLine($"{indent}if ({raw}.is_failure) {{ fprintf(stderr, \"%s\\n\", {raw}.message); exit(1); }}");
-                sb.AppendLine($"{indent}fputs({raw}.val.{fErr}, stderr); fputs({raw}.val.{fOut}, stdout);");
                 break;
             }
 
@@ -3696,10 +3693,12 @@ public sealed partial class CodeGenerator
     }
 
     // Builds the raw fallible run result (a `cfl` of the run-result record). A single `run` runs the
-    // command; a pipe runs the stages buffered-sequentially, chaining stdout → next stdin (matching
-    // the interpreter): aggregated stderr, rightmost-nonzero exit (pipefail), final stdout. A LAUNCH
-    // failure of any stage becomes the `or failure`; a ran-but-nonzero command is a success record.
-    private string EmitRunRaw(IExpression expr)
+    // command; a pipe runs every stage at once through cufet_run_pipeline, each one's output handed
+    // to the next as it comes (matching the interpreter): stderr in stage order, rightmost-nonzero
+    // exit (pipefail) from the stages that ended on their own, final stdout. `live` is the statement
+    // form, whose output and errors go straight out and are not kept. A LAUNCH failure of any stage
+    // becomes the `or failure`; a ran-but-nonzero command is a success record.
+    private string EmitRunRaw(IExpression expr, bool live = false)
     {
         string cr   = RegisterRecordStruct(RunResultRecordType);
         string cfl  = RegisterFailableStruct(new FailureType(RunResultRecordType));
@@ -3746,14 +3745,12 @@ public sealed partial class CodeGenerator
         }
         else
         {
-            b.Append($"const char* cf_cur{id} = cf_in{id}_0; const char* cf_eagg{id} = \"\"; int cf_code{id} = 0; int cf_ok{id} = 1; ");
-            for (int s = 0; s < stages.Count; s++)
-            {
-                b.Append($"if (cf_ok{id}) {{ if (cufet_run_capture({progVars[s]}, cf_av{id}_{s}, cf_cur{id}, &cf_so{id}, &cf_se{id}, &cf_ex{id}, &cf_e{id})) {{ ");
-                b.Append($"cf_eagg{id} = cufet_str_concat(cf_eagg{id}, cf_se{id}); if (cf_ex{id} != 0) cf_code{id} = cf_ex{id}; cf_cur{id} = cf_so{id}; ");
-                b.Append($"}} else {{ {raw}.is_failure = 1; {raw}.message = cf_e{id}.message; {raw}.category = cf_e{id}.category; cf_ok{id} = 0; }} }} ");
-            }
-            b.Append($"if (cf_ok{id}) {{ {raw}.is_failure = 0; {raw}.val = ({cr}){{ .{fErr} = cf_eagg{id}, .{fExit} = cufet_dec_from_ll(cf_code{id}), .{fOut} = cf_cur{id} ? cf_cur{id} : \"\" }}; }} ");
+            string programs = string.Join(", ", progVars);
+            string argvs    = string.Join(", ", Enumerable.Range(0, stages.Count).Select(s => $"cf_av{id}_{s}"));
+            b.Append($"const char* cf_pgs{id}[] = {{ {programs} }}; char* const* cf_avs{id}[] = {{ {argvs} }}; ");
+            b.Append($"if (cufet_run_pipeline({stages.Count}, cf_pgs{id}, cf_avs{id}, cf_in{id}_0, {(live ? 1 : 0)}, &cf_so{id}, &cf_se{id}, &cf_ex{id}, &cf_e{id})) {{ ");
+            b.Append($"{raw}.is_failure = 0; {raw}.val = ({cr}){{ .{fErr} = cf_se{id}, .{fExit} = cufet_dec_from_ll(cf_ex{id}), .{fOut} = cf_so{id} }}; ");
+            b.Append($"}} else {{ {raw}.is_failure = 1; {raw}.message = cf_e{id}.message; {raw}.category = cf_e{id}.category; }} ");
         }
         b.Append("}");
         _preEmits.Add(b.ToString());

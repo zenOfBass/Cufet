@@ -56,12 +56,6 @@ All need a design session before they can be ordered against anything. They are 
 
 ### Memory and concurrency
 
-- **Streaming subprocess pipes.** `run A | run B` is BUFFERED: each stage runs to completion and its whole output is handed to the next. MEASURED in both backends and identically — `Interpreter.Pipes.cs` says *"Buffered v1"*, and the compiled emitter threads one `cf_cur` through a loop of `cufet_run_capture`. Two consequences: `yes | head -1` never finishes, and a long pipeline holds every intermediate in memory.
-
-  ⚠ **The buffering is what makes the two backends AGREE**, so this is not laziness to be tidied away. Streaming is observable through TERMINATION, not just order, so a streaming compiler against a buffering interpreter would be a divergence of the worst kind — one that hangs. Either both stream or neither does, and the interpreter is .NET while the compiled side has real `pipe()`/`dup2`. *Blocker:* that, and no program has wanted it — `tools/shell.cufe` documents the limit and lives with it.
-
-  Not an axiom-campaign item: nothing reaches for C to do this. The language does it, buffered.
-
 - **Move semantics at channel send.** A send deep-copies across the thread boundary. That is sound, and it is what keeps the two threads' arenas disentangled, but it is not free. A move — transferring ownership and invalidating the sender's binding — would avoid the copy. *Blocker:* the language has no way to express "this binding is spent."
 
 ### Books

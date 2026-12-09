@@ -4,6 +4,12 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **A pipe of programs runs them all at once, as a shell does.** `run A | run B` ran each program to its end and handed its whole output to the next, so `yes | head -n 1` never finished and a long pipeline held every stage's output in memory. Now every program starts together and what each writes is handed to the next as it comes, interpreted and compiled, on Linux and Windows. As a value, the record is what it was: the last program's `output`, every program's `errors` in the order the programs are written, and the last nonzero status as `exit-code`. As a statement, the last program's output and every program's errors go out as they are written, instead of after the pipe has finished. When a program ends, one before it that still has output to hand on is stopped, and its status does not count, so `yes | head` reports 0 rather than SIGPIPE's 141. A program that cannot be started fails the pipe: the programs before it never start, and the ones after it are stopped before any input reaches them. A pipe built from a list when the program runs is still a loop, one program at a time. The compiler written in Cufet builds pipes the same way.
+
 ## [0.31.0] — 2026-12-07
 
 ### Added

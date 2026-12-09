@@ -991,6 +991,12 @@ run "echo" with arguments ("hello") | run "cat".
 ```
 
 - Each stage's output is the next one's input; the last one's output is the program's.
+- Every stage runs at once, and output is handed on as it is written.
+- As a value: `output` is the last stage's, `errors` every stage's in stage order, `exit-code` the last nonzero status of a stage that was not stopped.
+- As a statement: the last stage writes to the program's output, and every stage to its errors, as they go. The order between stages' errors is not promised.
+- A stage that still has output to hand on when the stage after it has ended is stopped, and its status does not count.
+- Stages start last to first. If one cannot start, the pipe fails: the stages before it never start, and those after it are stopped before any input reaches them.
+- Ctrl+C: if the program does not handle interrupts, every stage is stopped; if it does, the pipe waits for every stage.
 - A pipe of `run`s need not be handled: a failure to launch ends the program as an unhandled failure.
 
 ### `with arguments`
