@@ -21,6 +21,18 @@ public class InterpreterTests
         return output.ToString().Replace("\r\n", "\n").TrimEnd('\n');
     }
 
+    // Found 2026-12-09 by the whole-language fuzzer: a constant made of a book's type was skipped by
+    // the hoist, which runs outside every pull, so a function above it was told it "isn't defined".
+    [Theory]
+    [InlineData("Bind number to f:\n    Return the number of k.\nDone.\nDefine k as (a set of text with (\"a\", \"b\")) permanently.\nState cast f.", "2")]
+    [InlineData("Bind number to f:\n    Return the number of k.\nDone.\nDefine k as a chase permanently.\nState cast f.", "0")]
+    [InlineData("Define object crate with (the chase letters, the set of text words).\nBind number to f:\n    Return the number of k's words.\nDone.\nDefine k as (a new crate { the letters a chase, the words a set of text with (\"x\") }) permanently.\nState cast f.", "1")]
+    public void AConstantOfABooksType_IsReadByAFunctionAboveIt(string body, string expected)
+    {
+        string source = "Pull a book on collections.\n" + string.Join("\n", body.Split('\n').Select(l => "    " + l)) + "\nDone.";
+        Assert.Equal(expected, Run(source));
+    }
+
     private static string RunWithInput(string source, string stdinContent)
     {
         var tokens  = new CufetLexer(source).Tokenize();

@@ -19,6 +19,7 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 ### Fixed
 
 - **`the delivery` and `the entry` without the rest of their phrase say what is missing.** `State the delivery.` was told "'delivery' isn't defined" and advised to define it, as `a channel` without `of` was until 0.31.0. Each word means something only in its phrase: `the delivery from <channel>` and `the entry for <key> in <map>`. Now `a delivery needs the channel it comes from` and `an entry needs a key and a map`, each showing the phrase written out. A program's own variable of either name is untouched. Both checkers.
+- **A function can read a constant of a book's type that is defined further down.** A function may read a `permanently` constant written after it, but not when the constant held a `chase` or a `set`, directly or in an object: the function was told the constant "isn't defined". The constants a function can see are gathered before any block is checked, outside every `Pull`, where a book's types are not in scope, so such a constant was passed over. Now each is gathered with its pull's book types in scope. Both checkers. Found by `docs/soundness/model/fuzz_cufet.py`, which had also fallen behind the language: it wrote into `permanently` constants, refused since 0.31.0, and declared methods inside methods. It no longer does, and four programs in five it makes now reach the compiler, where before it was one in two.
 
 ## [0.31.0] — 2026-12-07
 

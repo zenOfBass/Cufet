@@ -477,48 +477,83 @@ Pull a book on collections.
     /// may read one declared further down. A value that cannot be typed yet is left for the
     /// statement itself to refuse, in its own words.
     Bind void or failure to hoist-shared-constants unto checker, given (the node program):
-        For each statement in cast hoistable on (program), repeat:
-            If statement's kind is "DefineStatement" and cast truth-of on (cast field-of on (statement, 3)):
-                Define name as cast unquoted on (cast field-of on (statement, 1)).
-                In one's shared-defines, the entry for cast define-place on (statement) becomes true.
-                // One that hides another is its block's own, and nothing outside the block means it.
-                Define shadowing as cast truth-of on (cast field-of on (statement, 4)).
-                If shadowing is false and (the entry for name in cast one's innermost) is void:
-                    Define value-type as cast field-of on (statement, 7).
-                    // ★ An axiom has no type until its declaration tags it, so it is tagged here: a
-                    // body may fill or run one declared further on, here or in a neighbour's file.
-                    // The pull is checked when the declaration itself is reached.
-                    If (cast field-of on (statement, 2))'s kind is "AxiomLiteral":
-                        The value-type becomes cast unknown-type.
-                        One's hoisting-axiom becomes true.
-                        Try to:
-                            The value-type becomes cast one's tag-axiom-declaration on (statement).
-                        Done.
-                        In case of failure:
-                            One's hoisting-axiom becomes false.
-                            Define said as the message of the failure.
-                            If said starts with "unsupported\t", return a failure said.
-                        Done.
+        Cast one's hoist-constants-in on (program) or pass the failure off.
+    Done.
+
+    /// The walk behind it, into pulls and rabbits in the order written — C#'s `HoistConstantsIn`.
+    /// A book's types are in scope inside its pull, here as when the block itself is checked:
+    /// they are taken out again before this pass, so without them a constant made of one (`a
+    /// chase`, `a set of text`, an object holding either) was skipped, and a function above it
+    /// was told it "isn't defined". Found 2026-12-09 by the whole-language fuzzer.
+    Bind void or failure to hoist-constants-in unto checker, given (the node statements):
+        For each statement in statements's children, repeat:
+            If statement's kind is "PullStatement":
+                Insert a map from text to node into one's type-scopes.
+                For each pulled in (cast field-of on (statement, 1))'s children, repeat:
+                    For each introduced in cast introduced-types on (cast unquoted on (cast field-of on (pulled, 1))), repeat:
+                        Cast one's register-scoped-type on (introduced in lowercase, cast introduced-type on (introduced)).
+                    Done.
+                Done.
+                Try to:
+                    Cast one's hoist-constants-in on (cast field-of on (statement, 2)).
+                Done.
+                In case of failure:
+                    Remove item (the number of one's type-scopes) from one's type-scopes.
+                    Return a failure (the message of the failure).
+                Done.
+                Remove item (the number of one's type-scopes) from one's type-scopes.
+            Done.
+            Otherwise if statement's kind is "PullRabbitStatement":
+                Cast one's hoist-constants-in on (cast field-of on (statement, 2)) or pass the failure off.
+            Done.
+            Otherwise:
+                Cast one's hoist-constant on (statement) or pass the failure off.
+            Done.
+        Done.
+    Done.
+
+    /// One statement of the walk: a `permanently` constant is registered, anything else passed by.
+    Bind void or failure to hoist-constant unto checker, given (the node statement):
+        If statement's kind is "DefineStatement" and cast truth-of on (cast field-of on (statement, 3)):
+            Define name as cast unquoted on (cast field-of on (statement, 1)).
+            In one's shared-defines, the entry for cast define-place on (statement) becomes true.
+            // One that hides another is its block's own, and nothing outside the block means it.
+            Define shadowing as cast truth-of on (cast field-of on (statement, 4)).
+            If shadowing is false and (the entry for name in cast one's innermost) is void:
+                Define value-type as cast field-of on (statement, 7).
+                // ★ An axiom has no type until its declaration tags it, so it is tagged here: a
+                // body may fill or run one declared further on, here or in a neighbour's file.
+                // The pull is checked when the declaration itself is reached.
+                If (cast field-of on (statement, 2))'s kind is "AxiomLiteral":
+                    The value-type becomes cast unknown-type.
+                    One's hoisting-axiom becomes true.
+                    Try to:
+                        The value-type becomes cast one's tag-axiom-declaration on (statement).
+                    Done.
+                    In case of failure:
                         One's hoisting-axiom becomes false.
+                        Define said as the message of the failure.
+                        If said starts with "unsupported\t", return a failure said.
                     Done.
-                    Otherwise if cast is-nothing on (value-type):
-                        The value-type becomes cast unknown-type.
-                        Try to:
-                            The value-type becomes cast one's infer on (cast field-of on (statement, 2)).
-                        Done.
-                        In case of failure:
-                            Define said as the message of the failure.
-                            If said starts with "unsupported\t", return a failure said.
-                        Done.
+                    One's hoisting-axiom becomes false.
+                Done.
+                Otherwise if cast is-nothing on (value-type):
+                    The value-type becomes cast unknown-type.
+                    Try to:
+                        The value-type becomes cast one's infer on (cast field-of on (statement, 2)).
                     Done.
-                    If value-type's kind is not "none":
-                        Cast one's bind-name on (name, a new binding {
-                            the shape value-type,
-                            the established-by cast field-of on (statement, 2),
-                            the line cast number-of on (cast field-of on (statement, 5)),
-                            the permanent true, the module false, the depth 0, the parameter false, the judged false }).
-                        In one's hoisted-constants, the entry for name becomes true.
+                    In case of failure:
+                        Define said as the message of the failure.
+                        If said starts with "unsupported\t", return a failure said.
                     Done.
+                Done.
+                If value-type's kind is not "none":
+                    Cast one's bind-name on (name, a new binding {
+                        the shape value-type,
+                        the established-by cast field-of on (statement, 2),
+                        the line cast number-of on (cast field-of on (statement, 5)),
+                        the permanent true, the module false, the depth 0, the parameter false, the judged false }).
+                    In one's hoisted-constants, the entry for name becomes true.
                 Done.
             Done.
         Done.

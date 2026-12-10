@@ -1804,14 +1804,45 @@ public sealed partial class TypeChecker
     /// </remarks>
     private void Pass2HoistSharedConstants(Program program)
     {
-        // ★★ Flattened through `Pull` scopes, so a constant written inside one is a shared constant
-        // like any other. That is not an accident of reuse — it is what the refusal a reader gets
-        // for the non-constant case tells them to do: "Declare it `Define x as <value>
-        // permanently.` if it never changes". A rabbit block is where most programs put their
-        // constants, and the advice has to work there or it is not advice.
         _sharedDefines.Clear();
-        foreach (var stmt in FlattenHoistable(program.Statements))
+        HoistConstantsIn(program.Statements);
+    }
+
+    /// <summary>The walk behind <see cref="Pass2HoistSharedConstants"/>, in the order FlattenHoistable takes.</summary>
+    /// <remarks>
+    /// ★★ Into `Pull` scopes, so a constant written inside one is a shared constant like any other.
+    /// That is not an accident of reuse — it is what the refusal a reader gets for the non-constant
+    /// case tells them to do: "Declare it `Define x as <value> permanently.` if it never changes". A
+    /// rabbit block is where most programs put their constants, and the advice has to work there or
+    /// it is not advice.
+    ///
+    /// ⚠⚠ A BOOK'S TYPES ARE IN SCOPE INSIDE ITS PULL, here as when the block itself is checked. They
+    /// are taken out again before this pass (a book type means the type only inside its pull), so
+    /// a constant made of one — `a chase`, `a set of text`, an object holding either — could not be
+    /// inferred here, was skipped as "not inferable yet", and a function above it was told the
+    /// constant "isn't defined". Found 2026-12-09 by the whole-language fuzzer
+    /// (docs/soundness/model/fuzz_cufet.py), 18 programs of 300.
+    /// </remarks>
+    private void HoistConstantsIn(IEnumerable<IStatement> statements)
+    {
+        foreach (var stmt in statements)
         {
+            if (stmt is PullStatement pull)
+            {
+                _typeScopes.Add(new Dictionary<string, CufetType>());
+                foreach (var (bookName, _) in pull.Books)
+                    if (BuiltinBooks.TryGetValue(bookName, out var book))
+                        foreach (var (typeName, typeObj) in book.IntroducedTypes)
+                            _typeScopes[^1][typeName.ToLowerInvariant()] = typeObj;
+                try { HoistConstantsIn(pull.Body); }
+                finally { _typeScopes.RemoveAt(_typeScopes.Count - 1); }
+                continue;
+            }
+            if (stmt is PullRabbitStatement rabbit)
+            {
+                HoistConstantsIn(rabbit.Body);
+                continue;
+            }
             if (stmt is not DefineStatement { Permanent: true } constant) continue;
             _sharedDefines.Add(constant);
             // One that hides another is its block's own, and nothing outside the block means it.

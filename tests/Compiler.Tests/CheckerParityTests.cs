@@ -262,6 +262,10 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "State the entry.",
         "Bind void to f:\n    State the entry.\nDone.",
         "Define entry as 3.\nDefine delivery as entry.\nState delivery.",
+        // A constant made of a book's type, read by a function written above it (2026-12-09).
+        "Pull a book on collections.\n    Bind number to f:\n        Return the number of k.\n    Done.\n    Define k as (a set of text with (\"a\")) permanently.\n    State cast f.\nDone.",
+        "Pull a book on collections.\n    Bind number to f:\n        Return the number of k.\n    Done.\n    Define k as a chase permanently.\n    State cast f.\nDone.",
+        "Pull a book on collections.\n    Define object crate with (the chase letters).\n    Bind number to f:\n        Return the number of k's letters.\n    Done.\n    Define k as (a new crate { the letters a chase }) permanently.\n    State cast f.\nDone.",
         // A pipe from a list (2026-12-08): run as a value and as a statement, and the three refusals.
         "Define stages as a series of series of text.\nTry to:\n    Define r as run stages with input \"x\".\n    State the output of r.\nDone.\nIn case of failure:\n    State \"no\".\nDone.",
         "Define stages as a series of series of text.\nTry to:\n    Run stages.\nDone.\nIn case of failure:\n    State \"no\".\nDone.",

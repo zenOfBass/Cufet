@@ -88,7 +88,8 @@ class Ctx:
     """What a body can see: its names and their types, and the functions it may call."""
 
     def __init__(self, scope, funcs, ret=None, nest=0, in_func=False, rabbit=0,
-                 readonly=frozenset(), in_task=False, in_try=False, fixed=frozenset(), hoist=False, decl=True):
+                 readonly=frozenset(), in_task=False, in_try=False, fixed=frozenset(), hoist=False, decl=True,
+                 frozen=frozenset()):
         self.in_try = in_try
         self.fixed = fixed          # names `becomes` may not touch: constants, `one`, `it`
         self.decl = decl            # a function may be bound here: not in an `If`, a loop or a `Try`
@@ -100,11 +101,15 @@ class Ctx:
         self.in_func = in_func
         self.rabbit = rabbit        # how many rabbits are open around here: a task needs one
         self.readonly = readonly    # names a task captured, which it may read and not change
+        # ★ `permanently` constants: since frozen permanence (2026-12-02) nothing rooted at one may be
+        # written, at any depth, and no method that changes `one` may be cast on one. Written into,
+        # they were refused — 101 of 152 refusals in a 300-program run on 2026-12-09.
+        self.frozen = frozen
         self.in_task = in_task
 
     def copy(self):
         return Ctx(self.scope, self.funcs, self.ret, self.nest, self.in_func, self.rabbit,
-                   self.readonly, self.in_task, self.in_try, self.fixed, self.hoist, self.decl)
+                   self.readonly, self.in_task, self.in_try, self.fixed, self.hoist, self.decl, self.frozen)
 
     def inner(self, **change):
         c = self.copy()
@@ -118,7 +123,7 @@ class Ctx:
         return [x for x, t in self.scope.items() if t == T]
 
     def writable(self, T):
-        return [x for x in self.of(T) if x not in self.readonly]
+        return [x for x in self.of(T) if x not in self.readonly and x not in self.frozen]
 
 
 class Gen:
@@ -323,7 +328,7 @@ class Gen:
             return ['%sDefine %s as %s.' % (p, x, e)], 1
         if k == 'set':
             xs = [x for x, t in c.scope.items() if t in WORDS and not x.startswith('row')
-                  and x not in c.readonly and x not in c.fixed]
+                  and x not in c.readonly and x not in c.fixed and x not in c.frozen]
             if not xs:
                 return None
             x = r.choice(xs)
@@ -334,7 +339,7 @@ class Gen:
         if k == 'ins':
             targets = []
             for x, t in c.scope.items():
-                if t in ('S', 'SS', 'ST', 'FF') and x not in c.readonly:
+                if t in ('S', 'SS', 'ST', 'FF') and x not in c.readonly and x not in c.frozen:
                     targets.append((x, t))
             for x in c.writable('SS'):
                 targets.append(('item 1 of %s' % x, 'S'))
@@ -432,6 +437,7 @@ class Gen:
                 return None
             c.scope[x] = T
             c.fixed = c.fixed | {x}
+            c.frozen = c.frozen | {x}
             if closed:
                 self.shared[x] = T
             return ['%sDefine %s as %s permanently.' % (p, x, e)], 1
@@ -440,11 +446,14 @@ class Gen:
             params = [('a%d' % j, r.choice(PARAM_TYPES + ['C', 'Q'])) for j in range(r.randint(1, 2))]
             params = [(self.name('a'), t) for _, t in params]
             ret = r.choice([None, None, 'S', 'T', 'C', 'Q', 'ST'])
-            inner = Ctx({**self.shared, **dict(params)}, list(c.funcs), ret, 1, True, fixed=frozenset(self.shared))
+            inner = Ctx({**self.shared, **dict(params)}, list(c.funcs), ret, 1, True, fixed=frozenset(self.shared),
+                        frozen=frozenset(self.shared))
             for x, t in c.scope.items():        # one of the block's own, now and then: `check` decides
                 if x in c.fixed and x not in inner.scope and r.random() < 0.2:
                     inner.scope[x] = t
                     inner.fixed = inner.fixed | {x}
+                    if x in c.frozen:
+                        inner.frozen = inner.frozen | {x}
             m = r.randint(1, 4)
             lines, after = self.body(m, inner, pad + 1)
             if ret:
@@ -458,20 +467,22 @@ class Gen:
             f = self.name('m')
             q, t = self.name('q'), r.choice(['S', 'T', 'C'])
             inner = Ctx({**self.shared, q: t, 'one': 'B'}, [], None, 1, True,
-                        fixed=frozenset(self.shared) | {'one'})
+                        fixed=frozenset(self.shared) | {'one'}, frozen=frozenset(self.shared),
+                        decl=False)    # a method is no free function: nothing is bound in one
             m = r.randint(1, 3)
             lines, _ = self.body(m, inner, pad + 1)
             self.methods.append((f, t))
             return (['%sBind void to %s unto bag, given (the %s %s):' % (p, f, WORDS[t], q)]
                     + (lines or [p + '    State "".']) + [p + 'Done.']), 1 + m
         if k == 'callu':
-            bs = c.of('B')
+            bs = c.writable('B')
             if not bs or not self.methods:
                 return None
             f, t = r.choice(self.methods)
             return ['%sCast %s on (%s, %s).' % (p, f, r.choice(bs), self.expr(t, c))], 1
         if k == 'seti':
-            xs = [(x, t) for x, t in c.scope.items() if t in ('SS', 'ST', 'FF') and x not in c.readonly]
+            xs = [(x, t) for x, t in c.scope.items() if t in ('SS', 'ST', 'FF') and x not in c.readonly
+                  and x not in c.frozen]
             if not xs:
                 return None
             x, t = r.choice(xs)
@@ -507,7 +518,7 @@ class Gen:
                 return None
             return ['%sCast %s on (%s).' % (p, f, self.expr('S', c))], 1
         if k == 'callm':
-            bs = c.of('B')
+            bs = c.writable('B')
             if not bs:
                 return None
             return ['%sCast keep on (%s, %s).' % (p, r.choice(bs), self.expr('S', c))], 1
@@ -572,6 +583,7 @@ class Gen:
                 if c.hoist and x not in c.scope:
                     c.scope[x] = t
                     c.fixed = c.fixed | {x}
+                    c.frozen = c.frozen | {x}
             return [p + 'Pull a rabbit.'] + lines + [p + 'Done.'], 1 + m
         if k == 'task':
             # A task reads what it captured and may not change it; it may make and change its own.
@@ -658,7 +670,7 @@ class Gen:
             ret = r.choice(rets)
             gives = 'S' if ret == 'SF' else ret        # a fallible one returns a series when it does not fail
             read = {x: t for x, t in planned.items() if r.random() < 0.6}
-            c = Ctx({**read, **dict(params)}, list(funcs), gives, 0, True, fixed=frozenset(read))
+            c = Ctx({**read, **dict(params)}, list(funcs), gives, 0, True, fixed=frozenset(read), frozen=frozenset(read))
             body, after = self.body(r.randint(2, 6), c, 1)
             if ret:
                 e = self.expr(gives, after)
