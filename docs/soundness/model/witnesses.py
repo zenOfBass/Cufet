@@ -52,6 +52,87 @@ WITNESSES['receiver-keeps-region'] = ([('m0', [('one', 'B')], None, [
     ]),
     ('use', next(n), 'outer'),
 ])
+# With two series fields, setting one leaves the other: a box made in a rabbit, one field set to a
+# series from outside, then the box stored outward, still leads into the rabbit through `spare`.
+# Run with regions.SPARE: the box has a second field.
+WITNESSES['field-replaces'] = ([], [
+    ('def', next(n), 'outer', 'B', ('newbox', ('new', S), ('new', S))),
+    ('rabbit', next(n), [
+        ('def', next(n), 'inner', 'B', ('newbox', ('new', S), ('new', S))),
+        ('setf', next(n), 'inner', ('field', 'outer')),
+        ('set', next(n), 'outer', ('var', 'inner')),
+    ]),
+    ('use', next(n), 'outer'),
+])
+# A loop's second turn starts where its first ended: `w` is the outer series on the first turn and a
+# series of the rabbit's on the second, which the second turn stores outward.
+WITNESSES['loop-one-pass'] = ([], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'v', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'w', S, ('var', 'v')),
+        ('loop', next(n), [
+            ('ins', next(n), 'keep', ('var', 'w')),
+            ('set', next(n), 'w', ('new', S)),
+        ]),
+    ]),
+    ('use', next(n), 'keep'),
+])
+# A `Stop` leaves the loop with what the name held at that moment, whatever the rest of the turn does.
+WITNESSES['stop-not-joined'] = ([], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'v', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'w', S, ('var', 'v')),
+        ('loop', next(n), [
+            ('if', next(n), [('set', next(n), 'w', ('new', S)), ('stop', next(n))], [('use', next(n), 'w')]),
+            ('set', next(n), 'w', ('var', 'v')),
+        ]),
+        ('ins', next(n), 'keep', ('var', 'w')),
+    ]),
+    ('use', next(n), 'keep'),
+])
+# A failure reaches the handler with what the name held where it failed, not before the Try.
+WITNESSES['fail-not-joined'] = ([], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'v', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'w', S, ('var', 'v')),
+        ('try', next(n), [
+            ('set', next(n), 'w', ('new', S)),
+            ('fail', next(n)),
+            ('set', next(n), 'w', ('var', 'v')),
+        ], [
+            ('ins', next(n), 'keep', ('var', 'w')),
+        ]),
+    ]),
+    ('use', next(n), 'keep'),
+])
+# A function that stores into its second parameter only through calling itself with the two swapped:
+# its summary says so only on the second pass.
+WITNESSES['recursion-one-pass'] = ([('f0', [('p0', SS), ('p1', SS)], None, [
+    ('ins', next(n), 'p0', ('new', S)),
+    ('if', next(n), [('calls', next(n), 'f0', ['p1', 'p0'])], [('use', next(n), 'p0')]),
+])], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'mine', SS, ('new', SS)),
+        ('calls', next(n), 'f0', ['mine', 'keep']),
+    ]),
+    ('use', next(n), 'keep'),
+])
+# A For each name is an element: an outer series put into a rabbit's series of series is shallower
+# than it, and growing it as though it lived in the rabbit sends its buffer there. On the runtime
+# where a series grows at home this cannot happen, as for `item-keeps-exact`.
+WITNESSES['row-exact'] = ([], [
+    ('def', next(n), 'a', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'x', SS, ('new', SS)),
+        ('ins', next(n), 'x', ('var', 'a')),
+        ('each', next(n), 'r', 'x', [('ins', next(n), 'r', ('num',))]),
+    ]),
+    ('use', next(n), 'a'),
+])
 # storing into an element is the same program as believing the element's level: the element
 # is lower than the series it was read from, and its growth is sent to the wrong arena
 WITNESSES['store-into-anything'] = WITNESSES['item-keeps-exact']
@@ -175,6 +256,7 @@ LEGAL = {
 }
 
 if __name__ == '__main__':
+    regions.SPARE = True          # the box has its second field; no other witness uses a box's fields
     for name, prog in WITNESSES.items():
         regions.MUTANT = None
         refused = not check_B(prog)[0]

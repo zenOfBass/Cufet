@@ -65,13 +65,17 @@ statement  Define x as value.          x becomes value.
            Pull a rabbit. ... Done.    If ...: ... Otherwise: ... Done.
            Return value.               State x.          Cast f on (x, ...).
            Cast m on (b, x, ...).
-function   Bind T to f, given (...): ... Done.     first-order, sees no outer names
+           While ...: ... Done.        For each r in x, repeat: ... Done.
+           Stop.    Skip.              (in a loop)
+           Try to: ... Done. In case of failure: ... Done.
+           Cast failing on ().         (in a Try: a call that fails, or not)
+function   Bind T to f, given (...): ... Done.     first-order, sees no outer names, may call itself
            Bind void to m unto box, given (...): ... Done.     a method; `one` is the box it is cast on
 ```
 
-Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object inside an object, a series of objects, and a method that changes the very object it is cast on.
+Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early.
 
-Left out, and so **not covered by the theorem**: text, maps, function values and what they capture, tasks and channels, failures and exceptions, loops, recursion, and objects of other shapes than these. Section 8 says what each would need.
+Left out, and so **not covered by the theorem**: text, maps, function values and what they capture, tasks and channels, exceptions and failures passed on to a caller, and objects of other shapes than these. Section 8 says what each would need.
 
 ## 4. The checker's rules, and the four obligations they do not meet
 
@@ -259,13 +263,27 @@ An object is a C struct held in its name and copied whole wherever it is stored,
 
 | | Construct | Rule |
 |---|---|---|
-| B13 | `a new box { the items v }`, `a new crate { the inner v }`, `b's items`, `c's inner` | The region of `v`, of `b`, of `c`: exactly, since a field holds the very series the object leads to. |
-| B14 | `b's items becomes v.`, `c's inner becomes v.` | As B4, against the slot of `b` (of `c`): refused unless the bound of `v` is at most it. The region of `b` becomes that of `v`. Where `b` is a method's `one`, the method is recorded as one that **sets its receiver**. |
+| B13 | `a new box { the items v }`, `a new crate { the inner v }`, `b's items`, `c's inner` | The region of `v`, of `b`, of `c`: exactly, since a field holds the very series the object leads to. A box made with two fields that lead to series has the join of their regions, which is exact only when both are. |
+| B14 | `b's items becomes v.`, `c's inner becomes v.` | As B4, against the slot of `b` (of `c`): refused unless the bound of `v` is at most it. The region of `b` becomes that of `v`; or, where `b` still leads to a series through another field, the join of its region and that of `v`. Where `b` is a method's `one`, the method is recorded as one that **sets its receiver**. |
 | B15 | `Insert v into b's items.` | A store into the series the region of `b` names: B5, B6 or B7, by that region. |
 | B16 | `cast m on (b, ...)`, where `m` sets its receiver | The slot of `b` must be `d`, or else `b` is the caller's own `one` with `d` = 0, and then the caller is recorded as one that sets its receiver. Otherwise refused. Afterwards the region of `b` is `within(d)`. |
 | B17 | an object parameter, or an object result | As a series: `param(i)` for the series argument `i` leads to, and B9 and B12 for a result. A series of boxes is under B2 and B5 to B7 as a series of series is, with a box's region as the value's. |
 
 B14 is B4 because a field set changes only the struct the name holds, and no other name holds that struct: an object is copied wherever it goes. The one struct two frames share is a method's receiver, which is why B16 asks where the caller holds it, as B8 asks where a stored-into series was made.
+
+### Loops, recursion and failures
+
+A loop may run its body any number of times, a `Stop`, a `Skip` or a failure may leave a block in the middle, and a function may call itself. Each is checked to a **fixed point**: a claim is weakened until one more pass changes nothing. Every region is one of finitely many, since its depth is bounded by the rabbits written and its parameters by those declared, and each pass can only weaken, so every fixed point is reached.
+
+| | Construct | Rule |
+|---|---|---|
+| B18 | `While …, repeat: … Done.` | The body is checked from the regions at the loop's **head**: at first those before it, then joined with those at the end of a turn and at every `Skip`, until a turn changes nothing. After the loop, a name has its region at the head joined with those at every `Stop`. |
+| B19 | `For each r in x, repeat: … Done.` | As B18, with `r` a name of slot `d` whose region is that of `x`, weakened: an element, as B2 has it. |
+| B20 | `Stop.`, `Skip.` | The regions here are recorded for B18. |
+| B21 | `Try to: … Done. In case of failure: … Done.` | The handler is checked from the regions before the `Try`, joined with those at every call in the body that may fail. After it, a name has the join of the body's end and the handler's. |
+| B22 | a function that calls itself | It is checked against a summary of itself: at first empty, then grown by each pass, the parameters it stores into and whether it sets its receiver unioned in, and what it returns joined, until a pass changes nothing. |
+
+A `Stop`, a `Skip` and a failure leave every rabbit opened since the loop or the `Try` began, and the runtime frees each one as `Done.` would. That is the fact the proof needs of them, and the "does not drift arena depth" tests hold the compilers to it.
 
 ## 6. The theorem
 
@@ -340,7 +358,7 @@ For a waiting frame, the region W4 speaks of for a method's receiver is the one 
 
 **Lemma 4, objects.**
 
-*A field set (B14), on a name of this frame.* Only the struct the name holds changes, and no other name holds that struct: `Define`, `becomes`, an argument, a `Return` and a store all copy an object. The value is at most `b` + its bound, which B14 made at most `b` + the slot of the name: W3. Its region is the value's: W4. No series changed level or contents.
+*A field set (B14), on a name of this frame.* Only the struct the name holds changes, and no other name holds that struct: `Define`, `becomes`, an argument, a `Return` and a store all copy an object. The value is at most `b` + its bound, which B14 made at most `b` + the slot of the name: W3. Its region is the value's, or the join of that and its old one when another field still leads to a series, which the old region was already true of: W4. No series changed level or contents.
 
 *A field set on `one`.* B14 compared the value against the slot of `one`, which is 0, so the value is at most `b`. By W6 the struct is held by a name at level exactly `b`, so W3 holds for that name, and the `within(d)` B16 gives it in its frame is true, since that frame's `b + d` is this frame's `b`.
 
@@ -353,6 +371,22 @@ For a waiting frame, the region W4 speaks of for a method's receiver is the one 
 **Lemma 5, objects.** An object argument is copied into the callee, and the copy leads to the series the argument does, so `param(i)` is true of it, and a store into its field's series is a store into `param(i)`, which B6 and B8 already govern. For a method that sets its receiver, B16 required the receiver's name to have slot `d`, so its level is `b + d` = `b′`: W6 for the callee. Or the receiver is the caller's own `one` with `d` = 0, held at the caller's `b` by the caller's W6, and that is `b′`. When the call returns, whatever the method left in the receiver is at most `b′` = `b + d`, so the `within(d)` B16 gives it is true.
 
 **Theorem, with objects.** A program of the core language with the objects of section 3, accepted by rules B1 to B17, never reads or writes a freed object.
+
+*Proof.* As before, with the cases above. ∎
+
+### Loops, recursion and failures
+
+Three facts carry these. A join is a weaker claim than either side, so it is true whenever one side is. A region at a fixed point is the join of every region it was joined with. And a block left early by `Stop`, `Skip` or a failure frees each rabbit it leaves, as `Done.` does.
+
+**Leaving early.** When a `Stop`, a `Skip` or a failure leaves rabbits, each arena it frees is one the rabbit case of Lemma 4 already frees at `Done.`, with the same names gone and the same remaining names, so that case's argument holds at any exit as at the end. The regions the checker recorded at the exit are true there, by Lemma 4 on the statements before it.
+
+**Loops (B18 to B20).** Claim: at the start of every turn, the regions at the head are true. Before the first turn they are the regions before the loop, true by induction. A turn starts either after a turn that ended, whose end regions are true by Lemma 4 on its body and were joined into the head, or after a `Skip`, whose regions are true by *leaving early* and were joined in too; the head being a fixed point, it is weaker than both, so true. The body is then checked from the head, so Lemma 4 holds of it. The loop ends at a turn's start, where the head is true, or at a `Stop`, whose regions are true and were joined into what B18 gives after the loop. For each (B19): `r` holds an element of `x`, which W2 and W2′ make no deeper than `x`, so the weakened region of `x` is true of it; its slot is `d`, where the name is defined: W3.
+
+**Failures (B21).** A failure comes from one of the calls B21 joined into the handler's start, so the handler starts from true regions, and the body's rabbits it left are freed by *leaving early*. The `Try` ends at the body's end or the handler's, both true, and the join after it is true.
+
+**Recursion (B22).** Lemma 5 is by induction on the run, not on the program, so a call of `f` from inside `f` is one more step of it. What changes is the summary the caller relies on: that `f` stores only into the parameters its summary names, sets its receiver only if it says so, and returns what its summary says. The summary B22 settles on is one that checking `f`'s body against it gives back unchanged. So, by induction on the length of the run, every call that has returned kept to it: the body was checked against the summary, every call inside the body that has returned kept to it, and one more pass of the body adds nothing to it.
+
+**Theorem, with loops, recursion and failures.** A program of the core language with the objects of section 3, loops, recursion and calls that fail into a `Try`, accepted by rules B1 to B22, never reads or writes a freed object.
 
 *Proof.* As before, with the cases above. ∎
 
@@ -419,24 +453,59 @@ Each object rule removed in turn (seed 5):
 | B16 | the caller does not check where the receiver is held | 164 | 2,448 |
 | B17 | an object parameter or result carries no region | 2,871 | 975 |
 | B16 | after such a method, the receiver is believed unchanged | not in 400,000 | not in 400,000 |
+| B14 | with two series fields, a field set gives the object the value's region alone | not in 400,000 | — |
 
-The last rule is one no random program reached: it takes a box held inside a rabbit that leads to a series from outside it, a method giving it a series of the rabbit's, and then the box stored outward. `witnesses.py` holds that program (`receiver-keeps-region`), refused by B and accepted-and-unsafe without the rule.
+The last two rules are ones no random program reached. The first takes a box held inside a rabbit that leads to a series from outside it, a method giving it a series of the rabbit's, and then the box stored outward. The second takes a box made inside a rabbit, one of its two fields set to a series from outside, and then the box stored outward, still leading into the rabbit through the other. `witnesses.py` holds both programs (`receiver-keeps-region`, `field-replaces`), each refused by B and accepted-and-unsafe without its rule, and the real checker refuses both.
+
+With the second field: 20,000 programs (seed 71), of which B accepted 16,556 and none unsafe; and held to the real tools, 10,000 (seed 72), of which the model called 600 unsafe, all refused by `check`.
 
 The real tools were held to the same programs (`against_cufet.py ... boxes`): 80,000 of them, seeds 33, 34, 43 and 44, two of them tight. The model called 3,586 unsafe, and `check` refused every one, for a region. To show those were not refused for their series alone, each was run again with its object operations taken out: between two in five and half of them (four samples) then became safe, so it was the objects that made them unsafe, and the checker that refused them.
+
+**Loops, recursion and failures.** The search gains `While` and `For each` loops with `Stop` and `Skip` (`loops`), functions that call themselves (`recursion`), and a `Try` around calls to a function that may fail (`tries`); each word adds its constructs and leaves the rest as they were. On the runtime that forwards (2026-12-10), each alone:
+
+| | loops, seed 82 | recursion, seed 92 | tries, seed 96 |
+|---|---:|---:|---:|
+| programs generated | 20,000 | 20,000 | 20,000 |
+| accepted by B | 18,440 | 17,723 | 17,935 |
+| **accepted by B, and unsafe** | **0** | **0** | **0** |
+
+And everything at once, objects with both fields included:
+
+| | ordinary, seed 7 | tight, seed 13 |
+|---|---:|---:|
+| programs generated | 60,000 | 60,000 |
+| accepted by B | 52,267 | 55,015 |
+| **accepted by B, and unsafe** | **0** | **0** |
+| accepted by B, with an object operation | 32,521 | 32,902 |
+| accepted by B, with a loop | 44,031 | 44,787 |
+| accepted by B, with a `Try` whose body may fail | 19,682 | 20,365 |
+| accepted by B, with a function that calls itself | 22,431 | 15,477 |
+
+Each rule removed in turn (seed 5):
+
+| Rule | Removed | First unsafe program accepted |
+|---|---|---:|
+| B18 | a loop body is checked once, from the regions before the loop | not in 100,000 |
+| B18, B20 | what a name holds at a `Stop` is not joined into the regions after the loop | not in 100,000 |
+| B19 | a `For each` name is taken to live exactly where its series does | not in 100,000 |
+| B21 | a handler is checked from the regions before the `Try`, not those where it may fail | not in 400,000 (tight) |
+| B22 | a function that calls itself is checked once, against an empty summary of itself | not in 200,000 |
+
+The search reached none of these. Each witness needs several steps in a row (a name given something deeper on one turn, at a `Stop` or before a failing call, and then stored outward), which may be why, though that was not measured. So each is pinned by a directed program in `witnesses.py` instead (`loop-one-pass`, `stop-not-joined`, `row-exact`, `fail-not-joined`, `recursion-one-pass`), refused by B and accepted-and-unsafe without its rule. `row-exact` is unsafe only on the runtime that does not forward, since on the one that does an element of an outer series never lives in a rabbit. The real checker refuses the four others: `recursion-one-pass` for B22's own reason ("reaches 'f0', which stores something it makes into argument 2"), and the three about loops and failures by its rule that a name is judged at the depth of its `Define`, which is stricter than B18 to B21 and so refuses them before they matter.
+
+Held to the real tools, 10,000 programs each: with loops (seed 83) the model called 275 unsafe, 77 of them unsafe only because of a loop; with recursion (seed 93), 357; with failures (seed 97), 304, 17 of them only through a failure. And everything at once, 20,000 programs (seed 103) and 20,000 tight (seed 104): 417 and 328 unsafe. `check` refused every one, for a region.
 
 The limits of this check are the limits of a search: it covers small programs in the core language, it is not exhaustive, and it shares the model's reading of the runtime. It is evidence for the proof, not a replacement for it.
 
 ## 8. What is not covered
 
-The theorem is about the core, with the objects of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
+The theorem is about the core, with the objects, loops, recursion and failures of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
 
 - **Text.** Immutable, so it cannot be stored *into*. What applies is O1 and the copy: a text is as deep as where it was made, and a text stored outward has to be copied. Section 9 says how a copy finds where to go when the depth of the target is not known; that is tested, not proved.
-- **Objects of other shapes.** The proof's objects have one field that leads to a series. With several such fields, one region must speak for all of them, so a field set has to give the name the join of its old region and the value's rather than the value's alone: argued, not searched. A record is a struct copied by the same rule and has no methods, so it is the box without B16. An object holding a map, a function value or itself through a series (a tree) is in none of this.
+- **Objects of other shapes.** A record is a struct copied by the same rule and has no methods, so it is the box without B16; that is argued, not searched. An object holding a map, a function value or itself through a series (a tree) is in none of this.
 - **Maps.** A series with a second buffer; the same four obligations.
 - **Function values and captures.** A captured name is a parameter that does not appear in the parameter list, so O4 applies to it. Holes #2 and the closure-escape rules in DESIGN.md are the existing work here.
-- **Loops.** A loop is an `If` taken many times: the regions after it are the fixed point of joining the body's result into its start. Regions are bounded by the nesting depth and the number of parameters, so the fixed point is reached. The `For each` name is an element, which B2 weakens.
-- **Recursion.** Lemma 5 already goes through. The summaries of B6 and B12 for a function that calls itself are a fixed point too.
-- **Failures, exceptions, `Stop`, `Skip`.** Each leaves rabbits early and frees their arenas. The rabbit case of Lemma 4 covers a free at any exit, provided the exit frees exactly the arenas of the rabbits it leaves. The "does not drift arena depth" tests pin that.
+- **Exceptions, and failures passed on.** The model's failures are calls that fail into the `Try` around them. An exception, and a failure passed off to the caller (`or pass the failure off`), unwind further: out of functions as well as rabbits. A rabbit left by passing a failure off is left by a return, so its arena is merged down as a `Return`'s is (F3), not freed. That these paths keep the invariants is argued from the `Return` and rabbit cases of Lemma 4, not searched.
 - **Tasks and channels.** Values cross by copy. The obligation is that the copy is complete and lands in the receiving thread's arena.
 
 ## 9. What the repaired rules cost, and what was built instead
@@ -548,6 +617,9 @@ python docs/soundness/model/search.py boxes forward mutants 400000 5   and each 
 python docs/soundness/model/witnesses.py             the directed programs, and the probes in the core
 python docs/soundness/model/against_cufet.py 200000 11   the model's programs, held to the real check and build
 python docs/soundness/model/against_cufet.py 20000 33 boxes   the same, with objects
+python docs/soundness/model/search.py boxes spare loops recursion tries forward 60000 7   everything at once
+python docs/soundness/model/search.py loops forward mutants 100000 5   each loop rule removed in turn
+python docs/soundness/model/against_cufet.py 20000 103 boxes spare loops recursion tries   everything, held to the real tools
 python docs/soundness/model/fuzz_cufet.py 1000 3 6        the whole language, built under ASan in WSL, 6 at once
 ```
 

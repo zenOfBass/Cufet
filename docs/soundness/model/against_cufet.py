@@ -63,6 +63,10 @@ def main():
     seed = numbers[1] if len(numbers) > 1 else 1
     search.TIGHT = 'tight' in words
     search.BOXES = 'boxes' in words        # objects with a series field, and a method that changes one
+    regions.SPARE = 'spare' in words       # and a second series field on box
+    search.LOOPS = 'loops' in words        # While and For each, with Stop and Skip
+    search.RECURSION = 'recursion' in words   # a function that calls itself
+    search.TRIES = 'tries' in words        # Try ... In case of failure, and a call that may fail
     regions.HOME = 'forward'
     rng = random.Random(seed)
     work = tempfile.mkdtemp(prefix='cufet-against-')

@@ -18,6 +18,7 @@ Programs are plain tuples so they can be generated, printed and compared.
   expr  : ('num',) | ('var', x) | ('new', T) | ('item', x) | ('call', f, [x, ...])
           ('newbox', e)                    a new box { the items (e) }
           ('field', b)                     b's items
+          ('newbox', e, e2), ('field', b, 'spare')    with SPARE: a box with a second field
           ('newcrate', e)                  a new crate { the inner (e) }
           ('inner', c)                     c's inner
   stmt  : ('def', sid, x, T, e)            Define x as e.
@@ -34,6 +35,11 @@ Programs are plain tuples so they can be generated, printed and compared.
           ('insf', sid, b, e)              Insert e into b's items.
           ('callm', sid, m, [b, x, ...])   Cast m on (b, ...).    (a method: `one` IS b, not a copy)
           ('setin', sid, c, e)             c's inner becomes e.
+          ('loop', sid, [stmt])            While <a counter> is less than 2, repeat: ... Done.
+          ('each', sid, row, x, [stmt])    For each row in x, repeat: ... Done.
+          ('stop', sid) | ('skip', sid)    Stop. | Skip.     (inside a loop)
+          ('try', sid, [stmt], [stmt])     Try to: ... Done. In case of failure: ... Done.
+          ('fail', sid)                    Cast failing on ().   (inside a Try: fails, or not)
   func  : (name, [(param, T)], retT | None, [stmt])
           A function named m<n> is a method written `unto box`; its first parameter is `one`.
 
@@ -64,6 +70,9 @@ REGIONED = SERIES + ('B', 'C')
 #   'depth'     the header remembers only its DEPTH, a number, which a merge leaves stale
 HOME = None
 
+# A box with a second series field, `spare`: one region then speaks for two series.
+SPARE = False
+
 
 class Unsafe(Exception):
     """A freed object was reached."""
@@ -76,6 +85,16 @@ class Halt(Exception):
 class Ret(Exception):
     def __init__(self, value):
         self.value = value
+
+
+class Failed(Exception):
+    """A call that failed, on its way to the `Try` around it. Every rabbit it leaves is freed."""
+
+
+class LeaveLoop(Exception):
+    """`Stop.` (stop=True) or `Skip.` leaving a loop's body. Every rabbit it leaves is freed."""
+    def __init__(self, stop):
+        self.stop = stop
 
 
 class Arena:
@@ -104,11 +123,12 @@ class Obj:
 
 
 class Box:
-    """An object `box`: a struct with one field, `items`, a pointer to a series."""
-    __slots__ = ('items',)
+    """An object `box`: a struct whose field `items` (and, with SPARE, `spare`) points at a series."""
+    __slots__ = ('items', 'spare')
 
-    def __init__(self, items):
+    def __init__(self, items, spare=None):
         self.items = items
+        self.spare = spare
 
 
 class Crate:
@@ -122,7 +142,7 @@ class Crate:
 def copied(v):
     """An object is copied wherever it is stored, field by field; a series it points at is not."""
     if isinstance(v, Box):
-        return Box(v.items)
+        return Box(v.items, v.spare)
     if isinstance(v, Crate):
         return Crate(copied(v.inner))
     return v
@@ -166,6 +186,7 @@ class Machine:
     def deep(self, v, seen=None):
         if isinstance(v, Box):
             self.deep(v.items, seen)
+            self.deep(v.spare, seen)
             return
         if isinstance(v, Crate):
             self.deep(v.inner, seen)
@@ -182,7 +203,7 @@ class Machine:
 
     def copy_into(self, v, arena):
         if isinstance(v, Box):
-            return Box(self.copy_into(v.items, arena))
+            return Box(self.copy_into(v.items, arena), self.copy_into(v.spare, arena))
         if isinstance(v, Crate):
             return Crate(self.copy_into(v.inner, arena))
         if not isinstance(v, Obj):
@@ -230,9 +251,9 @@ class Machine:
         if k == 'call':
             return self.call(e[1], [self.lookup(a) for a in e[2]])
         if k == 'newbox':
-            return Box(self.eval(e[1]))
+            return Box(self.eval(e[1]), self.eval(e[2]) if len(e) > 2 else None)
         if k == 'field':
-            return self.lookup(e[1]).items
+            return getattr(self.lookup(e[1]), e[2] if len(e) > 2 else 'items')
         if k == 'newcrate':
             return Crate(copied(self.eval(e[1])))
         if k == 'inner':
@@ -240,6 +261,8 @@ class Machine:
         raise ValueError(k)
 
     def call(self, name, args):
+        if len(self.frames) > 40:            # recursion that goes on: stop the run, as fuel does
+            raise Halt()
         f = self.funcs[name]
         # Every argument is copied as it is passed, but a method's receiver: `one` is the caller's box.
         passed = [a if name.startswith('m') and i == 0 else copied(a) for i, a in enumerate(args)]
@@ -299,10 +322,10 @@ class Machine:
             self.assign(s[2], self.store_value(sid, copied(self.eval(s[3]))))
         elif k == 'setf':
             v = self.eval(s[3])
-            self.lookup(s[2]).items = self.store_value(sid, v)
+            setattr(self.lookup(s[2]), s[4] if len(s) > 4 else 'items', self.store_value(sid, v))
         elif k == 'insf':
             v = self.eval(s[3])
-            o = self.chk(self.lookup(s[2]).items)
+            o = self.chk(getattr(self.lookup(s[2]), s[4] if len(s) > 4 else 'items'))
             v = self.store_value(sid, v)
             self.grow(sid, o)
             o.elems.append(v)
@@ -343,13 +366,49 @@ class Machine:
                 top.parent = self.stack[-1]
                 del fr.scopes[depth_scopes:]
                 raise
+            except (LeaveLoop, Failed):
+                # `Stop.`, `Skip.` or a failure out of a rabbit leaves it as `Done.` does: freed
+                self.stack.pop().freed = True
+                del fr.scopes[depth_scopes:]
+                raise
             else:
                 self.stack.pop().freed = True
         elif k == 'if':
-            self.asked += 1
-            bit = self.choices[self.choice_at] if self.choice_at < len(self.choices) else 0
-            self.choice_at += 1
-            self.block(s[2] if bit else s[3])
+            self.block(s[2] if self.choose() else s[3])
+        elif k == 'loop':
+            for _ in range(3):                   # the run decides how many turns, as it decides an If
+                if not self.choose():
+                    break
+                try:
+                    self.block(s[2])
+                except LeaveLoop as leave:
+                    if leave.stop:
+                        break
+        elif k == 'each':
+            o = self.chk(self.lookup(s[3]))
+            for i in range(len(o.elems)):
+                if i >= len(o.elems):
+                    break
+                fr.scopes.append({s[2]: copied(self.chk(o.elems[i]) if isinstance(o.elems[i], Obj) else o.elems[i])})
+                try:
+                    self.block(s[4], scoped=False)
+                except LeaveLoop as leave:
+                    if leave.stop:
+                        break
+                finally:
+                    fr.scopes.pop()
+        elif k in ('stop', 'skip'):
+            raise LeaveLoop(k == 'stop')
+        elif k == 'fail':
+            if self.choose():                    # the run decides whether this call fails
+                raise Failed()
+        elif k == 'try':
+            depth = len(fr.scopes)
+            try:
+                self.block(s[2])
+            except Failed:
+                del fr.scopes[depth:]
+                self.block(s[3])
         elif k == 'ret':
             raise Ret(copied(self.eval(s[2])))
         elif k == 'use':
@@ -360,6 +419,13 @@ class Machine:
             raise ValueError(k)
         if self.strong:
             self.check_everything()
+
+    def choose(self):
+        """The next branch the run takes: a bit from `choices`, or 0 once they run out."""
+        self.asked += 1
+        bit = self.choices[self.choice_at] if self.choice_at < len(self.choices) else 0
+        self.choice_at += 1
+        return bit
 
     def run(self):
         self.frames.append(Frame(0, {}))
@@ -380,8 +446,12 @@ def count_ifs(prog):
         for s in body:
             if s[0] == 'if':
                 t += 1 + n(s[2]) + n(s[3])
-            elif s[0] == 'rabbit':
+            elif s[0] in ('rabbit', 'loop'):
                 t += n(s[2])
+            elif s[0] == 'try':
+                t += 1 + n(s[2]) + n(s[3])
+            elif s[0] == 'each':
+                t += n(s[4])
         return t
     return n(prog[1]) + sum(n(f[3]) for f in prog[0])
 
@@ -591,6 +661,12 @@ MUTANTS = {
     'setone-any-slot':      "the caller does not check where the receiver is held",
     'receiver-keeps-region': "after a method that sets `one`, the receiver is believed unchanged",
     'object-unregioned':    'an object parameter or result carries no region',
+    'field-replaces':       "with two series fields, a field set gives the object the value's region alone",
+    'loop-one-pass':        'a loop body is checked once, from the regions before the loop',
+    'stop-not-joined':      'what a name holds at a `Stop` is not joined into the regions after the loop',
+    'row-exact':            "a For each name is taken to live exactly where its series does",
+    'recursion-one-pass':   'a function that calls itself is checked once, against an empty summary of itself',
+    'fail-not-joined':      'a failure handler is checked from the regions before the Try, not those where it may fail',
 }
 
 
@@ -642,15 +718,31 @@ def check_B(prog):
     try:
         for f in prog[0]:
             carried = SERIES if MUTANT == 'object-unregioned' else REGIONED
-            env = BEnv({p: 0 for p, _ in f[1]},
-                       {p: ('A', i) for i, (p, t) in enumerate(f[1]) if t in carried},
-                       {p: t for p, t in f[1]}, 0)
-            st = {'ret': None, 'mut': set(), 'setone': False, 'method': f[0].startswith('m')}
-            _B_body(f[3], env, funcs, summaries, ann, st)
-            summaries[f[0]] = (st['ret'], frozenset(st['mut']), st['setone'])
+            # A function that calls itself is checked against a summary of itself: first an empty
+            # one, then each pass's result, until a pass changes nothing. Each part only grows — what
+            # it stores into, whether it sets its receiver, the join of what it returns — and each
+            # has finitely many values, so this ends.
             funcs[f[0]] = f
+            summaries[f[0]] = (None, frozenset(), False)
+            for _ in range(30):
+                env = BEnv({p: 0 for p, _ in f[1]},
+                           {p: ('A', i) for i, (p, t) in enumerate(f[1]) if t in carried},
+                           {p: t for p, t in f[1]}, 0)
+                st = {'ret': None, 'mut': set(), 'setone': False, 'method': f[0].startswith('m'), 'loops': [], 'tries': []}
+                _B_body(f[3], env, funcs, summaries, ann, st)
+                found = (st['ret'], frozenset(st['mut']), st['setone'])
+                if MUTANT == 'recursion-one-pass':
+                    summaries[f[0]] = found
+                    break
+                was = summaries[f[0]]
+                grown = (join_ret(was[0], found[0]), was[1] | found[1], was[2] or found[2])
+                if grown == was:
+                    break
+                summaries[f[0]] = grown
+            else:
+                raise Reject()
         _B_body(prog[1], BEnv({}, {}, {}, 0), funcs, summaries, ann,
-                {'ret': None, 'mut': set(), 'setone': False, 'method': False})
+                {'ret': None, 'mut': set(), 'setone': False, 'method': False, 'loops': [], 'tries': []})
     except Reject:
         return False, {}
     return True, ann
@@ -715,17 +807,23 @@ def _B_body(body, env, funcs, summaries, ann, st):
         if k == 'call':
             return call(e[1], e[2])
         if k in ('newbox', 'newcrate'):
-            return region(e[1])              # it leads to the very series its field was given
+            r = region(e[1])                 # it leads to the very series its field was given
+            if len(e) > 2:                   # and to its second: one region speaks for both
+                r = join(r, region(e[2]))
+            return r
         if k in ('field', 'inner'):
             return env.region.get(e[1])      # exactly what the object carries
         raise ValueError(k)
 
-    def set_carried(x, e):
-        """`x becomes e`, or a field of x set to e: x now carries what e does."""
+    def set_carried(x, e, others=False):
+        """`x becomes e`, or a field of x set to e: x now carries what e does — and, when `others`,
+        what its other fields still lead to, so the region is the join of the old and the new."""
         r = region(e)
         if r is not None:
             if ub(r) > env.slot[x] and MUTANT not in ('becomes-no-bound', 'field-no-bound'):
                 raise Reject()
+            if others and MUTANT != 'field-replaces' and env.region.get(x) is not None:
+                r = join(env.region[x], r)
             env.region[x] = r
 
     def store_into(sid, target, e):
@@ -751,8 +849,85 @@ def _B_body(body, env, funcs, summaries, ann, st):
         if MUTANT == 'no-override':
             ann[sid] = {'ov': None, 'copy': None}
 
+    def joined(a, b):
+        """Two maps of regions, joined name by name over the names of `a`."""
+        return {x: join(a[x], b.get(x, a[x])) for x in a}
+
+    def loop(body, row=None):
+        """A loop's body to a fixed point. The regions at its head are those before it, joined with
+        those at the end of a turn and at every `Skip`, until a turn changes nothing; after it, those
+        joined with every `Stop`. A turn may be the first or any later, so it is checked from them all."""
+        head = dict(env.region)
+        for _ in range(30):
+            ctx = {'stops': [], 'skips': []}
+            st['loops'].append(ctx)
+            inner = BEnv(dict(env.slot), dict(head), dict(env.types), env.d)
+            if row is not None:
+                name, T, r = row
+                inner.slot[name] = env.d
+                inner.types[name] = T
+                if r is not None:
+                    inner.region[name] = r
+            _B_body(body, inner, funcs, summaries, ann, st)
+            st['loops'].pop()
+            if MUTANT == 'loop-one-pass':
+                head = joined(head, inner.region)
+                break
+            after = joined(head, inner.region)
+            for skipped in ctx['skips']:
+                after = joined(after, skipped)
+            if after == head:
+                break
+            head = after
+        else:
+            raise Reject()
+        out = head
+        if MUTANT != 'stop-not-joined':
+            for stopped in ctx['stops']:
+                out = joined(out, stopped)
+        for x in env.region:
+            env.region[x] = out.get(x, env.region[x])
+
     for s in body:
         k, sid = s[0], s[1]
+        if k == 'loop':
+            loop(s[2])
+            continue
+        if k == 'each':
+            T = ELEM[env.types[s[3]]]
+            r = env.region.get(s[3])
+            if T in REGIONED and r is not None:
+                r = r if MUTANT == 'row-exact' else weaken(r)
+            else:
+                r = None
+            loop(s[4], (s[2], T, r))
+            continue
+        if k in ('stop', 'skip'):
+            if st['loops']:
+                st['loops'][-1]['stops' if k == 'stop' else 'skips'].append(dict(env.region))
+            continue
+        if k == 'fail':
+            if st['tries']:
+                st['tries'][-1].append(dict(env.region))
+            continue
+        if k == 'try':
+            # The handler starts from wherever the body may fail, joined; after the Try a name has
+            # the join of the body's end and the handler's.
+            pre_try = dict(env.region)
+            points = []
+            st['tries'].append(points)
+            body_env = env.copy()
+            _B_body(s[2], body_env, funcs, summaries, ann, st)
+            st['tries'].pop()
+            start = pre_try
+            if MUTANT != 'fail-not-joined':
+                for p in points:
+                    start = joined(start, p)
+            handler_env = BEnv(dict(env.slot), dict(start), dict(env.types), env.d)
+            _B_body(s[3], handler_env, funcs, summaries, ann, st)
+            for x in env.region:
+                env.region[x] = join(body_env.region.get(x, env.region[x]), handler_env.region.get(x, env.region[x]))
+            continue
         if k == 'def':
             r = region(s[4])
             env.slot[s[2]] = env.d
@@ -766,8 +941,9 @@ def _B_body(body, env, funcs, summaries, ann, st):
                     raise Reject()
                 env.region[s[2]] = r
         elif k in ('setf', 'setin'):
-            # The variable's own struct is changed; for a method's receiver, the caller's.
-            set_carried(s[2], s[3])
+            # The variable's own struct is changed; for a method's receiver, the caller's. A box
+            # with a second series field still leads to that one too.
+            set_carried(s[2], s[3], others=(k == 'setf' and SPARE))
             if s[2] == 'one' and st['method'] and MUTANT != 'setone-unsummarised':
                 st['setone'] = True
         elif k == 'insf':
@@ -817,6 +993,7 @@ TYPE_WORDS = {'N': 'number', 'S': 'series of number', 'SS': 'series of series of
               'SB': 'series of box', 'C': 'crate'}
 BOX = 'Define object box with (the series of number items).'
 CRATE = 'Define object crate with (the box inner).'
+FAILING = 'Bind void or failure to failing:\n    If chance, return a failure "no".\nDone.'
 
 
 def show_expr(e):
@@ -830,9 +1007,11 @@ def show_expr(e):
     if k == 'item':
         return 'item 1 of ' + e[1]
     if k == 'newbox':
+        if len(e) > 2:
+            return 'a new box { the items (%s), the spare (%s) }' % (show_expr(e[1]), show_expr(e[2]))
         return 'a new box { the items (%s) }' % show_expr(e[1])
     if k == 'field':
-        return "(%s's items)" % e[1]
+        return "(%s's %s)" % (e[1], e[2] if len(e) > 2 else 'items')
     if k == 'newcrate':
         return 'a new crate { the inner (%s) }' % show_expr(e[1])
     if k == 'inner':
@@ -873,11 +1052,35 @@ def show_body(body, ind):
         elif k in ('calls', 'callm'):
             out.append('%sCast %s on (%s).' % (pad, s[2], ', '.join(s[3])))
         elif k == 'setf':
-            out.append("%s%s's items becomes %s." % (pad, s[2], show_expr(s[3])))
+            out.append("%s%s's %s becomes %s." % (pad, s[2], s[4] if len(s) > 4 else 'items', show_expr(s[3])))
         elif k == 'insf':
-            out.append("%sInsert %s into %s's items." % (pad, show_expr(s[3]), s[2]))
+            out.append("%sInsert %s into %s's %s." % (pad, show_expr(s[3]), s[2], s[4] if len(s) > 4 else 'items'))
         elif k == 'setin':
             out.append("%s%s's inner becomes %s." % (pad, s[2], show_expr(s[3])))
+        elif k == 'loop':
+            c = 'c%d' % s[1]                     # a counter of its own, so the real program ends
+            out.append('%sDefine %s as 0.' % (pad, c))
+            out.append('%sWhile %s is less than 2, repeat:' % (pad, c))
+            out.append('%s    %s becomes %s + 1.' % (pad, c, c))
+            out += show_body(s[2], ind + 1)
+            out.append(pad + 'Done.')
+        elif k == 'each':
+            out.append('%sFor each %s in %s, repeat:' % (pad, s[2], s[3]))
+            out += show_body(s[4], ind + 1) or [pad + '    State "".']
+            out.append(pad + 'Done.')
+        elif k == 'try':
+            out.append(pad + 'Try to:')
+            out += show_body(s[2], ind + 1) or [pad + '    State "".']
+            out.append(pad + 'Done.')
+            out.append(pad + 'In case of failure:')
+            out += show_body(s[3], ind + 1) or [pad + '    State "".']
+            out.append(pad + 'Done.')
+        elif k == 'fail':
+            out.append(pad + 'Cast failing on ().')
+        elif k == 'stop':
+            out.append(pad + 'Stop.')
+        elif k == 'skip':
+            out.append(pad + 'Skip.')
     return out
 
 
@@ -895,7 +1098,10 @@ def show(prog):
         out.append('Done.')
     out += show_body(prog[1], 0)
     text = '\n'.join(out)
-    heads = ([BOX] if 'box' in text or 'crate' in text else []) + ([CRATE] if 'crate' in text else [])
+    if 'Cast failing on ()' in text:
+        text = FAILING + '\n' + text
+    box = BOX.replace('items)', 'items, the series of number spare)') if SPARE else BOX
+    heads = ([box] if 'box' in text or 'crate' in text else []) + ([CRATE] if 'crate' in text else [])
     return '\n'.join(heads + [text])
 
 

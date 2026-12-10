@@ -27,6 +27,9 @@ from regions import SERIES, ELEM, check_A, check_B, is_safe, show, size
 ONLY = ()         # when set, the only removed rules `mutants` tries
 TIGHT = False     # few names, mostly reused: programs whose statements act on each other
 BOXES = False     # objects with a series field: `box`, its field, and methods on it
+LOOPS = False     # While and For each, with Stop and Skip
+RECURSION = False # a function may call itself
+TRIES = False     # Try ... In case of failure, and a call inside it that may fail
 
 
 class Gen:
@@ -48,7 +51,10 @@ class Gen:
         if T == 'N':
             return ('num',)
         if T == 'B':
-            options = [('newbox', self.expr('S', scope, funcs))] * 2
+            if regions.SPARE:
+                options = [('newbox', self.expr('S', scope, funcs), self.expr('S', scope, funcs))] * 2
+            else:
+                options = [('newbox', self.expr('S', scope, funcs))] * 2
             options += [('inner', c) for c, t in scope.items() if t == 'C'] * 2
             options += [('item', x) for x, t in scope.items() if t == 'SB'] * 2
         elif T == 'C':
@@ -64,7 +70,7 @@ class Gen:
                 options += [('item', r.choice(outer))] * (4 if TIGHT else 2)
             boxes = [x for x, t in scope.items() if t == 'B']
             if boxes:
-                options += [('field', r.choice(boxes))] * 3
+                options += [('field', r.choice(boxes)) + (('spare',) if regions.SPARE and r.random() < 0.5 else ())] * 3
         for f in funcs:
             if f[2] == T and not f[0].startswith('m'):
                 args = self.args(f, scope)
@@ -81,7 +87,7 @@ class Gen:
             out.append(self.rng.choice(c))
         return out
 
-    def body(self, n, scope, funcs, ret_type, nest):
+    def body(self, n, scope, funcs, ret_type, nest, in_loop=False, in_try=False):
         """About n statements, and the scope at the end of them."""
         r = self.rng
         scope = dict(scope)
@@ -90,6 +96,14 @@ class Gen:
             kinds = ['def', 'def', 'ins', 'ins', 'ins', 'set', 'set', 'seti', 'seti', 'insitem', 'use']
             if nest < 3:
                 kinds += ['rabbit', 'rabbit', 'rabbit', 'if']
+                if LOOPS:
+                    kinds += ['loop', 'loop', 'each', 'each']
+            if LOOPS and in_loop:
+                kinds += ['stop', 'skip']
+            if TRIES and nest < 3:
+                kinds += ['try', 'try']
+            if TRIES and in_try:
+                kinds += ['fail', 'fail']
             if [f for f in funcs if not f[0].startswith('m')]:
                 kinds += ['calls', 'calls', 'calls']
             if BOXES:
@@ -115,9 +129,11 @@ class Gen:
                 x = r.choice(series + [b for b in boxes if b != 'one'] + crates)   # `one` is never given a new box
                 out.append(('set', sid, x, self.expr(scope[x], scope, funcs)))
             elif k == 'setf' and boxes:
-                out.append(('setf', sid, r.choice(boxes), self.expr('S', scope, funcs)))
+                which = ('spare',) if regions.SPARE and r.random() < 0.5 else ()
+                out.append(('setf', sid, r.choice(boxes), self.expr('S', scope, funcs)) + which)
             elif k == 'insf' and boxes:
-                out.append(('insf', sid, r.choice(boxes), ('num',)))
+                which = ('spare',) if regions.SPARE and r.random() < 0.5 else ()
+                out.append(('insf', sid, r.choice(boxes), ('num',)) + which)
             elif k == 'callm' and boxes:
                 m = r.choice([f for f in funcs if f[0].startswith('m')])
                 rest = self.args((m[0], m[1][1:], m[2], m[3]), scope)
@@ -139,12 +155,31 @@ class Gen:
                 out.append(('use', sid, r.choice(series + boxes + [x for x, t in scope.items() if t == 'C'])))
             elif k == 'rabbit':
                 m = r.randint(1, max(1, n - 1))
-                out.append(('rabbit', sid, self.body(m, scope, funcs, ret_type, nest + 1)[0]))
+                out.append(('rabbit', sid, self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try)[0]))
                 n -= m
             elif k == 'if':
                 m = r.randint(1, max(1, (n - 1) // 2))
-                out.append(('if', sid, self.body(m, scope, funcs, ret_type, nest + 1)[0],
-                            self.body(m, scope, funcs, ret_type, nest + 1)[0]))
+                out.append(('if', sid, self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try)[0],
+                            self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try)[0]))
+                n -= 2 * m
+            elif k == 'loop':
+                m = r.randint(1, max(1, n - 1))
+                out.append(('loop', sid, self.body(m, scope, funcs, ret_type, nest + 1, True)[0]))
+                n -= m
+            elif k == 'each' and [x for x, t in scope.items() if t in ('SS', 'SB')]:
+                x = r.choice([x for x, t in scope.items() if t in ('SS', 'SB')])
+                row = 'r%d' % sid
+                m = r.randint(1, max(1, n - 1))
+                inner = dict(scope)
+                inner[row] = ELEM[scope[x]]
+                out.append(('each', sid, row, x, self.body(m, inner, funcs, ret_type, nest + 1, True)[0]))
+                n -= m
+            elif k in ('stop', 'skip', 'fail'):
+                out.append((k, sid))
+            elif k == 'try':
+                m = r.randint(1, max(1, (n - 1) // 2))
+                out.append(('try', sid, self.body(m, scope, funcs, ret_type, nest + 1, in_loop, True)[0],
+                            self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try)[0]))
                 n -= 2 * m
             elif k == 'calls':
                 f = r.choice([f for f in funcs if not f[0].startswith('m')])
@@ -169,12 +204,14 @@ class Gen:
         if BOXES and r.random() < 0.7:
             # A method that changes `one`: its receiver is the caller's box, not a copy.
             params = [('one', 'B')] + [('p%d' % j, r.choice(kinds)) for j in range(r.randint(0, 1))]
-            stmts, _ = self.body(r.randint(1, fsize), dict(params), funcs, None, 0)
+            itself = [('m0', params, None, None)] if RECURSION else []
+            stmts, _ = self.body(r.randint(1, fsize), dict(params), funcs + itself, None, 0)
             funcs.append(('m0', params, None, stmts))
         for i in range(r.randint(0, max_funcs)):
             params = [('p%d' % j, r.choice(kinds)) for j in range(r.randint(0, 2))]
             ret = r.choice([None, 'S', 'SS'] + (['B', 'SB', 'C'] if BOXES else []))
-            stmts, after = self.body(r.randint(1, fsize), dict(params), funcs, ret, 0)
+            itself = [('f%d' % i, params, ret, None)] if RECURSION else []
+            stmts, after = self.body(r.randint(1, fsize), dict(params), funcs + itself, ret, 0)
             if ret:
                 stmts.append(('ret', self.fresh_sid(), self.expr(ret, after, funcs)))
             funcs.append(('f%d' % i, params, ret, stmts))
@@ -313,7 +350,9 @@ def compare_B(count, seed):
     """Checker B alone, on programs with objects: anything unsafe accepted, and the safe refused."""
     rng = random.Random(seed)
     stats = dict.fromkeys(['programs', 'safe as written', 'B accepts', 'B accepts, unsafe',
-                           'B refuses, safe as written', 'B accepts, with an object operation'], 0)
+                           'B refuses, safe as written', 'B accepts, with an object operation',
+                           'B accepts, with a loop', 'B accepts, with a Try that may fail',
+                           'B accepts, with a function that calls itself'], 0)
     bad = []
     start = time.time()
     for _ in range(count):
@@ -324,8 +363,13 @@ def compare_B(count, seed):
         stats['safe as written'] += plain
         if ok:
             stats['B accepts'] += 1
-            stats['B accepts, with an object operation'] += any(
-                s[0] in ('setf', 'insf', 'callm', 'setin') for body in [prog[1]] + [f[3] for f in prog[0]] for s in flat(body))
+            every = [s for body in [prog[1]] + [f[3] for f in prog[0]] for s in flat(body)]
+            stats['B accepts, with an object operation'] += any(s[0] in ('setf', 'insf', 'callm', 'setin') for s in every)
+            stats['B accepts, with a loop'] += any(s[0] in ('loop', 'each') for s in every)
+            stats['B accepts, with a Try that may fail'] += any(s[0] == 'fail' for s in every)
+            stats['B accepts, with a function that calls itself'] += any(
+                (s[0] == 'calls' and s[2] == f[0]) or any(isinstance(x, tuple) and x[:2] == ('call', f[0]) for x in s)
+                for f in prog[0] for s in flat(f[3]))
             if not is_safe(prog, ann):
                 stats['B accepts, unsafe'] += 1
                 bad.append(prog)
@@ -344,11 +388,13 @@ def compare_B(count, seed):
 def flat(body):
     for s in body:
         yield s
-        if s[0] == 'rabbit':
+        if s[0] in ('rabbit', 'loop'):
             yield from flat(s[2])
-        elif s[0] == 'if':
+        elif s[0] in ('if', 'try'):
             yield from flat(s[2])
             yield from flat(s[3])
+        elif s[0] == 'each':
+            yield from flat(s[4])
 
 
 def mutants(count, seed):
@@ -390,11 +436,23 @@ if __name__ == '__main__':
     if 'boxes' in sys.argv:
         sys.argv.remove('boxes')
         BOXES = True
+    if 'spare' in sys.argv:
+        sys.argv.remove('spare')
+        regions.SPARE = True
+    if 'loops' in sys.argv:
+        sys.argv.remove('loops')
+        LOOPS = True
+    if 'recursion' in sys.argv:
+        sys.argv.remove('recursion')
+        RECURSION = True
+    if 'tries' in sys.argv:
+        sys.argv.remove('tries')
+        TRIES = True
     ONLY = tuple(a for a in sys.argv if a in regions.MUTANTS)
     sys.argv = [a for a in sys.argv if a not in regions.MUTANTS]
     if len(sys.argv) > 1 and sys.argv[1] == 'mutants':
         mutants(int(sys.argv[2]) if len(sys.argv) > 2 else 30000,
                 int(sys.argv[3]) if len(sys.argv) > 3 else 1)
     else:
-        (compare_B if BOXES else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
+        (compare_B if BOXES or LOOPS or RECURSION or TRIES else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
                                           int(sys.argv[2]) if len(sys.argv) > 2 else 1)
