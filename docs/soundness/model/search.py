@@ -8,6 +8,13 @@ Generates well-typed core programs at random and asks, of each checker:
 Add the word `tight` to either for programs with few names that are mostly reused.
 Add `forward` or `depth` to run on a runtime where a series grows in its own arena (regions.HOME);
 checker B then lets a number be stored into any series.
+
+BOXES (`boxes` here, or against_cufet.py's) adds objects: a box with a series field, a crate
+holding a box, a series of boxes, and a method on box. Checker A, the old rules, has no objects,
+so with `boxes` only checker B is judged:
+
+    python search.py boxes [count] [seed]            B accepts nothing unsafe? what does it refuse?
+    python search.py boxes mutants [count] [seed]    and each of its rules does work
 """
 import random
 import sys
@@ -19,6 +26,7 @@ from regions import SERIES, ELEM, check_A, check_B, is_safe, show, size
 
 ONLY = ()         # when set, the only removed rules `mutants` tries
 TIGHT = False     # few names, mostly reused: programs whose statements act on each other
+BOXES = False     # objects with a series field: `box`, its field, and methods on it
 
 
 class Gen:
@@ -39,7 +47,14 @@ class Gen:
         r = self.rng
         if T == 'N':
             return ('num',)
-        options = [('new', T)] * (1 if TIGHT else 2)
+        if T == 'B':
+            options = [('newbox', self.expr('S', scope, funcs))] * 2
+            options += [('inner', c) for c, t in scope.items() if t == 'C'] * 2
+            options += [('item', x) for x, t in scope.items() if t == 'SB'] * 2
+        elif T == 'C':
+            options = [('newcrate', self.expr('B', scope, funcs))] * 2
+        else:
+            options = [('new', T)] * (1 if TIGHT else 2)
         same = [x for x, t in scope.items() if t == T]
         if same:
             options += [('var', r.choice(same)) for _ in range(4)]
@@ -47,8 +62,11 @@ class Gen:
             outer = [x for x, t in scope.items() if t == 'SS']
             if outer:
                 options += [('item', r.choice(outer))] * (4 if TIGHT else 2)
+            boxes = [x for x, t in scope.items() if t == 'B']
+            if boxes:
+                options += [('field', r.choice(boxes))] * 3
         for f in funcs:
-            if f[2] == T:
+            if f[2] == T and not f[0].startswith('m'):
                 args = self.args(f, scope)
                 if args is not None:
                     options += [('call', f[0], args)] * 3
@@ -72,8 +90,12 @@ class Gen:
             kinds = ['def', 'def', 'ins', 'ins', 'ins', 'set', 'set', 'seti', 'seti', 'insitem', 'use']
             if nest < 3:
                 kinds += ['rabbit', 'rabbit', 'rabbit', 'if']
-            if funcs:
+            if [f for f in funcs if not f[0].startswith('m')]:
                 kinds += ['calls', 'calls', 'calls']
+            if BOXES:
+                kinds += ['setf', 'setf', 'insf', 'insf', 'setin', 'setin']
+                if [f for f in funcs if f[0].startswith('m')]:
+                    kinds += ['callm', 'callm']
             if ret_type and nest > 0:
                 kinds.append('ret')
             if TIGHT and len(scope) >= 4:
@@ -82,23 +104,39 @@ class Gen:
             sid = self.fresh_sid()
             series = [x for x, t in scope.items() if t in SERIES]
             nested = [x for x, t in scope.items() if t == 'SS']
+            boxes = [x for x, t in scope.items() if t == 'B']
             if k == 'def':
-                T = r.choice(['S', 'S', 'SS'])
+                T = r.choice(['S', 'S', 'SS'] + (['B', 'B', 'SB', 'C'] if BOXES else []))
                 x = self.fresh_name()
                 out.append(('def', sid, x, T, self.expr(T, scope, funcs)))
                 scope[x] = T
-            elif k == 'set' and series:
-                x = r.choice(series)
+            elif k == 'set' and (series or [b for b in boxes if b != 'one'] or [x for x, t in scope.items() if t == 'C']):
+                crates = [x for x, t in scope.items() if t == 'C']
+                x = r.choice(series + [b for b in boxes if b != 'one'] + crates)   # `one` is never given a new box
                 out.append(('set', sid, x, self.expr(scope[x], scope, funcs)))
+            elif k == 'setf' and boxes:
+                out.append(('setf', sid, r.choice(boxes), self.expr('S', scope, funcs)))
+            elif k == 'insf' and boxes:
+                out.append(('insf', sid, r.choice(boxes), ('num',)))
+            elif k == 'callm' and boxes:
+                m = r.choice([f for f in funcs if f[0].startswith('m')])
+                rest = self.args((m[0], m[1][1:], m[2], m[3]), scope)
+                if rest is None:
+                    continue
+                out.append(('callm', sid, m[0], [r.choice(boxes)] + rest))
             elif k == 'ins' and series:
                 x = r.choice(series)
                 out.append(('ins', sid, x, self.expr(ELEM[scope[x]], scope, funcs)))
-            elif k == 'seti' and nested:
-                out.append(('seti', sid, r.choice(nested), self.expr('S', scope, funcs)))
+            elif k == 'seti' and (nested or [x for x, t in scope.items() if t == 'SB']):
+                x = r.choice(nested + [x for x, t in scope.items() if t == 'SB'])
+                out.append(('seti', sid, x, self.expr(ELEM[scope[x]], scope, funcs)))
+            elif k == 'setin' and [x for x, t in scope.items() if t == 'C']:
+                c = r.choice([x for x, t in scope.items() if t == 'C'])
+                out.append(('setin', sid, c, self.expr('B', scope, funcs)))
             elif k == 'insitem' and nested:
                 out.append(('insitem', sid, r.choice(nested), ('num',)))
-            elif k == 'use' and series:
-                out.append(('use', sid, r.choice(series)))
+            elif k == 'use' and (series or boxes or [x for x, t in scope.items() if t == 'C']):
+                out.append(('use', sid, r.choice(series + boxes + [x for x, t in scope.items() if t == 'C'])))
             elif k == 'rabbit':
                 m = r.randint(1, max(1, n - 1))
                 out.append(('rabbit', sid, self.body(m, scope, funcs, ret_type, nest + 1)[0]))
@@ -109,7 +147,7 @@ class Gen:
                             self.body(m, scope, funcs, ret_type, nest + 1)[0]))
                 n -= 2 * m
             elif k == 'calls':
-                f = r.choice(funcs)
+                f = r.choice([f for f in funcs if not f[0].startswith('m')])
                 a = self.args(f, scope)
                 if a is None:
                     continue
@@ -127,9 +165,15 @@ class Gen:
         if TIGHT:
             max_funcs = 1
         funcs = []
+        kinds = ['S', 'S', 'SS'] + (['B', 'SB', 'C'] if BOXES else [])
+        if BOXES and r.random() < 0.7:
+            # A method that changes `one`: its receiver is the caller's box, not a copy.
+            params = [('one', 'B')] + [('p%d' % j, r.choice(kinds)) for j in range(r.randint(0, 1))]
+            stmts, _ = self.body(r.randint(1, fsize), dict(params), funcs, None, 0)
+            funcs.append(('m0', params, None, stmts))
         for i in range(r.randint(0, max_funcs)):
-            params = [('p%d' % j, r.choice(['S', 'S', 'SS'])) for j in range(r.randint(0, 2))]
-            ret = r.choice([None, 'S', 'SS'])
+            params = [('p%d' % j, r.choice(kinds)) for j in range(r.randint(0, 2))]
+            ret = r.choice([None, 'S', 'SS'] + (['B', 'SB', 'C'] if BOXES else []))
             stmts, after = self.body(r.randint(1, fsize), dict(params), funcs, ret, 0)
             if ret:
                 stmts.append(('ret', self.fresh_sid(), self.expr(ret, after, funcs)))
@@ -265,6 +309,38 @@ def compare(count, seed):
     return stats
 
 
+def compare_B(count, seed):
+    """Checker B alone, on programs with objects: anything unsafe accepted, and the safe refused."""
+    rng = random.Random(seed)
+    stats = dict.fromkeys(['programs', 'safe as written', 'B accepts', 'B accepts, unsafe',
+                           'B refuses, safe as written', 'B accepts, with an object operation'], 0)
+    bad = []
+    start = time.time()
+    for _ in range(count):
+        prog = Gen(rng).program()
+        stats['programs'] += 1
+        ok, ann = check_B(prog)
+        plain = is_safe(prog, {})
+        stats['safe as written'] += plain
+        if ok:
+            stats['B accepts'] += 1
+            stats['B accepts, with an object operation'] += any(
+                s[0] in ('setf', 'insf', 'callm', 'setin') for body in [prog[1]] + [f[3] for f in prog[0]] for s in flat(body))
+            if not is_safe(prog, ann):
+                stats['B accepts, unsafe'] += 1
+                bad.append(prog)
+        elif plain:
+            stats['B refuses, safe as written'] += 1
+    for k, v in stats.items():
+        print('%-42s %d' % (k, v))
+    print('seconds: %.1f' % (time.time() - start))
+    for p in bad[:3]:
+        print()
+        print('!! checker B accepted an UNSAFE program (shrunk):')
+        print(show(shrink(p, unsafe_under_B)))
+    return stats
+
+
 def flat(body):
     for s in body:
         yield s
@@ -311,11 +387,14 @@ if __name__ == '__main__':
     if 'tight' in sys.argv:
         sys.argv.remove('tight')
         TIGHT = True
+    if 'boxes' in sys.argv:
+        sys.argv.remove('boxes')
+        BOXES = True
     ONLY = tuple(a for a in sys.argv if a in regions.MUTANTS)
     sys.argv = [a for a in sys.argv if a not in regions.MUTANTS]
     if len(sys.argv) > 1 and sys.argv[1] == 'mutants':
         mutants(int(sys.argv[2]) if len(sys.argv) > 2 else 30000,
                 int(sys.argv[3]) if len(sys.argv) > 3 else 1)
     else:
-        compare(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
-                int(sys.argv[2]) if len(sys.argv) > 2 else 1)
+        (compare_B if BOXES else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
+                                          int(sys.argv[2]) if len(sys.argv) > 2 else 1)

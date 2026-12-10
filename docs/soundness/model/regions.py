@@ -13,8 +13,13 @@ for a store, the arena an allocation override points at, and whether the value i
 
 Programs are plain tuples so they can be generated, printed and compared.
 
-  type  : 'N' | 'S' | 'SS'                 number, series of number, series of series of number
+  type  : 'N' | 'S' | 'SS' | 'B'           number, series of number, series of series of number, box
+          'SB' | 'C'                       series of box; crate, an object holding a box
   expr  : ('num',) | ('var', x) | ('new', T) | ('item', x) | ('call', f, [x, ...])
+          ('newbox', e)                    a new box { the items (e) }
+          ('field', b)                     b's items
+          ('newcrate', e)                  a new crate { the inner (e) }
+          ('inner', c)                     c's inner
   stmt  : ('def', sid, x, T, e)            Define x as e.
           ('set', sid, x, e)               x becomes e.
           ('ins', sid, x, e)               Insert e into x.
@@ -25,12 +30,29 @@ Programs are plain tuples so they can be generated, printed and compared.
           ('ret', sid, e)                  Return e.
           ('use', sid, x)                  State x.
           ('calls', sid, f, [x, ...])      Cast f on (...).
+          ('setf', sid, b, e)              b's items becomes e.
+          ('insf', sid, b, e)              Insert e into b's items.
+          ('callm', sid, m, [b, x, ...])   Cast m on (b, ...).    (a method: `one` IS b, not a copy)
+          ('setin', sid, c, e)             c's inner becomes e.
   func  : (name, [(param, T)], retT | None, [stmt])
+          A function named m<n> is a method written `unto box`; its first parameter is `one`.
+
+  A BOX is `Define object box with (the series of number items).` It is a C struct, held in its
+  variable and copied whole wherever it is stored — but the series in its field is SHARED with the
+  original, as GRAMMAR says a copy treats a series field. So a box carries a pointer into an arena
+  exactly as a series does, and storing one stores that pointer. Only a method's receiver is not
+  copied: a method that changes `one` changes the caller's box.
+
+  A CRATE is `Define object crate with (the box inner).` Copying it copies the box inside it, and
+  that box still shares its series. A SERIES OF BOX holds boxes by value in its buffer, so a box
+  inserted into one leaves its series pointer in the series' arena.
   prog  : ([func], [stmt])
 """
 
-SERIES = ('S', 'SS')
-ELEM = {'S': 'N', 'SS': 'S'}
+SERIES = ('S', 'SS', 'SB')
+ELEM = {'S': 'N', 'SS': 'S', 'SB': 'B'}
+# What carries a pointer into an arena: a series, and an object whose field leads to one.
+REGIONED = SERIES + ('B', 'C')
 
 
 # ───────────────────────────── the machine ─────────────────────────────
@@ -81,6 +103,31 @@ class Obj:
         self.elems = []
 
 
+class Box:
+    """An object `box`: a struct with one field, `items`, a pointer to a series."""
+    __slots__ = ('items',)
+
+    def __init__(self, items):
+        self.items = items
+
+
+class Crate:
+    """An object `crate`: a struct with one field, `inner`, a box held by value."""
+    __slots__ = ('inner',)
+
+    def __init__(self, inner):
+        self.inner = inner
+
+
+def copied(v):
+    """An object is copied wherever it is stored, field by field; a series it points at is not."""
+    if isinstance(v, Box):
+        return Box(v.items)
+    if isinstance(v, Crate):
+        return Crate(copied(v.inner))
+    return v
+
+
 class Frame:
     __slots__ = ('base', 'scopes')
 
@@ -117,6 +164,12 @@ class Machine:
         return v
 
     def deep(self, v, seen=None):
+        if isinstance(v, Box):
+            self.deep(v.items, seen)
+            return
+        if isinstance(v, Crate):
+            self.deep(v.inner, seen)
+            return
         if not isinstance(v, Obj):
             return
         seen = seen if seen is not None else set()
@@ -128,6 +181,10 @@ class Machine:
             self.deep(e, seen)
 
     def copy_into(self, v, arena):
+        if isinstance(v, Box):
+            return Box(self.copy_into(v.items, arena))
+        if isinstance(v, Crate):
+            return Crate(self.copy_into(v.inner, arena))
         if not isinstance(v, Obj):
             return v
         self.chk(v)
@@ -172,11 +229,21 @@ class Machine:
             return o.elems[0]
         if k == 'call':
             return self.call(e[1], [self.lookup(a) for a in e[2]])
+        if k == 'newbox':
+            return Box(self.eval(e[1]))
+        if k == 'field':
+            return self.lookup(e[1]).items
+        if k == 'newcrate':
+            return Crate(copied(self.eval(e[1])))
+        if k == 'inner':
+            return self.lookup(e[1]).inner
         raise ValueError(k)
 
     def call(self, name, args):
         f = self.funcs[name]
-        fr = Frame(len(self.stack) - 1, {p: a for (p, _), a in zip(f[1], args)})
+        # Every argument is copied as it is passed, but a method's receiver: `one` is the caller's box.
+        passed = [a if name.startswith('m') and i == 0 else copied(a) for i, a in enumerate(args)]
+        fr = Frame(len(self.stack) - 1, {p: a for (p, _), a in zip(f[1], passed)})
         self.frames.append(fr)
         try:
             self.block(f[3], scoped=False)
@@ -227,11 +294,25 @@ class Machine:
         k, sid = s[0], s[1]
         fr = self.frames[-1]
         if k == 'def':
-            fr.scopes[-1][s[2]] = self.eval(s[4])
+            fr.scopes[-1][s[2]] = copied(self.eval(s[4]))
         elif k == 'set':
-            self.assign(s[2], self.store_value(sid, self.eval(s[3])))
-        elif k == 'ins':
+            self.assign(s[2], self.store_value(sid, copied(self.eval(s[3]))))
+        elif k == 'setf':
             v = self.eval(s[3])
+            self.lookup(s[2]).items = self.store_value(sid, v)
+        elif k == 'insf':
+            v = self.eval(s[3])
+            o = self.chk(self.lookup(s[2]).items)
+            v = self.store_value(sid, v)
+            self.grow(sid, o)
+            o.elems.append(v)
+        elif k == 'callm':
+            self.call(s[2], [self.lookup(a) for a in s[3]])
+        elif k == 'setin':
+            v = copied(self.eval(s[3]))
+            self.lookup(s[2]).inner = self.store_value(sid, v)
+        elif k == 'ins':
+            v = copied(self.eval(s[3]))
             o = self.chk(self.lookup(s[2]))
             v = self.store_value(sid, v)
             self.grow(sid, o)
@@ -250,7 +331,7 @@ class Machine:
             o = self.chk(self.lookup(s[2]))
             if not o.elems:
                 raise Halt()
-            o.elems[0] = self.store_value(sid, v)
+            o.elems[0] = self.store_value(sid, copied(v))
         elif k == 'rabbit':
             self.stack.append(Arena())
             depth_scopes = len(fr.scopes)
@@ -270,7 +351,7 @@ class Machine:
             self.choice_at += 1
             self.block(s[2] if bit else s[3])
         elif k == 'ret':
-            raise Ret(self.eval(s[2]))
+            raise Ret(copied(self.eval(s[2])))
         elif k == 'use':
             self.deep(self.lookup(s[2]))
         elif k == 'calls':
@@ -344,6 +425,14 @@ def expr_type(e, types, funcs):
         return ELEM[types[e[1]]]
     if k == 'call':
         return funcs[e[1]][2]
+    if k == 'newbox':
+        return 'B'
+    if k == 'field':
+        return 'S'
+    if k == 'newcrate':
+        return 'C'
+    if k == 'inner':
+        return 'B'
     raise ValueError(k)
 
 
@@ -475,6 +564,14 @@ def _A_body(body, depth, types, d, funcs, sigs, ann):
 #     ('A', i)   it IS the object passed as parameter i
 #     ('B', P)   at most the level of some parameter in P
 # and a SLOT depth, the rabbit depth its Define sits at.
+#
+# An OBJECT carries the region of the series it leads to: a box, its `items`; a crate, its box's.
+# Copying one shares that series, so a box made from a series, a box's field, and a crate made
+# from a box all carry the one region, exactly. A field set (`b's items becomes e`) is a
+# reassignment of what the variable carries, judged against the variable's slot as `becomes` is.
+# A method's RECEIVER is the caller's own box: a method that sets `one`'s field reports it
+# (SETONE), and the caller must hold that box at its current depth, as a store into a parameter
+# asks of the series passed.
 
 MUTANT = None      # set to one of MUTANTS to remove a single rule of checker B
 
@@ -489,6 +586,11 @@ MUTANTS = {
     'below-as-same':        'a value reached THROUGH a parameter is taken to be that parameter',
     'no-override':          'growth is not redirected to the series being grown',
     'join-takes-left':      'after an If, the first arm is believed',
+    'field-no-bound':       "a field set does not compare the value against the object's slot",
+    'setone-unsummarised':  "a method setting `one`'s field is not recorded for the caller to check",
+    'setone-any-slot':      "the caller does not check where the receiver is held",
+    'receiver-keeps-region': "after a method that sets `one`, the receiver is believed unchanged",
+    'object-unregioned':    'an object parameter or result carries no region',
 }
 
 
@@ -539,14 +641,16 @@ def check_B(prog):
     ann = {}
     try:
         for f in prog[0]:
+            carried = SERIES if MUTANT == 'object-unregioned' else REGIONED
             env = BEnv({p: 0 for p, _ in f[1]},
-                       {p: ('A', i) for i, (p, t) in enumerate(f[1]) if t in SERIES},
+                       {p: ('A', i) for i, (p, t) in enumerate(f[1]) if t in carried},
                        {p: t for p, t in f[1]}, 0)
-            st = {'ret': None, 'mut': set()}
+            st = {'ret': None, 'mut': set(), 'setone': False, 'method': f[0].startswith('m')}
             _B_body(f[3], env, funcs, summaries, ann, st)
-            summaries[f[0]] = (st['ret'], frozenset(st['mut']))
+            summaries[f[0]] = (st['ret'], frozenset(st['mut']), st['setone'])
             funcs[f[0]] = f
-        _B_body(prog[1], BEnv({}, {}, {}, 0), funcs, summaries, ann, {'ret': None, 'mut': set()})
+        _B_body(prog[1], BEnv({}, {}, {}, 0), funcs, summaries, ann,
+                {'ret': None, 'mut': set(), 'setone': False, 'method': False})
     except Reject:
         return False, {}
     return True, ann
@@ -557,7 +661,18 @@ def _B_body(body, env, funcs, summaries, ann, st):
     before = set(env.slot)
 
     def call(f, args):
-        ret, mut = summaries[f]
+        ret, mut, setone = summaries[f]
+        if setone and MUTANT != 'setone-any-slot':
+            # The method sets the field of the caller's box: what it puts there lives at most as
+            # long as here, so the box must be held here — or be this method's own receiver, and
+            # the duty passes up.
+            recv = args[0]
+            if recv == 'one' and st['method'] and env.d == 0:
+                st['setone'] = True
+            elif env.slot[recv] != env.d:
+                raise Reject()
+        if setone and MUTANT != 'receiver-keeps-region':
+            env.region[args[0]] = ('M', env.d)
         for i in mut:
             r = env.region[args[i]]
             if r == ('E', env.d) or MUTANT == 'param-store-any-depth':
@@ -566,7 +681,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
                 st['mut'].add(r[1])
                 continue
             raise Reject()
-        if funcs[f][2] not in SERIES:
+        if funcs[f][2] not in (SERIES if MUTANT == 'object-unregioned' else REGIONED):
             return None
         if ret == 'F':
             return ('E', 0 if MUTANT == 'fresh-result-at-zero' else env.d)
@@ -589,7 +704,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
         if k == 'new':
             return ('E', env.d)
         if k == 'item':
-            if env.types[e[1]] != 'SS':
+            if env.types[e[1]] not in ('SS', 'SB'):
                 return None
             r = env.region[e[1]]
             if MUTANT == 'item-keeps-exact' and r[0] == 'E':
@@ -599,7 +714,19 @@ def _B_body(body, env, funcs, summaries, ann, st):
             return weaken(r)
         if k == 'call':
             return call(e[1], e[2])
+        if k in ('newbox', 'newcrate'):
+            return region(e[1])              # it leads to the very series its field was given
+        if k in ('field', 'inner'):
+            return env.region.get(e[1])      # exactly what the object carries
         raise ValueError(k)
+
+    def set_carried(x, e):
+        """`x becomes e`, or a field of x set to e: x now carries what e does."""
+        r = region(e)
+        if r is not None:
+            if ub(r) > env.slot[x] and MUTANT not in ('becomes-no-bound', 'field-no-bound'):
+                raise Reject()
+            env.region[x] = r
 
     def store_into(sid, target, e):
         r = region(e)
@@ -638,8 +765,21 @@ def _B_body(body, env, funcs, summaries, ann, st):
                 if ub(r) > env.slot[s[2]] and MUTANT != 'becomes-no-bound':
                     raise Reject()
                 env.region[s[2]] = r
+        elif k in ('setf', 'setin'):
+            # The variable's own struct is changed; for a method's receiver, the caller's.
+            set_carried(s[2], s[3])
+            if s[2] == 'one' and st['method'] and MUTANT != 'setone-unsummarised':
+                st['setone'] = True
+        elif k == 'insf':
+            target = env.region.get(s[2])
+            if target is not None:           # none only under `object-unregioned`: it is not checked
+                store_into(sid, target, s[3])
+        elif k == 'callm':
+            call(s[2], s[3])
         elif k in ('ins', 'seti'):
-            store_into(sid, env.region[s[2]], s[3])
+            target = env.region.get(s[2])
+            if target is not None:           # none only under `object-unregioned`: it is not checked
+                store_into(sid, target, s[3])
         elif k == 'insitem':
             # the target is an element, whose region is weakened, so its level is never known
             # exactly and the store is always refused
@@ -673,7 +813,10 @@ def _B_body(body, env, funcs, summaries, ann, st):
 
 # ───────────────────────────── printing ─────────────────────────────
 
-TYPE_WORDS = {'N': 'number', 'S': 'series of number', 'SS': 'series of series of number'}
+TYPE_WORDS = {'N': 'number', 'S': 'series of number', 'SS': 'series of series of number', 'B': 'box',
+              'SB': 'series of box', 'C': 'crate'}
+BOX = 'Define object box with (the series of number items).'
+CRATE = 'Define object crate with (the box inner).'
 
 
 def show_expr(e):
@@ -686,6 +829,14 @@ def show_expr(e):
         return 'a ' + TYPE_WORDS[e[1]]
     if k == 'item':
         return 'item 1 of ' + e[1]
+    if k == 'newbox':
+        return 'a new box { the items (%s) }' % show_expr(e[1])
+    if k == 'field':
+        return "(%s's items)" % e[1]
+    if k == 'newcrate':
+        return 'a new crate { the inner (%s) }' % show_expr(e[1])
+    if k == 'inner':
+        return "(%s's inner)" % e[1]
     return 'cast %s on (%s)' % (e[1], ', '.join(e[2]))
 
 
@@ -719,8 +870,14 @@ def show_body(body, ind):
             out.append('%sReturn %s.' % (pad, show_expr(s[2])))
         elif k == 'use':
             out.append('%sState %s.' % (pad, s[2]))
-        elif k == 'calls':
+        elif k in ('calls', 'callm'):
             out.append('%sCast %s on (%s).' % (pad, s[2], ', '.join(s[3])))
+        elif k == 'setf':
+            out.append("%s%s's items becomes %s." % (pad, s[2], show_expr(s[3])))
+        elif k == 'insf':
+            out.append("%sInsert %s into %s's items." % (pad, show_expr(s[3]), s[2]))
+        elif k == 'setin':
+            out.append("%s%s's inner becomes %s." % (pad, s[2], show_expr(s[3])))
     return out
 
 
@@ -728,13 +885,37 @@ def show(prog):
     out = []
     for name, params, ret, body in prog[0]:
         head = 'Bind %s to %s' % (TYPE_WORDS[ret] if ret else 'void', name)
+        if name.startswith('m'):                 # a method: `one` is not written among its parameters
+            head += ' unto box'
+            params = params[1:]
         if params:
             head += ', given (%s)' % ', '.join('the %s %s' % (TYPE_WORDS[t], p) for p, t in params)
         out.append(head + ':')
         out += show_body(body, 1)
         out.append('Done.')
     out += show_body(prog[1], 0)
-    return '\n'.join(out)
+    text = '\n'.join(out)
+    heads = ([BOX] if 'box' in text or 'crate' in text else []) + ([CRATE] if 'crate' in text else [])
+    return '\n'.join(heads + [text])
+
+
+def uses_boxes(prog):
+    """True when the program says `box` anywhere, so it needs the object defined."""
+    def body_uses(body):
+        for s in body:
+            if s[0] in ('setf', 'insf', 'callm'):
+                return True
+            if any(isinstance(part, tuple) and part and part[0] in ('newbox', 'field') for part in s):
+                return True
+            if s[0] == 'def' and s[3] == 'B':
+                return True
+            if s[0] == 'rabbit' and body_uses(s[2]):
+                return True
+            if s[0] == 'if' and (body_uses(s[2]) or body_uses(s[3])):
+                return True
+        return False
+    return any(f[2] == 'B' or any(t == 'B' for _, t in f[1]) or body_uses(f[3]) for f in prog[0]) \
+        or body_uses(prog[1])
 
 
 def size(prog):

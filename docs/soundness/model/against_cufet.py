@@ -1,7 +1,7 @@
 """
 The model's random programs, held to the REAL checker and compiler rather than to a model of them.
 
-    python against_cufet.py [count] [seed] [tight]      (from PowerShell, so gcc is on PATH)
+    python against_cufet.py [count] [seed] [tight] [boxes]      (from PowerShell, so gcc is on PATH)
 
 For each program the generator makes, the model's machine says whether some run of it reaches
 freed memory on the runtime as built (a series grows in the arena its header names, a merged arena
@@ -62,6 +62,7 @@ def main():
     count = numbers[0] if numbers else 2000
     seed = numbers[1] if len(numbers) > 1 else 1
     search.TIGHT = 'tight' in words
+    search.BOXES = 'boxes' in words        # objects with a series field, and a method that changes one
     regions.HOME = 'forward'
     rng = random.Random(seed)
     work = tempfile.mkdtemp(prefix='cufet-against-')
@@ -116,7 +117,8 @@ def main():
         print('#%d accepted, model unsafe: %s -> %s' % (n, ', '.join(verdicts), name))
         sys.stdout.flush()
     print('programs %d, model-unsafe %d, refused %d (%d for another reason), ACCEPTED %d: %d shown wrong, %d ran right  [%.0f s, seed %d%s]'
-          % (tried, unsafe, refused, odd, accepted, shown, quiet, time.time() - started, seed, ', tight' if search.TIGHT else ''))
+          % (tried, unsafe, refused, odd, accepted, shown, quiet, time.time() - started, seed,
+             (', tight' if search.TIGHT else '') + (', boxes' if search.BOXES else '')))
 
 
 if __name__ == '__main__':

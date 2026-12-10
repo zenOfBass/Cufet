@@ -39,6 +39,19 @@ WITNESSES = {
         ('use', next(n), 'a'),
     ]),
 }
+# A method that sets `one`'s field gives the caller's box a series made at the caller's depth. A
+# caller still believing the box's old region lets it be stored outward, and it dangles at `Done.`.
+WITNESSES['receiver-keeps-region'] = ([('m0', [('one', 'B')], None, [
+    ('setf', next(n), 'one', ('new', S)),
+])], [
+    ('def', next(n), 'outer', 'B', ('newbox', ('new', S))),
+    ('rabbit', next(n), [
+        ('def', next(n), 'inner', 'B', ('var', 'outer')),
+        ('callm', next(n), 'm0', ['inner']),
+        ('set', next(n), 'outer', ('var', 'inner')),
+    ]),
+    ('use', next(n), 'outer'),
+])
 # storing into an element is the same program as believing the element's level: the element
 # is lower than the series it was read from, and its growth is sent to the wrong arena
 WITNESSES['store-into-anything'] = WITNESSES['item-keeps-exact']

@@ -1,6 +1,6 @@
 # Soundness of the region model
 
-*Written 2026-11-13 against the checker and compiler as they stood at 0.29.0, and updated as each hole was closed, most recently on 2026-11-25.*
+*Written 2026-11-13 against the checker and compiler as they stood at 0.29.0, and updated as each hole was closed and as more of the language was brought in, most recently on 2026-12-09.*
 
 This document answers one question: **can a program that passes `cufet check` read memory after the `Done.` that freed it?**
 
@@ -11,6 +11,8 @@ A twenty-third, `result-5`, was found on 2026-11-19 by the model's programs run 
 Constants, chases and sets came after that, on 2026-11-24 and 25, out of none of the four: no rule had mentioned them, and the model and the random programs have none. They are at the end of section 4.
 
 O2 and O4 as built did not hold at a call, in seven places. Found on 2026-11-25 by the random programs, once they wrote more of the language, and then by hand, and closed the same day. They are at the end of section 4, under *At a call*.
+
+Objects were brought into the proof on 2026-12-09: their rules are in section 5, the proof in section 6, and the searches in section 7. The real checker refused every unsafe program the model made with them, and nothing was found to close.
 
 The rest of the document is in three parts.
 
@@ -48,19 +50,28 @@ The proof is about a small language that keeps what makes regions hard and leave
 
 ```text
 type       number | series of number | series of series of number
+             | box | crate | series of box
+object     Define object box with (the series of number items).
+           Define object crate with (the box inner).
 value      5 | a name | a series of T          (a new, empty one)
              | item 1 of x | cast f on (x, ...)
+             | a new box { the items value } | a new crate { the inner value }
+             | b's items | c's inner
 statement  Define x as value.          x becomes value.
            Insert value into x.        Item 1 of x becomes value.
            Insert value into item 1 of x.
+           b's items becomes value.    c's inner becomes value.
+           Insert value into b's items.
            Pull a rabbit. ... Done.    If ...: ... Otherwise: ... Done.
            Return value.               State x.          Cast f on (x, ...).
+           Cast m on (b, x, ...).
 function   Bind T to f, given (...): ... Done.     first-order, sees no outer names
+           Bind void to m unto box, given (...): ... Done.     a method; `one` is the box it is cast on
 ```
 
-Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things.
+Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object inside an object, a series of objects, and a method that changes the very object it is cast on.
 
-Left out, and so **not covered by the theorem**: text, records and objects, maps, function values and what they capture, tasks and channels, failures and exceptions, loops, recursion. Section 8 says what each would need.
+Left out, and so **not covered by the theorem**: text, maps, function values and what they capture, tasks and channels, failures and exceptions, loops, recursion, and objects of other shapes than these. Section 8 says what each would need.
 
 ## 4. The checker's rules, and the four obligations they do not meet
 
@@ -242,6 +253,20 @@ Against section 4: O1 is B1, B2 and B9, which never report a level shallower tha
 
 Eight of the probes can be written in the core language, and `witnesses.py` runs them. Two of them were never wrong programs, only wrongly allocated ones: these rules **accept** `grow-1` and `alias-1` and run them safely, because B5 sends the growth home. The other six (`alias-2`, `element-2`, `param-1`, `param-2`, `result-1`, `result-3`) are refused. The same functions called where they are safe, at the depth of the series they are given, are accepted.
 
+### Objects
+
+An object is a C struct held in its name and copied whole wherever it is stored, as GRAMMAR has it: a copy applies the same rule to each field, so an object inside an object is copied with it, and a series in a field is **shared** with the original. So an object carries a pointer into an arena exactly as a series does, and storing one stores that pointer. A name holding an object is given the region of the series the object **leads to**: a box, the series in its field; a crate, its box's. A series of boxes has a region of its own, as any series does. Only a method's receiver is not a copy: `one` is the caller's own object.
+
+| | Construct | Rule |
+|---|---|---|
+| B13 | `a new box { the items v }`, `a new crate { the inner v }`, `b's items`, `c's inner` | The region of `v`, of `b`, of `c`: exactly, since a field holds the very series the object leads to. |
+| B14 | `b's items becomes v.`, `c's inner becomes v.` | As B4, against the slot of `b` (of `c`): refused unless the bound of `v` is at most it. The region of `b` becomes that of `v`. Where `b` is a method's `one`, the method is recorded as one that **sets its receiver**. |
+| B15 | `Insert v into b's items.` | A store into the series the region of `b` names: B5, B6 or B7, by that region. |
+| B16 | `cast m on (b, ...)`, where `m` sets its receiver | The slot of `b` must be `d`, or else `b` is the caller's own `one` with `d` = 0, and then the caller is recorded as one that sets its receiver. Otherwise refused. Afterwards the region of `b` is `within(d)`. |
+| B17 | an object parameter, or an object result | As a series: `param(i)` for the series argument `i` leads to, and B9 and B12 for a result. A series of boxes is under B2 and B5 to B7 as a series of series is, with a box's region as the value's. |
+
+B14 is B4 because a field set changes only the struct the name holds, and no other name holds that struct: an object is copied wherever it goes. The one struct two frames share is a method's receiver, which is why B16 asks where the caller holds it, as B8 asks where a stored-into series was made.
+
 ## 6. The theorem
 
 ### The state
@@ -302,6 +327,35 @@ The result. If every `Return` in `f` gave a `here(k)` value, the value was at `b
 
 *Proof.* The starting state, with one arena, one frame and no names, is well formed. By Lemmas 4 and 5, every state the run reaches is well formed and no step reaches a freed object. ∎
 
+### Objects
+
+The proof carries over with a change of words. Where it says a name **holds** a series, read that the name **leads to** it: the series it holds, or the one its box's field holds, or its crate's box's. W3 and W4 then speak of objects as well, and two invariants are added.
+
+- **W2′, objects in series.** If a series holds boxes, every series they lead to is at the series' own level or a shallower one.
+- **W6, a receiver is held at the base.** In every frame of a method that sets its receiver, `one` is the struct held by a name of a waiting frame, and that name's level, its frame's `b` plus its slot, is exactly this frame's `b`.
+
+For a waiting frame, the region W4 speaks of for a method's receiver is the one B16 gives after the call.
+
+**Lemma 3, objects.** `a new box { the items v }` holds the very series `v` gives, so the region of `v` is true of it, and a crate likewise. `b's items` is the series the struct holds, which is what the region of `b` claims, and `c's inner` is a copy of the box the crate holds, leading where it leads: B13.
+
+**Lemma 4, objects.**
+
+*A field set (B14), on a name of this frame.* Only the struct the name holds changes, and no other name holds that struct: `Define`, `becomes`, an argument, a `Return` and a store all copy an object. The value is at most `b` + its bound, which B14 made at most `b` + the slot of the name: W3. Its region is the value's: W4. No series changed level or contents.
+
+*A field set on `one`.* B14 compared the value against the slot of `one`, which is 0, so the value is at most `b`. By W6 the struct is held by a name at level exactly `b`, so W3 holds for that name, and the `within(d)` B16 gives it in its frame is true, since that frame's `b + d` is this frame's `b`.
+
+*`Insert v into b's items.`* The series stored into is the one the region of `b` describes, truly by W4, so this is B5's case or B6's.
+
+*A series of boxes.* Storing a box into one is storing what it leads to, judged by B5 to B7 with the box's region: W2′, as they keep W2. An element read is weakened by B2, which W2′ makes true.
+
+*At `Done.`* As before. Every remaining name leads to series at most at `b + d`, by W3, and by W2 and W2′ nothing reached from them is deeper.
+
+**Lemma 5, objects.** An object argument is copied into the callee, and the copy leads to the series the argument does, so `param(i)` is true of it, and a store into its field's series is a store into `param(i)`, which B6 and B8 already govern. For a method that sets its receiver, B16 required the receiver's name to have slot `d`, so its level is `b + d` = `b′`: W6 for the callee. Or the receiver is the caller's own `one` with `d` = 0, held at the caller's `b` by the caller's W6, and that is `b′`. When the call returns, whatever the method left in the receiver is at most `b′` = `b + d`, so the `within(d)` B16 gives it is true.
+
+**Theorem, with objects.** A program of the core language with the objects of section 3, accepted by rules B1 to B17, never reads or writes a freed object.
+
+*Proof.* As before, with the cases above. ∎
+
 ### What the proof depends on
 
 Facts F1 to F5, and one thing asked of the compiler: that the allocator override is in force only while the store itself runs, never while the value being stored is worked out. Today's compiler does not do that. For `Insert`, the value's expression is emitted inside the statement that `EmitStoreWithEscape` wraps, so a call in it runs with the allocator redirected, and what the callee thinks it made "here" lands somewhere shallower. B1 and B9 are false of such a call, so the value would have to be worked out into a temporary first.
@@ -347,14 +401,37 @@ The last two rows are there so that "B accepted nothing unsafe" cannot be read a
 
 Every removal lets an unsafe program through, and the search finds it. The rarer ones are also pinned by directed programs in `witnesses.py`, each refused by B and accepted-and-unsafe once its rule is gone. The numbers say how hard a search has to look: a rule that takes 40,000 programs to miss is one that 400,000 programs test about ten times.
 
+**Objects.** The model's programs gain a box, a crate and a series of boxes, and a method that sets `one`'s field, when the search is asked for them (`boxes`); without that word it makes exactly the programs it always did, and its numbers for seed 21 on the forwarding runtime are those of section 9 to the digit. Checker A has no objects, so only B is judged. On the runtime that forwards (2026-12-09):
+
+| | ordinary, seed 7 | tight, seed 13 |
+|---|---:|---:|
+| programs generated | 400,000 | 400,000 |
+| accepted by B | 333,586 | 359,358 |
+| **accepted by B, and unsafe** | **0** | **0** |
+| accepted by B, with a field set, a method or a store into a series of boxes | 206,623 | 213,766 |
+
+Each object rule removed in turn (seed 5):
+
+| Rule | Removed | First unsafe program accepted: ordinary | tight |
+|---|---|---:|---:|
+| B14 | a field set does not compare the value against the object's slot | 35 | 137 |
+| B14 | a method that sets `one`'s field is not recorded for the caller | 164 | 2,448 |
+| B16 | the caller does not check where the receiver is held | 164 | 2,448 |
+| B17 | an object parameter or result carries no region | 2,871 | 975 |
+| B16 | after such a method, the receiver is believed unchanged | not in 400,000 | not in 400,000 |
+
+The last rule is one no random program reached: it takes a box held inside a rabbit that leads to a series from outside it, a method giving it a series of the rabbit's, and then the box stored outward. `witnesses.py` holds that program (`receiver-keeps-region`), refused by B and accepted-and-unsafe without the rule.
+
+The real tools were held to the same programs (`against_cufet.py ... boxes`): 80,000 of them, seeds 33, 34, 43 and 44, two of them tight. The model called 3,586 unsafe, and `check` refused every one, for a region. To show those were not refused for their series alone, each was run again with its object operations taken out: between two in five and half of them (four samples) then became safe, so it was the objects that made them unsafe, and the checker that refused them.
+
 The limits of this check are the limits of a search: it covers small programs in the core language, it is not exhaustive, and it shares the model's reading of the runtime. It is evidence for the proof, not a replacement for it.
 
 ## 8. What is not covered
 
-The theorem is about the core. For each thing left out, this is what a proof would have to add. None of it has been done.
+The theorem is about the core, with the objects of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
 
 - **Text.** Immutable, so it cannot be stored *into*. What applies is O1 and the copy: a text is as deep as where it was made, and a text stored outward has to be copied. Section 9 says how a copy finds where to go when the depth of the target is not known; that is tested, not proved.
-- **Records and objects.** They are C structs copied by value, so a field that is a series behaves as a second name for it. A store into a field is a store into a target that is not a plain name (O2), and a method's receiver is a parameter (O4).
+- **Objects of other shapes.** The proof's objects have one field that leads to a series. With several such fields, one region must speak for all of them, so a field set has to give the name the join of its old region and the value's rather than the value's alone: argued, not searched. A record is a struct copied by the same rule and has no methods, so it is the box without B16. An object holding a map, a function value or itself through a series (a tree) is in none of this.
 - **Maps.** A series with a second buffer; the same four obligations.
 - **Function values and captures.** A captured name is a parameter that does not appear in the parameter list, so O4 applies to it. Holes #2 and the closure-escape rules in DESIGN.md are the existing work here.
 - **Loops.** A loop is an `If` taken many times: the regions after it are the fixed point of joining the body's result into its start. Regions are bounded by the nesting depth and the number of parameters, so the fixed point is reached. The `For each` name is an element, which B2 weakens.
@@ -447,6 +524,15 @@ What is left is what no test can show: sections 6 and 8 prove the core, the aren
 
 The model knows only the core, so the rules of the full language are searched a second way (`docs/soundness/model/fuzz_cufet.py`): random programs written straight in Cufet, with text, maps, an object with fields, a method and a getter, functions as values, closures, a series of functions and functions nested in functions, tasks (awaited, and sending through a channel), fallible functions and `Try`. Each one `check` accepts is built under AddressSanitizer and run both ways, which reports any read of freed memory on the first run, with no model to be wrong. Its runs on 2026-11-19 found no read of freed memory. They found bugs that were not about regions — in the compilers, in a task's capture check, and in a task that fails before it sends — all fixed (CHANGELOG). After the first fixes, 4,000 programs had 2,917 accepted and run clean and 1,056 refused by the region rules; with tasks and `Try` added, 1,000 more had 755 accepted and run clean.
 
+**What objects cost.** Measured on 2026-12-09 by giving the real checker programs the model calls safe, with and without objects (seeds 52 and 53):
+
+| | safe programs | refused by `check` | of them, for an object operation |
+|---|---:|---:|---:|
+| series only | 956 | 68 (7.1%) | — |
+| with objects | 949 | 129 (13.6%) | 38 |
+
+Checker B in the model refuses 6.8% of safe series programs (section 9's search, seed 21) and 11.6% of safe programs with objects (section 7's, seed 7), so the real checker tracks the repaired rules for objects as it does for series. Programs with objects refuse more because they hold more stores. The refused programs, shrunk, are the kinds the core already has: a store that would leave a value dangling, in a function never called or of a value never read again. In one place the real checker is stricter than B, for series and objects alike: it judges a name by the rabbit it was defined in, so `Define ys as xs.` followed by `xs becomes ys.` inside a rabbit is refused, though `ys` names the series from outside.
+
 These rules refuse programs that are accepted today, so they are a change to the language. The one question that was open in them is settled: a function called inside a rabbit that returns a series it made, kept in a name outside, is refused and not copied out. Copying would keep the program and make the name outside a different series from the one the function returned, which the interpreter would not show.
 
 ## 10. Running it again
@@ -457,8 +543,11 @@ pwsh -File docs/soundness/probes/run.ps1 -Cufet <path>     the same, on a build 
 python docs/soundness/model/search.py 400000 7       both checkers over 400,000 programs, seed 7
 python docs/soundness/model/search.py mutants 400000 5
 python docs/soundness/model/search.py 60000 21 forward   the same, on a runtime where a series grows at home
+python docs/soundness/model/search.py boxes forward 400000 7   checker B over programs with objects
+python docs/soundness/model/search.py boxes forward mutants 400000 5   and each object rule removed in turn
 python docs/soundness/model/witnesses.py             the directed programs, and the probes in the core
 python docs/soundness/model/against_cufet.py 200000 11   the model's programs, held to the real check and build
+python docs/soundness/model/against_cufet.py 20000 33 boxes   the same, with objects
 python docs/soundness/model/fuzz_cufet.py 1000 3 6        the whole language, built under ASan in WSL, 6 at once
 ```
 
