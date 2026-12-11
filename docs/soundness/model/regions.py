@@ -71,6 +71,15 @@ Programs are plain tuples so they can be generated, printed and compared.
   the failure's message out first and then pops (CodeGenerator.cs, ESC.3), where a `Return` of a
   value merges down. Passing a failure off is not allowed inside a Try, nor at the program's top.
 
+  With MAPS (search.py's `maps`), a map:
+  type  : 'MS'                             map from number to series of number
+  expr  : ('entry', m, k, e)               (the entry for k in m) but void is e     (k is 1 or 2)
+  stmt  : ('put', sid, m, k, e)            In m, the entry for k becomes e.
+  A map is a header and two buffers, its keys and its values, which grow together in the arena the
+  header names (`cmap_N_ensure`, `cufet_arena_alloc_in(m->home, …)`). Putting a key it has replaces
+  that key's value, as `Item 1 of x becomes` does; putting a new one grows both buffers, as
+  `Insert` does. A lookup gives a voidable value, so the core reads one only with `but void is`.
+
   A BOX is `Define object box with (the series of number items).` It is a C struct, held in its
   variable and copied whole wherever it is stored — but the series in its field is SHARED with the
   original, as GRAMMAR says a copy treats a series field. So a box carries a pointer into an arena
@@ -84,10 +93,10 @@ Programs are plain tuples so they can be generated, printed and compared.
 """
 
 SERIES = ('S', 'SS', 'SB', 'SF')
-ELEM = {'S': 'N', 'SS': 'S', 'SB': 'B', 'SF': 'F'}
+ELEM = {'S': 'N', 'SS': 'S', 'SB': 'B', 'SF': 'F', 'MS': 'S'}
 # What carries a pointer into an arena: a series, an object whose field leads to one, and a
 # function value, whose env is in one.
-REGIONED = SERIES + ('B', 'C', 'F')
+REGIONED = SERIES + ('B', 'C', 'F', 'MS')
 
 
 def fallible(f):
@@ -146,14 +155,15 @@ def find(a):
 
 
 class Obj:
-    __slots__ = ('hdr', 'buf', 'elems', 'T', 'depth')
+    __slots__ = ('hdr', 'buf', 'elems', 'T', 'depth', 'keys')
 
     def __init__(self, T, arena, depth=0):
         self.T = T
         self.depth = depth          # the stack index it was made at; only 'depth' mode reads it
         self.hdr = arena
-        self.buf = arena
+        self.buf = arena            # a map's two buffers always grow together: one stands for both
         self.elems = []
+        self.keys = []              # a map's keys, beside its values in `elems`
 
 
 class Box:
@@ -261,6 +271,7 @@ class Machine:
         self.chk(v)
         c = Obj(v.T, arena, self.stack.index(arena))
         c.elems = [self.copy_into(e, arena) for e in v.elems]
+        c.keys = list(v.keys)
         return c
 
     def check_everything(self):
@@ -308,6 +319,11 @@ class Machine:
             return Crate(copied(self.eval(e[1])))
         if k == 'inner':
             return self.lookup(e[1]).inner
+        if k == 'entry':
+            o = self.chk(self.lookup(e[1]))
+            if e[2] in o.keys:
+                return o.elems[o.keys.index(e[2])]
+            return self.eval(e[3])
         if k == 'off':
             return self.eval(e[1])               # a failure goes on up, out of this function
         if k == 'orelse':
@@ -418,6 +434,16 @@ class Machine:
             v = self.store_value(sid, v)
             self.grow(sid, o)
             o.elems.append(v)
+        elif k == 'put':
+            v = copied(self.eval(s[4]))
+            o = self.chk(self.lookup(s[2]))
+            v = self.store_value(sid, v)
+            if s[3] in o.keys:                   # a key it has: replaced where it is
+                o.elems[o.keys.index(s[3])] = v
+            else:                                # a new key: both buffers grow
+                self.grow(sid, o)
+                o.keys.append(s[3])
+                o.elems.append(v)
         elif k == 'insitem':
             v = self.eval(s[3])
             outer = self.chk(self.lookup(s[2]))
@@ -593,6 +619,8 @@ def expr_type(e, types, funcs):
         return 'F'
     if k in ('off', 'orelse'):
         return expr_type(e[1], types, funcs)
+    if k == 'entry':
+        return ELEM[types[e[1]]]
     raise ValueError(k)
 
 
@@ -770,6 +798,8 @@ MUTANTS = {
     'fail-not-joined':      'a failure handler is checked from the regions before the Try, not those where it may fail',
     'call-not-a-fail-point': 'a call that may fail, inside a Try, is not a place the Try may fail from',
     'fallback-not-joined':  "`but on failure` is taken to give the call's value, not the default too",
+    'entry-keeps-exact':    "a map's entry is taken to live exactly where the map does",
+    'entry-default-not-joined': "`but void is` on an entry is taken to give the entry, not the default too",
     'lambda-no-env':        'a function value is taken to live where what it captured lives, its env forgotten',
     'capture-store-unchecked': 'a cast does not judge what the function stores into what it captured',
     'lambda-arg-unchecked': 'a cast of a known function does not judge what it stores into its argument',
@@ -997,6 +1027,15 @@ def _B_body(body, env, funcs, summaries, ann, st):
             if fallible(e[1]):
                 may_fail()                   # bare, so inside a Try: its failure lands there
             return out
+        if k == 'entry':
+            # An entry is an element (B2); it is that or the default.
+            r = env.region[e[1]]
+            if MUTANT != 'entry-keeps-exact':
+                r = weaken(r)
+            if MUTANT == 'entry-default-not-joined':
+                region(e[3])
+                return r
+            return join(r, region(e[3]))
         if k == 'off':
             return call(e[1][1], e[1][2])    # its failure leaves this function: nothing here sees it
         if k == 'orelse':
@@ -1219,6 +1258,9 @@ def _B_body(body, env, funcs, summaries, ann, st):
                 may_fail()
         elif k == 'failoff':
             pass                             # it leaves the function, as a Return does, with nothing
+        elif k == 'put':
+            # A store into the map, as `Insert` or `Item 1 of x becomes` is into a series (B5 to B7).
+            store_into(sid, env.region[s[2]], s[4])
         elif k == 'callf':
             cast(env.region[s[2]], env.region[s[3]])
         elif k == 'usef':
@@ -1237,7 +1279,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
 # ───────────────────────────── printing ─────────────────────────────
 
 TYPE_WORDS = {'N': 'number', 'S': 'series of number', 'SS': 'series of series of number', 'B': 'box',
-              'SB': 'series of box', 'C': 'crate',
+              'SB': 'series of box', 'C': 'crate', 'MS': 'map from number to series of number',
               'F': 'void function given (the series of series of number)',
               'SF': 'series of void function given (the series of series of number)'}
 LAMBDA = 'a function given (the series of series of number q):'
@@ -1271,6 +1313,8 @@ def show_expr(e):
         return 'a new crate { the inner (%s) }' % show_expr(e[1])
     if k == 'inner':
         return "(%s's inner)" % e[1]
+    if k == 'entry':
+        return '((the entry for %d in %s) but void is %s)' % (e[2], e[1], show_expr(e[3]))
     if k == 'off':
         return '(%s or pass the failure off)' % show_expr(e[1])
     if k == 'orelse':
@@ -1325,6 +1369,8 @@ def show_body(body, ind):
             out.append('%sCast %s on (%s)%s.' % (pad, s[2], ', '.join(s[3]), off))
         elif k == 'failoff':
             out.append(pad + 'Cast failing on () or pass the failure off.')
+        elif k == 'put':
+            out.append('%sIn %s, the entry for %d becomes %s.' % (pad, s[2], s[3], show_expr(s[4])))
         elif k == 'setf':
             out.append("%s%s's %s becomes %s." % (pad, s[2], s[4] if len(s) > 4 else 'items', show_expr(s[3])))
         elif k == 'insf':

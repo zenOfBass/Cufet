@@ -339,6 +339,53 @@ LEGAL['a function capturing nothing, made in a rabbit and kept outside'] = ([], 
     ]),
     ('usefs', next(n), 'fs'),
 ])
+# A map made in the rabbit holds a series from outside; its entry, grown, grows that series where the
+# allocator points: in the rabbit, on the runtime of 0.29.0. Not on the one that forwards.
+WITNESSES['entry-keeps-exact'] = ([], [
+    ('def', next(n), 'outer', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'm', 'MS', ('new', 'MS')),
+        ('put', next(n), 'm', 1, ('var', 'outer')),
+        ('def', next(n), 'x', S, ('entry', 'm', 1, ('new', S))),
+        ('ins', next(n), 'x', ('num',)),
+    ]),
+    ('use', next(n), 'outer'),
+])
+# The entry or the default: here the entry is from outside and the default made in the rabbit.
+WITNESSES['entry-default-not-joined'] = ([], [
+    ('def', next(n), 'keep', 'MS', ('new', 'MS')),
+    ('def', next(n), 'outer', S, ('new', S)),
+    ('put', next(n), 'keep', 1, ('var', 'outer')),
+    ('rabbit', next(n), [
+        ('def', next(n), 'x', S, ('entry', 'keep', 2, ('new', S))),
+        ('put', next(n), 'keep', 1, ('var', 'x')),
+    ]),
+    ('use', next(n), 'keep'),
+])
+LEGAL['a map made in a rabbit, filled and read there'] = ([], [
+    ('def', next(n), 'outer', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'm', 'MS', ('new', 'MS')),
+        ('put', next(n), 'm', 1, ('new', S)),
+        ('put', next(n), 'm', 2, ('var', 'outer')),
+        ('put', next(n), 'm', 1, ('new', S)),
+        ('def', next(n), 'x', S, ('entry', 'm', 1, ('new', S))),
+        ('use', next(n), 'x'),
+        ('use', next(n), 'm'),
+    ]),
+    ('use', next(n), 'outer'),
+])
+LEGAL['a map from outside given what lives outside, inside a rabbit'] = ([], [
+    ('def', next(n), 'keep', 'MS', ('new', 'MS')),
+    ('def', next(n), 'outer', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('put', next(n), 'keep', 1, ('var', 'outer')),
+        ('put', next(n), 'keep', 2, ('entry', 'keep', 1, ('var', 'outer'))),
+        ('ins', next(n), 'outer', ('num',)),
+    ]),
+    ('use', next(n), 'keep'),
+])
+
 # A failure passed off out of a rabbit in the function: that rabbit is freed, the caller's Try catches it.
 LEGAL['a failure passed off out of a rabbit, after a store into the argument'] = (
     [('h0', [('p', SS)], None, [

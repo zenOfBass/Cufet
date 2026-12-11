@@ -12,7 +12,7 @@ Constants, chases and sets came after that, on 2026-11-24 and 25, out of none of
 
 O2 and O4 as built did not hold at a call, in seven places. Found on 2026-11-25 by the random programs, once they wrote more of the language, and then by hand, and closed the same day. They are at the end of section 4, under *At a call*.
 
-Objects were brought into the proof on 2026-12-09: their rules are in section 5, the proof in section 6, and the searches in section 7. The real checker refused every unsafe program the model made with them, and nothing was found to close. Loops, recursion, failures, function values and failures passed on to a caller followed on 2026-12-10, the same way and with the same result.
+Objects were brought into the proof on 2026-12-09: their rules are in section 5, the proof in section 6, and the searches in section 7. The real checker refused every unsafe program the model made with them, and nothing was found to close. Loops, recursion, failures, function values, failures passed on to a caller and maps followed on 2026-12-10, the same way and with the same result.
 
 The rest of the document is in three parts.
 
@@ -52,6 +52,7 @@ The proof is about a small language that keeps what makes regions hard and leave
 type       number | series of number | series of series of number
              | box | crate | series of box
              | void function given (the series of series of number) | a series of those
+             | map from number to series of number
 object     Define object box with (the series of number items).
            Define object crate with (the box inner).
 value      5 | a name | a series of T          (a new, empty one)
@@ -62,6 +63,7 @@ value      5 | a name | a series of T          (a new, empty one)
                                        (written only as a Define's value or a Return's)
              | cast h on (x, ...) or pass the failure off
              | cast h on (x, ...) but on failure value
+             | (the entry for k in m) but void is value     (k is 1 or 2)
 statement  Define x as value.          x becomes value.
            Insert value into x.        Item 1 of x becomes value.
            Insert value into item 1 of x.
@@ -77,14 +79,15 @@ statement  Define x as value.          x becomes value.
            Cast g on (x).              (g a function value)
            Cast h on (x, ...) or pass the failure off.
            Cast failing on () or pass the failure off.     (in an h, outside any Try)
+           In m, the entry for k becomes value.
 function   Bind T to f, given (...): ... Done.     first-order, sees no outer names, may call itself
            Bind T or failure to h, given (...): ... Done.  a function that may fail
            Bind void to m unto box, given (...): ... Done.     a method; `one` is the box it is cast on
 ```
 
-Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`.
+Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`. And maps: a map whose values are series, stored into by key, which replaces a value or grows the map, and read by key with a default.
 
-Left out, and so **not covered by the theorem**: text, maps, a function with no name written inside another or casting a function value, function values of other types, tasks and channels, exceptions, and objects of other shapes than these. Section 8 says what each would need.
+Left out, and so **not covered by the theorem**: text, maps of other shapes, a function with no name written inside another or casting a function value, function values of other types, tasks and channels, exceptions, and objects of other shapes than these. Section 8 says what each would need.
 
 ## 4. The checker's rules, and the four obligations they do not meet
 
@@ -323,6 +326,17 @@ A function that may fail (`Bind T or failure to h`) hands its failure to its cal
 
 B21 needs nothing new: a call of `h` written bare, inside a `Try`, is one of "the calls in the body that may fail", and its regions are joined into the handler's start after the call's own effects (B8, B16), since a failing call has done those and given nothing back.
 
+### Maps
+
+A map is a header and two buffers, its keys and its values, allocated and grown together (`cmap_N_ensure`). On the runtime of 0.29.0 they grow where the allocator points, as a series' buffer does; on the runtime as it is now, in the arena the header names (section 9). A value stored is kept as it is: a series, by its pointer. Putting a key the map has replaces its value where it is; putting a new one grows both buffers. Reading a key it does not have gives `void`, so a read has a default.
+
+| | Construct | Rule |
+|---|---|---|
+| B30 | `In m, the entry for k becomes v.` | A store into the map: B5, B6 or B7, by the region of `m`, as `Insert v into m.` would be. |
+| B31 | `(the entry for k in m) but void is v` | The region of `m`, weakened, as an element's is (B2), joined with that of `v`. |
+
+A map parameter, a map result, `m becomes v.` and a map held by a name are as a series' (B3, B4, B6, B8, B9, B12). So a map is checked exactly as a series of series is: what it may hold is no deeper than it, and it is stored into only where its level is known exactly.
+
 ## 6. The theorem
 
 ### The state
@@ -459,6 +473,16 @@ A function value **leads to** its env, and through it to what it captured, so W2
 **In the caller.** Inside a `Try` (B21), the handler starts from a join that includes the regions after those effects, so from true regions, and the caller's rabbits the failure leaves are freed by *leaving early*. Passed off again (B29), it leaves the caller the same way, and so on up to a `Try`, which there must be, since the program's top cannot pass one off. With `but on failure` (B28), the name is given the call's result, true by B9, or the default, true by Lemma 4 on its expression, worked out at the same `d` after the call; the join is true of either.
 
 **Theorem, with failures passed on.** A program of the core language with the objects of section 3, loops, recursion, failures that fail into a `Try`, are passed off to a caller or replaced by a default, and function values, accepted by rules B1 to B29 on the runtime that grows a series in its own arena, never reads or writes a freed object. Without function values, B1 to B22 with B28 and B29 suffice on the runtime of 0.29.0 too.
+
+*Proof.* As before, with the cases above. ∎
+
+### Maps
+
+A map is an object of the state as a series is, with two buffers in place of one and a key beside each element. W1 to W5 read the same, a map's values being its elements: W1 holds of both buffers, since they are only ever allocated together, in one arena, by the one `ensure`.
+
+**Lemma 4, maps.** *A store (B30).* A key the map has: its value is replaced and nothing is allocated, the case of `Item 1 of x becomes v` (B5 to B7). A new key: both buffers grow, where B5 or B6 pointed the allocator, or, on the runtime as it is now, in the header's arena; then the value is stored. Either way the case of `Insert`. *A read (B31).* The value read is an element of the map, which W2 makes no deeper than the map, so the weakened region of `m` is true of it; or it is the default, true by Lemma 4 on its expression; the join is true of either.
+
+**Theorem, with maps.** The theorems above hold with maps from number to series of number added, by rules B30 and B31 beside the others.
 
 *Proof.* As before, with the cases above. ∎
 
@@ -618,11 +642,11 @@ The limits of this check are the limits of a search: it covers small programs in
 
 ## 8. What is not covered
 
-The theorem is about the core, with the objects, loops, recursion, failures, function values and failures passed on of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
+The theorem is about the core, with the objects, loops, recursion, failures, function values, failures passed on and maps of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
 
 - **Text.** Immutable, so it cannot be stored *into*. What applies is O1 and the copy: a text is as deep as where it was made, and a text stored outward has to be copied. Section 9 says how a copy finds where to go when the depth of the target is not known; that is tested, not proved.
 - **Objects of other shapes.** A record is a struct copied by the same rule and has no methods, so it is the box without B16; that is argued, not searched. An object holding a map, a function value or itself through a series (a tree) is in none of this.
-- **Maps.** A series with a second buffer; the same four obligations.
+- **Maps of other shapes.** The core's map has number keys and series for values. A key that is text brings text in, and text is not in the core. A map whose values are maps or objects is to B31 what a series of them is to B2, argued and not searched. A loop over a map, and removing a key, which closes up both buffers and allocates nothing (`cmap_N_remove`), are not in the model.
 - **Function values of other shapes.** The core's function values take one series of series and give nothing back, and none is written inside another or casts one. One that gives a value back is a call whose result is B9's, with what it may return found by checking its body as B23 checks it; that is argued, not searched. One written inside another captures the outer one's captures and parameters, which B23 treats as parameters already, but casting a function value from inside one needs the captured function's own record carried in the env, which none of these rules has.
 - **Exceptions.** An exception unwinds out of functions and rabbits as a failure passed off does, to an `In case of exception` that may raise it again. That it keeps the invariants is argued from *leaving a function* in section 6, not searched. (This bullet said until 2026-12-10 that a rabbit left by passing a failure off is merged down as a `Return`'s is; the compiler frees it, and section 5 has that now.)
 - **Tasks and channels.** Values cross by copy. The obligation is that the copy is complete and lands in the receiving thread's arena.
@@ -753,6 +777,8 @@ python docs/soundness/model/against_cufet.py 10000 113 closures   the same, held
 python docs/soundness/model/search.py passing forward 400000 7   checker B over programs whose functions may fail
 python docs/soundness/model/search.py passing forward tight mutants 100000 5   and each of their rules removed in turn
 python docs/soundness/model/against_cufet.py 10000 116 passing   the same, held to the real tools
+python docs/soundness/model/search.py maps forward 400000 7   checker B over programs with maps
+python docs/soundness/model/against_cufet.py 10000 119 maps   the same, held to the real tools
 python docs/soundness/model/fuzz_cufet.py 1000 3 6        the whole language, built under ASan in WSL, 6 at once
 ```
 
