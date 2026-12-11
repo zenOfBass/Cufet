@@ -1,0 +1,23 @@
+/*  EXPECTED: compiles, and the compiled program's output matches the interpreter's.
+    A task casts a function it captured, by name and from a series, which only reads.
+
+    A function value crosses into a task as itself, its env shared; one that changes nothing it
+    captured is safe to cast there (docs/SOUNDNESS.md B33). The compiler refused it once ("a
+    channel of 'function' is not supported"). */
+
+Pull a rabbit.
+    Define s as a series of number with (1, 2, 3).
+    Define g as a function given (the series of number q):
+        State s.
+        State q.
+    Done.
+    Define gs as a series of void function given (the series of number) with (g).
+    Have rabbit start a task as t:
+        Cast g on (a series of number with (4)).
+        For each h in gs, repeat:
+            Cast h on (a series of number with (5)).
+        Done.
+        Return 1.
+    Done.
+    State the awaited result of t.
+Done.

@@ -386,6 +386,9 @@ Pull a book on collections.
                 cast one's depth-of-value on (cast field-of on (said, 3), shape)).
         Done.
         If kind is "FailurePropagate", return cast one's depth-of-value on (cast field-of on (said, 1), shape).
+        // An element is no deeper than what it is read out of, and that is all that is known of it: a row
+        // of a table made in a rabbit is refused outside it, not copied. PROVISIONAL, as in C#.
+        If kind is "SeriesAccess" or kind is "MapLookup", return cast one's depth-of-value on (cast field-of on (said, 1), shape).
         // An address nothing else places was got here, and this rabbit's `Done.` may free it.
         If shape's kind is "AddressType" or shape's kind is "VoidableType", return one's rabbit-depth.
         Return 0.

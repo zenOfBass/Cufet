@@ -58,6 +58,8 @@ All need a design session before they can be ordered against anything. They are 
 
 - **Move semantics at channel send.** A send deep-copies across the thread boundary. That is sound, and it is what keeps the two threads' arenas disentangled, but it is not free. A move — transferring ownership and invalidating the sender's binding — would avoid the copy. *Blocker:* the language has no way to express "this binding is spent."
 
+- **Keeping a row that came from outside a rabbit.** In a rabbit, a row of a table made there may not be kept outside it (GRAMMAR, *Region rules reach calls*), because all the checker knows of a row is that it is no deeper than its table. A row that was put in the table from outside is safe to keep, and is refused too. A second bound per name, the deepest thing ever stored into it, would tell the two apart: the mirror of the floor the checker already keeps for O2, moved by the same stores, second names and calls (SOUNDNESS, section 7). *Trigger:* a program that wants it. None in the corpus is refused by the rule (measured 2026-12-10).
+
 ### Books
 
 - **A logic-gates book.** Gates as components you wire together, over a four-valued signal. `examples/circuits/` has the signal, the gates and the settling; there, a wire is a text name, and a mistyped one is just another wire. *Blocker:* what a wire is, if not its name.

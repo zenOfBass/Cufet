@@ -472,6 +472,11 @@ Pull a book on collections.
         // Held in a name or handed to a function, this note is taken back; anywhere else the
         // function is kept where nothing follows it.
         Cast one's note-lambda-value on (storing-as, at-row, at-column).
+        // What it changes of what it captured goes wherever it goes, into a task too (SOUNDNESS §8).
+        Define changed as cast one's changed-through on (said).
+        If changed is not "":
+            In one's stores's changes-captured, the entry for storing-as becomes changed.
+        Done.
 
         Define inferred as item (the number of one's expected-returns) of one's expected-returns.
         Remove item (the number of one's expected-returns) from one's expected-returns.

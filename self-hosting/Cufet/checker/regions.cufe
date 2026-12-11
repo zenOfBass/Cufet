@@ -102,6 +102,8 @@ Pull a book on collections.
                     cast one's escaping-from on (cast field-of on (value, 3), value-type)).
             Done.
             If kind is "FailurePropagate", return cast one's escaping-from on (cast field-of on (value, 1), value-type).
+            // An element is from no deeper than what it is read out of.
+            If kind is "SeriesAccess" or kind is "MapLookup", return cast one's escaping-from on (cast field-of on (value, 1), value-type).
         Done.
         Return value-depth.
     Done.

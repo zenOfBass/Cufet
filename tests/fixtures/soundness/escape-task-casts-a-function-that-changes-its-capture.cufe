@@ -1,0 +1,19 @@
+/*  EXPECTED: REJECTED at type-check, identically by both backends.
+    A task casts a function it captured, and that function adds a number to a series it captured.
+
+    As `escape-task-casts-a-function-that-stores-into-its-capture`, with nothing left behind in the
+    task's region: the change still comes from the task's thread, growing a series of the thread
+    that made it, which races (docs/SOUNDNESS.md B33). */
+
+Pull a rabbit.
+    Define keep as a series of number.
+    Define g as a function given (the series of number q):
+        Insert 7 into keep.
+    Done.
+    Have rabbit start a task as tk:
+        Cast g on (a series of number).
+        Return 1.
+    Done.
+    Define got as the awaited result of tk.
+    State keep.
+Done.

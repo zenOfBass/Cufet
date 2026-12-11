@@ -74,6 +74,7 @@ Pull a book on collections.
         the map from text to fact captures,
         the map from text to number defined-in,
         the map from text to series of number wild,
+        the map from text to series of number tasked,
         the map from text to series of store-relay relays,
         the series of call-note calls,
         the series of function-value values,
@@ -112,6 +113,7 @@ Pull a book on collections.
         the map from text to fact uses-constants,
         the map from number to fact frame-constants,
         the map from text to fact value-functions,
+        the map from text to text changes-captured,
         the map from text to fact getter-reads,
         the map from text to fact loose,
         the series of copied-store copied-stores).
@@ -126,6 +128,7 @@ Pull a book on collections.
             the captures a map from text to fact,
             the defined-in a map from text to number,
             the wild a map from text to series of number,
+            the tasked a map from text to series of number,
             the relays a map from text to series of store-relay,
             the calls a series of call-note,
             the values a series of function-value,
@@ -164,6 +167,7 @@ Pull a book on collections.
             the uses-constants a map from text to fact,
             the frame-constants a map from number to fact,
             the value-functions a map from text to fact,
+            the changes-captured a map from text to text,
             the getter-reads a map from text to fact,
             the loose a map from text to fact,
             the copied-stores a series of copied-store }.
@@ -493,6 +497,7 @@ Pull a book on collections.
             If (the entry for summary in one's stores's pairs) is void:
                 In one's stores's pairs, the entry for summary becomes a series of store-pair.
                 In one's stores's wild, the entry for summary becomes a series of number.
+                In one's stores's tasked, the entry for summary becomes a series of number.
                 In one's stores's relays, the entry for summary becomes a series of store-relay.
                 In one's stores's within-pairs, the entry for summary becomes a series of store-pair.
                 In one's stores's reaches, the entry for summary becomes a series of number.
@@ -923,6 +928,17 @@ Pull a book on collections.
         Done.
     Done.
 
+    /// A function parameter a task casts: what is handed for it is judged where it is handed (`Tasked`).
+    Bind void to mark-tasked unto checker, given (the number frame-index, the text name):
+        Define frame as item frame-index of one's stores's frames.
+        If frame's summary is "", return.
+        Define spot as the entry for name in frame's positions but void is 0.
+        Define marked as the entry for frame's summary in one's stores's tasked.
+        If marked is not void:
+            If cast holds-number on (marked, spot) is false, insert spot into marked.
+        Done.
+    Done.
+
     Bind text to value-mark, given (the text name, the number at-row, the number at-column):
         Return "{name}\t{at-row}\t{at-column}".
     Done.
@@ -1156,6 +1172,20 @@ Pull a book on collections.
         Done.
         If (the entry for stored-as in one's stores's known) is void, return true.
         Define marked as the entry for stored-as in one's stores's wild.
+        If marked is void, return false.
+        Return cast holds-number on (marked, slot).
+    Done.
+
+    /// Whether a function may cast this parameter of its own in a task, or keep it where one may.
+    Bind fact to is-tasked unto checker, given (the text stored-as, the number slot):
+        If stored-as starts with "interface\t":
+            For each one-key in cast one's behind-key on (stored-as), repeat:
+                If cast one's is-tasked on (one-key, slot), return true.
+            Done.
+            Return false.
+        Done.
+        If (the entry for stored-as in one's stores's known) is void, return true.
+        Define marked as the entry for stored-as in one's stores's tasked.
         If marked is void, return false.
         Return cast holds-number on (marked, slot).
     Done.
@@ -1513,14 +1543,24 @@ Pull a book on collections.
 
     Bind void or failure to refuse-at-pass unto checker, given (the call-note noted, the store-pass handing):
         Define stored as cast one's pairs-of on (handing's handed).
-        If the number of stored is 0, return.
-        If cast one's is-wild on (noted's callee, handing's slot):
+        If the number of stored is greater than 0 and cast one's is-wild on (noted's callee, handing's slot):
             Return a failure (cast refusal-of on (
                 "this function stores into what it is given or what is around it, and it is handed to something that may cast it in a shorter-lived region",
                 "It is handed to {noted's display}, which casts the function it is given inside a rabbit of its own, or keeps it, or has no body to read",
                 noted's line, "hand it over as argument {handing's slot + 1}",
                 "Hand over a function that gives its result back with 'Return', and store the result here.")).
         Done.
+        // A function with no name that changes what it captured, handed to one that casts it in a
+        // task: the race of SOUNDNESS §8, reached through a parameter (2026-12-11, as in C#).
+        Define changes as the entry for handing's handed in one's stores's changes-captured.
+        If changes is not void and cast one's is-tasked on (noted's callee, handing's slot):
+            Return a failure (cast refusal-of on (
+                "this function changes '{changes}', which it captured, and it is handed to something that may cast it in a task",
+                "It is handed to {noted's display}, which casts the function it is given inside a task, or keeps it, or has no body to read. A function value crosses into a task as itself, sharing what it captured, so the change would come from another thread",
+                noted's line, "hand it over as argument {handing's slot + 1}",
+                "Make the change outside the task, from what the task sends back or returns.")).
+        Done.
+        If the number of stored is 0, return.
         // As though cast here: what it makes is as deep as this cast, and what it is given is as
         // deep as this cast or as any container handed over beside it.
         Define written as cast one's written-in on (handing's handed) is noted's within.
@@ -1661,6 +1701,10 @@ Pull a book on collections.
                 If marked is not void:
                     If cast holds-number on (marked, noticed's slot) is false, insert noticed's slot into marked.
                 Done.
+                Define tasked-marks as the entry for noticed's owner in one's stores's tasked.
+                If tasked-marks is not void:
+                    If cast holds-number on (tasked-marks, noticed's slot) is false, insert noticed's slot into tasked-marks.
+                Done.
             Done.
         Done.
 
@@ -1685,6 +1729,15 @@ Pull a book on collections.
                         For each relay in relays, repeat:
                             If cast one's is-wild on (relay's toward, relay's toward-position) and cast holds-number on (marked, relay's slot) is false:
                                 Insert relay's slot into marked.
+                                The changed becomes true.
+                            Done.
+                        Done.
+                    Done.
+                    Define tasked-marks as the entry for frame's summary in one's stores's tasked.
+                    If relays is not void and tasked-marks is not void:
+                        For each relay in relays, repeat:
+                            If cast one's is-tasked on (relay's toward, relay's toward-position) and cast holds-number on (tasked-marks, relay's slot) is false:
+                                Insert relay's slot into tasked-marks.
                                 The changed becomes true.
                             Done.
                         Done.
@@ -1759,6 +1812,16 @@ Pull a book on collections.
                         noticed's line, "keep it where nothing can follow it",
                         "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.")).
                 Done.
+                Define changes as the entry for noticed's stored-as in one's stores's changes-captured.
+                If changes is not void:
+                    Define naming as "'{noticed's name}'".
+                    If noticed's name is "this function", the naming becomes noticed's name.
+                    Return a failure (cast refusal-of on (
+                        "{naming} changes '{changes}', which it captured, so it cannot be handed on as a value",
+                        "A function value crosses into a task as itself, sharing what it captured, and a cast through a value does not say which function it reaches: the change could come from another thread",
+                        noticed's line, "keep it where nothing can follow it",
+                        "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.")).
+                Done.
             Done.
         Done.
 
@@ -1769,7 +1832,7 @@ Pull a book on collections.
                 Done.
             Done.
             For each handing in noted's passes, repeat:
-                If cast one's stores-anything on (handing's handed):
+                If cast one's stores-anything on (handing's handed) or (the entry for handing's handed in one's stores's changes-captured) is not void:
                     Cast one's refuse-at-pass on (noted, handing) or pass the failure off.
                 Done.
             Done.

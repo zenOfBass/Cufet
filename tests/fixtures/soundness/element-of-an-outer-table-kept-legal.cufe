@@ -1,0 +1,23 @@
+/*  EXPECTED: compiles, and the compiled program's output matches the interpreter's.
+    Inside a rabbit, an element of a table and an entry of a map from outside, kept outside.
+
+    The element lives as long as the table it is read from, so nothing leaves the rabbit and
+    nothing is copied: `v` IS `outer`. It was copied, and the compiled program showed `()` where
+    the interpreter showed `(5)` (2026-12-10, docs/SOUNDNESS.md section 7). */
+
+Define outer as a series of number.
+Define rows as a series of series of number with (outer).
+Define keep as a series of series of number.
+Define v as a series of number.
+Define m as a map from number to series of number.
+In m, the entry for 1 becomes outer.
+Define other as a map from number to series of number.
+Pull a rabbit.
+    Insert item 1 of rows into keep.
+    v becomes item 1 of rows.
+    In other, the entry for 1 becomes (the entry for 1 in m) but void is outer.
+Done.
+Insert 5 into outer.
+State keep.
+State v.
+State other.

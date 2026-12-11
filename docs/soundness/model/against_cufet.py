@@ -1,7 +1,7 @@
 """
 The model's random programs, held to the REAL checker and compiler rather than to a model of them.
 
-    python against_cufet.py [count] [seed] [tight] [boxes] [spare] [loops] [recursion] [tries] [closures] [passing] [maps]
+    python against_cufet.py [count] [seed] [tight] [boxes] [spare] [loops] [recursion] [tries] [closures] [passing] [maps] [tasks]
                                                                 (from PowerShell, so gcc is on PATH)
 
 For each program the generator makes, the model's machine says whether some run of it reaches
@@ -72,6 +72,7 @@ def main():
     search.PASSING = 'passing' in words    # functions that may fail: passed off, into a Try, or a default
     search.TRIES = search.TRIES or search.PASSING
     search.MAPS = 'maps' in words          # a map from number to series of number: stored into by key, read by entry
+    search.TASKS = 'tasks' in words        # a task in a rabbit, its result awaited or sent through a channel
     regions.HOME = 'forward'
     rng = random.Random(seed)
     work = tempfile.mkdtemp(prefix='cufet-against-')

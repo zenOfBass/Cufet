@@ -125,6 +125,34 @@ public sealed partial class TypeChecker
                     $"Send the result back through a channel, or return it from a named task and "
                   + $"await it.");
 
+        // ★★ Nor through a function value it captured. A function value crosses into a task as
+        // itself, its env SHARED with the thread that made it (a capture is copied, a function is
+        // not), so one whose body changes a name it captured makes that change from the task's
+        // thread — racing the other — and what it stores lives in the task's region, gone when the
+        // task ends. MEASURED 2026-12-10, found by docs/soundness/model/ (`tasks`): a lambda that
+        // inserted a series it made into a series from the rabbit, cast by a task, read freed
+        // memory under AddressSanitizer. Judged by the lambda the name was defined as: one that
+        // stores a series cannot be given another name or kept anywhere else (the closure rules).
+        // One that changes only numbers or text cannot be kept in a series or handed back either
+        // (ChangesCaptured, 2026-12-11); one handed in as a parameter is judged where it is handed
+        // over, by the parameter's Tasked mark set here (SOUNDNESS §8).
+        if (lts.Binder == null)
+            foreach (var captured in TaskCaptures.Of(lts.Body, n => TryLookup(n, out _)))
+            {
+                // A function parameter: what it changes is judged where it is handed over (Tasked).
+                if (FunctionParameter(captured) is { } handedIn) handedIn.Owner.Summary?.Tasked.Add(handedIn.Index);
+                if (TryLookup(captured, out var held) && held!.Type is FunctionType
+                    && held.EstablishingExpr is LambdaLiteral made && ChangedThrough(made) is { } changed)
+                    throw TypeError(
+                        $"this task uses '{captured}', a function that changes '{changed}' from outside the task",
+                        "A function value crosses into a task as itself, sharing what it captured with the "
+                      + "thread that made it — so the change would come from another thread, and what it "
+                      + "stores would live in the task's region, gone when the task ends",
+                        lts.Line, lts.Column,
+                        $"use '{captured}' inside a task",
+                        "Make the change outside the task, from what the task sends back or returns.");
+            }
+
         var guardType = CheckTaskMode(lts);
 
         bool bodyIsFallible = HasDirectFailureReturn(lts.Body);
@@ -384,6 +412,17 @@ public sealed partial class TypeChecker
         _                        => false,  // interface / task handle / rabbit / book — no payload
     };
 
+    /// <summary>The first name, in ordinal order, that a function with no name captured and whose body
+    /// may change it; or null.</summary>
+    private string? ChangedThrough(LambdaLiteral lambda)
+    {
+        var own = lambda.Parameters.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var name in TaskCaptures.Of(lambda.Body, n => TryLookup(n, out _)))
+            if (!own.Contains(name) && TaskCaptures.MayMutate(lambda.Body, name))
+                return name;
+        return null;
+    }
+
     // Returns the rabbit depth of an expression's value.
     //   VariableReference       → stored depth from its TypeInfo.
     //   Reference-type literal  → _rabbitDepth (born here, in current rabbit).
@@ -420,6 +459,17 @@ public sealed partial class TypeChecker
             case FailurePropagate passed:     return ValueDepthOf(passed.Fallible, inferredType);
             case ButVoidDefault either:       return Math.Max(ValueDepthOf(either.Voidable, inferredType), ValueDepthOf(either.Default, inferredType));
             case ConditionalExpression either: return Math.Max(ValueDepthOf(either.Value, inferredType), ValueDepthOf(either.Alternative, inferredType));
+            // ★ An element, of a series or a map, is no deeper than what it is read out of, and that is
+            // all that is known of it. Taken as 0, a row of a table made in a rabbit was kept outside
+            // it and COPIED, so the compiled name was a different series from the interpreter's
+            // whenever the row had come from outside (2026-12-10, SOUNDNESS §7). Copying is what the
+            // ruling on a call's result turned down (SOUNDNESS §9), so it is refused instead.
+            // ⚠ PROVISIONAL: it refuses a row that came from outside too, which is safe to keep. A
+            // second bound per name, the deepest thing stored INTO it (a ceiling, the mirror of the
+            // floor in TypeChecker.Stores.cs), would refuse only a row that may be made here
+            // (ROADMAP). Nobody has asked for that yet; no program in the corpus is refused by this.
+            case SeriesAccess access:         return ValueDepthOf(access.Target, inferredType);
+            case MapLookup lookup:            return ValueDepthOf(lookup.Map, inferredType);
         }
         // ★ An address comes only from foreign source, and the rabbit open where it was got is the
         // one whose `Done.` may free it — so one nothing else places was made HERE, never at 0.
@@ -463,6 +513,10 @@ public sealed partial class TypeChecker
             : valueExpr is FailurePropagate fp ? EscapingFrom(fp.Fallible, valueType)
             : valueExpr is ButVoidDefault bv ? Math.Max(EscapingFrom(bv.Voidable, valueType), EscapingFrom(bv.Default, valueType))
             : valueExpr is ConditionalExpression ce ? Math.Max(EscapingFrom(ce.Value, valueType), EscapingFrom(ce.Alternative, valueType))
+            // An element is from no deeper than what it is read out of: one of an outer table is not
+            // copied out of a rabbit, and is the very series the interpreter shows (2026-12-10).
+            : valueExpr is SeriesAccess sa ? EscapingFrom(sa.Target, valueType)
+            : valueExpr is MapLookup ml ? EscapingFrom(ml.Map, valueType)
             : valueExpr is VariableReference vr && TryLookup(vr.Name, out var ti) ? ti.RabbitDepth
             : valueExpr is CastExpression cast && _castDepthCache.TryGetValue(cast, out var cd) ? cd
             : valueExpr is PossessiveAccess poss && _possessiveDepthCache.TryGetValue(poss, out var pd) ? pd

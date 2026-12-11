@@ -61,6 +61,23 @@ RICH = ['C', 'C', 'Q', 'Q', 'SC', 'SQ', 'MT', 'R', 'U', 'V', 'MX', 'K']
 DECLARED = ('U', 'V')       # defined with their type written, since no value spells it
 PARAM_TYPES = ['S', 'S', 'SS', 'ST', 'M', 'B', 'F', 'T']
 PRINTABLE = ('T', 'S', 'SS', 'ST', 'C', 'Q', 'SC', 'SQ', 'MX')
+# What can cross a thread, by a channel or as a task's result: everything but a function value.
+CROSSING = ['S', 'T', 'C', 'Q', 'ST', 'SS', 'M', 'B', 'SC', 'SQ', 'MT', 'R', 'MX', 'K']
+
+
+def reads(x, t):
+    """Statements that read all of x, down to every buffer it reaches."""
+    if t in PRINTABLE or t == 'R':
+        return ['State %s.' % x]
+    if t == 'M':
+        return ['For each %sp in %s, repeat:' % (x, x), '    State the value of %sp.' % x, 'Done.']
+    if t == 'MT':
+        return ['For each %sp in %s, repeat:' % (x, x), '    State the value of %sp.' % x, 'Done.']
+    if t == 'B':
+        return ["State %s's items." % x, "State %s's label." % x]
+    if t == 'K':
+        return ["State %s's letters." % x, "State %s's words." % x]
+    return []
 
 PRELUDE = '''Define object bag with (the series of number items, the text label):
     Get payload as series of number:
@@ -589,30 +606,47 @@ class Gen:
             # A task reads what it captured and may not change it; it may make and change its own.
             # Named, it hands a series back to be awaited; or it sends one through a channel.
             inner = c.inner(in_task=True, ret=None, readonly=frozenset(c.scope) | c.readonly)
-            # ⚠ A function value cannot be handed to a task's thread compiled ("a channel of
-            # 'function' is not supported"), though `check` passes it — a known gap, not searched.
-            inner.scope = {x: t for x, t in inner.scope.items() if t not in ('F', 'FF', 'G')}
+            # A function value it captured crosses as itself, its env shared: the task is joined at
+            # its rabbit's `Done.`, before that env's arena goes (measured to build and run clean,
+            # 2026-12-10; until then the compiler refused it).
             m = r.randint(1, 3)
             lines, after = self.body(m, inner, pad + 1)
             shape = r.choice(['plain', 'named', 'named', 'channel', 'channel'])
-            T = r.choice(['S', 'T', 'C', 'Q', 'ST', 'SS']) if self.rich else 'S'
-            fresh = {'S': '(a series of number)', 'T': '"none"', 'C': 'a chase', 'Q': 'a set of text',
-                     'ST': '(a series of text)', 'SS': '(a series of series of number)'}[T]
+            # Everything that crosses a thread is deep-copied, type by type (`EmitChanCopyBody`): so
+            # every type that can cross does, to find a copy that misses a pointer.
+            T = r.choice(CROSSING) if self.rich else 'S'
+            fresh = self.expr(T, c) or self.expr(T, after)
+            if fresh is None:
+                shape = 'plain'
             if shape == 'plain':
                 return [p + 'Have rabbit start a task:'] + lines + [p + 'Done.'], 1 + m
             got = self.name()
             if shape == 'named':
                 t = self.name('t')
+                given = self.expr(T, after)
+                if given is None:
+                    return [p + 'Have rabbit start a task:'] + lines + [p + 'Done.'], 1 + m
                 out = ([p + 'Have rabbit start a task as %s:' % t] + lines
-                       + ['%s    Return %s.' % (p, self.expr(T, after)), p + 'Done.',
+                       + ['%s    Return %s.' % (p, given), p + 'Done.',
                           '%sDefine %s as the awaited result of %s.' % (p, got, t)])
             else:
                 ch = self.name('ch')
+                sent = self.expr(T, after)
+                if sent is None:
+                    return [p + 'Have rabbit start a task:'] + lines + [p + 'Done.'], 1 + m
                 out = (['%sDefine %s as a channel of %s.' % (p, ch, WORDS[T]),
                         p + 'Have rabbit start a task:'] + lines
-                       + ['%s    Send %s through %s.' % (p, self.expr(T, after), ch),
+                       + ['%s    Send %s through %s.' % (p, sent, ch),
                           '%s    Close %s.' % (p, ch), p + 'Done.',
                           '%sDefine %s as (the delivery from %s) but void is %s.' % (p, got, ch, fresh)])
+            # Read all of what came across once the task may have ended and its arena gone, with
+            # memory handed out again in between: a copy that kept a pointer into the task's arena
+            # reads freed memory here.
+            out += ['%sDefine %s as a series of text.' % (p, got + 'c'),
+                    '%sFor each %s in range 1 to 200, repeat:' % (p, got + 'i'),
+                    '%s    Insert ("zzzzzzzz" joined to "yyyyyyyy") into %s.' % (p, got + 'c'),
+                    p + 'Done.']
+            out += [p + line for line in reads(got, T)]
             c.scope[got] = T
             return out, 2 + m
         if k == 'try':

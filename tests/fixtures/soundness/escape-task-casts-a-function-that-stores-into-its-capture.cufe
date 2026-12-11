@@ -1,0 +1,22 @@
+/*  EXPECTED: REJECTED at type-check, identically by both backends.
+    A task casts a function it captured, and that function stores what it makes into a series it
+    captured from the rabbit.
+
+    A function value crosses into a task as itself, its env shared with the thread that made it.
+    So the cast inserted a series made in the TASK's region into `keep`, from the task's thread;
+    the task's region went when the task ended, and `State keep.` read freed memory under
+    AddressSanitizer (2026-12-10, found by docs/soundness/model/, `tasks`; docs/SOUNDNESS.md B33). */
+
+Pull a rabbit.
+    Define keep as a series of series of number.
+    Define g as a function given (the series of series of number q):
+        Insert a series of number with (7) into keep.
+    Done.
+    Cast g on (a series of series of number).
+    Have rabbit start a task as tk:
+        Cast g on (a series of series of number).
+        Return a series of number.
+    Done.
+    Define got as the awaited result of tk.
+    State keep.
+Done.

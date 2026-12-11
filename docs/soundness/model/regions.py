@@ -80,6 +80,22 @@ Programs are plain tuples so they can be generated, printed and compared.
   that key's value, as `Item 1 of x becomes` does; putting a new one grows both buffers, as
   `Insert` does. A lookup gives a voidable value, so the core reads one only with `but void is`.
 
+  With TASKS (search.py's `tasks`), a task, written straight inside a rabbit's body:
+  stmt  : ('task', sid, t, [stmt], e, T, x, shape)
+          shape 'await':   Have rabbit start a task as t: ... Return e. Done.
+                           Define x as the awaited result of t.
+          shape 'channel': Define c<sid> as a channel of T.
+                           Have rabbit start a task: ... Send e through c<sid>. Close c<sid>. Done.
+                           Define x as (the delivery from c<sid>) but void is a T.
+  A task runs on a thread of its own, in an arena of its own. What it can see of the names around
+  it is DEEP-COPIED into that arena when it starts (`EmitLaunchTask`), but for a function value,
+  which is handed over as itself, its env shared. What it gives back is deep-copied to the heap,
+  then into the arena of the one that receives it; the task's arena goes when the task ends, and
+  the task is joined at its rabbit's `Done.`. Since nothing passes between the two threads but by
+  a copy, the machine runs a task where it is started, to its end: the same reads and writes, in
+  an order the other thread cannot tell from its own. The language refuses a task that changes
+  what it captured; the generator never writes one.
+
   A BOX is `Define object box with (the series of number items).` It is a C struct, held in its
   variable and copied whole wherever it is stored — but the series in its field is SHARED with the
   original, as GRAMMAR says a copy treats a series field. So a box carries a pointer into an arena
@@ -269,7 +285,7 @@ class Machine:
         if not isinstance(v, Obj):
             return v
         self.chk(v)
-        c = Obj(v.T, arena, self.stack.index(arena))
+        c = Obj(v.T, arena, self.stack.index(arena) if arena in self.stack else 0)
         c.elems = [self.copy_into(e, arena) for e in v.elems]
         c.keys = list(v.keys)
         return c
@@ -521,6 +537,26 @@ class Machine:
             self.call(s[2], [self.lookup(a) for a in s[3]])
         elif k == 'callf':
             self.cast(self.lookup(s[2]), self.lookup(s[3]))
+        elif k == 'task':
+            # Everything it can see, deep-copied into an arena of its own (a function value shared).
+            mine = Arena()
+            seen = {}
+            for sc in fr.scopes:
+                seen.update(sc)
+            self.stack.append(mine)
+            given = {x: self.copy_into(v, mine) for x, v in seen.items()}
+            self.frames.append(Frame(len(self.stack) - 1, given))
+            try:
+                self.block(s[3], scoped=False)
+                out = self.eval(s[4])
+                heap = Arena()                   # the envelope: out of every arena
+                sent = self.copy_into(out, heap)
+            finally:
+                self.frames.pop()
+                self.stack.pop().freed = True    # the task ends; its arena goes
+            # Received: copied into the arena on top here.
+            fr.scopes[-1][s[6]] = self.copy_into(sent, self.arena())
+            heap.freed = True
         elif k == 'usef':
             self.cast(self.lookup(s[2]), self.fresh())
         elif k == 'usefs':
@@ -799,6 +835,8 @@ MUTANTS = {
     'call-not-a-fail-point': 'a call that may fail, inside a Try, is not a place the Try may fail from',
     'fallback-not-joined':  "`but on failure` is taken to give the call's value, not the default too",
     'entry-keeps-exact':    "a map's entry is taken to live exactly where the map does",
+    'awaited-at-zero':      'what a task gives back is taken to live outside every rabbit, not where it is received',
+    'task-casts-storer':    'a task may cast a function it captured that stores into what that function captured',
     'entry-default-not-joined': "`but void is` on an entry is taken to give the entry, not the default too",
     'lambda-no-env':        'a function value is taken to live where what it captured lives, its env forgotten',
     'capture-store-unchecked': 'a cast does not judge what the function stores into what it captured',
@@ -927,6 +965,11 @@ def _B_body(body, env, funcs, summaries, ann, st):
         """Cast the function value `r` on something whose region is `arg`."""
         if st.get('in_lambda'):
             raise Reject()                   # a function with no name casting one: not in the core
+        if st.get('in_task') and r[0] == 'L' and r[2] is not None and MUTANT != 'task-casts-storer':
+            # A function the task captured shares its env with the thread that made it: one that
+            # stores into what it captured, or may be a parameter handed in, would store across.
+            if storers(r) or r[4]:
+                raise Reject()
         for lid, mut, capregs in r[1]:
             for i in mut:
                 if i == 0:
@@ -1261,6 +1304,19 @@ def _B_body(body, env, funcs, summaries, ann, st):
         elif k == 'put':
             # A store into the map, as `Insert` or `Item 1 of x becomes` is into a series (B5 to B7).
             store_into(sid, env.region[s[2]], s[4])
+        elif k == 'task':
+            # Its body, as a function's whose every name is its own copy, made at its top: exactly
+            # level 0 of its frame. A function value keeps its region, its env being shared.
+            inner = BEnv({x: 0 for x in env.slot},
+                         {x: (r if r[0] == 'L' else ('E', 0)) for x, r in env.region.items()},
+                         dict(env.types), 0)
+            st2 = {'ret': None, 'mut': set(), 'setone': False, 'method': False, 'loops': [], 'tries': [],
+                   'fdeep': set(), 'in_task': True}
+            # What it gives back, worked out where the body ends, is only copied out of it.
+            _B_body(list(s[3]) + [('def', sid, '_given', s[5], s[4])], inner, funcs, summaries, ann, st2)
+            env.slot[s[6]] = env.d
+            env.types[s[6]] = s[5]
+            env.region[s[6]] = ('E', 0 if MUTANT == 'awaited-at-zero' else env.d)
         elif k == 'callf':
             cast(env.region[s[2]], env.region[s[3]])
         elif k == 'usef':
@@ -1371,6 +1427,23 @@ def show_body(body, ind):
             out.append(pad + 'Cast failing on () or pass the failure off.')
         elif k == 'put':
             out.append('%sIn %s, the entry for %d becomes %s.' % (pad, s[2], s[3], show_expr(s[4])))
+        elif k == 'task':
+            body = show_body(s[3], ind + 1)
+            if s[7] == 'await':
+                out.append('%sHave rabbit start a task as %s:' % (pad, s[2]))
+                out += body
+                out.append('%s    Return %s.' % (pad, show_expr(s[4])))
+                out.append(pad + 'Done.')
+                out.append('%sDefine %s as the awaited result of %s.' % (pad, s[6], s[2]))
+            else:
+                ch = 'c%d' % s[1]
+                out.append('%sDefine %s as a channel of %s.' % (pad, ch, TYPE_WORDS[s[5]]))
+                out.append(pad + 'Have rabbit start a task:')
+                out += body
+                out.append('%s    Send %s through %s.' % (pad, show_expr(s[4]), ch))
+                out.append('%s    Close %s.' % (pad, ch))
+                out.append(pad + 'Done.')
+                out.append('%sDefine %s as (the delivery from %s) but void is a %s.' % (pad, s[6], ch, TYPE_WORDS[s[5]]))
         elif k == 'setf':
             out.append("%s%s's %s becomes %s." % (pad, s[2], s[4] if len(s) > 4 else 'items', show_expr(s[3])))
         elif k == 'insf':

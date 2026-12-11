@@ -204,6 +204,26 @@ Pull a book on collections.
                 Done.
             Done.
         Done.
+        // Nor through a function value it captured: one crosses as itself, its env shared with the
+        // thread that made it, so a change through it comes from the task's thread, and what it
+        // stores lives in the task's region (2026-12-10, as in C#).
+        If offered is false:
+            For each carried in cast one's task-captures on (body), repeat:
+                // A function parameter: what it changes is judged where it is handed over (`Tasked`).
+                Define owner as cast one's function-parameter-frame on (carried).
+                If owner is greater than 0, cast one's mark-tasked on (owner, carried).
+                Define held as cast one's look-up on (carried).
+                If held is not void and held's shape's kind is "FunctionType" and held's established-by's kind is "LambdaLiteral":
+                    Define changed as cast one's changed-through on (held's established-by).
+                    If changed is not "":
+                        Return a failure (cast refusal-of on ("this task uses '{carried}', a function that changes '{changed}' from outside the task",
+                            "A function value crosses into a task as itself, sharing what it captured with the thread that made it — so the change would come from another thread, and what it stores would live in the task's region, gone when the task ends",
+                            at-row, "use '{carried}' inside a task",
+                            "Make the change outside the task, from what the task sends back or returns.")).
+                    Done.
+                Done.
+            Done.
+        Done.
 
         Define guard as cast one's check-task-mode on (statement) or pass the failure off.
 
@@ -391,6 +411,21 @@ Pull a book on collections.
             If (the entry for name in defs) is void and cast one's look-up on (name) is not void, insert name into names.
         Done.
         Return cast sorted-ordinally on (names).
+    Done.
+
+    /// The first name, in ordinal order, that a function with no name captured and whose body may
+    /// change; or "".
+    Bind text to changed-through unto checker, given (the node lambda):
+        Define own as cast bound-names-of on (cast field-of on (lambda, 1)).
+        Define lambda-body as cast field-of on (lambda, 2).
+        For each name in cast one's task-captures on (lambda-body), repeat:
+            Define its-own as false.
+            For each parameter-name in own, repeat:
+                If parameter-name is name, the its-own becomes true.
+            Done.
+            If its-own is false and cast may-mutate on (lambda-body, name), return name.
+        Done.
+        Return "".
     Done.
 
     /// The names of a lambda's or a function's parameters.

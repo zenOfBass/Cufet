@@ -613,7 +613,7 @@ public sealed partial class TypeChecker
         _overloadBodyIsFallible   = false; // nested lambdas are standalone, not part of the overload
         // Made before the body is checked, and given to the type afterwards: a function value
         // carries what it stores exactly as a named one does.
-        var lambdaStores = new StoreSummary { IsValue = true };
+        var lambdaStores = new StoreSummary { IsValue = true, ChangesCaptured = ChangedThrough(lambda) };
         var storeFrame = OpenStoreFrame(
             lambdaStores, lambda.Body, lambda.Parameters.Select(p => (p.Name, (CufetType?)ResolveParamType(p.Type))), false,
             CapturedNames(saved.V));

@@ -386,6 +386,45 @@ LEGAL['a map from outside given what lives outside, inside a rabbit'] = ([], [
     ('use', next(n), 'keep'),
 ])
 
+# A task casts a function it captured, which stores what it makes (in the task's arena) into what
+# that function captured (outside it): gone when the task ends.
+WITNESSES['task-casts-storer'] = ([], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'g', 'F', ('lam', next(n), ('keep',), [('ins', next(n), 'keep', ('new', S))])),
+    ('rabbit', next(n), [
+        ('task', next(n), 'tk', [('usef', next(n), 'g')], ('new', S), S, 'got', 'await'),
+        ('use', next(n), 'got'),
+    ]),
+    ('use', next(n), 'keep'),
+])
+# What a task gives back is received into the rabbit's arena: not to be kept outside it.
+WITNESSES['awaited-at-zero'] = ([], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('rabbit', next(n), [
+        ('task', next(n), 'tk', [], ('new', S), S, 'got', 'channel'),
+        ('ins', next(n), 'keep', ('var', 'got')),
+    ]),
+    ('use', next(n), 'keep'),
+])
+FORWARD |= {'task-casts-storer'}
+LEGAL['a task that reads what it captured and gives a series back'] = ([], [
+    ('def', next(n), 'outer', S, ('new', S)),
+    ('def', next(n), 'rows', SS, ('new', SS)),
+    ('ins', next(n), 'rows', ('var', 'outer')),
+    ('rabbit', next(n), [
+        ('def', next(n), 'mine', SS, ('new', SS)),
+        ('task', next(n), 'tk', [
+            ('def', next(n), 'acc', SS, ('new', SS)),
+            ('ins', next(n), 'acc', ('item', 'rows')),
+            ('ins', next(n), 'acc', ('new', S)),
+            ('use', next(n), 'outer'),
+        ], ('var', 'acc'), SS, 'got', 'await'),
+        ('ins', next(n), 'mine', ('item', 'got')),
+        ('use', next(n), 'mine'),
+    ]),
+    ('use', next(n), 'rows'),
+])
+
 # A failure passed off out of a rabbit in the function: that rabbit is freed, the caller's Try catches it.
 LEGAL['a failure passed off out of a rabbit, after a store into the argument'] = (
     [('h0', [('p', SS)], None, [

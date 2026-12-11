@@ -31,12 +31,19 @@ public sealed class StoreSummary
     internal bool UsesConstants { get; set; }
     /// <summary>Read as a value: cast where nothing says which function it is.</summary>
     internal bool IsValue { get; set; }
+    /// <summary>For a function with no name: the first name it captured that its body may change,
+    /// or null. Such a function shares what it captured wherever it goes, into a task too.</summary>
+    internal string? ChangesCaptured { get; set; }
     /// <summary>The names that lead to a container it captured, by the place each has in a pair, and the
     /// key each is known by (O2).</summary>
     internal SortedDictionary<int, SortedDictionary<string, string>> CapturedAs { get; } = [];
     /// <summary>Function parameters the body casts inside a rabbit of its own, or keeps, or hands
     /// to something that does. A function that stores may not be passed for one of these.</summary>
     internal HashSet<int> Wild { get; } = [];
+    /// <summary>Function parameters a task inside the body may cast, or that are kept where a task
+    /// may reach them. A function that changes what it captured may not be passed for one of these:
+    /// it would cross into the task as itself, and change what it captured from another thread.</summary>
+    internal HashSet<int> Tasked { get; } = [];
     /// <summary>Function parameters handed straight on, as that parameter of that function.</summary>
     internal List<(int Parameter, StoreSummary To, int ToParameter)> Relays { get; } = [];
 }
@@ -878,6 +885,17 @@ public sealed partial class TypeChecker
         return !receiver.Known || receiver.Wild.Contains(parameter);
     }
 
+    /// <summary>Whether a function may cast this parameter of its own in a task, or keep it where one may.</summary>
+    private bool IsTasked(StoreSummary receiver, int parameter)
+    {
+        if (receiver.Interface is { } interfaceName)
+            return _objectDefs.Values.Any(objectType =>
+                objectType.ConformedInterfaces.Contains(interfaceName)
+                && FindMethodInOtOrPromoted(objectType, receiver.Method!) is { } method
+                && IsTasked(method.Stores, parameter));
+        return !receiver.Known || receiver.Tasked.Contains(parameter);
+    }
+
     private enum StoreVerdict { Nothing, Pair, Refused }
 
     private static StoreVerdict Judge(StoreFrame frame, int source, int target)
@@ -903,7 +921,7 @@ public sealed partial class TypeChecker
         {
             if (!judge) return;
             // A function parameter read as a value and not simply handed on is kept somewhere.
-            foreach (var (owner, parameter, _, _) in _parameterValues) owner.Wild.Add(parameter);
+            foreach (var (owner, parameter, _, _) in _parameterValues) { owner.Wild.Add(parameter); owner.Tasked.Add(parameter); }
 
             // What each body stores, to a fixed point: a function that hands its parameter on to
             // one that stores into it stores into it too. The same for a function parameter handed
@@ -917,7 +935,10 @@ public sealed partial class TypeChecker
                 foreach (var frame in _storeFrames)
                     if (frame.Summary is { } relaying)
                         foreach (var (parameter, to, toParameter) in relaying.Relays)
+                        {
                             if (IsWild(to, toParameter)) changed |= relaying.Wild.Add(parameter);
+                            if (IsTasked(to, toParameter)) changed |= relaying.Tasked.Add(parameter);
+                        }
                 foreach (var frame in _storeFrames)
                 {
                     if (frame.Summary is not { } summary) continue;
@@ -953,6 +974,15 @@ public sealed partial class TypeChecker
                       + " stores into what it is given or what is around it, so it cannot be handed on as a value",
                         "Each cast of it is checked against what it stores, and a cast through a value "
                       + "does not say which function it reaches",
+                        line, column,
+                        "keep it where nothing can follow it",
+                        "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.");
+                else if (stores.ChangesCaptured is { } changed)
+                    throw TypeError(
+                        (name == "this function" ? name : $"'{name}'")
+                      + $" changes '{changed}', which it captured, so it cannot be handed on as a value",
+                        "A function value crosses into a task as itself, sharing what it captured, and a cast through a "
+                      + "value does not say which function it reaches: the change could come from another thread",
                         line, column,
                         "keep it where nothing can follow it",
                         "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.");
@@ -992,14 +1022,25 @@ public sealed partial class TypeChecker
     private void RefuseAtPass(CallNote call, int argument, StoreSummary function)
     {
         var stored = PairsOf(function);
-        if (stored.Count == 0) return;
-        if (IsWild(call.Callee, argument))
+        if (stored.Count > 0 && IsWild(call.Callee, argument))
             throw TypeError(
                 "this function stores into what it is given or what is around it, and it is handed to something that may cast it in a shorter-lived region",
                 $"It is handed to {call.Display}, which casts the function it is given inside a rabbit of its own, or keeps it, or has no body to read",
                 call.Line, call.Column,
                 $"hand it over as argument {argument + 1}",
                 "Hand over a function that gives its result back with 'Return', and store the result here.");
+
+        // ★ A function with no name that changes what it captured, handed to one that casts it in a
+        // task: the race of SOUNDNESS §8, reached through a parameter (2026-12-11).
+        if (function.ChangesCaptured is { } changed && IsTasked(call.Callee, argument))
+            throw TypeError(
+                $"this function changes '{changed}', which it captured, and it is handed to something that may cast it in a task",
+                $"It is handed to {call.Display}, which casts the function it is given inside a task, or keeps it, or has no body to read. "
+              + "A function value crosses into a task as itself, sharing what it captured, so the change would come from another thread",
+                call.Line, call.Column,
+                $"hand it over as argument {argument + 1}",
+                "Make the change outside the task, from what the task sends back or returns.");
+        if (stored.Count == 0) return;
 
         // As though cast here: what it makes is as deep as this call, and what it is given is as
         // deep as this call or as any container handed over beside it.

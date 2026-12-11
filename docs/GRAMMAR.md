@@ -810,6 +810,8 @@ State "after".
 - A task may await another, and several may await the same one, but only one declared earlier.
 - In an automatic rabbit, each task says what it waits on: `Have dispatcher start a task for an order in orders:`. `order` is the delivery, a `voidable T`; `orders` is the channel. Such a task has no name, runs as the rabbit's own code at its `Done.`, may change names around it, may not `return`, and may not use a name from a block already ended.
 - A task gets a copy of what it captures. Changing a captured name is refused when something outside the task reads that name afterwards; in an automatic rabbit it is allowed.
+- A function value is the exception: it reaches a task as itself, sharing what it captured with the thread that made it. A task may not cast a function it captured that changes what that function captured.
+- A function that stores into what it is given or what it captured, or a function with no name that changes what it captured, cannot be handed on as a value: not put in a series, given a second name with `becomes`, or handed back. It may be held in a name with `Define` and cast by it, or handed straight to a function, which is judged by what that function does with it: one that changes what it captured is refused when that function may cast it in a task, or keep it.
 - Interpreted, tasks take turns on one thread; compiled, each is a thread of its own. Which order they run in is not specified.
 
 ---
@@ -1317,6 +1319,7 @@ Done.
 
 - Where the checker cannot tell (recursion, an unknown function), it takes the deepest argument or receiver. This can refuse a program that is safe; it does not accept one that is not.
 - A function nested in another that stores a captured reference parameter of the outer function into anything outside is refused. Reading it is fine, and so is storing a captured local. Pass the value in as a parameter of the nested function instead.
+- An element, of a series or a map, is as short-lived as what it is read out of. In a rabbit, a row of a table made there may not be kept in a name or a series outside it, even when the row came from outside; an element of a table from outside may, and is not copied. *Provisional:* nobody has asked yet for a row that came from outside to be kept, and refusing it is what keeps both backends the same. Tracking how deep what is stored into a series may be would let it through (ROADMAP).
 - SOUNDNESS.md has the whole account.
 
 ---

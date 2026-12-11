@@ -1,0 +1,15 @@
+/*  EXPECTED: REJECTED at type-check, identically by both backends.
+    A row of a table made in a rabbit, kept in a name outside it.
+
+    All the checker knows of a row is that it is no deeper than its table, and the table is the
+    rabbit's. It was accepted and COPIED out, so when a row had come from outside, the compiled
+    name was a different series from the interpreter's (2026-12-10, docs/SOUNDNESS.md section 7).
+    Copying is what the ruling on a call's result turned down (section 9), so it is refused.
+    PROVISIONAL: a row that came from outside is safe to keep, and is refused too. */
+
+Define keep as a series of number.
+Pull a rabbit.
+    Define rows as a series of series of number with (a series of number with (1)).
+    keep becomes item 1 of rows.
+Done.
+State keep.

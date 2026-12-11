@@ -12,7 +12,7 @@ Constants, chases and sets came after that, on 2026-11-24 and 25, out of none of
 
 O2 and O4 as built did not hold at a call, in seven places. Found on 2026-11-25 by the random programs, once they wrote more of the language, and then by hand, and closed the same day. They are at the end of section 4, under *At a call*.
 
-Objects were brought into the proof on 2026-12-09: their rules are in section 5, the proof in section 6, and the searches in section 7. The real checker refused every unsafe program the model made with them, and nothing was found to close. Loops, recursion, failures, function values, failures passed on to a caller and maps followed on 2026-12-10, the same way and with the same result.
+Objects were brought into the proof on 2026-12-09: their rules are in section 5, the proof in section 6, and the searches in section 7. The real checker refused every unsafe program the model made with them, and nothing was found to close. Loops, recursion, failures, function values, failures passed on to a caller, maps and tasks followed on 2026-12-10, the same way. Tasks found one more hole, closed the same day: section 7.
 
 The rest of the document is in three parts.
 
@@ -80,14 +80,19 @@ statement  Define x as value.          x becomes value.
            Cast h on (x, ...) or pass the failure off.
            Cast failing on () or pass the failure off.     (in an h, outside any Try)
            In m, the entry for k becomes value.
+           Have rabbit start a task as t: ... Return value. Done.     (straight inside a rabbit)
+           Define x as the awaited result of t.
+           Define c as a channel of T.
+           Have rabbit start a task: ... Send value through c. Close c. Done.
+           Define x as (the delivery from c) but void is a T.
 function   Bind T to f, given (...): ... Done.     first-order, sees no outer names, may call itself
            Bind T or failure to h, given (...): ... Done.  a function that may fail
            Bind void to m unto box, given (...): ... Done.     a method; `one` is the box it is cast on
 ```
 
-Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`. And maps: a map whose values are series, stored into by key, which replaces a value or grows the map, and read by key with a default.
+Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`. And maps: a map whose values are series, stored into by key, which replaces a value or grows the map, and read by key with a default. And tasks: a task started in a rabbit, which reads what it captured, a function value included, makes and changes its own, and hands a series back, awaited or through a channel.
 
-Left out, and so **not covered by the theorem**: text, maps of other shapes, a function with no name written inside another or casting a function value, function values of other types, tasks and channels, exceptions, and objects of other shapes than these. Section 8 says what each would need.
+Left out, and so **not covered by the theorem**: text, maps of other shapes, a function with no name written inside another or casting a function value, function values of other types, a task changing what it captured through a function value it reached through a series, exceptions, and objects of other shapes than these. Section 8 says what each would need.
 
 ## 4. The checker's rules, and the four obligations they do not meet
 
@@ -337,6 +342,18 @@ A map is a header and two buffers, its keys and its values, allocated and grown 
 
 A map parameter, a map result, `m becomes v.` and a map held by a name are as a series' (B3, B4, B6, B8, B9, B12). So a map is checked exactly as a series of series is: what it may hold is no deeper than it, and it is stored into only where its level is known exactly.
 
+### Tasks and channels
+
+A task runs on a thread of its own, in an arena of its own (`EmitLaunchTask`). What it can see of the names around it is **deep-copied** into that arena when it starts, but for a function value, which crosses as itself, its env shared with the thread that made it. What it hands back, by `Return` to an awaiter or `Send` through a channel, is deep-copied to the heap, then into the arena on top where it is received; the task's arena goes when the task ends, and the task is joined at its rabbit's `Done.`. So nothing passes between two threads but by a copy, except an env.
+
+| | Construct | Rule |
+|---|---|---|
+| B32 | `Have rabbit start a task: … Done.` | Its body is checked as a function's whose every name is its own copy, made at its top: `here(0)`. A function value keeps its region. A task may not change what it captured (the language's rule, which the core keeps). |
+| B33 | a cast, inside a task, of a function value it captured | Refused if the function may store into what it captured, or may be a parameter handed in. |
+| B34 | `the awaited result of t`, `(the delivery from c) but void is v` | `here(d)`: a copy made here. |
+
+B33 is the env: a function the task captured shares what it captured with the thread that made it, so a store through it would come from the task's thread, and what it stored, made in the task's arena, would be gone when the task ends.
+
 ## 6. The theorem
 
 ### The state
@@ -486,6 +503,20 @@ A map is an object of the state as a series is, with two buffers in place of one
 
 *Proof.* As before, with the cases above. ∎
 
+### Tasks and channels
+
+Each thread has its own stack of arenas and its own frames, and W1 to W9 are read per thread, over its own stack. One invariant is added.
+
+- **W10, threads keep apart.** Nothing in one thread's arenas, frames or names leads into another thread's arenas, but an env a function value captured, which is in an arena of the thread that started the task, at the task's rabbit or further out; and no function value a task holds stores into what it captured.
+
+**Lemma 6, a copy is whole.** A deep copy of a value into an arena (the heap, for the envelope) leads into no arena but that one, and to no env but those the value led to. By induction on the type, from `EmitChanCopyBody`: a number, a fact or `bits` has no pointer; a text's bytes are copied; a series, a map, a set, a chase and a matrix are a new header and new buffers in the arena, each element copied; an object, a record, a voidable, a failure and a union are copied field by field, or case by case; a function value is itself, and so leads to its env.
+
+**Lemma 4, tasks.** *Starting one (B32).* Its arena is new, at level 0 of the new thread's stack, and its names are copies (Lemma 6) made there: `here(0)` is true of each, W1 to W5 hold in its first frame, and W10 holds by Lemma 6, since a captured env is in this thread's arena at the rabbit or further out. *Inside it.* As any function body, by the cases before, with one more: a cast of a captured function value (B33) stores into nothing it captured, so W10's last clause holds, and so does W9 for it. *Its end.* What it hands back is copied to the heap (Lemma 6) before its arena goes; by W10 nothing outside the task leads into that arena, so freeing it frees nothing reachable. *Receiving (B34).* The envelope is copied into the arena on top, at level `b + d`: `here(d)` is true of it, and it leads into nothing that goes before that arena does. *The join.* The rabbit's `Done.` waits for its tasks before it frees its arena, so every env a task shares outlives the task.
+
+**Theorem, with tasks.** The theorems above hold with tasks started in a rabbit, awaited or sending through a channel, by rules B32 to B34 beside the others.
+
+*Proof.* As before, with the cases above. ∎
+
 ### What the proof depends on
 
 Facts F1 to F5, and one thing asked of the compiler: that the allocator override is in force only while the store itself runs, never while the value being stored is worked out. Today's compiler does not do that. For `Insert`, the value's expression is emitted inside the statement that `EmitStoreWithEscape` wraps, so a call in it runs with the allocator redirected, and what the callee thinks it made "here" lands somewhere shallower. B1 and B9 are false of such a call, so the value would have to be worked out into a temporary first.
@@ -630,26 +661,58 @@ Held to the real tools, 10,000 programs each: with function values (seed 113) th
 | accepted by B, with a call failing into a `Try` | 33,643 | 20,337 |
 | accepted by B, with `but on failure` | 28,000 | 16,234 |
 
-These ran on the runtime that forwards; 20,000 more with objects on the runtime of 0.29.0 (seed 23) gave none unsafe either. With everything else as well, 60,000 programs (seed 19): B accepted 48,042, none unsafe.
+These ran on the runtime that forwards; 20,000 more with objects on the runtime of 0.29.0 (seed 23) gave none unsafe either. With everything else as well, 60,000 programs (seed 19): B accepted 48,042, none unsafe; run again once the generator wrote `but on failure` inside a function with no name written in a `Try` (after the fix below), 48,022, none unsafe.
 
 Each rule removed in turn (tight, seed 5, 100,000 programs): without B28's join, an unsafe program is accepted at program 27,462. Without B21's join of a failing call, and without B21's join at all, none is found, as before; `witnesses.py` pins both (`call-not-a-fail-point`, `fail-not-joined`), and `fallback-not-joined` too, beside two legal programs B accepts. The real checker refuses the two new witnesses by its rule that a name is judged at the depth of its `Define`, which refuses `w` even when the default is `v` from outside. The two legal programs build and run clean under AddressSanitizer.
 
-Held to the real tools, 10,000 programs each: with `passing` (seed 116) the model called 308 unsafe and `check` refused 298; tight (seed 117), 149 and 144; with everything else as well (seed 118), 244 and 243. **`check` accepted 16**, and each has a call wrapped in `but on failure` or `or pass the failure off`. All 16 ran the same on both backends, but the shape is a bug, written down by hand from them: inside a rabbit, `v5 becomes cast h0 on (w).` with `v5` outside is refused, as section 9's ruling has it, while `v5 becomes (cast h0 on (w) but on failure w).` and `v5 becomes cast h0 on (w) or pass the failure off.` are accepted. The compiler copies the value out, so nothing freed is read, but with `h0` handing back its argument, the interpreter shows `v5` as `w` and the compiled program a copy of it: after `Insert 7 into w.`, `(7)` interpreted and `()` compiled. `but void is` and `when … otherwise` had the same blind spot, and so did the copy the compiler makes: a wrapper of values that all live outside was copied out as though made in the rabbit. Found and fixed 2026-12-10, in both checkers; the fixtures are `escape-fallible-call-kept-through-*`, `escape-choice-kept-through-when`, `escape-voidable-kept-through-but-void`, `fallible-call-result-kept-legal` and `choice-of-outer-values-kept-legal`.
+Held to the real tools, 10,000 programs each: with `passing` (seed 116) the model called 308 unsafe and `check` refused 298; tight (seed 117), 149 and 144; with everything else as well (seed 118), 244 and 243. Run again after the fixes below: 308, 149 and 253 unsafe, and `check` refused every one. **The first time, `check` accepted 16**, and each has a call wrapped in `but on failure` or `or pass the failure off`. All 16 ran the same on both backends, but the shape is a bug, written down by hand from them: inside a rabbit, `v5 becomes cast h0 on (w).` with `v5` outside is refused, as section 9's ruling has it, while `v5 becomes (cast h0 on (w) but on failure w).` and `v5 becomes cast h0 on (w) or pass the failure off.` are accepted. The compiler copies the value out, so nothing freed is read, but with `h0` handing back its argument, the interpreter shows `v5` as `w` and the compiled program a copy of it: after `Insert 7 into w.`, `(7)` interpreted and `()` compiled. `but void is` and `when … otherwise` had the same blind spot, and so did the copy the compiler makes: a wrapper of values that all live outside was copied out as though made in the rabbit. Found and fixed 2026-12-10, in both checkers; the fixtures are `escape-fallible-call-kept-through-*`, `escape-choice-kept-through-when`, `escape-voidable-kept-through-but-void`, `fallible-call-result-kept-legal` and `choice-of-outer-values-kept-legal`.
 
 Found while writing the generator, not by the search: a function with no name written inside a `Try` or a loop is checked as though its body were inside that `Try` or loop, though it runs where it is cast. A bare call that may fail was accepted in it and then escaped unhandled; `Stop.` was accepted in it, and the C written for it did not compile. Not about regions; fixed the same day, in both checkers and both parsers.
+
+**Maps.** With `maps` the search writes a map from number to series of number, stored into by key with a key it has or a new one, and read with `but void is` (2026-12-10):
+
+| | ordinary, seed 7 | tight, seed 13 |
+|---|---:|---:|
+| programs generated | 400,000 | 400,000 |
+| accepted by B | 324,820 | 350,373 |
+| **accepted by B, and unsafe** | **0** | **0** |
+| accepted by B, storing into a map | 76,306 | 63,689 |
+| accepted by B, reading an entry of a map | 96,016 | 81,386 |
+
+On the runtime of 0.29.0, 100,000 more (seed 29): B accepted 74,813, none unsafe. With everything else as well, 60,000 (seed 23): B accepted 46,728, none unsafe.
+
+Each rule removed in turn (tight, seed 5, 100,000 programs): without B31's join, an unsafe program is accepted at program 27. Without B31's weakening none is found; it matters only on the runtime of 0.29.0, where an entry that is grown grows where the allocator points, and `witnesses.py` pins it (`entry-keeps-exact`) and the join too (`entry-default-not-joined`), beside two legal programs B accepts. The real checker refuses `entry-default-not-joined`, and accepts `entry-keeps-exact`, which builds and runs clean under AddressSanitizer: on the runtime as it is now an entry grows at home. One of the two legal programs did not run the same: an entry of a map from outside, stored into the same map inside a rabbit, was copied by the compiled program and shared by the interpreter. The same was true of `item 1 of x` with `x` from outside, stored anywhere outside: the copy rule took an element for something made in the rabbit. It counts an element as from no deeper than what it is read out of now. And a row of a table made in the rabbit, which was copied too, is refused now, as a call's result made there is (section 9): all the checker knows of a row is that it is no deeper than its table. That refuses a row that came from outside as well, which is safe; it is marked provisional, and ROADMAP has what would let it through. No program in the corpus, the probes, or the interpreter's and the compiler's region tests is refused by it (measured 2026-12-10).
+
+Held to the real tools, 10,000 programs each: with `maps` (seed 119) the model called 955 unsafe, tight (seed 120) 760; with everything else as well (seed 121, on the build with the element rule), 318. `check` refused every one, for a region.
+
+**Tasks and channels.** With `tasks` the search starts a task inside a rabbit, from a block of the statements above that reads what it captured and stores only into its own, and either awaits its result or has it sent through a channel; the result is a series or a series of series (2026-12-11):
+
+| | ordinary, seed 7 | tight, seed 13 |
+|---|---:|---:|
+| programs generated | 400,000 | 400,000 |
+| accepted by B | 365,582 | 384,926 |
+| **accepted by B, and unsafe** | **0** | **0** |
+| accepted by B, with a task | 231,697 | 231,078 |
+
+On the runtime of 0.29.0, 100,000 more (seed 29): B accepted 81,131, none unsafe. With everything else as well, 60,000 (seed 25): B accepted 47,683, none unsafe, 16,929 of them with a task.
+
+Each rule removed in turn (tight, seed 5, 100,000 programs): without B34, so that what a task gives back is taken to live outside every rabbit, an unsafe program is accepted at program 15,545. Without B33 none is found in 100,000; why was not looked into. `witnesses.py` pins both (`awaited-at-zero`, `task-casts-storer`), beside a legal program B accepts in which a task reads what it captured, through a function value too. The real checker refuses both witnesses; the legal program is accepted, and builds and runs the same under AddressSanitizer as interpreted.
+
+**A hole, found while writing the rules, not by the search.** A function value crosses into a task as itself: its captures are not copied, as the task's other captures are. A task that cast a function written outside it, which stored a series into one of its captures, was accepted; the series was made in the task's arena, freed when the task ended, and the compiled program then read it: heap-use-after-free under AddressSanitizer. Closed 2026-12-10, in both checkers, by B33: a task may not cast a function it captured that changes anything it captured. The fixtures are `escape-task-casts-a-function-that-stores-into-its-capture`, `escape-task-casts-a-function-that-changes-its-capture` and `task-reads-through-a-captured-function-legal`. B33 as the checker first had it asked only of a function the task captured by name, defined as a function with no name. A function that changes only numbers or text in what it captured could still reach a task two ways, kept in a series of functions or handed in as a parameter, and race the thread that made it: not a read of freed memory, but a race on a series' buffer, which C does not define. Both are refused since 2026-12-11: such a function cannot be handed on as a value, as B25 has it for one that stores, and one handed straight to a function is refused where it is handed if that function may cast the parameter in a task, or keep it, which is B33's "may be a parameter". Neither refuses a program in the corpus. The fixtures are `escape-function-that-changes-its-capture-kept-in-a-series` and `escape-function-that-changes-its-capture-handed-to-a-task`.
+
+Held to the real tools, 10,000 programs each: with `tasks` (seed 122) the model called 348 unsafe, tight (seed 123) 183, and with everything else as well (seed 124), 297. `check` refused every one, all for a region but three in seed 122 and three in seed 124: in seed 122 because the task changed something it captured, which `check` refuses before it looks at regions; in seed 124 one of that kind, and two for a `but on failure` on a call that cannot fail, which the generator should not write. And 1,500 random programs of the wider language with tasks, built under AddressSanitizer (`fuzz_cufet.py`, seed 11, 2026-12-11): 1,176 accepted and run the same by both backends, none reading freed memory; 324 refused, 308 of them for a region, 14 for a task changing what it captured, and 2 for a constant the generator meant to define and never did.
 
 The limits of this check are the limits of a search: it covers small programs in the core language, it is not exhaustive, and it shares the model's reading of the runtime. It is evidence for the proof, not a replacement for it.
 
 ## 8. What is not covered
 
-The theorem is about the core, with the objects, loops, recursion, failures, function values, failures passed on and maps of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
+The theorem is about the core, with the objects, loops, recursion, failures, function values, failures passed on, maps, tasks and channels of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
 
 - **Text.** Immutable, so it cannot be stored *into*. What applies is O1 and the copy: a text is as deep as where it was made, and a text stored outward has to be copied. Section 9 says how a copy finds where to go when the depth of the target is not known; that is tested, not proved.
 - **Objects of other shapes.** A record is a struct copied by the same rule and has no methods, so it is the box without B16; that is argued, not searched. An object holding a map, a function value or itself through a series (a tree) is in none of this.
 - **Maps of other shapes.** The core's map has number keys and series for values. A key that is text brings text in, and text is not in the core. A map whose values are maps or objects is to B31 what a series of them is to B2, argued and not searched. A loop over a map, and removing a key, which closes up both buffers and allocates nothing (`cmap_N_remove`), are not in the model.
 - **Function values of other shapes.** The core's function values take one series of series and give nothing back, and none is written inside another or casts one. One that gives a value back is a call whose result is B9's, with what it may return found by checking its body as B23 checks it; that is argued, not searched. One written inside another captures the outer one's captures and parameters, which B23 treats as parameters already, but casting a function value from inside one needs the captured function's own record carried in the env, which none of these rules has.
 - **Exceptions.** An exception unwinds out of functions and rabbits as a failure passed off does, to an `In case of exception` that may raise it again. That it keeps the invariants is argued from *leaving a function* in section 6, not searched. (This bullet said until 2026-12-10 that a rabbit left by passing a failure off is merged down as a `Return`'s is; the compiler frees it, and section 5 has that now.)
-- **Tasks and channels.** Values cross by copy. The obligation is that the copy is complete and lands in the receiving thread's arena.
 
 ## 9. What the repaired rules cost, and what was built instead
 
@@ -779,6 +842,9 @@ python docs/soundness/model/search.py passing forward tight mutants 100000 5   a
 python docs/soundness/model/against_cufet.py 10000 116 passing   the same, held to the real tools
 python docs/soundness/model/search.py maps forward 400000 7   checker B over programs with maps
 python docs/soundness/model/against_cufet.py 10000 119 maps   the same, held to the real tools
+python docs/soundness/model/search.py tasks forward 400000 7   checker B over programs with tasks
+python docs/soundness/model/search.py tasks forward tight mutants 100000 5   and each of their rules removed in turn
+python docs/soundness/model/against_cufet.py 10000 122 tasks   the same, held to the real tools
 python docs/soundness/model/fuzz_cufet.py 1000 3 6        the whole language, built under ASan in WSL, 6 at once
 ```
 
