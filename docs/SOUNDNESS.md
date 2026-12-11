@@ -1,6 +1,6 @@
 # Soundness of the region model
 
-*Written 2026-11-13 against the checker and compiler as they stood at 0.29.0, and updated as each hole was closed and as more of the language was brought in, most recently on 2026-12-09.*
+*Written 2026-11-13 against the checker and compiler as they stood at 0.29.0, and updated as each hole was closed and as more of the language was brought in, most recently on 2026-12-10.*
 
 This document answers one question: **can a program that passes `cufet check` read memory after the `Done.` that freed it?**
 
@@ -12,7 +12,7 @@ Constants, chases and sets came after that, on 2026-11-24 and 25, out of none of
 
 O2 and O4 as built did not hold at a call, in seven places. Found on 2026-11-25 by the random programs, once they wrote more of the language, and then by hand, and closed the same day. They are at the end of section 4, under *At a call*.
 
-Objects were brought into the proof on 2026-12-09: their rules are in section 5, the proof in section 6, and the searches in section 7. The real checker refused every unsafe program the model made with them, and nothing was found to close.
+Objects were brought into the proof on 2026-12-09: their rules are in section 5, the proof in section 6, and the searches in section 7. The real checker refused every unsafe program the model made with them, and nothing was found to close. Loops, recursion, failures, function values and failures passed on to a caller followed on 2026-12-10, the same way and with the same result.
 
 The rest of the document is in three parts.
 
@@ -51,12 +51,17 @@ The proof is about a small language that keeps what makes regions hard and leave
 ```text
 type       number | series of number | series of series of number
              | box | crate | series of box
+             | void function given (the series of series of number) | a series of those
 object     Define object box with (the series of number items).
            Define object crate with (the box inner).
 value      5 | a name | a series of T          (a new, empty one)
              | item 1 of x | cast f on (x, ...)
              | a new box { the items value } | a new crate { the inner value }
              | b's items | c's inner
+             | a function given (the series of series of number q): ... Done
+                                       (written only as a Define's value or a Return's)
+             | cast h on (x, ...) or pass the failure off
+             | cast h on (x, ...) but on failure value
 statement  Define x as value.          x becomes value.
            Insert value into x.        Item 1 of x becomes value.
            Insert value into item 1 of x.
@@ -69,13 +74,17 @@ statement  Define x as value.          x becomes value.
            Stop.    Skip.              (in a loop)
            Try to: ... Done. In case of failure: ... Done.
            Cast failing on ().         (in a Try: a call that fails, or not)
+           Cast g on (x).              (g a function value)
+           Cast h on (x, ...) or pass the failure off.
+           Cast failing on () or pass the failure off.     (in an h, outside any Try)
 function   Bind T to f, given (...): ... Done.     first-order, sees no outer names, may call itself
+           Bind T or failure to h, given (...): ... Done.  a function that may fail
            Bind void to m unto box, given (...): ... Done.     a method; `one` is the box it is cast on
 ```
 
-Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early.
+Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`.
 
-Left out, and so **not covered by the theorem**: text, maps, function values and what they capture, tasks and channels, exceptions and failures passed on to a caller, and objects of other shapes than these. Section 8 says what each would need.
+Left out, and so **not covered by the theorem**: text, maps, a function with no name written inside another or casting a function value, function values of other types, tasks and channels, exceptions, and objects of other shapes than these. Section 8 says what each would need.
 
 ## 4. The checker's rules, and the four obligations they do not meet
 
@@ -281,9 +290,38 @@ A loop may run its body any number of times, a `Stop`, a `Skip` or a failure may
 | B19 | `For each r in x, repeat: … Done.` | As B18, with `r` a name of slot `d` whose region is that of `x`, weakened: an element, as B2 has it. |
 | B20 | `Stop.`, `Skip.` | The regions here are recorded for B18. |
 | B21 | `Try to: … Done. In case of failure: … Done.` | The handler is checked from the regions before the `Try`, joined with those at every call in the body that may fail. After it, a name has the join of the body's end and the handler's. |
-| B22 | a function that calls itself | It is checked against a summary of itself: at first empty, then grown by each pass, the parameters it stores into and whether it sets its receiver unioned in, and what it returns joined, until a pass changes nothing. |
+| B22 | a function that calls itself | It is checked against a summary of itself: at first empty, then grown by each pass, the parameters it stores into, whether it sets its receiver and the parameters it casts deeper (B24) unioned in, and what it returns joined, until a pass changes nothing. |
 
 A `Stop`, a `Skip` and a failure leave every rabbit opened since the loop or the `Try` began, and the runtime frees each one as `Done.` would. That is the fact the proof needs of them, and the "does not drift arena depth" tests hold the compilers to it.
+
+### Function values
+
+These rules are written for the runtime as it is now, where a series grows in its own arena (section 9), and the model checks them only there.
+
+A function value is what the compiler builds (`EmitClosure`): a pointer to its code and an **env**, a struct allocated in the arena on top where the function is written, holding a copy of each name the body captures. A copy of a series is the pointer, so the series is shared; of a box, a struct sharing its series. A function that captures nothing has no env, and lives nowhere. Casting one reads its env, copies each capture into a name of the body, and runs the body as a call is run: it pushes no arena (F2). A name the body gives a new value changes only the body's copy.
+
+A name holding a function value has a **function region**: where its env is, as a region of section 5 (or none, when it captured nothing); which functions with no name written in this function it may hold, each with what its body stores into and the region each capture had when it was made; whether it may hold a function this function knows nothing of; and which of this function's parameters it may be. Its bound is its env's, or 0 when it has none. Two function regions join part by part.
+
+| | Construct | Rule |
+|---|---|---|
+| B23 | `a function given (… q): … Done` | Its body is checked as a function given `q` and its captures, which says which of them it **stores into** (B6). Its region: the function itself; its env `here(d)`, joined with the regions of what it captures, or none when it captures nothing. |
+| B24 | `Cast g on (x).` | For each function `g` may hold and each thing it stores into: `x`, or a capture, by the region the capture had when the function was made. That region must be `here(d)`, or be `param(j)` with `d` = 0, and then `j` is recorded as stored into. If `g` may hold a function not known here, `x` is held to the same. If `g` may be a parameter and `d` > 0, that parameter is recorded as one this function **casts deeper**. |
+| B25 | `Insert g into x.`, `Item 1 of x becomes g.`, `Return g.`, where `x` is a series of functions | Refused if `g` may hold a function that stores into what it captured. A parameter `g` may be is recorded as cast deeper. What is returned is a function not known to the caller, with the region of its env (B9, B12). |
+| B26 | `cast f on (…, g, …)`, where `f` takes a function | Each capture a function `g` may hold stores into is judged as by B24, as though `g` were cast here. If `f` casts that parameter deeper, `g` may not hold a function that stores into what it captured. If `f` casts it deeper, or `d` > 0, a parameter `g` may be is recorded as cast deeper by this function too. |
+| B27 | a function parameter; `item 1 of x` and a `For each` name, where `x` is a series of functions; a call's function result | A function not known here. A parameter is `param(i)`, and may be parameter `i`; an element has the region of B2; a result, that of B9. |
+
+So a function that stores into what it captured is held only by names of the function it was written in, and by parameters of the functions it is handed to that cast it at their top, and every cast of it is judged against where its captures were. A function that stores only into what it is given needs nothing of the sort: wherever it goes, the cast that reaches it judges the argument (B24's last clause).
+
+### Failures passed on
+
+A function that may fail (`Bind T or failure to h`) hands its failure to its caller with `or pass the failure off`. The failure leaves the function as a `Return` would, but carries no value, only its message; every rabbit it leaves on the way is **freed**, as `Done.` frees it. The compiler copies the message out to the function's base arena first and then pops each rabbit (`ESC.3` in `CodeGenerator.cs`), where a `Return` of a value merges them down instead. In the caller, the call is one that may fail: inside a `Try`, it fails into the handler (B21); written with `or pass the failure off`, the failure goes on up; with `but on failure`, the default is the value instead. Passing a failure off is not allowed inside a `Try`, nor where there is no caller.
+
+| | Construct | Rule |
+|---|---|---|
+| B28 | `cast h on (…) but on failure v` | The join of the call's region (B9) and that of `v`, which is worked out after the call. |
+| B29 | `cast h on (…) or pass the failure off`, `Cast failing on () or pass the failure off.` | The call as B8 and B9 have it. Nothing is recorded for a `Try`: the failure leaves this function. |
+
+B21 needs nothing new: a call of `h` written bare, inside a `Try`, is one of "the calls in the body that may fail", and its regions are joined into the handler's start after the call's own effects (B8, B16), since a failing call has done those and given nothing back.
 
 ## 6. The theorem
 
@@ -384,9 +422,43 @@ Three facts carry these. A join is a weaker claim than either side, so it is tru
 
 **Failures (B21).** A failure comes from one of the calls B21 joined into the handler's start, so the handler starts from true regions, and the body's rabbits it left are freed by *leaving early*. The `Try` ends at the body's end or the handler's, both true, and the join after it is true.
 
-**Recursion (B22).** Lemma 5 is by induction on the run, not on the program, so a call of `f` from inside `f` is one more step of it. What changes is the summary the caller relies on: that `f` stores only into the parameters its summary names, sets its receiver only if it says so, and returns what its summary says. The summary B22 settles on is one that checking `f`'s body against it gives back unchanged. So, by induction on the length of the run, every call that has returned kept to it: the body was checked against the summary, every call inside the body that has returned kept to it, and one more pass of the body adds nothing to it.
+**Recursion (B22).** Lemma 5 is by induction on the run, not on the program, so a call of `f` from inside `f` is one more step of it. What changes is the summary the caller relies on: that `f` stores only into the parameters its summary names, sets its receiver only if it says so, casts deeper only the parameters it names, and returns what its summary says. The summary B22 settles on is one that checking `f`'s body against it gives back unchanged. So, by induction on the length of the run, every call that has returned kept to it: the body was checked against the summary, every call inside the body that has returned kept to it, and one more pass of the body adds nothing to it.
 
 **Theorem, with loops, recursion and failures.** A program of the core language with the objects of section 3, loops, recursion and calls that fail into a `Try`, accepted by rules B1 to B22, never reads or writes a freed object.
+
+*Proof.* As before, with the cases above. ∎
+
+### Function values
+
+A function value **leads to** its env, and through it to what it captured, so W2 and W3 speak of envs as they do of series. Three invariants are added.
+
+- **W7, an env holds nothing deeper than itself.** What an env holds is at the env's level or a shallower one.
+- **W8, known functions are as recorded.** For a name whose region lists a function with no name, if the name holds that function, its body stores into nothing but what B23 found, and each capture it stores into is the series the recorded region was true of when the function was made.
+- **W9, a function not known stores into nothing it captured,** with one exception: in a frame of a function that is handed one through a parameter it does not cast deeper, where every capture it stores into is at exactly this frame's `b`.
+
+**Lemma 3, a function with no name (B23).** Its env is allocated at `t` = `b + d`, which `here(d)` claims. Each capture is the value a name of this frame holds, at most `b + d` by W3, so W7 holds, and joining the captures' regions into `here(d)` makes a claim true of everything the value leads to. W8: the body was checked by B23, and a copy of a series is that series, which the env holds until the env is gone, since nothing writes into an env.
+
+**Lemma 4, function values.**
+
+*`Cast g on (x)` (B24).* The env is alive by Lemma 1, since `g` leads to it. The body runs as a call with base `b′` = `t` (F2) whose parameters are `x` and the captures, each alive and so at most `b′`. By Lemma 5's argument the run is safe if W5 holds for it: each parameter the body stores into is at exactly `b′`. For `x`, B24 asked `here(d)`, which is level `b + d` = `b′`, or the caller's `param(j)` at `d` = 0, at its `b` = `b′` by its own W5. For a capture of a function the region lists, W8 says it is the series the recorded region is true of, and B24 asked the same of that region. A function not known stores into no capture, by W9, except where it is a parameter not cast deeper, at this frame's top, so `b′` is this frame's `b`, where W9 puts each capture it stores into.
+
+*Storing one, and `Return` (B25).* A function that stores into what it captured never reaches a series or a caller, so every function value read from a series or a call stores into nothing it captured: W9. Storing one is otherwise a store of what it leads to, judged by B5 to B7 by its env's region: W2 and W3.
+
+*At `Done.`* An env is an object in its arena like any other, and by W3 and W7 no remaining name leads into the arena freed.
+
+**Lemma 5, handing one over (B26).** A function value passed is not copied: the callee's parameter holds the same code and env. For one that stores into what it captured, B26 asked each such capture to be `here(d)` (or `param(j)` at `d` = 0, passed up), so at level `b + d` = `b′`, the callee's base; and the callee does not cast that parameter deeper, nor keep it, nor hand it on deeper, so every cast of it inside the callee is at the callee's top: W9 for the callee. A parameter of the caller handed on keeps its exception only if the callee does not cast it deeper and the caller hands it on at its own top, which is what B26 records otherwise.
+
+**Theorem, with function values.** A program of the core language with the objects of section 3, loops, recursion, calls that fail into a `Try`, and function values, accepted by rules B1 to B27 on the runtime that grows a series in its own arena, never reads or writes a freed object.
+
+*Proof.* As before, with the cases above. ∎
+
+### Failures passed on
+
+**Leaving a function.** A failure passed off leaves the callee's frame from the middle of its body. Up to that point the callee ran as Lemma 5 has it, so its stores were where its summary says (W5), and each rabbit it leaves is freed by *leaving early*. Nothing it made at its base crosses but the message, which is text and outside the core; no name of the caller is given anything. So in the caller the failing call is a call that has had its effects (B8, B16) and returned nothing.
+
+**In the caller.** Inside a `Try` (B21), the handler starts from a join that includes the regions after those effects, so from true regions, and the caller's rabbits the failure leaves are freed by *leaving early*. Passed off again (B29), it leaves the caller the same way, and so on up to a `Try`, which there must be, since the program's top cannot pass one off. With `but on failure` (B28), the name is given the call's result, true by B9, or the default, true by Lemma 4 on its expression, worked out at the same `d` after the call; the join is true of either.
+
+**Theorem, with failures passed on.** A program of the core language with the objects of section 3, loops, recursion, failures that fail into a `Try`, are passed off to a caller or replaced by a default, and function values, accepted by rules B1 to B29 on the runtime that grows a series in its own arena, never reads or writes a freed object. Without function values, B1 to B22 with B28 and B29 suffice on the runtime of 0.29.0 too.
 
 *Proof.* As before, with the cases above. ∎
 
@@ -495,17 +567,64 @@ The search reached none of these. Each witness needs several steps in a row (a n
 
 Held to the real tools, 10,000 programs each: with loops (seed 83) the model called 275 unsafe, 77 of them unsafe only because of a loop; with recursion (seed 93), 357; with failures (seed 97), 304, 17 of them only through a failure. And everything at once, 20,000 programs (seed 103) and 20,000 tight (seed 104): 417 and 328 unsafe. `check` refused every one, for a region.
 
+**Function values.** With `closures` the search writes functions with no name that capture up to two names around them and store into them or into their argument, keeps them in names and series of functions, hands them back and hands them to functions that cast them, in rabbits or not. It runs only on the runtime that forwards (2026-12-10):
+
+| | ordinary, seed 7 | tight, seed 13 |
+|---|---:|---:|
+| programs generated | 400,000 | 400,000 |
+| accepted by B | 323,559 | 366,455 |
+| **accepted by B, and unsafe** | **0** | **0** |
+| accepted by B, casting a function with no name | 143,430 | 162,724 |
+| accepted by B, handing a function value to a function | 11,943 | 7,301 |
+
+With everything else as well, 60,000 programs (seed 17): B accepted 47,606, none unsafe.
+
+Each rule removed in turn (seed 5; ordinary in 20,000 programs, tight in 100,000):
+
+| Rule | Removed | First unsafe program accepted: ordinary | tight |
+|---|---|---:|---:|
+| B23 | a function value lives where what it captured lives, its env forgotten | 189 | 5,530 |
+| B24 | a cast does not judge what the function stores into what it captured | 7,857 | 37,703 |
+| B24 | a cast of a known function does not judge what it stores into its argument | 2,552 | 16,349 |
+| B24 | a cast of a function not known does not judge its argument | 2,652 | 79,005 |
+| B25 | a function that stores into what it captured may be kept in a series or returned | not in 20,000 | not in 100,000 |
+| B26 | such a function may be handed to one that casts it deeper or keeps it | not in 20,000 | not in 100,000 |
+| B26 | a function handed over is not judged as though cast where it is handed | not in 20,000 | not in 100,000 |
+
+The last three need a function that stores into what it captured, which few random functions are, and then a particular use of it. `witnesses.py` pins each (`storer-kept`, `handover-deep-unchecked`, `handover-captures-unchecked`), refused by B and accepted-and-unsafe without its rule, beside three legal programs B accepts. The real checker refuses all three witnesses, each for B's own reason: the function "cannot be handed on as a value", is handed "to something that may cast it in a shorter-lived region", or is handed over "inside a region, with a container from outside that region in reach". Two of the legal programs build and run clean under AddressSanitizer; the third, a function capturing nothing that stores into its argument, kept in a series, the real checker refuses (section 9).
+
+Held to the real tools, 10,000 programs each: with function values (seed 113) the model called 405 unsafe, tight (seed 114) 194, and with everything else as well (seed 115) 210. `check` refused every one, for a region. How many of them were unsafe because of a function value was not measured.
+
+**Failures passed on.** With `passing` the search writes functions that may fail, which pass a failure off from inside their rabbits, loops and `Try` handlers, and calls of them that fail into a `Try`, pass the failure on again, or give a default with `but on failure` (2026-12-10):
+
+| | ordinary, seed 7 | tight, seed 13 |
+|---|---:|---:|
+| programs generated | 400,000 | 400,000 |
+| accepted by B | 361,319 | 383,119 |
+| **accepted by B, and unsafe** | **0** | **0** |
+| accepted by B, passing a failure off | 83,471 | 46,794 |
+| accepted by B, with a call failing into a `Try` | 33,643 | 20,337 |
+| accepted by B, with `but on failure` | 28,000 | 16,234 |
+
+These ran on the runtime that forwards; 20,000 more with objects on the runtime of 0.29.0 (seed 23) gave none unsafe either. With everything else as well, 60,000 programs (seed 19): B accepted 48,042, none unsafe.
+
+Each rule removed in turn (tight, seed 5, 100,000 programs): without B28's join, an unsafe program is accepted at program 27,462. Without B21's join of a failing call, and without B21's join at all, none is found, as before; `witnesses.py` pins both (`call-not-a-fail-point`, `fail-not-joined`), and `fallback-not-joined` too, beside two legal programs B accepts. The real checker refuses the two new witnesses by its rule that a name is judged at the depth of its `Define`, which refuses `w` even when the default is `v` from outside. The two legal programs build and run clean under AddressSanitizer.
+
+Held to the real tools, 10,000 programs each: with `passing` (seed 116) the model called 308 unsafe and `check` refused 298; tight (seed 117), 149 and 144; with everything else as well (seed 118), 244 and 243. **`check` accepted 16**, and each has a call wrapped in `but on failure` or `or pass the failure off`. All 16 ran the same on both backends, but the shape is a bug, written down by hand from them: inside a rabbit, `v5 becomes cast h0 on (w).` with `v5` outside is refused, as section 9's ruling has it, while `v5 becomes (cast h0 on (w) but on failure w).` and `v5 becomes cast h0 on (w) or pass the failure off.` are accepted. The compiler copies the value out, so nothing freed is read, but with `h0` handing back its argument, the interpreter shows `v5` as `w` and the compiled program a copy of it: after `Insert 7 into w.`, `(7)` interpreted and `()` compiled. `but void is` and `when … otherwise` had the same blind spot, and so did the copy the compiler makes: a wrapper of values that all live outside was copied out as though made in the rabbit. Found and fixed 2026-12-10, in both checkers; the fixtures are `escape-fallible-call-kept-through-*`, `escape-choice-kept-through-when`, `escape-voidable-kept-through-but-void`, `fallible-call-result-kept-legal` and `choice-of-outer-values-kept-legal`.
+
+Found while writing the generator, not by the search: a function with no name written inside a `Try` or a loop is checked as though its body were inside that `Try` or loop, though it runs where it is cast. A bare call that may fail was accepted in it and then escaped unhandled; `Stop.` was accepted in it, and the C written for it did not compile. Not about regions; fixed the same day, in both checkers and both parsers.
+
 The limits of this check are the limits of a search: it covers small programs in the core language, it is not exhaustive, and it shares the model's reading of the runtime. It is evidence for the proof, not a replacement for it.
 
 ## 8. What is not covered
 
-The theorem is about the core, with the objects, loops, recursion and failures of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
+The theorem is about the core, with the objects, loops, recursion, failures, function values and failures passed on of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
 
 - **Text.** Immutable, so it cannot be stored *into*. What applies is O1 and the copy: a text is as deep as where it was made, and a text stored outward has to be copied. Section 9 says how a copy finds where to go when the depth of the target is not known; that is tested, not proved.
 - **Objects of other shapes.** A record is a struct copied by the same rule and has no methods, so it is the box without B16; that is argued, not searched. An object holding a map, a function value or itself through a series (a tree) is in none of this.
 - **Maps.** A series with a second buffer; the same four obligations.
-- **Function values and captures.** A captured name is a parameter that does not appear in the parameter list, so O4 applies to it. Holes #2 and the closure-escape rules in DESIGN.md are the existing work here.
-- **Exceptions, and failures passed on.** The model's failures are calls that fail into the `Try` around them. An exception, and a failure passed off to the caller (`or pass the failure off`), unwind further: out of functions as well as rabbits. A rabbit left by passing a failure off is left by a return, so its arena is merged down as a `Return`'s is (F3), not freed. That these paths keep the invariants is argued from the `Return` and rabbit cases of Lemma 4, not searched.
+- **Function values of other shapes.** The core's function values take one series of series and give nothing back, and none is written inside another or casts one. One that gives a value back is a call whose result is B9's, with what it may return found by checking its body as B23 checks it; that is argued, not searched. One written inside another captures the outer one's captures and parameters, which B23 treats as parameters already, but casting a function value from inside one needs the captured function's own record carried in the env, which none of these rules has.
+- **Exceptions.** An exception unwinds out of functions and rabbits as a failure passed off does, to an `In case of exception` that may raise it again. That it keeps the invariants is argued from *leaving a function* in section 6, not searched. (This bullet said until 2026-12-10 that a rabbit left by passing a failure off is merged down as a `Return`'s is; the compiler frees it, and section 5 has that now.)
 - **Tasks and channels.** Values cross by copy. The obligation is that the copy is complete and lands in the receiving thread's arena.
 
 ## 9. What the repaired rules cost, and what was built instead
@@ -566,7 +685,7 @@ Nothing is refused where a function is written. The first version of this rule d
 
 What it refused that was accepted before, measured on the rule as built: none of the 235 programs in the repository and none of the 1,134 hand-written programs. That is no evidence that the refusals are rare, only that neither corpus holds the shapes; 45 programs written for the rule, accepted and refused, are in the parity list now.
 
-It is not in the model and not proved. The model's functions cannot be values and capture nothing, so the search says nothing about either.
+It is not proved as built. The model has function values now (B23 to B27), with rules coarser than these in one direction and finer in another: they ask a store into a captured name to be exact where the pairs ask only that the source be no deeper, and they let a function that stores into its argument be kept, judging the argument at each cast, where the real checker refuses to keep any function that stores. Section 7 holds the real tools to the model's programs with function values; section 9 measures the difference.
 
 Then O2, in both checkers. B5 to B7 refuse every store whose target is not known exactly; this keeps two lower bounds instead and refuses only what goes below them.
 
@@ -602,6 +721,14 @@ The model knows only the core, so the rules of the full language are searched a 
 
 Checker B in the model refuses 6.8% of safe series programs (section 9's search, seed 21) and 11.6% of safe programs with objects (section 7's, seed 7), so the real checker tracks the repaired rules for objects as it does for series. Programs with objects refuse more because they hold more stores. The refused programs, shrunk, are the kinds the core already has: a store that would leave a value dangling, in a function never called or of a value never read again. In one place the real checker is stricter than B, for series and objects alike: it judges a name by the rabbit it was defined in, so `Define ys as xs.` followed by `xs becomes ys.` inside a rabbit is refused, though `ys` names the series from outside.
 
+**What function values cost.** Measured on 2026-12-10 the same way, on programs the model calls safe that cast a function value (seed 54):
+
+| | safe programs | refused by `check` | refused by B |
+|---|---:|---:|---:|
+| casting a function value | 867 | 317 (36.6%) | 139 (16.0%) |
+
+Here the real checker refuses more than twice what B does: 182 programs it alone refuses, 4 that B alone does. Of 121 safe programs `check` refused in another sample of 300 (seed 7), 55 were refused because a function that stores into what it is given or captured "cannot be handed on as a value": given a new name with `becomes`, put in a series, or handed back, even when all it stores into is its own argument. B keeps such a function and judges its argument at each cast instead (B24). That is the difference in the two rules, and it is the real checker that is the stricter, so it is a cost and not a hole. The 4 B alone refuses are its exact store into a parameter (B6, B8), which the real checker relaxes as O2 is relaxed above.
+
 These rules refuse programs that are accepted today, so they are a change to the language. The one question that was open in them is settled: a function called inside a rabbit that returns a series it made, kept in a name outside, is refused and not copied out. Copying would keep the program and make the name outside a different series from the one the function returned, which the interpreter would not show.
 
 ## 10. Running it again
@@ -620,6 +747,12 @@ python docs/soundness/model/against_cufet.py 20000 33 boxes   the same, with obj
 python docs/soundness/model/search.py boxes spare loops recursion tries forward 60000 7   everything at once
 python docs/soundness/model/search.py loops forward mutants 100000 5   each loop rule removed in turn
 python docs/soundness/model/against_cufet.py 20000 103 boxes spare loops recursion tries   everything, held to the real tools
+python docs/soundness/model/search.py closures forward 400000 7   checker B over programs with function values
+python docs/soundness/model/search.py closures forward mutants 20000 5   and each of their rules removed in turn
+python docs/soundness/model/against_cufet.py 10000 113 closures   the same, held to the real tools
+python docs/soundness/model/search.py passing forward 400000 7   checker B over programs whose functions may fail
+python docs/soundness/model/search.py passing forward tight mutants 100000 5   and each of their rules removed in turn
+python docs/soundness/model/against_cufet.py 10000 116 passing   the same, held to the real tools
 python docs/soundness/model/fuzz_cufet.py 1000 3 6        the whole language, built under ASan in WSL, 6 at once
 ```
 

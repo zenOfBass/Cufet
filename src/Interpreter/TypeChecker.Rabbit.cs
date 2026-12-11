@@ -393,6 +393,8 @@ public sealed partial class TypeChecker
     //                             = receiver depth for fields; getter-sig-derived for getters).
     //   RecordNamedAccess       → depth from _rnaDepthCache (set by InferRecordNamedAccess;
     //                             same logic as possessive, for 'the member of obj' syntax).
+    //   `but on failure`, `or pass the failure off`, `but void is`, `when … otherwise`
+    //                           → the deeper of their sides.
     //   Anything else           → 0 (value type, unknown — treated as safe).
     private int ValueDepthOf(IExpression expr, CufetType? inferredType)
     {
@@ -407,6 +409,18 @@ public sealed partial class TypeChecker
             return possDepth;
         if (expr is RecordNamedAccess rna && _rnaDepthCache.TryGetValue(rna, out var rnaDepth))
             return rnaDepth;
+        // ★ A value that is one of two others is as deep as the deeper. Each side is judged by the
+        // whole's type: the fallible or voidable side's own type is not a reference type, and would
+        // say 0 — "no name, so a store copies it". That let `v becomes (cast f on (w) but on failure w).`
+        // keep a call's result outside its rabbit, which the call alone may not do (SOUNDNESS §9), and
+        // the compiler then copied what the interpreter shares (2026-12-10, SOUNDNESS §7).
+        switch (expr)
+        {
+            case FailureFallback either:      return Math.Max(ValueDepthOf(either.Fallible, inferredType), ValueDepthOf(either.Default, inferredType));
+            case FailurePropagate passed:     return ValueDepthOf(passed.Fallible, inferredType);
+            case ButVoidDefault either:       return Math.Max(ValueDepthOf(either.Voidable, inferredType), ValueDepthOf(either.Default, inferredType));
+            case ConditionalExpression either: return Math.Max(ValueDepthOf(either.Value, inferredType), ValueDepthOf(either.Alternative, inferredType));
+        }
         // ★ An address comes only from foreign source, and the rabbit open where it was got is the
         // one whose `Done.` may free it — so one nothing else places was made HERE, never at 0.
         if (inferredType is AddressType or VoidableType { Inner: AddressType }) return _rabbitDepth;
@@ -441,6 +455,14 @@ public sealed partial class TypeChecker
     private int EscapingFrom(IExpression valueExpr, CufetType? valueType) =>
             !IsRegionBearing(valueType) ? _rabbitDepth
             : valueType is FunctionType ? LivesAt(valueExpr)
+            // ★ One of two values is from wherever the deeper side is, each side judged by the whole's
+            // type, as in ValueDepthOf. Taken as BORN HERE, `v becomes (cast f on (outer) but on
+            // failure outer).` in a rabbit was copied out, and the compiled `v` was no longer the
+            // `outer` the interpreter shows (2026-12-10).
+            : valueExpr is FailureFallback ff ? Math.Max(EscapingFrom(ff.Fallible, valueType), EscapingFrom(ff.Default, valueType))
+            : valueExpr is FailurePropagate fp ? EscapingFrom(fp.Fallible, valueType)
+            : valueExpr is ButVoidDefault bv ? Math.Max(EscapingFrom(bv.Voidable, valueType), EscapingFrom(bv.Default, valueType))
+            : valueExpr is ConditionalExpression ce ? Math.Max(EscapingFrom(ce.Value, valueType), EscapingFrom(ce.Alternative, valueType))
             : valueExpr is VariableReference vr && TryLookup(vr.Name, out var ti) ? ti.RabbitDepth
             : valueExpr is CastExpression cast && _castDepthCache.TryGetValue(cast, out var cd) ? cd
             : valueExpr is PossessiveAccess poss && _possessiveDepthCache.TryGetValue(poss, out var pd) ? pd

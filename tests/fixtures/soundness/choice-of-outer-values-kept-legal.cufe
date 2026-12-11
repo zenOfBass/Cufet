@@ -1,0 +1,23 @@
+/*  EXPECTED: compiles, and the compiled program's output matches the interpreter's.
+    One of two values from outside a rabbit, given to a name outside it, inside the rabbit.
+
+    Nothing here lives in the rabbit, so nothing is copied out and `v5` IS `v6`. A choice was taken
+    for a value made where it stands, and the compiled program copied it, so `Insert 7 into v6.`
+    did not show in `v5` there (2026-12-10). Beside `escape-choice-kept-through-when` and
+    `escape-voidable-kept-through-but-void`, legal. */
+
+Define chance as false permanently.
+Define v5 as a series of number.
+Define v6 as a series of number.
+Define m as void when chance, otherwise v6.
+Pull a rabbit.
+    v5 becomes v6 when chance is false, otherwise v5.
+    Insert 7 into v6.
+Done.
+State v5.
+Define v7 as a series of number.
+Pull a rabbit.
+    v7 becomes m but void is v6.
+    Insert 8 into v6.
+Done.
+State v7.

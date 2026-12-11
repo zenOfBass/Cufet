@@ -312,6 +312,12 @@ public sealed partial class TypeChecker
             case FailurePropagate passed:
                 return SymbolicExprDepth(passed.Fallible, paramIdx, refParamIdxs, localDepths, captured);
 
+            // `Return a failure "…"` gives the caller no value to keep: a Try, `but on failure` or
+            // passing it off is what receives it, and the compiler copies its message out. Untraced,
+            // it made every function that may fail look as though it returned something made here.
+            case FailureLiteral:
+                return [];
+
             case SeriesLiteral or MapLiteral or SetLiteral or ChaseLiteral or MatrixLiteral or MatrixSized or RangeExpression or ChannelCreation
                 or SortExpression or SeriesReverse or TextSplit or AwaitedResultExpression or DeliveryExpression:
                 // Made here, which is wherever the caller is. Whatever was put IN it is no deeper.
@@ -588,7 +594,17 @@ public sealed partial class TypeChecker
         var prevOverloadFallible  = _overloadBodyIsFallible;
         var prevHidden            = _hiddenTopLevelData;
         var prevRecordingStash    = _recordingStashFn;
+        var prevInTry             = _inTryBlock;
+        var prevFailureHandled    = _inFailureHandledContext;
+        var prevExceptionHandler  = _inExceptionHandler;
         _recordingStashFn         = null; // a lambda's locals are its own, not the enclosing machine's
+        // ★ Its body runs where it is CAST, not where it is written: a Try, a `but on failure` or an
+        // exception handler around the writing is not around the running. Kept, a call that may fail
+        // was let through bare and escaped unhandled, and the compiler jumped to a label in another
+        // C function (2026-12-10, SOUNDNESS §7). The parser does the same for `Stop` and `Skip`.
+        _inTryBlock               = false;
+        _inFailureHandledContext  = false;
+        _inExceptionHandler       = false;
         _inFunction               = true;
         _expectedReturnType       = null; // set by first Return via CheckReturn
         _functionDeclarationLine  = lambda.Line;
@@ -620,6 +636,9 @@ public sealed partial class TypeChecker
             _overloadBodyIsFallible  = prevOverloadFallible;
             _hiddenTopLevelData      = prevHidden;
             _recordingStashFn        = prevRecordingStash;
+            _inTryBlock              = prevInTry;
+            _inFailureHandledContext = prevFailureHandled;
+            _inExceptionHandler      = prevExceptionHandler;
             RestoreScopes(saved);
         }
 
@@ -1021,7 +1040,11 @@ public sealed partial class TypeChecker
                 "use a fallible function's result without handling the failure",
                 "Wrap the call in a 'Try to: / In case of failure:' block, use 'but on failure <default>', or use 'or pass the failure off'.");
 
-        PopulateCastDepthCache(cast, funcType.ReturnType, funcType, argsToValidate, receiverExpr);
+        // ★ A function that may fail gives its value through `T or failure`: what lives somewhere is
+        // the T. Judged by the wrapper, a fallible call's result had no depth, and `but on failure` or
+        // `or pass the failure off` kept it outside its rabbit (2026-12-10, SOUNDNESS §7).
+        PopulateCastDepthCache(cast, funcType.ReturnType is FailureType fallible ? fallible.Inner : funcType.ReturnType,
+            funcType, argsToValidate, receiverExpr);
         return funcType.ReturnType;
     }
 

@@ -15,6 +15,13 @@ so with `boxes` only checker B is judged:
 
     python search.py boxes [count] [seed]            B accepts nothing unsafe? what does it refuse?
     python search.py boxes mutants [count] [seed]    and each of its rules does work
+
+`passing` adds functions that may fail (and `tries` with them): a failure passed off out of a
+function, a call that fails into a Try, and `but on failure`.
+
+`spare`, `loops`, `recursion` and `tries` add a box's second field, While and For each with Stop and
+Skip, a function that calls itself, and a Try around a call that may fail. `closures` adds function
+values, which capture, are cast, kept and handed over; it needs `forward`. Each judges B alone.
 """
 import random
 import sys
@@ -30,6 +37,8 @@ BOXES = False     # objects with a series field: `box`, its field, and methods o
 LOOPS = False     # While and For each, with Stop and Skip
 RECURSION = False # a function may call itself
 TRIES = False     # Try ... In case of failure, and a call inside it that may fail
+CLOSURES = False  # function values: functions with no name that capture, cast, kept and handed over
+PASSING = False   # functions that may fail: failures passed off, into a Try, or replaced by a default
 
 
 class Gen:
@@ -37,6 +46,8 @@ class Gen:
         self.rng = rng
         self.sid = 0
         self.names = 0
+        self.in_try = False       # where the expression being made is: inside a Try,
+        self.passing = False      # or in a function that may fail, outside any Try
 
     def fresh_sid(self):
         self.sid += 1
@@ -59,6 +70,8 @@ class Gen:
             options += [('item', x) for x, t in scope.items() if t == 'SB'] * 2
         elif T == 'C':
             options = [('newcrate', self.expr('B', scope, funcs))] * 2
+        elif T == 'F':                   # a function with no name is written only as a block: see lam
+            options = [('item', x) for x, t in scope.items() if t == 'SF'] * 2
         else:
             options = [('new', T)] * (1 if TIGHT else 2)
         same = [x for x, t in scope.items() if t == T]
@@ -74,9 +87,51 @@ class Gen:
         for f in funcs:
             if f[2] == T and not f[0].startswith('m'):
                 args = self.args(f, scope)
-                if args is not None:
-                    options += [('call', f[0], args)] * 3
-        return r.choice(options)
+                if args is None:
+                    continue
+                c = ('call', f[0], args)
+                if not regions.fallible(f[0]):
+                    options += [c] * 3
+                    continue
+                if self.in_try:
+                    options += [c] * 2
+                if self.passing:
+                    options += [('off', c)] * 2
+                # Inside a Try the call's value is already unwrapped. A function with no name written
+                # inside one is not inside it (fixed in both checkers 2026-12-10).
+                if not self.in_try:
+                    options += [('orelse', c, self.default(T, scope))] * 2
+        return r.choice(options) if options else None
+
+    def default(self, T, scope):
+        """What `but on failure` gives instead: a name of the type, or something new."""
+        same = [x for x, t in scope.items() if t == T]
+        if same and self.rng.random() < 0.6:
+            return ('var', self.rng.choice(same))
+        if T == 'B':
+            return ('newbox', ('new', 'S'), ('new', 'S')) if regions.SPARE else ('newbox', ('new', 'S'))
+        if T == 'C':
+            return ('newcrate', self.default('B', {}))
+        return ('new', T)
+
+    def lam(self, scope, funcs, nest=0):
+        """A function with no name: given a series `q`, capturing up to two names around it."""
+        r = self.rng
+        can = [x for x, t in scope.items() if t in ('S', 'SS', 'B', 'SB', 'C') and x != 'one']
+        caps = r.sample(can, min(len(can), r.choice([0, 1, 1, 2, 2])))
+        inner = {'q': 'SS'}
+        inner.update({c: scope[c] for c in caps})
+        body, _ = self.body(r.randint(1, 3), inner, funcs, None, nest + 1, in_lambda=True)
+        used = set()
+
+        def names(x):
+            if isinstance(x, str):
+                used.add(x)
+            elif isinstance(x, (tuple, list)):
+                for y in x:
+                    names(y)
+        names(body)
+        return ('lam', self.fresh_sid(), tuple(c for c in caps if c in used), body)
 
     def args(self, f, scope):
         out = []
@@ -87,12 +142,13 @@ class Gen:
             out.append(self.rng.choice(c))
         return out
 
-    def body(self, n, scope, funcs, ret_type, nest, in_loop=False, in_try=False):
+    def body(self, n, scope, funcs, ret_type, nest, in_loop=False, in_try=False, in_lambda=False, passing=False):
         """About n statements, and the scope at the end of them."""
         r = self.rng
         scope = dict(scope)
         out = []
         while n > 0:
+            self.in_try, self.passing = in_try, passing
             kinds = ['def', 'def', 'ins', 'ins', 'ins', 'set', 'set', 'seti', 'seti', 'insitem', 'use']
             if nest < 3:
                 kinds += ['rabbit', 'rabbit', 'rabbit', 'if']
@@ -104,12 +160,20 @@ class Gen:
                 kinds += ['try', 'try']
             if TRIES and in_try:
                 kinds += ['fail', 'fail']
+            if passing:
+                kinds += ['failoff', 'failoff']
             if [f for f in funcs if not f[0].startswith('m')]:
                 kinds += ['calls', 'calls', 'calls']
             if BOXES:
                 kinds += ['setf', 'setf', 'insf', 'insf', 'setin', 'setin']
                 if [f for f in funcs if f[0].startswith('m')]:
                     kinds += ['callm', 'callm']
+            if CLOSURES and not in_lambda:
+                kinds += ['deflam', 'deflam']
+                if [x for x, t in scope.items() if t == 'F']:
+                    kinds += ['callf', 'callf', 'callf']
+            if in_lambda:                    # mostly stores, into its argument and what it captured
+                kinds = [k for k in kinds if k not in ('callm', 'setf', 'setin')] + ['ins', 'ins', 'ins', 'seti']
             if ret_type and nest > 0:
                 kinds.append('ret')
             if TIGHT and len(scope) >= 4:
@@ -120,12 +184,13 @@ class Gen:
             nested = [x for x, t in scope.items() if t == 'SS']
             boxes = [x for x, t in scope.items() if t == 'B']
             if k == 'def':
-                T = r.choice(['S', 'S', 'SS'] + (['B', 'B', 'SB', 'C'] if BOXES else []))
+                T = r.choice(['S', 'S', 'SS'] + (['B', 'B', 'SB', 'C'] if BOXES else [])
+                             + (['SF', 'SF'] if CLOSURES and not in_lambda else []))
                 x = self.fresh_name()
                 out.append(('def', sid, x, T, self.expr(T, scope, funcs)))
                 scope[x] = T
-            elif k == 'set' and (series or [b for b in boxes if b != 'one'] or [x for x, t in scope.items() if t == 'C']):
-                crates = [x for x, t in scope.items() if t == 'C']
+            elif k == 'set' and (series or [b for b in boxes if b != 'one'] or [x for x, t in scope.items() if t in ('C', 'F')]):
+                crates = [x for x, t in scope.items() if t in ('C', 'F')]
                 x = r.choice(series + [b for b in boxes if b != 'one'] + crates)   # `one` is never given a new box
                 out.append(('set', sid, x, self.expr(scope[x], scope, funcs)))
             elif k == 'setf' and boxes:
@@ -142,65 +207,93 @@ class Gen:
                 out.append(('callm', sid, m[0], [r.choice(boxes)] + rest))
             elif k == 'ins' and series:
                 x = r.choice(series)
-                out.append(('ins', sid, x, self.expr(ELEM[scope[x]], scope, funcs)))
-            elif k == 'seti' and (nested or [x for x, t in scope.items() if t == 'SB']):
-                x = r.choice(nested + [x for x, t in scope.items() if t == 'SB'])
-                out.append(('seti', sid, x, self.expr(ELEM[scope[x]], scope, funcs)))
+                v = self.expr(ELEM[scope[x]], scope, funcs)
+                if v is None:
+                    continue
+                out.append(('ins', sid, x, v))
+            elif k == 'seti' and (nested or [x for x, t in scope.items() if t in ('SB', 'SF')]):
+                x = r.choice(nested + [x for x, t in scope.items() if t in ('SB', 'SF')])
+                v = self.expr(ELEM[scope[x]], scope, funcs)
+                if v is None:
+                    continue
+                out.append(('seti', sid, x, v))
             elif k == 'setin' and [x for x, t in scope.items() if t == 'C']:
                 c = r.choice([x for x, t in scope.items() if t == 'C'])
                 out.append(('setin', sid, c, self.expr('B', scope, funcs)))
             elif k == 'insitem' and nested:
                 out.append(('insitem', sid, r.choice(nested), ('num',)))
-            elif k == 'use' and (series or boxes or [x for x, t in scope.items() if t == 'C']):
-                out.append(('use', sid, r.choice(series + boxes + [x for x, t in scope.items() if t == 'C'])))
+            elif k == 'use' and (series or boxes or [x for x, t in scope.items() if t in ('C', 'F')]):
+                x = r.choice(series + boxes + [x for x, t in scope.items() if t in ('C', 'F')])
+                out.append(use(sid, x, scope[x]))
+            elif k == 'deflam':
+                x = self.fresh_name()
+                out.append(('def', sid, x, 'F', self.lam(scope, funcs, nest)))
+                scope[x] = 'F'
+            elif k == 'callf':
+                fs = [x for x, t in scope.items() if t == 'F']
+                xs = [x for x, t in scope.items() if t == 'SS']
+                if not xs:
+                    continue
+                out.append(('callf', sid, r.choice(fs), r.choice(xs)))
             elif k == 'rabbit':
                 m = r.randint(1, max(1, n - 1))
-                out.append(('rabbit', sid, self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try)[0]))
+                out.append(('rabbit', sid, self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try, in_lambda, passing)[0]))
                 n -= m
             elif k == 'if':
                 m = r.randint(1, max(1, (n - 1) // 2))
-                out.append(('if', sid, self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try)[0],
-                            self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try)[0]))
+                out.append(('if', sid, self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try, in_lambda, passing)[0],
+                            self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try, in_lambda, passing)[0]))
                 n -= 2 * m
             elif k == 'loop':
                 m = r.randint(1, max(1, n - 1))
-                out.append(('loop', sid, self.body(m, scope, funcs, ret_type, nest + 1, True)[0]))
+                out.append(('loop', sid, self.body(m, scope, funcs, ret_type, nest + 1, True, False, in_lambda, passing)[0]))
                 n -= m
-            elif k == 'each' and [x for x, t in scope.items() if t in ('SS', 'SB')]:
-                x = r.choice([x for x, t in scope.items() if t in ('SS', 'SB')])
+            elif k == 'each' and [x for x, t in scope.items() if t in ('SS', 'SB', 'SF')]:
+                x = r.choice([x for x, t in scope.items() if t in ('SS', 'SB', 'SF')])
                 row = 'r%d' % sid
                 m = r.randint(1, max(1, n - 1))
                 inner = dict(scope)
                 inner[row] = ELEM[scope[x]]
-                out.append(('each', sid, row, x, self.body(m, inner, funcs, ret_type, nest + 1, True)[0]))
+                out.append(('each', sid, row, x, self.body(m, inner, funcs, ret_type, nest + 1, True, False, in_lambda, passing)[0]))
                 n -= m
-            elif k in ('stop', 'skip', 'fail'):
+            elif k in ('stop', 'skip', 'fail', 'failoff'):
                 out.append((k, sid))
             elif k == 'try':
                 m = r.randint(1, max(1, (n - 1) // 2))
-                out.append(('try', sid, self.body(m, scope, funcs, ret_type, nest + 1, in_loop, True)[0],
-                            self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try)[0]))
+                tried = self.body(m, scope, funcs, ret_type, nest + 1, in_loop, True)[0]
+                out.append(('try', sid, tried,
+                            self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try, passing=passing)[0]))
                 n -= 2 * m
             elif k == 'calls':
                 f = r.choice([f for f in funcs if not f[0].startswith('m')])
                 a = self.args(f, scope)
                 if a is None:
                     continue
-                out.append(('calls', sid, f[0], a))
+                if not regions.fallible(f[0]) or in_try:
+                    out.append(('calls', sid, f[0], a))
+                elif passing:
+                    out.append(('calls', sid, f[0], a, 'off'))
+                else:
+                    continue                 # a call that may fail, with nowhere for the failure to go
             elif k == 'ret':
-                out.append(('ret', sid, self.expr(ret_type, scope, funcs)))
+                out.append(('ret', sid, self.ret_expr(ret_type, scope, funcs, nest)))
                 break
             else:
                 continue
             n -= 1
         return out, scope
 
+    def ret_expr(self, T, scope, funcs, nest):
+        if T == 'F' and self.rng.random() < 0.5:
+            return self.lam(scope, funcs, nest)
+        return self.expr(T, scope, funcs) or self.lam(scope, funcs, nest)
+
     def program(self, max_funcs=2, fsize=4, msize=8):
         r = self.rng
         if TIGHT:
             max_funcs = 1
         funcs = []
-        kinds = ['S', 'S', 'SS'] + (['B', 'SB', 'C'] if BOXES else [])
+        kinds = ['S', 'S', 'SS'] + (['B', 'SB', 'C'] if BOXES else []) + (['F', 'F', 'SF'] if CLOSURES else [])
         if BOXES and r.random() < 0.7:
             # A method that changes `one`: its receiver is the caller's box, not a copy.
             params = [('one', 'B')] + [('p%d' % j, r.choice(kinds)) for j in range(r.randint(0, 1))]
@@ -209,16 +302,25 @@ class Gen:
             funcs.append(('m0', params, None, stmts))
         for i in range(r.randint(0, max_funcs)):
             params = [('p%d' % j, r.choice(kinds)) for j in range(r.randint(0, 2))]
-            ret = r.choice([None, 'S', 'SS'] + (['B', 'SB', 'C'] if BOXES else []))
-            itself = [('f%d' % i, params, ret, None)] if RECURSION else []
-            stmts, after = self.body(r.randint(1, fsize), dict(params), funcs + itself, ret, 0)
+            may = PASSING and r.random() < 0.6
+            ret = r.choice([None, 'S', 'SS'] + (['B', 'SB', 'C'] if BOXES else []) + (['F', 'SF'] if CLOSURES and not may else []))
+            name = ('h%d' if may else 'f%d') % i
+            itself = [(name, params, ret, None)] if RECURSION else []
+            stmts, after = self.body(r.randint(1, fsize), dict(params), funcs + itself, ret, 0, passing=may)
             if ret:
-                stmts.append(('ret', self.fresh_sid(), self.expr(ret, after, funcs)))
-            funcs.append(('f%d' % i, params, ret, stmts))
+                self.in_try, self.passing = False, may
+                stmts.append(('ret', self.fresh_sid(), self.ret_expr(ret, after, funcs + itself, 0)))
+            funcs.append((name, params, ret, stmts))
+        self.in_try = self.passing = False
         main, scope = self.body(r.randint(2, msize), {}, funcs, None, 0)
         for x in scope:                 # read everything still in scope, so a dangling name is used
-            main.append(('use', self.fresh_sid(), x))
+            main.append(use(self.fresh_sid(), x, scope[x]))
         return (funcs, main)
+
+
+def use(sid, x, T):
+    """Read x: a function value is read by casting it, on a new series."""
+    return ('usef' if T == 'F' else 'usefs' if T == 'SF' else 'use', sid, x)
 
 
 def reductions(prog):
@@ -352,7 +454,10 @@ def compare_B(count, seed):
     stats = dict.fromkeys(['programs', 'safe as written', 'B accepts', 'B accepts, unsafe',
                            'B refuses, safe as written', 'B accepts, with an object operation',
                            'B accepts, with a loop', 'B accepts, with a Try that may fail',
-                           'B accepts, with a function that calls itself'], 0)
+                           'B accepts, with a function that calls itself',
+                           'B accepts, casting a function with no name', 'B accepts, handing a function value over',
+                           'B accepts, passing a failure off', 'B accepts, a call failing into a Try',
+                           'B accepts, with `but on failure`'], 0)
     bad = []
     start = time.time()
     for _ in range(count):
@@ -370,6 +475,17 @@ def compare_B(count, seed):
             stats['B accepts, with a function that calls itself'] += any(
                 (s[0] == 'calls' and s[2] == f[0]) or any(isinstance(x, tuple) and x[:2] == ('call', f[0]) for x in s)
                 for f in prog[0] for s in flat(f[3]))
+            stats['B accepts, casting a function with no name'] += any(s[0] in ('callf', 'usef') for s in every) and \
+                any(s[0] in ('def', 'ret') and isinstance(s[-1], tuple) and s[-1][:1] == ('lam',) for s in every)
+            stats['B accepts, handing a function value over'] += any('F' in [t for _, t in f[1]] for f in prog[0]) and any(
+                (s[0] == 'calls' and any(t == 'F' for _, t in dict((g[0], g) for g in prog[0])[s[2]][1])) for s in every)
+            text = show(prog)
+            stats['B accepts, passing a failure off'] += 'pass the failure off' in text
+            stats['B accepts, a call failing into a Try'] += any(
+                s[0] == 'try' and any(regions.fallible(x[2]) and len(x) < 5 if x[0] == 'calls' else
+                                      "('call', 'h" in repr(x) and "('off'" not in repr(x) and "('orelse'" not in repr(x)
+                                      for x in flat(s[2])) for s in every)
+            stats['B accepts, with `but on failure`'] += 'but on failure' in text
             if not is_safe(prog, ann):
                 stats['B accepts, unsafe'] += 1
                 bad.append(prog)
@@ -448,11 +564,18 @@ if __name__ == '__main__':
     if 'tries' in sys.argv:
         sys.argv.remove('tries')
         TRIES = True
+    if 'closures' in sys.argv:
+        sys.argv.remove('closures')
+        CLOSURES = True
+        assert regions.HOME == 'forward', 'closures are modelled on the runtime that forwards: add `forward`'
+    if 'passing' in sys.argv:
+        sys.argv.remove('passing')
+        PASSING = TRIES = True
     ONLY = tuple(a for a in sys.argv if a in regions.MUTANTS)
     sys.argv = [a for a in sys.argv if a not in regions.MUTANTS]
     if len(sys.argv) > 1 and sys.argv[1] == 'mutants':
         mutants(int(sys.argv[2]) if len(sys.argv) > 2 else 30000,
                 int(sys.argv[3]) if len(sys.argv) > 3 else 1)
     else:
-        (compare_B if BOXES or LOOPS or RECURSION or TRIES else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
+        (compare_B if BOXES or LOOPS or RECURSION or TRIES or CLOSURES or PASSING else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
                                           int(sys.argv[2]) if len(sys.argv) > 2 else 1)

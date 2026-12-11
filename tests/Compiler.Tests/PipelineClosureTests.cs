@@ -1335,4 +1335,111 @@ public class PipelineClosureTests : PipelineTestBase
             """;
         Assert.Equal(InterpretRaw(src), CompileRaw(src));
     }
+
+    // ── A function with no name runs where it is cast, not where it is written ──────────────
+    // A Try or a loop around where it is written is not around where it runs. Its body was checked
+    // as though it were: a call that may fail was let through bare and escaped unhandled, and the
+    // compiler jumped to the Try's handler label in another C function; `Stop.` was let through and
+    // became a `break` outside any loop. Found 2026-12-10 writing docs/soundness/model/search.py.
+
+    [Fact]
+    public void Lambda_WrittenInATry_DoesNotTakeItsHandler()
+    {
+        const string src = """
+            Bind number or failure to h0:
+                Return a failure "boom".
+            Done.
+            Define fs as a series of void function given (the series of number).
+            Try to:
+                Define g as a function given (the series of number q):
+                    Insert (cast h0 on ()) into q.
+                Done.
+                Insert g into fs.
+            Done.
+            In case of failure:
+                State "caught".
+            Done.
+            """;
+        Assert.Contains("can fail", Assert.Throws<TypeException>(() => CompileRaw(src)).Message);
+    }
+
+    [Fact]
+    public void Lambda_WrittenInATry_DoesNotTakeItsHandler_ForACallMadeForItsEffect()
+    {
+        const string src = """
+            Bind void or failure to failing:
+                Return a failure "boom".
+            Done.
+            Try to:
+                Define g as a function given (the series of number q):
+                    Cast failing on ().
+                Done.
+                Cast g on (a series of number).
+            Done.
+            In case of failure:
+                State "caught".
+            Done.
+            """;
+        Assert.Contains("can fail", Assert.Throws<TypeException>(() => CompileRaw(src)).Message);
+    }
+
+    [Fact]
+    public void Lambda_WrittenInALoop_CannotStopIt()
+    {
+        const string src = """
+            Define c as 0.
+            While c is less than 2, repeat:
+                c becomes c + 1.
+                Define g as a function given (the series of number q):
+                    Stop.
+                Done.
+                Cast g on (a series of number).
+            Done.
+            """;
+        Assert.Contains("outside a loop", Assert.Throws<ParseException>(() => CompileRaw(src)).Message);
+    }
+
+    [Fact]
+    public void Lambda_WrittenInALoopAndATry_HasItsOwnLoopTryAndDefault()
+    {
+        // `but on failure` inside the function's own handler was refused as "can never fail", the
+        // outer Try having made the call's value look unwrapped already.
+        const string src = """
+            Bind number or failure to h0:
+                Return a failure "boom".
+            Done.
+            Define fs as a series of void function given (the series of number).
+            Define c as 0.
+            While c is less than 1, repeat:
+                c becomes c + 1.
+                Try to:
+                    Define g as a function given (the series of number q):
+                        Define k as 0.
+                        While k is less than 5, repeat:
+                            k becomes k + 1.
+                            If k is 3, stop.
+                            Insert k into q.
+                        Done.
+                        Try to:
+                            Insert (cast h0 on ()) into q.
+                        Done.
+                        In case of failure:
+                            Insert (cast h0 on () but on failure 9) into q.
+                        Done.
+                    Done.
+                    Insert g into fs.
+                Done.
+                In case of failure:
+                    State "never".
+                Done.
+            Done.
+            Define x as a series of number.
+            For each u in fs, repeat:
+                Cast u on (x).
+            Done.
+            State x.
+            """;
+        Assert.Equal("(1, 2, 9)", Interpret(src));
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
+    }
 }

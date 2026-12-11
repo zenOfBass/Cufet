@@ -1,7 +1,8 @@
 """
 The model's random programs, held to the REAL checker and compiler rather than to a model of them.
 
-    python against_cufet.py [count] [seed] [tight] [boxes]      (from PowerShell, so gcc is on PATH)
+    python against_cufet.py [count] [seed] [tight] [boxes] [spare] [loops] [recursion] [tries] [closures] [passing]
+                                                                (from PowerShell, so gcc is on PATH)
 
 For each program the generator makes, the model's machine says whether some run of it reaches
 freed memory on the runtime as built (a series grows in the arena its header names, a merged arena
@@ -67,6 +68,9 @@ def main():
     search.LOOPS = 'loops' in words        # While and For each, with Stop and Skip
     search.RECURSION = 'recursion' in words   # a function that calls itself
     search.TRIES = 'tries' in words        # Try ... In case of failure, and a call that may fail
+    search.CLOSURES = 'closures' in words  # function values that capture, cast, kept and handed over
+    search.PASSING = 'passing' in words    # functions that may fail: passed off, into a Try, or a default
+    search.TRIES = search.TRIES or search.PASSING
     regions.HOME = 'forward'
     rng = random.Random(seed)
     work = tempfile.mkdtemp(prefix='cufet-against-')

@@ -4460,7 +4460,13 @@ public sealed class Parser
                 _inFreeFunction = true;
                 _functionDepth++;
                 _nestDepth++;
-                var lambdaBody = ParseLambdaBody();
+                // `Stop` and `Skip` leave the loop they are in, and a loop around where a function is
+                // written is not around where it runs: its body starts outside every loop.
+                var savedLoopDepthL = _loopDepth;
+                _loopDepth = 0;
+                IReadOnlyList<IStatement> lambdaBody;
+                try { lambdaBody = ParseLambdaBody(); }
+                finally { _loopDepth = savedLoopDepthL; }
                 _nestDepth--;
                 _functionDepth--;
                 _inFreeFunction = savedInFreeFunctionL;

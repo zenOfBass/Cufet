@@ -443,6 +443,14 @@ Pull a book on collections.
         Define earlier-depth as one's rabbit-depth.
         Define earlier-inferring as one's inferring-lambda.
         Define earlier-fallible as one's overload-fallible.
+        // Its body runs where it is cast: a Try, a handled failure or an exception handler around where
+        // it is written is not around where it runs.
+        Define earlier-in-try as one's in-try.
+        Define earlier-handled as one's handled.
+        Define earlier-handler as one's in-exception-handler.
+        The one's in-try becomes false.
+        The one's handled becomes false.
+        The one's in-exception-handler becomes false.
         The one's rabbit-depth becomes 0.
         Increment one's nesting by 1.
         The one's in-function becomes true.
@@ -472,6 +480,9 @@ Pull a book on collections.
         The one's overload-fallible becomes earlier-fallible.
         The one's function-line becomes earlier-line.
         The one's rabbit-depth becomes earlier-depth.
+        The one's in-try becomes earlier-in-try.
+        The one's handled becomes earlier-handled.
+        The one's in-exception-handler becomes earlier-handler.
         Decrement one's nesting by 1.
         The one's scopes becomes saved.
         Cast one's trim-type-scopes on (saved-types).
@@ -1060,7 +1071,10 @@ Pull a book on collections.
                     "Wrap the call in a 'Try to: / In case of failure:' block, use 'but on failure <default>', or use 'or pass the failure off'.")).
             Done.
         Done.
-        Cast one's record-call-depth on (said, reached, call-args, gives).
+        // What lives somewhere is the value a call that may fail gives when it works.
+        Define kept as gives.
+        If cast is-failure-type on (gives), the kept becomes cast field-of on (gives, 1).
+        Cast one's record-call-depth on (said, reached, call-args, kept).
         Return gives.
     Done.
 Done.

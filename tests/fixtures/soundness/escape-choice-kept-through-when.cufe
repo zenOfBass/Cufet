@@ -1,0 +1,16 @@
+/*  EXPECTED: REJECTED at type-check, identically by both backends.
+    A name from inside a rabbit kept outside it, as one side of `when … otherwise`.
+
+    `v5 becomes w.` is refused. As one side of a choice it was accepted: the choice was taken for
+    a value with no name, which a store copies, and the compiler copied what the interpreter shares
+    (docs/SOUNDNESS.md, section 7, failures passed on). The other side lives outside. */
+
+Define chance as false permanently.
+Define v5 as a series of number.
+Define v6 as a series of number.
+Pull a rabbit.
+    Define w as a series of number.
+    v5 becomes w when chance is false, otherwise v6.
+    Insert 7 into w.
+Done.
+State v5.

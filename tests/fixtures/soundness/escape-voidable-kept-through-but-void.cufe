@@ -1,0 +1,16 @@
+/*  EXPECTED: REJECTED at type-check, identically by both backends.
+    A name from inside a rabbit kept outside it, through `but void is`.
+
+    As `escape-choice-kept-through-when`: `m` holds `w`, made in the rabbit, and `but void is` was
+    taken for a value with no name, which a store copies (docs/SOUNDNESS.md, section 7). */
+
+Define chance as false permanently.
+Define v5 as a series of number.
+Define v6 as a series of number.
+Pull a rabbit.
+    Define w as a series of number.
+    Define m as void when chance, otherwise w.
+    v5 becomes m but void is v6.
+    Insert 7 into w.
+Done.
+State v5.

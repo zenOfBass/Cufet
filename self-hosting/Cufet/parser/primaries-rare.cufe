@@ -293,6 +293,10 @@ Pull a book on collections.
             One's in-free-function becomes true.
             Increment one's function-depth by 1.
             Increment one's nest-depth by 1.
+            // `Stop` and `Skip` leave the loop they are in, and a loop around where a function is
+            // written is not around where it runs.
+            Define saved-loop-depth as one's loop-depth.
+            The one's loop-depth becomes 0.
             Define body as cast listed.
             Define scanning as true.
             While scanning, repeat:
@@ -302,6 +306,7 @@ Pull a book on collections.
                 Cast body's add on (inner).
             Done.
             Cast one's consume on ("Done") or pass the failure off.
+            The one's loop-depth becomes saved-loop-depth.
             Decrement one's nest-depth by 1.
             Decrement one's function-depth by 1.
             One's in-free-function becomes saved-free-function.

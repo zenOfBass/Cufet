@@ -133,6 +133,69 @@ WITNESSES['row-exact'] = ([], [
     ]),
     ('use', next(n), 'a'),
 ])
+# Function values, on the runtime that forwards. `g` stores a series made where it is cast into
+# `keep`, which it captured: cast anywhere deeper than `keep`, what it stores dangles at `Done.`.
+STORER = ('lam', next(n), ('keep',), [('ins', next(n), 'keep', ('new', S))])
+FORWARD = {'storer-kept', 'handover-deep-unchecked', 'handover-captures-unchecked'}
+
+# A function that may fail, and passes the failure off before doing anything.
+FAILS = ('h0', [], None, [('failoff', next(n))])
+# The same, but given a series it hands back when it does not fail.
+FAILS_OR_GIVES_BACK = ('h0', [('p', S)], S, [('failoff', next(n)), ('ret', next(n), ('var', 'p'))])
+
+# fail-not-joined again, with the failure coming out of a call rather than at `Cast failing`.
+WITNESSES['call-not-a-fail-point'] = ([FAILS], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'v', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'w', S, ('var', 'v')),
+        ('try', next(n), [
+            ('set', next(n), 'w', ('new', S)),
+            ('calls', next(n), 'h0', []),
+            ('set', next(n), 'w', ('var', 'v')),
+        ], [
+            ('ins', next(n), 'keep', ('var', 'w')),
+        ]),
+    ]),
+    ('use', next(n), 'keep'),
+])
+# `but on failure` gives the call's value or the default: here the one is outside, the other made here.
+WITNESSES['fallback-not-joined'] = ([FAILS_OR_GIVES_BACK], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'v', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'w', S, ('orelse', ('call', 'h0', ['v']), ('new', S))),
+        ('ins', next(n), 'keep', ('var', 'w')),
+    ]),
+    ('use', next(n), 'keep'),
+])
+# Kept in a series of functions, where nothing follows it, then cast from there inside a rabbit.
+WITNESSES['storer-kept'] = ([], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'fs', 'SF', ('new', 'SF')),
+    ('def', next(n), 'g', 'F', STORER),
+    ('ins', next(n), 'fs', ('var', 'g')),
+    ('rabbit', next(n), [('usefs', next(n), 'fs')]),
+    ('use', next(n), 'keep'),
+])
+# Handed to a function that casts it inside a rabbit of its own.
+WITNESSES['handover-deep-unchecked'] = ([('f0', [('p0', 'F')], None, [
+    ('rabbit', next(n), [('usef', next(n), 'p0')]),
+])], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'g', 'F', STORER),
+    ('calls', next(n), 'f0', ['g']),
+    ('use', next(n), 'keep'),
+])
+# Handed over inside a rabbit, to a function that casts it at its top: that is the rabbit's depth.
+WITNESSES['handover-captures-unchecked'] = ([('f0', [('p0', 'F')], None, [
+    ('usef', next(n), 'p0'),
+])], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'g', 'F', STORER),
+    ('rabbit', next(n), [('calls', next(n), 'f0', ['g'])]),
+    ('use', next(n), 'keep'),
+])
 # storing into an element is the same program as believing the element's level: the element
 # is lower than the series it was read from, and its growth is sent to the wrong arena
 WITNESSES['store-into-anything'] = WITNESSES['item-keeps-exact']
@@ -254,10 +317,60 @@ LEGAL = {
         ('use', next(n), 'outer'),
     ]),
 }
+# The function that stores into what it captured, cast and handed over at the depth of `keep`.
+LEGAL['a function storing into what it captured, cast beside it'] = ([], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'g', 'F', STORER),
+    ('usef', next(n), 'g'),
+    ('use', next(n), 'keep'),
+])
+LEGAL['the same function handed to one that casts it at its top'] = (
+    WITNESSES['handover-captures-unchecked'][0], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'g', 'F', STORER),
+    ('calls', next(n), 'f0', ['g']),
+    ('use', next(n), 'keep'),
+])
+LEGAL['a function capturing nothing, made in a rabbit and kept outside'] = ([], [
+    ('def', next(n), 'fs', 'SF', ('new', 'SF')),
+    ('rabbit', next(n), [
+        ('def', next(n), 'g', 'F', ('lam', next(n), (), [('ins', next(n), 'q', ('new', S))])),
+        ('ins', next(n), 'fs', ('var', 'g')),
+    ]),
+    ('usefs', next(n), 'fs'),
+])
+# A failure passed off out of a rabbit in the function: that rabbit is freed, the caller's Try catches it.
+LEGAL['a failure passed off out of a rabbit, after a store into the argument'] = (
+    [('h0', [('p', SS)], None, [
+        ('ins', next(n), 'p', ('new', S)),
+        ('rabbit', next(n), [
+            ('def', next(n), 't', SS, ('new', SS)),
+            ('ins', next(n), 't', ('new', S)),
+            ('failoff', next(n)),
+            ('use', next(n), 't'),
+        ]),
+    ])], [
+        ('def', next(n), 'keep', SS, ('new', SS)),
+        ('try', next(n), [('calls', next(n), 'h0', ['keep'])], [('use', next(n), 'keep')]),
+        ('use', next(n), 'keep'),
+    ])
+LEGAL['`but on failure` with a default made here, kept here'] = ([FAILS_OR_GIVES_BACK], [
+    ('def', next(n), 'v', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'here', SS, ('new', SS)),
+        ('def', next(n), 'w', S, ('orelse', ('call', 'h0', ['v']), ('new', S))),
+        ('ins', next(n), 'here', ('var', 'w')),
+        ('use', next(n), 'here'),
+    ]),
+    ('use', next(n), 'v'),
+])
+
+FORWARD |= {name for name in LEGAL if 'function' in name and 'returning' not in name}
 
 if __name__ == '__main__':
     regions.SPARE = True          # the box has its second field; no other witness uses a box's fields
     for name, prog in WITNESSES.items():
+        regions.HOME = 'forward' if name in FORWARD else None
         regions.MUTANT = None
         refused = not check_B(prog)[0]
         regions.MUTANT = name
@@ -266,6 +379,7 @@ if __name__ == '__main__':
         regions.MUTANT = None
         print('%-22s refused by B: %-5s   without the rule, accepted and unsafe: %s'
               % (name, refused, unsafe))
+    regions.HOME = None
     print()
     for name, prog in PROBES.items():
         okA, annA = check_A(prog)
@@ -275,5 +389,6 @@ if __name__ == '__main__':
               % (name, okA and not is_safe(prog, annA), verdict))
     print()
     for name, prog in LEGAL.items():
+        regions.HOME = 'forward' if name in FORWARD else None
         ok, ann = check_B(prog)
         print('%-62s B accepts and it is safe: %s' % (name, ok and is_safe(prog, ann)))

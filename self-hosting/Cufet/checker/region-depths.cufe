@@ -292,6 +292,8 @@ Pull a book on collections.
             Return both.
         Done.
         If kind is "FailurePropagate", return cast one's symbolic-depth on (cast field-of on (said, 1), positions, referenced, locals, captured, storing).
+        // `Return a failure "…"` gives the caller no value to keep, only a message the compiler copies out.
+        If kind is "FailureLiteral", return a series of number.
         // A field of an object the body writes out, for the store rule: a name of its own (O2).
         If storing:
             If kind is "PossessiveAccess" or kind is "RecordNamedAccess":
@@ -373,6 +375,17 @@ Pull a book on collections.
             Define cached-member as the entry for cast node-place on (said, 3) in one's member-depths.
             If cached-member is not void, return cached-member.
         Done.
+        // A value that is one of two others is as deep as the deeper, each side judged by the whole's
+        // shape: a fallible or voidable side's own shape is no reference type, and would say 0.
+        If cast is-either on (kind):
+            Return cast deeper-of on (cast one's depth-of-value on (cast field-of on (said, 1), shape),
+                cast one's depth-of-value on (cast field-of on (said, 2), shape)).
+        Done.
+        If kind is "ConditionalExpression":
+            Return cast deeper-of on (cast one's depth-of-value on (cast field-of on (said, 1), shape),
+                cast one's depth-of-value on (cast field-of on (said, 3), shape)).
+        Done.
+        If kind is "FailurePropagate", return cast one's depth-of-value on (cast field-of on (said, 1), shape).
         // An address nothing else places was got here, and this rabbit's `Done.` may free it.
         If shape's kind is "AddressType" or shape's kind is "VoidableType", return one's rabbit-depth.
         Return 0.

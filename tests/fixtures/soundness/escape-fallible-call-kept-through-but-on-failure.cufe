@@ -1,0 +1,23 @@
+/*  EXPECTED: REJECTED at type-check, identically by both backends.
+    A call's result kept outside its rabbit, the call wrapped in `but on failure`.
+
+    `h0` hands back its argument, made in the rabbit, so `v5` would outlive what it holds. The call
+    alone is refused. Wrapped, it was accepted: a function that may fail gives `series of number or
+    failure`, which is no reference type, so the call's depth was never recorded, and the wrapper
+    itself was taken for a value with no name, which a store copies. The compiler copied it; the
+    interpreter shared it (docs/SOUNDNESS.md, section 7, failures passed on). The default here lives
+    outside, so the refusal is the call's alone. */
+
+Define chance as false permanently.
+Bind series of number or failure to h0, given (the series of number p):
+    If chance, return a failure "no".
+    Return p.
+Done.
+Define v5 as a series of number.
+Define v6 as a series of number.
+Pull a rabbit.
+    Define w as a series of number.
+    v5 becomes (cast h0 on (w) but on failure v6).
+    Insert 7 into w.
+Done.
+State v5.

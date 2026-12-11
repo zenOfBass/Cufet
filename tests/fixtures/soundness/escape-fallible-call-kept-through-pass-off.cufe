@@ -1,0 +1,26 @@
+/*  EXPECTED: REJECTED at type-check, identically by both backends.
+    A call's result kept outside its rabbit, the call's failure passed off.
+
+    As `escape-fallible-call-kept-through-but-on-failure`, written `or pass the failure off` inside
+    a function that may fail itself (docs/SOUNDNESS.md, section 7, failures passed on). */
+
+Define chance as false permanently.
+Bind series of number or failure to h0, given (the series of number p):
+    If chance, return a failure "no".
+    Return p.
+Done.
+Bind void or failure to h1:
+    Define v5 as a series of number.
+    Pull a rabbit.
+        Define w as a series of number.
+        v5 becomes cast h0 on (w) or pass the failure off.
+        Insert 7 into w.
+    Done.
+    State v5.
+Done.
+Try to:
+    Cast h1 on ().
+Done.
+In case of failure:
+    State "failed".
+Done.

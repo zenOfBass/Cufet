@@ -92,6 +92,16 @@ Pull a book on collections.
                 Define cached-member as the entry for cast node-place on (value, 3) in one's member-depths.
                 If cached-member is not void, the value-depth becomes cached-member.
             Done.
+            // One of two values is from wherever the deeper side is, each judged by the whole's shape.
+            If cast is-either on (kind):
+                Return cast deeper-of on (cast one's escaping-from on (cast field-of on (value, 1), value-type),
+                    cast one's escaping-from on (cast field-of on (value, 2), value-type)).
+            Done.
+            If kind is "ConditionalExpression":
+                Return cast deeper-of on (cast one's escaping-from on (cast field-of on (value, 1), value-type),
+                    cast one's escaping-from on (cast field-of on (value, 3), value-type)).
+            Done.
+            If kind is "FailurePropagate", return cast one's escaping-from on (cast field-of on (value, 1), value-type).
         Done.
         Return value-depth.
     Done.

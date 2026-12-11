@@ -1,0 +1,33 @@
+/*  EXPECTED: compiles, and the compiled program's output matches the interpreter's.
+    A call that may fail, given what lives outside the rabbit, its result kept outside too.
+
+    Beside `escape-fallible-call-kept-through-*`, legal: here the argument and the default live as
+    long as `v5`, so nothing is kept past its rabbit, and the `Return a failure` in `h0` makes
+    nothing for the caller to keep. */
+
+Define chance as false permanently.
+Bind series of number or failure to h0, given (the series of number p):
+    If chance, return a failure "no".
+    Return p.
+Done.
+Bind void or failure to h1, given (the series of number outer):
+    Define v5 as a series of number.
+    Pull a rabbit.
+        v5 becomes cast h0 on (outer) or pass the failure off.
+    Done.
+    Insert 8 into outer.
+    State v5.
+Done.
+Define v5 as a series of number.
+Define v6 as a series of number.
+Pull a rabbit.
+    v5 becomes (cast h0 on (v6) but on failure v6).
+    Insert 7 into v6.
+Done.
+State v5.
+Try to:
+    Cast h1 on (v6).
+Done.
+In case of failure:
+    State "failed".
+Done.

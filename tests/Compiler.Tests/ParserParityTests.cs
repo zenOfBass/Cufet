@@ -336,6 +336,9 @@ public class ParserParityTests(ITestOutputHelper output, CompiledCufetParser com
         "State <<one\ntwo>>\nState 3.",
         "If \"a\nb\" is \"c\"\n    State 1.\nDone.",
         "If true:\n    State \"a\nb\"\nDone.",
+        // A loop around where a function with no name is written is not around where it runs (2026-12-10).
+        "Define c as 0.\nWhile c is less than 2, repeat:\n    c becomes c + 1.\n    Define g as a function given (the series of number q):\n        Stop.\n    Done.\nDone.\n",
+        "Define c as 0.\nWhile c is less than 2, repeat:\n    c becomes c + 1.\n    Define g as a function given (the series of number q):\n        Skip.\n    Done.\nDone.\n",
     ];
 
     [Fact]
