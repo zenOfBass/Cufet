@@ -416,7 +416,7 @@ The two arcs where soundness was the whole problem.
 
   *Status:* four holes closed, no known open one — which says what has been found, not that nothing is left: #4 arrived after this line first claimed "no known remaining gaps", and the attempt at a proof in November 2026 found twenty-two programs these four had missed, every one now refused or right on both compilers. Constants, chases and sets came after that, out of no obligation the proof names: no rule had mentioned them. And O2 and O4 as built did not hold at a call, in seven places, now closed (`docs/SOUNDNESS.md`, *At a call*). The account of that, the four obligations any repair has to meet, and what is proved as against only tested, is `docs/SOUNDNESS.md`.
 
-- **Concurrency arc — message-passing + structured concurrency, cooperative (v0.9.0).** The complete concurrency core (all five slices) is built, validated, and hardened by five concept cars. The design decisions and coherent narrative:
+- **Concurrency arc — message-passing + structured concurrency, cooperative (v0.9.0).** The complete concurrency core (all five slices) is built, validated, and hardened by five programs. The design decisions and coherent narrative:
 
   *Model decision — message-passing, not shared-state+locks.* Shared mutable state destroys the outward-only region invariant: cross-task reference aliasing is use-after-free in native, exactly the class of bugs the invariant is designed to prevent. Message-passing keeps regions sound by construction — values deep-copied at channel boundaries, no cross-task aliasing. This is the Hoare CSP / Dijkstra-validated model: the theory-approved choice for a language where region safety is load-bearing.
 
