@@ -710,6 +710,8 @@ static _Thread_local const void** cufet_walk = NULL;
 static _Thread_local void** cufet_walk_made = NULL;
 static _Thread_local int cufet_walk_n = 0, cufet_walk_cap = 0;
 static int cufet_walk_at(const void* p) { for (int i = cufet_walk_n - 1; i >= 0; i--) if (cufet_walk[i] == p) return i; return -1; }
+/* A comparison keeps the pair it is inside: the first series, and the second as `made`. */
+static int cufet_walk_pair(const void* a, const void* b) { for (int i = cufet_walk_n - 1; i >= 0; i--) if (cufet_walk[i] == a && cufet_walk_made[i] == b) return 1; return 0; }
 static void cufet_walk_push(const void* p, void* made) {
     if (cufet_walk_cap == 0) { cufet_walk = cufet_walk_own; cufet_walk_made = cufet_walk_made_own; cufet_walk_cap = CUFET_WALK_OWN; }
     if (cufet_walk_n == cufet_walk_cap) {

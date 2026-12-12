@@ -2693,6 +2693,9 @@ public sealed partial class Interpreter
     // Scalars use object.Equals; series compare element-wise; records compare structurally
     // (positionals in order, named fields sorted by name); objects compare nominally then
     // field-by-field (including the embedded-object chain recursively).
+    /// <summary>The pairs of series a comparison is inside, innermost last.</summary>
+    [ThreadStatic] private static List<(object, object)>? _comparing;
+
     private static bool ValuesEqual(object? a, object? b)
     {
         if (a is null && b is null) return true;
@@ -2719,9 +2722,20 @@ public sealed partial class Interpreter
         if (a is List<object> la && b is List<object> lb)
         {
             if (la.Count != lb.Count) return false;
-            for (int i = 0; i < la.Count; i++)
-                if (!ValuesEqual(la[i], lb[i])) return false;
-            return true;
+            // ★ Two series already being compared, met again inside themselves — a node in its own
+            // kids — are taken as equal: nothing found on the way so far told them apart, and what is
+            // left is the same comparison again. It used to go on forever (2026-12-11).
+            var comparing = _comparing ??= [];
+            foreach (var (x, y) in comparing)
+                if (ReferenceEquals(x, la) && ReferenceEquals(y, lb)) return true;
+            comparing.Add((la, lb));
+            try
+            {
+                for (int i = 0; i < la.Count; i++)
+                    if (!ValuesEqual(la[i], lb[i])) return false;
+                return true;
+            }
+            finally { comparing.RemoveAt(comparing.Count - 1); }
         }
 
         if (a is RecordValue ra && b is RecordValue rb)

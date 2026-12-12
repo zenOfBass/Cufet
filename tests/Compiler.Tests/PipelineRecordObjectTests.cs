@@ -443,7 +443,7 @@ public class PipelineRecordObjectTests : PipelineTestBase
     }
 
     [Fact]
-    public void AnObjectInItsOwnSeries_PrintsAndCrossesATaskWithItsCycle()
+    public void AnObjectInItsOwnSeries_PrintsComparesAndCrossesATaskWithItsCycle()
     {
         // ★ A node put into its own kids made a cycle that every walk followed forever: State, a channel and a
         // task's capture overflowed the stack on both backends (2026-12-11). A series met again inside itself
@@ -483,6 +483,30 @@ public class PipelineRecordObjectTests : PipelineTestBase
             """;
         Assert.Equal("2\n1\n1\n1\nnode(kids: (node(kids: (…)), node(kids: ())))", InterpretRaw(crossed).Trim().Replace("\r", ""));
         Assert.Equal(InterpretRaw(crossed), CompileRaw(crossed));
+        // Compared: two series already being compared, met again inside themselves, are the same.
+        const string compared = """
+            Define object node with (the series of node kids).
+            Define a1 as a new node { the kids a series of node }.
+            Insert a1 into a1's kids.
+            Define b1 as a new node { the kids a series of node }.
+            Insert b1 into b1's kids.
+            If a1 is b1, state "same". Otherwise, state "differ".
+            If a1 is a1, state "same". Otherwise, state "differ".
+            Define c1 as a new node { the kids a series of node }.
+            Insert c1 into c1's kids.
+            Insert (a new node { the kids a series of node }) into c1's kids.
+            If a1 is c1, state "same". Otherwise, state "differ".
+            Define d1 as a new node { the kids a series of node }.
+            Insert a1 into d1's kids.
+            If a1 is d1, state "same". Otherwise, state "differ".
+            Define e1 as a new node { the kids a series of node with (a new node { the kids a series of node }) }.
+            Define f1 as a new node { the kids a series of node with (a new node { the kids a series of node }) }.
+            If e1 is f1, state "same". Otherwise, state "differ".
+            Insert (a new node { the kids a series of node }) into f1's kids.
+            If e1 is f1, state "same". Otherwise, state "differ".
+            """;
+        Assert.Equal("same\nsame\ndiffer\nsame\nsame\ndiffer", InterpretRaw(compared).Trim().Replace("\r", ""));
+        Assert.Equal(InterpretRaw(compared), CompileRaw(compared));
         // Deeper than the 32 places a compiled walk has of its own, so it grows and gives them back.
         const string deep = """
             Define object node with (the series of node kids).

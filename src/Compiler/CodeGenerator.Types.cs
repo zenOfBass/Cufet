@@ -2270,7 +2270,10 @@ static int cufet_str_code_point(const char* s) {
             sb.AppendLine($"    printf(\")\"); cufet_walk_pop();");
             sb.AppendLine($"}}");
             // Element-wise, in-order value equality (series are ordered sequences — no canonicalization).
-            sb.AppendLine($"static int {name}_eq({name}* a, {name}* b) {{ if (a->len != b->len) return 0; for (int i = 0; i < a->len; i++) if (!({EqCall("a->data[i]", "b->data[i]", elem)})) return 0; return 1; }}");
+            // ★ Two series already being compared, met again inside themselves (a node in its own kids),
+            // are taken as equal, as the interpreter takes them (cufet_walk_pair).
+            sb.AppendLine($"static int {name}_eq({name}* a, {name}* b) {{ if (a->len != b->len) return 0; if (cufet_walk_pair(a, b)) return 1; "
+                        + $"cufet_walk_push(a, b); for (int i = 0; i < a->len; i++) if (!({EqCall("a->data[i]", "b->data[i]", elem)})) {{ cufet_walk_pop(); return 0; }} cufet_walk_pop(); return 1; }}");
         }
         sb.AppendLine();
     }
