@@ -271,39 +271,70 @@ const SEMANTIC_LEGEND = new vscode.SemanticTokensLegend(
     ['namespace', 'type', 'parameter', 'variable', 'property', 'function', 'keyword'],
     ['declaration']);
 
+// ── One run of `cufet tokens --json` per version of a document ──────────────
+//
+// ★ The colours and the hover read the SAME output, so it is run once per version of the document
+// and shared. Each hover used to run it afresh: inside a project that checks the whole folder (10
+// seconds for the compiler written in Cufet, measured 2026-12-11), so a hover sat on "Loading…",
+// moving the mouse started more runs on top of it, and most hit the timeout and showed nothing.
+// Now a hover is a lookup, and one that arrives while the run is still going waits for that run.
+//
+// ⚠ Keyed on the document's VERSION, which every edit and every reload from disk moves. Cleared
+// whole when any Cufet file is saved, since inside a project a neighbour's names are this file's
+// names too; and an entry goes when its document closes.
+const tokenRuns = new Map();   // uri → { version, run: Promise<token[] | null> }
+
+function tokensFor(document) {
+    const key = document.uri.toString();
+    const held = tokenRuns.get(key);
+    if (held && held.version === document.version) return held.run;
+
+    const command = resolveExecutable();
+    const { target, flags, cleanup } = materialize(document, 'tokens');
+    const run = new Promise(resolve => {
+        cp.execFile(command, ['tokens', '--json', ...flags, target],
+            { timeout: CHECK_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 },
+            (error, stdout) => {
+                cleanup();
+
+                // A file that does not type-check has no reliable names to report — `tokens`
+                // exits non-zero and says nothing. The grammar keeps colouring it, the squiggles
+                // from `check` explain the problem, and a hover built from a stale parse would be
+                // worse than none.
+                if (error && !stdout.trim()) { resolve(null); return; }
+
+                const tokens = [];
+                for (const rawLine of stdout.split(/\r?\n/)) {
+                    const text = rawLine.trim();
+                    if (!text.startsWith('{')) continue;
+                    try { tokens.push(JSON.parse(text)); } catch { }
+                }
+                resolve(tokens);
+            });
+    });
+    tokenRuns.set(key, { version: document.version, run });
+    // A run that failed outright is not worth keeping: the next request tries again.
+    run.then(tokens => {
+        const now = tokenRuns.get(key);
+        if (tokens === null && now && now.run === run) tokenRuns.delete(key);
+    });
+    return run;
+}
+
 const semanticTokensProvider = {
-    provideDocumentSemanticTokens(document) {
-        const command = resolveExecutable();
-        const { target, flags, cleanup } = materialize(document, 'tokens');
+    async provideDocumentSemanticTokens(document) {
+        const tokens = await tokensFor(document);
+        if (tokens === null) return null;
 
-        return new Promise(resolve => {
-            cp.execFile(command, ['tokens', '--json', ...flags, target],
-                { timeout: CHECK_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 },
-                (error, stdout) => {
-                    cleanup();
-
-                    // A file that does not type-check has no reliable kinds to report — `tokens`
-                    // exits non-zero and says nothing. The grammar keeps colouring it, and the
-                    // squiggles from `check` are what explain the problem.
-                    if (error && !stdout.trim()) { resolve(null); return; }
-
-                    const builder = new vscode.SemanticTokensBuilder(SEMANTIC_LEGEND);
-                    for (const rawLine of stdout.split(/\r?\n/)) {
-                        const text = rawLine.trim();
-                        if (!text.startsWith('{')) continue;
-
-                        let token;
-                        try { token = JSON.parse(text); } catch { continue; }
-                        if (!SEMANTIC_LEGEND.tokenTypes.includes(token.kind)) continue;
-
-                        // The producer counts lines and columns from 1; VS Code counts from 0.
-                        builder.push(token.line - 1, token.column - 1, token.length,
-                                     SEMANTIC_LEGEND.tokenTypes.indexOf(token.kind),
-                                     encodeModifiers(token.modifiers));
-                    }
-                    resolve(builder.build());
-                });
-        });
+        const builder = new vscode.SemanticTokensBuilder(SEMANTIC_LEGEND);
+        for (const token of tokens) {
+            if (!SEMANTIC_LEGEND.tokenTypes.includes(token.kind)) continue;
+            // The producer counts lines and columns from 1; VS Code counts from 0.
+            builder.push(token.line - 1, token.column - 1, token.length,
+                         SEMANTIC_LEGEND.tokenTypes.indexOf(token.kind),
+                         encodeModifiers(token.modifiers));
+        }
+        return builder.build();
     },
 };
 
@@ -325,49 +356,28 @@ function encodeModifiers(names) {
 // is a lookup in a stream this extension reads anyway. An editor-side resolver would be a second
 // implementation of scoping that could disagree with the colours; this cannot.
 //
-// ⚠ Its own scratch prefix. The semantic-tokens request may be in flight at the same moment, and
-// two requests writing one scratch file is exactly what the prefix exists to prevent.
+// A lookup in the run the colours share (`tokensFor`), never a run of its own.
 const hoverProvider = {
-    provideHover(document, position) {
-        const command = resolveExecutable();
-        const { target, flags, cleanup } = materialize(document, 'hover');
+    async provideHover(document, position) {
+        const tokens = await tokensFor(document);
+        if (tokens === null) return null;
 
-        return new Promise(resolve => {
-            cp.execFile(command, ['tokens', '--json', ...flags, target],
-                { timeout: CHECK_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 },
-                (error, stdout) => {
-                    cleanup();
+        const line = position.line + 1;
+        const column = position.character + 1;
+        for (const token of tokens) {
+            if (!token.doc || token.line !== line) continue;
+            // Half-open: the column one past the end belongs to whatever follows.
+            if (column < token.column || column >= token.column + token.length) continue;
 
-                    // A file that does not type-check has no reliable names to answer about, the
-                    // same rule the semantic tokens follow. Saying nothing is right: a hover card
-                    // built from a stale parse is worse than none.
-                    if (error && !stdout.trim()) { resolve(null); return; }
-
-                    const line = position.line + 1;
-                    const column = position.character + 1;
-
-                    for (const rawLine of stdout.split(/\r?\n/)) {
-                        const text = rawLine.trim();
-                        if (!text.startsWith('{')) continue;
-
-                        let token;
-                        try { token = JSON.parse(text); } catch { continue; }
-                        if (!token.doc || token.line !== line) continue;
-                        // Half-open: the column one past the end belongs to whatever follows.
-                        if (column < token.column || column >= token.column + token.length) continue;
-
-                        // ⚠ NOT a trusted MarkdownString. Trusted markdown may embed command links,
-                        // and this content comes out of somebody's source file — including a file
-                        // pulled from a book you did not write.
-                        const range = new vscode.Range(
-                            token.line - 1, token.column - 1,
-                            token.line - 1, token.column - 1 + token.length);
-                        resolve(new vscode.Hover(new vscode.MarkdownString(token.doc), range));
-                        return;
-                    }
-                    resolve(null);
-                });
-        });
+            // ⚠ NOT a trusted MarkdownString. Trusted markdown may embed command links, and this
+            // content comes out of somebody's source file — including a file pulled from a book you
+            // did not write.
+            const range = new vscode.Range(
+                token.line - 1, token.column - 1,
+                token.line - 1, token.column - 1 + token.length);
+            return new vscode.Hover(new vscode.MarkdownString(token.doc), range);
+        }
+        return null;
     },
 };
 
@@ -404,6 +414,9 @@ function activate(context) {
             if (checkOn() !== 'never') checkDocument(document);
         }),
         vscode.workspace.onDidSaveTextDocument(document => {
+            // Inside a project a neighbour's names are this file's names too, so every held run may
+            // be out of date — whatever `checkOn` says, since the colours and the hover still read them.
+            if (document.languageId === LANGUAGE) tokenRuns.clear();
             if (checkOn() === 'never') return;
             checkDocument(document);
             // ★★ AND EVERY OTHER OPEN CUFET FILE, because a file's diagnostics no longer depend
@@ -443,6 +456,7 @@ function activate(context) {
                 if (uriString !== key) diagnostics.delete(vscode.Uri.parse(uriString));
             wroteDiagnosticsFor.delete(key);
             diagnostics.delete(document.uri);
+            tokenRuns.delete(key);
         }),
 
         vscode.commands.registerCommand('cufet.check', () => {
