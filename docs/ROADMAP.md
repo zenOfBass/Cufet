@@ -22,14 +22,6 @@ The compiler written in Cufet is done: it builds every program in `examples/` an
 
 2. **Compile-time macros — the `cufet` tag's expander.** Hygienic, expanding to Cufet AST before the checker runs. A macro is what consumes the `cufet` tag of the BLOCKS type, and `Cite` with holes is the substitution half ([DESIGN.md](DESIGN.md#holes-in-cufet-source)). Left: syntax parameters, and generating AST from them, in both front ends and held to the same answers. Macro errors are the worst part of every language that has them, and clear errors are this language's distinguishing feature — that tax is paid deliberately, not early.
 
-## The design mountains
-
-All need a design session before they can be ordered against anything. They are here because they are large, not because they are waiting — the order among them means nothing yet.
-
-1. **A REPL page.** `tools/repl.cufe` keeps state by REPLAY — it re-runs the accumulated lines and shows only what the new run added — and that gets SIMPLER in the browser: `Runtime.Run(source)` already takes a whole program and returns its output, statelessly. Replay repeats side effects, and a page invites longer sessions than a terminal; every line re-runs every earlier one. Accepted natively; write it down rather than rediscover it.
-
-2. **The project tree — the rest of it.** The blueprint's drawing of the tree is BUILT in the C# front end (why it is shaped this way: DESIGN.md, *The tree the blueprint draws*). Left: the editor's maintenance — rewrite an entry when a folder moves or is renamed, ask "own namespace, or part of its parent?" when one is created, offer the edit that fixes a reference broken by the choice, every write confirmed. Cross-folder TYPES stay a gap for folders that remain walls — `snake` cannot name a `terminals` type.
-
 ## Ongoing, no fixed slot
 
 **Auditing the checker's messages.** The parser's refusals are kept to a reader's words by a test that breaks programs and reads what comes back. Nothing does that for the checker's, which need programs that parse and make no sense, so they are read over now and then.
@@ -53,6 +45,8 @@ All need a design session before they can be ordered against anything. They are 
 - **Separate compilation.** Compiling files independently and linking the results, rather than resolving them and compiling together. *Ruled:* it may not refuse a program that builds whole (DESIGN, *What 1.0 promises*). So the three things that are sound only because the whole program compiles at once stay whole-program at LINK time, from what each file records: dispatch proves coverage over every file's versions of a name, an open union's case numbers are given when the files are linked, and a generic is built late, once for each filling any file records.
 
   **The trigger:** builds getting slow enough to notice. A small program takes about 2 seconds, and the compiler written in Cufet 53 (measured 2026-11-23).
+
+- **The project tree — the rest of it.** The blueprint's drawing of the tree is BUILT in the C# front end (why it is shaped this way: DESIGN.md, *The tree the blueprint draws*). Left: the editor's maintenance — rewrite an entry when a folder moves or is renamed, ask "own namespace, or part of its parent?" when one is created, offer the edit that fixes a reference broken by the choice, every write confirmed. Cross-folder TYPES stay a gap for folders that remain walls — `snake` cannot name a `terminals` type.
 
 ### Memory and concurrency
 
