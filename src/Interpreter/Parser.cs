@@ -5295,7 +5295,18 @@ public sealed class Parser
         {
             Advance(); SkipNoise(); // consume 'record'
             if (Peek().Type == TokenType.Identifier) { Advance(); SkipNoise(); } // optional label, discarded
-            return ParseRecordShapeAnnotation();
+            var record = ParseRecordShapeAnnotation();
+            SkipNoise();
+            // ★ `record with (…) or failure`, as any other return type may be. It returned before the
+            // `or`, so a function could not give back a record written out here and fail (2026-12-11,
+            // found by `against_cufet.py records`, which writes one).
+            if (Peek().Type == TokenType.Or && PeekAfterCurrent() == TokenType.Failure)
+            {
+                Advance(); SkipNoise();
+                Consume(TokenType.Failure); SkipNoise();
+                return new FailureType(record);
+            }
+            return record;
         }
         var baseType = ParseTypeAnnotation();
         SkipNoise();

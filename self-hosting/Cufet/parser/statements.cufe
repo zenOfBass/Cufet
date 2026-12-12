@@ -1260,7 +1260,17 @@ Pull a book on collections.
             Done.
             Cast one's consume on ("With") or pass the failure off.
             Cast one's skip-noise.
-            Return cast one's record-shape-body or pass the failure off.
+            Define written-record as cast one's record-shape-body or pass the failure off.
+            Cast one's skip-noise.
+            // `record with (…) or failure`, as any other return type may be (2026-12-11).
+            If cast one's peek-kind is "Or" and cast one's kind-after is "Failure":
+                Cast one's advance.
+                Cast one's skip-noise.
+                Cast one's consume on ("Failure") or pass the failure off.
+                Cast one's skip-noise.
+                Return cast made on ("FailureType", a series with (written-record)).
+            Done.
+            Return written-record.
         Done.
         Define base as cast one's type-annotation or pass the failure off.
         Cast one's skip-noise.

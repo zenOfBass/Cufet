@@ -443,6 +443,44 @@ public class PipelineRecordObjectTests : PipelineTestBase
     }
 
     [Fact]
+    public void ARecordWrittenOutAsAReturnType_MayBeAFailure()
+    {
+        // `Bind record with (…) or failure to …` did not parse: the record shape returned before the `or`
+        // (2026-12-11). Returned, failed with a default, caught by a Try and passed off; the answer is stated.
+        const string src = """
+            Define chance as false permanently.
+            Bind record with (the series of number items, the text label) or failure to made, given (the number n):
+                If n is 0, return a failure "none".
+                Return a record with (the items (a series of number with (n)), the label "n{n}").
+            Done.
+            Define got as cast made on (3) but on failure a record with (the items (a series of number), the label "-").
+            State the items of got.
+            State the label of got.
+            Define other as cast made on (0) but on failure a record with (the items (a series of number), the label "none").
+            State the label of other.
+            Try to:
+                Define third as cast made on (0).
+                State the label of third.
+            Done.
+            In case of failure:
+                State "caught {the message of the failure}".
+            Done.
+            Bind void or failure to passes:
+                Define fourth as cast made on (0) or pass the failure off.
+                State the label of fourth.
+            Done.
+            Try to:
+                Cast passes on ().
+            Done.
+            In case of failure:
+                State "passed {the message of the failure}".
+            Done.
+            """;
+        Assert.Equal("(3)\nn3\nnone\ncaught none\npassed none", InterpretRaw(src).Trim().Replace("\r", ""));
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
+    }
+
+    [Fact]
     public void Series_OfRecords_MatchesInterpreter()
     {
         // Series of records (slice 8): value-type elements copy on insert (binding is binding),
