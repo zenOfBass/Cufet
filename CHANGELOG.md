@@ -33,11 +33,6 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 
 ## [0.31.0] — 2026-12-07
 
-### Added
-
-- **The language reference, one page per entry, and a website made of it.** `docs/reference/` has 76 pages, one for each statement, type, operator and book, every page in the same parts: Purpose, Syntax, Semantics, Examples, See also. `index.md` lists them in five sections. Every example is run by the doc tests. Each page shows the refusals a reader is likely to try. The rest are kept in `RefusedExampleTests`, each checked to be refused for its own reason. REFERENCE.md stays: it is the same language in one file.
-- **The pages are on the playground's site, at [/reference/](https://zenofbass.github.io/Cufet/reference/).** The playground's build makes them (`playground/build-reference.mjs`). Examples are coloured when the site is built, by the same grammar and theme as the editor, so a page needs no script to show them. Every page has the contents down its side. Every heading can be linked to. A box in the header searches every section of every page. A link to a page that does not exist, or a page the contents leave out, stops the build. The playground's Reference link now opens these pages instead of REFERENCE.md on GitHub.
-
 ### Changed
 
 - **The playground's editor colours Cufet as VS Code does.** The editor used to turn the VS Code theme into Monaco's own rules and give Monaco only the innermost scope of each token. Now vscode-textmate matches the theme against each token's whole scope stack, as VS Code does, and the editor paints the colour it gives back. The editor, the tutorial, the reference pages and VS Code agree by construction. A test colours every example in the reference both ways and compares them token by token. The tutorial shares the editor's code and changed with it.
