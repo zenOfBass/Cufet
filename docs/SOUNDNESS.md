@@ -780,13 +780,32 @@ Held to the real tools, the question is not whether `check` refuses, since a tex
 
 The rule now is the model's: a record or an object written out lives as deep as the containers in its fields (`FieldsDepth` in C#, `fields-depth` in Cufet), and a store's copy of one copies its text and shares its containers (`cchan_N_escapeshare`, `cchan_N_homeshare`). On that build the same seeds found 5 programs that `check` accepted and that read freed memory compiled. A record that a call handed back, or that was read out of a field of a record, had no depth recorded at all, since only a reference type's was; the old whole copy had hidden that. A record that holds a container now has its depth recorded wherever a reference type's is (`TracksDepth`, `tracks-depth`). Then the model called 275, 186 and 154 unsafe. `check` refused all 275 and all 186. In seed 130 it refused 143 and accepted 11 that are safe only by a copy of a text, each running the same compiled as interpreted. 17 of the 143 were refused for another reason: the parser takes no `or failure` after a record written out as a return type (`Bind record with (…) or failure to h0:`), so they never reached the checker.
 
+**Objects of other shapes.** With `shapes` the search makes nodes, and with `maps` and `closures` pouches and holders: each made from what it is given, its field read, set and stored into, a node read out of a node's kids, an entry read from a pouch, and a holder's function cast (2026-12-11):
+
+| | ordinary, seed 7 | tight, seed 13 |
+|---|---:|---:|
+| programs generated | 400,000 | 400,000 |
+| accepted by B | 305,308 | 349,419 |
+| **accepted by B, and unsafe** | **0** | **0** |
+| accepted by B, with a node | 182,875 | 175,968 |
+| accepted by B, with a pouch | 123,162 | 115,309 |
+| accepted by B, with a holder | 17,320 | 18,302 |
+
+With everything else as well, 30,000 (seed 31): B accepted 23,943, none unsafe.
+
+Each rule removed in turn (tight, seed 5, 100,000 programs): without B14's bound on these fields, an unsafe program is accepted at program 144. Without B38's weakening none is found in 100,000; `witnesses.py` pins it (`kid-keeps-exact`), beside a tree grown in a rabbit from nodes made outside it, which B accepts and which is safe.
+
+Held to the real tools, 10,000 programs each: the model called 707 unsafe in seed 140 and 481 in seed 141 (tight), and `check` refused every one. With everything else as well, seed 142: of 276 unsafe, `check` refused 263; the other 13 run the same compiled as interpreted, 12 of them safe only by a copy of a text, and one whose text the real compiler copies where B refuses the program for another reason.
+
+Writing the model found a fault outside what this section measures: a node put into its own kids makes a cycle, and printing it, comparing it and copying it into a task each followed the cycle until the stack ran out, on both backends. It is fixed (CHANGELOG), and the model takes a copy that meets a cycle as the run stopping.
+
 The limits of this check are the limits of a search: it covers small programs in the core language, it is not exhaustive, and it shares the model's reading of the runtime. It is evidence for the proof, not a replacement for it.
 
 ## 8. What is not covered
 
 The theorem is about the core, with the objects, loops, recursion, failures, function values, failures passed on, maps, tasks, channels and text of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
 
-- **Objects of other shapes.** A record is a struct copied by the same rule and has no methods, so it is the box without B16. The model has no record of its own: it prints its boxes as records, which holds the real tools to the box's rules (section 7, *Records*). An object holding a map, a function value or itself through a series (a tree) is in none of this.
+- **Objects of other shapes.** A record is a struct copied by the same rule and has no methods, so it is the box without B16. The model has no record of its own: it prints its boxes as records, which holds the real tools to the box's rules (section 7, *Records*). An object holding a map, a function value or itself through a series is in the model (section 7, *Objects of other shapes*). Left out: a holder handed to a function or handed back, a method on a node, a pouch or a holder, and objects that mix these shapes.
 - **Maps of other shapes.** The core's map has number keys and series for values. A key that is text brings text in, and text is not in the core. A map whose values are maps or objects is to B31 what a series of them is to B2, argued and not searched. A loop over a map, and removing a key, which closes up both buffers and allocates nothing (`cmap_N_remove`), are not in the model.
 - **Function values of other shapes.** The core's function values take one series of series and give nothing back, and none is written inside another or casts one. One that gives a value back is a call whose result is B9's, with what it may return found by checking its body as B23 checks it; that is argued, not searched. One written inside another captures the outer one's captures and parameters, which B23 treats as parameters already, but casting a function value from inside one needs the captured function's own record carried in the env, which none of these rules has.
 - **Exceptions.** An exception unwinds out of functions and rabbits as a failure passed off does, to an `In case of exception` that may raise it again. That it keeps the invariants is argued from *leaving a function* in section 6, not searched. (This bullet said until 2026-12-10 that a rabbit left by passing a failure off is merged down as a `Return`'s is; the compiler frees it, and section 5 has that now.)
@@ -926,6 +945,9 @@ python docs/soundness/model/search.py text forward 400000 7   checker B over pro
 python docs/soundness/model/search.py text forward tight mutants 20000 5   and each of their rules removed in turn
 python docs/soundness/model/against_cufet.py 3000 126 text   the same, held to the real tools
 python docs/soundness/model/against_cufet.py 5000 128 records   boxes printed as records, held to the real tools
+python docs/soundness/model/search.py shapes maps closures forward 400000 7   checker B over nodes, pouches and holders
+python docs/soundness/model/search.py shapes maps closures forward tight mutants 100000 5 kid-keeps-exact shape-field-no-bound   and their two rules removed
+python docs/soundness/model/against_cufet.py 10000 140 shapes maps closures   the same, held to the real tools
 python docs/soundness/model/fuzz_cufet.py 1000 3 6        the whole language, built under ASan in WSL, 6 at once
 ```
 
