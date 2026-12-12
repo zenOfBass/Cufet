@@ -112,6 +112,28 @@ Programs are plain tuples so they can be generated, printed and compared.
   stored, and a series in it shared, by the same rule as an object (GRAMMAR, *Value vs. reference
   semantics*), so the values and the rules are the box's. Only the real checker's code differs.
 
+  With SHAPES (search.py's `shapes`), objects of three more shapes, each a struct with one field:
+  type  : 'T'                              node: `Define object node with (the series of node kids).`
+          'ST'                             series of node
+          'P'                              pouch: `Define object pouch with (the map from number to
+                                           series of number rows).`  (with MAPS)
+          'H'                              holder: `Define object holder with (the void function act
+                                           given (the series of series of number)).`  (with CLOSURES)
+  expr  : ('newn', e) ('newp', e) ('newh', ('var', g))    a new node / pouch / holder, given its field
+          ('kids', n) ('rows', p) ('act', h)               the field
+          ('itemk', n)                     item 1 of n's kids
+          ('entryf', p, k, e)              (the entry for k in p's rows) but void is e
+  stmt  : ('setkids', sid, n, e) ('setrows', sid, p, e) ('setact', sid, h, e)    the field becomes e
+          ('insk', sid, n, e)              Insert e into n's kids.
+          ('putf', sid, p, k, e)           In p's rows, the entry for k becomes e.
+          ('calla', sid, h, x)             Cast the act of h on (x).
+          ('useh', sid, h)                 Cast the act of h on (a series of series of number).
+  Each is held as a box is, its field in `items`: copied wherever it is stored, and sharing what
+  its field points at. A node inside a node's kids is held by value in that series' buffer, so a
+  tree is series inside series, each with its own arena. A holder is only ever given a function
+  held in a variable, since a function with no name is written only as a block; one is never a
+  parameter nor handed back.
+
   A BOX is `Define object box with (the series of number items).` It is a C struct, held in its
   variable and copied whole wherever it is stored — but the series in its field is SHARED with the
   original, as GRAMMAR says a copy treats a series field. So a box carries a pointer into an arena
@@ -124,11 +146,11 @@ Programs are plain tuples so they can be generated, printed and compared.
   prog  : ([func], [stmt])
 """
 
-SERIES = ('S', 'SS', 'SB', 'SF', 'SX')
-ELEM = {'S': 'N', 'SS': 'S', 'SB': 'B', 'SF': 'F', 'MS': 'S', 'SX': 'X'}
+SERIES = ('S', 'SS', 'SB', 'SF', 'SX', 'ST')
+ELEM = {'S': 'N', 'SS': 'S', 'SB': 'B', 'SF': 'F', 'MS': 'S', 'SX': 'X', 'ST': 'T'}
 # What carries a pointer into an arena: a series, an object whose field leads to one, and a
 # function value, whose env is in one.
-REGIONED = SERIES + ('B', 'C', 'F', 'MS', 'X')
+REGIONED = SERIES + ('B', 'C', 'F', 'MS', 'X', 'T', 'P', 'H')
 
 
 def fallible(f):
@@ -147,6 +169,7 @@ HOME = None
 
 # A box with a second series field, `spare`: one region then speaks for two series.
 SPARE = False
+SHAPES = False    # a node, a pouch and a holder: objects holding themselves, a map and a function
 RECORDS = False   # print a box as a record, a crate as a record holding one: the same values, by
                   # GRAMMAR's copy rule; a record has no methods, so none are written
 
@@ -295,16 +318,22 @@ class Machine:
         for e in v.elems:
             self.deep(e, seen)
 
-    def copy_into(self, v, arena):
+    def copy_into(self, v, arena, path=None):
+        # A node put into its own kids makes a cycle, and a deep copy of one never ends: the real
+        # program overflows its stack and stops (2026-12-11), which is not reaching freed memory.
         if isinstance(v, Box):
-            return Box(self.copy_into(v.items, arena), self.copy_into(v.spare, arena))
+            return Box(self.copy_into(v.items, arena, path), self.copy_into(v.spare, arena, path))
         if isinstance(v, Crate):
-            return Crate(self.copy_into(v.inner, arena))
+            return Crate(self.copy_into(v.inner, arena, path))
         if not isinstance(v, Obj):
             return v
         self.chk(v)
+        path = path if path is not None else set()
+        if id(v) in path:
+            raise Halt()
+        path = path | {id(v)}
         c = Obj(v.T, arena, self.stack.index(arena) if arena in self.stack else 0)
-        c.elems = [self.copy_into(e, arena) for e in v.elems]
+        c.elems = [self.copy_into(e, arena, path) for e in v.elems]
         c.keys = list(v.keys)
         return c
 
@@ -355,6 +384,20 @@ class Machine:
             return self.lookup(e[1]).inner
         if k == 'entry':
             o = self.chk(self.lookup(e[1]))
+            if e[2] in o.keys:
+                return o.elems[o.keys.index(e[2])]
+            return self.eval(e[3])
+        if k in ('newn', 'newp', 'newh'):
+            return Box(self.eval(e[1]))
+        if k in ('kids', 'rows', 'act'):
+            return self.lookup(e[1]).items
+        if k == 'itemk':
+            o = self.chk(self.lookup(e[1]).items)
+            if not o.elems:
+                raise Halt()
+            return o.elems[0]
+        if k == 'entryf':
+            o = self.chk(self.lookup(e[1]).items)
             if e[2] in o.keys:
                 return o.elems[o.keys.index(e[2])]
             return self.eval(e[3])
@@ -558,6 +601,29 @@ class Machine:
             self.call(s[2], [self.lookup(a) for a in s[3]])
         elif k == 'callf':
             self.cast(self.lookup(s[2]), self.lookup(s[3]))
+        elif k in ('setkids', 'setrows', 'setact'):
+            v = self.eval(s[3])
+            self.lookup(s[2]).items = self.store_value(sid, v)
+        elif k == 'insk':
+            v = copied(self.eval(s[3]))
+            o = self.chk(self.lookup(s[2]).items)
+            v = self.store_value(sid, v, o)
+            self.grow(sid, o)
+            o.elems.append(v)
+        elif k == 'putf':
+            v = copied(self.eval(s[4]))
+            o = self.chk(self.lookup(s[2]).items)
+            v = self.store_value(sid, v)
+            if s[3] in o.keys:
+                o.elems[o.keys.index(s[3])] = v
+            else:
+                self.grow(sid, o)
+                o.keys.append(s[3])
+                o.elems.append(v)
+        elif k == 'calla':
+            self.cast(self.lookup(s[2]).items, self.lookup(s[3]))
+        elif k == 'useh':
+            self.cast(self.lookup(s[2]).items, self.fresh())
         elif k == 'task':
             # Everything it can see, deep-copied into an arena of its own (a function value shared).
             mine = Arena()
@@ -678,6 +744,20 @@ def expr_type(e, types, funcs):
         return expr_type(e[1], types, funcs)
     if k == 'entry':
         return ELEM[types[e[1]]]
+    if k in ('newn', 'itemk'):
+        return 'T'
+    if k == 'newp':
+        return 'P'
+    if k == 'newh':
+        return 'H'
+    if k == 'kids':
+        return 'ST'
+    if k == 'rows':
+        return 'MS'
+    if k == 'act':
+        return 'F'
+    if k == 'entryf':
+        return 'S'
     raise ValueError(k)
 
 
@@ -869,6 +949,8 @@ MUTANTS = {
     'storer-kept':          'a function that stores into what it captured may be kept in a series or returned',
     'handover-deep-unchecked': 'such a function may be handed to one that casts it deeper or keeps it',
     'handover-captures-unchecked': 'a function handed over is not judged as though cast where it is handed',
+    'kid-keeps-exact': 'a node read out of a node\'s kids keeps the region of the kids, as if exact (B38)',
+    'shape-field-no-bound': 'a node\'s, pouch\'s or holder\'s field given what may be deeper than the object (B14)',
 }
 
 
@@ -1081,7 +1163,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
         if k == 'lam':
             return lam_region(e)
         if k == 'item':
-            if env.types[e[1]] not in ('SS', 'SB', 'SX'):
+            if env.types[e[1]] not in ('SS', 'SB', 'SX', 'ST'):
                 return None
             r = env.region[e[1]]
             if MUTANT == 'item-keeps-exact' and r[0] == 'E':
@@ -1118,6 +1200,21 @@ def _B_body(body, env, funcs, summaries, ann, st):
             return r
         if k in ('field', 'inner'):
             return env.region.get(e[1])      # exactly what the object carries
+        if k in ('newn', 'newp', 'newh'):
+            return region(e[1])              # B37: an object leads to what its field was given
+        if k in ('kids', 'rows', 'act'):
+            return env.region.get(e[1])
+        if k == 'itemk':
+            # B38: a node in a node's kids is an element of that series (B2).
+            r = env.region.get(e[1])
+            if r is None:
+                return None
+            return r if MUTANT == 'kid-keeps-exact' else weaken(r)
+        if k == 'entryf':
+            r = env.region[e[1]]
+            if MUTANT != 'entry-keeps-exact':
+                r = weaken(r)
+            return join(r, region(e[3]))
         raise ValueError(k)
 
     def may_fail():
@@ -1350,6 +1447,25 @@ def _B_body(body, env, funcs, summaries, ann, st):
         elif k == 'put':
             # A store into the map, as `Insert` or `Item 1 of x becomes` is into a series (B5 to B7).
             store_into(sid, env.region[s[2]], s[4])
+        elif k in ('setkids', 'setrows', 'setact'):
+            # B14, for the object's one field.
+            if MUTANT == 'shape-field-no-bound':
+                r = region(s[3])
+                if r is not None:
+                    env.region[s[2]] = r
+            else:
+                set_carried(s[2], s[3])
+        elif k == 'insk':
+            # B39: a store into the series the object's field leads to, judged by the object's region.
+            target = env.region.get(s[2])
+            if target is not None:
+                store_into(sid, target, s[3])
+        elif k == 'putf':
+            store_into(sid, env.region[s[2]], s[4])
+        elif k == 'calla':
+            cast(env.region[s[2]], env.region[s[3]])
+        elif k == 'useh':
+            cast(env.region[s[2]], ('E', env.d))
         elif k == 'task':
             # Its body, as a function's whose every name is its own copy, made at its top: exactly
             # level 0 of its frame. A function value keeps its region, its env being shared.
@@ -1384,7 +1500,7 @@ TYPE_WORDS = {'N': 'number', 'S': 'series of number', 'SS': 'series of series of
               'SB': 'series of box', 'C': 'crate', 'MS': 'map from number to series of number',
               'F': 'void function given (the series of series of number)',
               'SF': 'series of void function given (the series of series of number)',
-              'X': 'text', 'SX': 'series of text'}
+              'X': 'text', 'SX': 'series of text', 'T': 'node', 'ST': 'series of node', 'P': 'pouch', 'H': 'holder'}
 LAMBDA = 'a function given (the series of series of number q):'
 
 
@@ -1408,6 +1524,9 @@ def show_lam_lines(pad, head, e, ind):
     """`head` ends in a function with no name, written as a block: its body, then `Done.`"""
     return ['%s%s %s' % (pad, head, LAMBDA)] + (show_body(e[3], ind + 1) or [pad + '    State "".']) + [pad + 'Done.']
 BOX = 'Define object box with (the series of number items).'
+NODE = 'Define object node with (the series of node kids).'
+POUCH = 'Define object pouch with (the map from number to series of number rows).'
+HOLDER = 'Define object holder with (the void function act given (the series of series of number)).'
 CRATE = 'Define object crate with (the box inner).'
 FAILING = 'Bind void or failure to failing:\n    If chance, return a failure "no".\nDone.'
 
@@ -1443,6 +1562,18 @@ def show_expr(e):
         return "(%s's inner)" % e[1]
     if k == 'entry':
         return '((the entry for %d in %s) but void is %s)' % (e[2], e[1], show_expr(e[3]))
+    if k == 'newn':
+        return 'a new node { the kids (%s) }' % show_expr(e[1])
+    if k == 'newp':
+        return 'a new pouch { the rows (%s) }' % show_expr(e[1])
+    if k == 'newh':
+        return 'a new holder { the act %s }' % show_expr(e[1])
+    if k in ('kids', 'rows', 'act'):
+        return "(%s's %s)" % (e[1], k)
+    if k == 'itemk':
+        return "item 1 of %s's kids" % e[1]
+    if k == 'entryf':
+        return "((the entry for %d in %s's rows) but void is %s)" % (e[2], e[1], show_expr(e[3]))
     if k == 'off':
         return '(%s or pass the failure off)' % show_expr(e[1])
     if k == 'orelse':
@@ -1499,6 +1630,16 @@ def show_body(body, ind):
             out.append(pad + 'Cast failing on () or pass the failure off.')
         elif k == 'put':
             out.append('%sIn %s, the entry for %d becomes %s.' % (pad, s[2], s[3], show_expr(s[4])))
+        elif k in ('setkids', 'setrows', 'setact'):
+            out.append("%s%s's %s becomes %s." % (pad, s[2], k[3:], show_expr(s[3])))
+        elif k == 'insk':
+            out.append("%sInsert %s into %s's kids." % (pad, show_expr(s[3]), s[2]))
+        elif k == 'putf':
+            out.append("%sIn %s's rows, the entry for %d becomes %s." % (pad, s[2], s[3], show_expr(s[4])))
+        elif k == 'calla':
+            out.append('%sCast the act of %s on (%s).' % (pad, s[2], s[3]))
+        elif k == 'useh':
+            out.append('%sCast the act of %s on (a series of series of number).' % (pad, s[2]))
         elif k == 'task':
             body = show_body(s[3], ind + 1)
             if s[7] == 'await':
@@ -1575,6 +1716,8 @@ def show(prog):
         text = FAILING + '\n' + text
     box = BOX.replace('items)', 'items, the series of number spare)') if SPARE else BOX
     heads = [] if RECORDS else ([box] if 'box' in text or 'crate' in text else []) + ([CRATE] if 'crate' in text else [])
+    if SHAPES:
+        heads += ([NODE] if 'node' in text else []) + ([POUCH] if 'pouch' in text else []) + ([HOLDER] if 'holder' in text else [])
     return '\n'.join(heads + [text])
 
 

@@ -452,6 +452,32 @@ LEGAL['`but on failure` with a default made here, kept here'] = ([FAILS_OR_GIVES
 ])
 
 FORWARD |= {name for name in LEGAL if 'function' in name and 'returning' not in name}
+# A node read out of a node's kids is an element (B38): it may be one put there from further out.
+# An outer node put into a rabbit's node, read back, and given a node made in the rabbit: the outer
+# node's kids then lead into the rabbit. Kept exact, that store is allowed and dangles at `Done.`.
+WITNESSES['kid-keeps-exact'] = ([], [
+    ('def', next(n), 'root', 'T', ('newn', ('new', 'ST'))),
+    ('rabbit', next(n), [
+        ('def', next(n), 'tree', 'T', ('newn', ('new', 'ST'))),
+        ('insk', next(n), 'tree', ('var', 'root')),
+        ('def', next(n), 'kid', 'T', ('itemk', 'tree')),
+        ('insk', next(n), 'kid', ('newn', ('new', 'ST'))),
+    ]),
+    ('use', next(n), 'root'),
+])
+LEGAL['a tree grown in a rabbit from nodes made outside it'] = ([], [
+    ('def', next(n), 'root', 'T', ('newn', ('new', 'ST'))),
+    ('def', next(n), 'leaf', 'T', ('newn', ('new', 'ST'))),
+    ('rabbit', next(n), [
+        ('insk', next(n), 'root', ('var', 'leaf')),
+        ('def', next(n), 'mine', 'T', ('newn', ('new', 'ST'))),
+        ('insk', next(n), 'mine', ('var', 'root')),
+        ('use', next(n), 'mine'),
+    ]),
+    ('use', next(n), 'root'),
+])
+FORWARD |= {'kid-keeps-exact', 'a tree grown in a rabbit from nodes made outside it'}
+
 
 if __name__ == '__main__':
     regions.SPARE = True          # the box has its second field; no other witness uses a box's fields

@@ -54,8 +54,12 @@ type       number | series of number | series of series of number
              | void function given (the series of series of number) | a series of those
              | map from number to series of number
              | text | series of text
+             | node | series of node | pouch | holder
 object     Define object box with (the series of number items).
            Define object crate with (the box inner).
+           Define object node with (the series of node kids).
+           Define object pouch with (the map from number to series of number rows).
+           Define object holder with (the void function act given (the series of series of number)).
 value      5 | a name | a series of T          (a new, empty one)
              | item 1 of x | cast f on (x, ...)
              | a new box { the items value } | a new crate { the inner value }
@@ -66,6 +70,10 @@ value      5 | a name | a series of T          (a new, empty one)
              | cast h on (x, ...) but on failure value
              | (the entry for k in m) but void is value     (k is 1 or 2)
              | "t{1}"                  (a text, made where it is written)
+             | a new node { the kids value } | a new pouch { the rows value }
+             | a new holder { the act g }           (g a name holding a function value)
+             | n's kids | p's rows | h's act | item 1 of n's kids
+             | (the entry for k in p's rows) but void is value
 statement  Define x as value.          x becomes value.
            Insert value into x.        Item 1 of x becomes value.
            Insert value into item 1 of x.
@@ -82,6 +90,10 @@ statement  Define x as value.          x becomes value.
            Cast h on (x, ...) or pass the failure off.
            Cast failing on () or pass the failure off.     (in an h, outside any Try)
            In m, the entry for k becomes value.
+           n's kids becomes value.    p's rows becomes value.    h's act becomes value.
+           Insert value into n's kids.
+           In p's rows, the entry for k becomes value.
+           Cast the act of h on (x).
            Have rabbit start a task as t: ... Return value. Done.     (straight inside a rabbit)
            Define x as the awaited result of t.
            Define c as a channel of T.
@@ -92,9 +104,9 @@ function   Bind T to f, given (...): ... Done.     first-order, sees no outer na
            Bind void to m unto box, given (...): ... Done.     a method; `one` is the box it is cast on
 ```
 
-Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`. And maps: a map whose values are series, stored into by key, which replaces a value or grows the map, and read by key with a default. And tasks: a task started in a rabbit, which reads what it captured, a function value included, makes and changes its own, and hands a series back, awaited or through a channel. And text: a text made where it is written, kept in a name or a series of text, handed to a function and back, and stored further out than it was made.
+Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`. And maps: a map whose values are series, stored into by key, which replaces a value or grows the map, and read by key with a default. And tasks: a task started in a rabbit, which reads what it captured, a function value included, makes and changes its own, and hands a series back, awaited or through a channel. And text: a text made where it is written, kept in a name or a series of text, handed to a function and back, and stored further out than it was made. And objects of three more shapes: one that holds itself through a series (`node`, a tree to any depth), one that holds a map (`pouch`), and one that holds a function value (`holder`).
 
-Left out, and so **not covered by the theorem**: maps of other shapes, a function with no name written inside another or casting a function value, function values of other types, a task changing what it captured through a function value it reached through a series, exceptions, and objects of other shapes than these. Section 8 says what each would need.
+Left out, and so **not covered by the theorem**: maps of other shapes, a function with no name written inside another or casting a function value, function values of other types, a task changing what it captured through a function value it reached through a series, exceptions, a holder handed to a function or handed back, a method on a node, a pouch or a holder, and objects of other shapes than these. Section 8 says what each would need.
 
 ## 4. The checker's rules, and the four obligations they do not meet
 
@@ -365,6 +377,16 @@ A text is made in the arena that is current where it is written, and is never ch
 | B35 | `Insert t into x.` and `Item 1 of x becomes t.`, `t` a text | If `x` is `here(k)`: when the bound of `t` is more than `k`, `t` is copied to depth `k` first. If `x` is anything else, `t` is copied into the arena `x` lives in. Never refused, and `x` is not recorded as stored into. |
 | B36 | `x becomes t.`, `t` a text | When the bound of `t` is more than the slot of `x`, `t` is copied to depth slot first, and `x` is `here(slot)`. Otherwise B4. |
 
+### Objects of other shapes
+
+A node, a pouch and a holder are each a struct of one field, held and copied as a box is. A node's field is a series of nodes, so a tree is series inside series, each node held by value in its parent's buffer and leading to a series of its own; a pouch's field is a map; a holder's is a function value, whose region is that of its env (B23). Each is therefore the box of B13 to B17 with another field, and each rule below is a rule already given, applied through the object.
+
+| | Construct | Rule |
+|---|---|---|
+| B37 | `a new node { the kids v }`, `a new pouch { the rows v }`, `a new holder { the act g }`, `n's kids`, `p's rows`, `h's act` | As B13: the region of `v`, of `g`, of the object, exactly. Setting the field (`n's kids becomes v.`) is B14. |
+| B38 | `item 1 of n's kids` | An element of the series the region of `n` names: B2, weakened. |
+| B39 | `Insert v into n's kids.`, `In p's rows, the entry for k becomes v.`, `(the entry for k in p's rows) but void is v`, `Cast the act of h on (x).` | B15 for a node. B30 and B31 for a pouch, by the region of `p`. B24 for a holder, with the region of `h` as the region of the function. |
+
 ## 6. The theorem
 
 ### The state
@@ -537,6 +559,20 @@ A text is an object with a level that holds nothing, so W1 and W2 say nothing of
 **Lemma 4, text.** *A store into `here(k)` (B35).* The target is at level exactly `b + k` by W4, alive by Lemma 1, and `k` ≤ `d` by Lemma 2, so arena `b + k` exists. If the bound of `t` is at most `k`, `t` is at most `b + k` by Lemma 2; else the copy is at exactly `b + k` by Lemma 7. Either way what is stored is no deeper than the target: W2. Growth goes to the target's own arena: W1. *A store into anything else (B35).* The target is alive by Lemma 1, and the arena its header names is the one it lives in, after any merge that moved it, by F3 and F4 as it is now (section 2), whose merged arena forwards. The copy is at exactly that level, by Lemma 7: W2. No parameter is stored into by a series, so W5 is untouched, which is why B35 records none. *Becomes (B36).* Copied, the text is at exactly `b` + the slot of `x`, so `here(slot)` is true of it and W3 holds; not copied, it is B4's case. ∎
 
 **Theorem, with text.** The theorems above hold with text and series of text, by rules B35 and B36 beside the others.
+
+*Proof.* As before, with the cases above. ∎
+
+### Objects of other shapes
+
+W4 speaks of what a name leads to, and a node, a pouch and a holder lead where their one field does: the series of a node's kids, a pouch's map, a holder's env and what it captured. W2′ is read for a series of nodes as for a series of boxes: every series a node in it leads to is at the series' own level or a shallower one. Since a node in a series leads to a series of nodes that W2′ speaks of in turn, everything reached from a tree's root, to any depth, is at most at the root's level, by induction on the number of steps from the root.
+
+**Lemma 3, objects of other shapes.** A new node, pouch or holder holds the very series, map or function value it was given, and its field is that one: B37 as B13. `item 1 of n's kids` is a node in the series `n` leads to, and by W2′ what it leads to is at most at that series' level, which is what B38's weakened region claims, as B2's for an item.
+
+**Lemma 4, objects of other shapes.** *A field set (B14).* B14's case: only the struct the name holds changes. *`Insert v into n's kids.`* The series stored into is the one the region of `n` describes, truly by W4, so this is B15's case, and the node stored keeps W2′ as a box does. *A pouch.* A store by key into `p's rows`, or a read of one, is B30's or B31's case on the map `p` leads to. *`Cast the act of h on (x).`* The function cast is the one the region of `h` names, truly by W4 and, for a function written in this program, W8; so this is B24's case, on the same env.
+
+**Lemma 5, objects of other shapes.** A node or a pouch passed to a function, or handed back, is copied and leads where the original does, as a box (B17). No holder crosses a call: none is a parameter or a result in the core.
+
+**Theorem, with objects of other shapes.** A program of the core language with the objects of section 3, accepted by rules B1 to B39, never reads or writes a freed object.
 
 *Proof.* As before, with the cases above. ∎
 

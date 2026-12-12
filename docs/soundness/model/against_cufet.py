@@ -79,6 +79,7 @@ def main():
     search.TASKS = 'tasks' in words        # a task in a rabbit, its result awaited or sent through a channel
     search.TEXT = 'text' in words          # text and series of text, stored by copying
     regions.RECORDS = 'records' in words   # the boxes printed as records: the real checker's other code
+    regions.SHAPES = search.SHAPES = 'shapes' in words   # a node, a pouch (with maps), a holder (with closures)
     search.BOXES = search.BOXES or regions.RECORDS
     regions.HOME = 'forward'
     rng = random.Random(seed)

@@ -48,6 +48,7 @@ PASSING = False   # functions that may fail: failures passed off, into a Try, or
 MAPS = False      # a map from number to series of number: stored into by key, read with `but void is`
 TASKS = False     # a task started in a rabbit, its result awaited or sent through a channel
 TEXT = False      # text, and series of text: stored by copying, never refused
+SHAPES = False    # a node (an object holding a series of itself), a pouch (a map) and a holder (a function)
 
 
 class Gen:
@@ -82,11 +83,28 @@ class Gen:
             options = [('newcrate', self.expr('B', scope, funcs))] * 2
         elif T == 'F':                   # a function with no name is written only as a block: see lam
             options = [('item', x) for x, t in scope.items() if t == 'SF'] * 2
+            options += [('act', h) for h, t in scope.items() if t == 'H'] * 2
+        elif T == 'T':
+            options = [('newn', self.expr('ST', scope, funcs))] * 2
+            options += [('itemk', n) for n, t in scope.items() if t == 'T'] * 2
+            options += [('item', x) for x, t in scope.items() if t == 'ST'] * 2
+        elif T == 'P':
+            options = [('newp', self.expr('MS', scope, funcs))] * 2
+        elif T == 'H':
+            options = [('newh', ('var', g)) for g, t in scope.items() if t == 'F'] * 2
         else:
             options = [('new', T)] * (1 if TIGHT else 2)
         same = [x for x, t in scope.items() if t == T]
         if same:
             options += [('var', r.choice(same)) for _ in range(4)]
+        if T == 'ST':
+            options += [('kids', n) for n, t in scope.items() if t == 'T'] * 3
+        if T == 'MS':
+            options += [('rows', p) for p, t in scope.items() if t == 'P'] * 3
+        if T == 'S':
+            pouches = [x for x, t in scope.items() if t == 'P']
+            if pouches:
+                options += [('entryf', r.choice(pouches), r.choice([1, 2]), self.default('S', scope))] * 3
         if T == 'X':
             texts = [x for x, t in scope.items() if t == 'SX']
             if texts:
@@ -130,12 +148,16 @@ class Gen:
             return ('newbox', ('new', 'S'), ('new', 'S')) if regions.SPARE else ('newbox', ('new', 'S'))
         if T == 'C':
             return ('newcrate', self.default('B', {}))
+        if T == 'T':
+            return ('newn', ('new', 'ST'))
+        if T == 'P':
+            return ('newp', ('new', 'MS'))
         return ('new', T)
 
     def lam(self, scope, funcs, nest=0):
         """A function with no name: given a series `q`, capturing up to two names around it."""
         r = self.rng
-        can = [x for x, t in scope.items() if t in ('S', 'SS', 'B', 'SB', 'C') and x != 'one']
+        can = [x for x, t in scope.items() if t in ('S', 'SS', 'B', 'SB', 'C', 'T', 'ST', 'P') and x != 'one']
         caps = r.sample(can, min(len(can), r.choice([0, 1, 1, 2, 2])))
         inner = {'q': 'SS'}
         inner.update({c: scope[c] for c in caps})
@@ -189,12 +211,18 @@ class Gen:
                     kinds += ['callm', 'callm']
             if MAPS and [x for x, t in scope.items() if t == 'MS']:
                 kinds += ['put', 'put', 'put']
+            if SHAPES and [x for x, t in scope.items() if t == 'T']:
+                kinds += ['setkids', 'insk', 'insk', 'insk']
+            if SHAPES and [x for x, t in scope.items() if t == 'P']:
+                kinds += ['setrows', 'putf', 'putf', 'putf']
+            if SHAPES and not in_lambda and [x for x, t in scope.items() if t == 'H']:
+                kinds += ['setact', 'calla', 'calla', 'calla']
             if CLOSURES and not in_lambda:
                 kinds += ['deflam', 'deflam']
                 if [x for x, t in scope.items() if t == 'F']:
                     kinds += ['callf', 'callf', 'callf']
             if in_lambda:                    # mostly stores, into its argument and what it captured
-                kinds = [k for k in kinds if k not in ('callm', 'setf', 'setin')] + ['ins', 'ins', 'ins', 'seti']
+                kinds = [k for k in kinds if k not in ('callm', 'setf', 'setin', 'setkids', 'setrows')] + ['ins', 'ins', 'ins', 'seti']
             if TASKS and in_rabbit and not in_lambda and not self.readonly:
                 kinds += ['task', 'task', 'task']
             if self.readonly:                # inside a task: no new function, nor a cast of a captured one
@@ -218,14 +246,23 @@ class Gen:
                 T = r.choice(['S', 'S', 'SS'] + (['B', 'B', 'SB', 'C'] if BOXES else [])
                              + (['SF', 'SF'] if CLOSURES and not in_lambda else [])
                              + (['MS', 'MS'] if MAPS else [])
-                             + (['X', 'X', 'SX', 'SX'] if TEXT else []))
+                             + (['X', 'X', 'SX', 'SX'] if TEXT else [])
+                             + (['T', 'T', 'ST'] if SHAPES else [])
+                             + (['P', 'P'] if SHAPES and MAPS else [])
+                             + (['H', 'H'] if SHAPES and CLOSURES and not in_lambda else []))
+                v = self.expr(T, scope, funcs)
+                if v is None:
+                    continue
                 x = self.fresh_name()
-                out.append(('def', sid, x, T, self.expr(T, scope, funcs)))
+                out.append(('def', sid, x, T, v))
                 scope[x] = T
-            elif k == 'set' and (series or [b for b in boxes if b != 'one'] or [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X')]):
-                crates = [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X')]
+            elif k == 'set' and (series or [b for b in boxes if b != 'one'] or [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X', 'T', 'P', 'H')]):
+                crates = [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X', 'T', 'P', 'H')]
                 x = r.choice(series + [b for b in boxes if b != 'one'] + crates)   # `one` is never given a new box
-                out.append(('set', sid, x, self.expr(scope[x], scope, funcs)))
+                v = self.expr(scope[x], scope, funcs)
+                if v is None:
+                    continue
+                out.append(('set', sid, x, v))
             elif k == 'setf' and boxes:
                 which = ('spare',) if regions.SPARE and r.random() < 0.5 else ()
                 out.append(('setf', sid, r.choice(boxes), self.expr('S', scope, funcs)) + which)
@@ -244,8 +281,8 @@ class Gen:
                 if v is None:
                     continue
                 out.append(('ins', sid, x, v))
-            elif k == 'seti' and (nested or [x for x, t in w.items() if t in ('SB', 'SF', 'SX')]):
-                x = r.choice(nested + [x for x, t in w.items() if t in ('SB', 'SF', 'SX')])
+            elif k == 'seti' and (nested or [x for x, t in w.items() if t in ('SB', 'SF', 'SX', 'ST')]):
+                x = r.choice(nested + [x for x, t in w.items() if t in ('SB', 'SF', 'SX', 'ST')])
                 v = self.expr(ELEM[scope[x]], scope, funcs)
                 if v is None:
                     continue
@@ -255,9 +292,31 @@ class Gen:
                 out.append(('setin', sid, c, self.expr('B', scope, funcs)))
             elif k == 'insitem' and nested:
                 out.append(('insitem', sid, r.choice(nested), ('num',)))
-            elif k == 'use' and (series or boxes or [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X')]):
-                x = r.choice(series + boxes + [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X')])
+            elif k == 'use' and (series or boxes or [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X', 'T', 'P', 'H')]):
+                x = r.choice(series + boxes + [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X', 'T', 'P', 'H')])
                 out.append(use(sid, x, scope[x]))
+            elif k == 'setkids' and [x for x, t in w.items() if t == 'T']:
+                out.append(('setkids', sid, r.choice([x for x, t in w.items() if t == 'T']), self.expr('ST', scope, funcs)))
+            elif k == 'insk' and [x for x, t in w.items() if t == 'T']:
+                v = self.expr('T', scope, funcs)
+                if v is None:
+                    continue
+                out.append(('insk', sid, r.choice([x for x, t in w.items() if t == 'T']), v))
+            elif k == 'setrows' and [x for x, t in w.items() if t == 'P']:
+                out.append(('setrows', sid, r.choice([x for x, t in w.items() if t == 'P']), self.expr('MS', scope, funcs)))
+            elif k == 'putf' and [x for x, t in w.items() if t == 'P']:
+                out.append(('putf', sid, r.choice([x for x, t in w.items() if t == 'P']), r.choice([1, 2]), self.expr('S', scope, funcs)))
+            elif k == 'setact' and [x for x, t in w.items() if t == 'H']:
+                v = self.expr('F', scope, funcs)
+                if v is None:
+                    continue
+                out.append(('setact', sid, r.choice([x for x, t in w.items() if t == 'H']), v))
+            elif k == 'calla':
+                hs = [x for x, t in scope.items() if t == 'H']
+                xs = [x for x, t in scope.items() if t == 'SS']
+                if not hs or not xs:
+                    continue
+                out.append(('calla', sid, r.choice(hs), r.choice(xs)))
             elif k == 'put' and [x for x, t in w.items() if t == 'MS']:
                 m = r.choice([x for x, t in w.items() if t == 'MS'])
                 out.append(('put', sid, m, r.choice([1, 2]), self.expr('S', scope, funcs)))
@@ -300,8 +359,8 @@ class Gen:
                 m = r.randint(1, max(1, n - 1))
                 out.append(('loop', sid, self.body(m, scope, funcs, ret_type, nest + 1, True, False, in_lambda, passing)[0]))
                 n -= m
-            elif k == 'each' and [x for x, t in w.items() if t in ('SS', 'SB', 'SF')]:
-                x = r.choice([x for x, t in w.items() if t in ('SS', 'SB', 'SF')])
+            elif k == 'each' and [x for x, t in w.items() if t in ('SS', 'SB', 'SF', 'ST')]:
+                x = r.choice([x for x, t in w.items() if t in ('SS', 'SB', 'SF', 'ST')])
                 row = 'r%d' % sid
                 m = r.randint(1, max(1, n - 1))
                 inner = dict(scope)
@@ -346,7 +405,8 @@ class Gen:
             max_funcs = 1
         funcs = []
         kinds = ['S', 'S', 'SS'] + (['B', 'SB', 'C'] if BOXES else []) + (['F', 'F', 'SF'] if CLOSURES else []) \
-            + (['MS', 'MS'] if MAPS else []) + (['X', 'X', 'SX'] if TEXT else [])
+            + (['MS', 'MS'] if MAPS else []) + (['X', 'X', 'SX'] if TEXT else []) \
+            + (['T', 'T', 'ST'] if SHAPES else []) + (['P'] if SHAPES and MAPS else [])
         if BOXES and r.random() < 0.7 and not regions.RECORDS:
             # A method that changes `one`: its receiver is the caller's box, not a copy.
             params = [('one', 'B')] + [('p%d' % j, r.choice(kinds)) for j in range(r.randint(0, 1))]
@@ -357,7 +417,8 @@ class Gen:
             params = [('p%d' % j, r.choice(kinds)) for j in range(r.randint(0, 2))]
             may = PASSING and r.random() < 0.6
             ret = r.choice([None, 'S', 'SS'] + (['B', 'SB', 'C'] if BOXES else []) + (['F', 'SF'] if CLOSURES and not may else [])
-                           + (['MS'] if MAPS else []) + (['X', 'SX'] if TEXT else []))
+                           + (['MS'] if MAPS else []) + (['X', 'SX'] if TEXT else [])
+                           + (['T', 'ST'] if SHAPES else []) + (['P'] if SHAPES and MAPS else []))
             name = ('h%d' if may else 'f%d') % i
             itself = [(name, params, ret, None)] if RECURSION else []
             stmts, after = self.body(r.randint(1, fsize), dict(params), funcs + itself, ret, 0, passing=may)
@@ -374,7 +435,7 @@ class Gen:
 
 def use(sid, x, T):
     """Read x: a function value is read by casting it, on a new series."""
-    return ('usef' if T == 'F' else 'usefs' if T == 'SF' else 'use', sid, x)
+    return ('usef' if T == 'F' else 'usefs' if T == 'SF' else 'useh' if T == 'H' else 'use', sid, x)
 
 
 def reductions(prog):
@@ -513,7 +574,8 @@ def compare_B(count, seed):
                            'B accepts, passing a failure off', 'B accepts, a call failing into a Try',
                            'B accepts, with `but on failure`', 'B accepts, storing into a map',
                            'B accepts, reading an entry of a map', 'B accepts, with a task',
-                           'B accepts, copying a text'], 0)
+                           'B accepts, copying a text', 'B accepts, with a node', 'B accepts, with a pouch',
+                           'B accepts, with a holder'], 0)
     bad = []
     start = time.time()
     for _ in range(count):
@@ -547,6 +609,9 @@ def compare_B(count, seed):
             stats['B accepts, with a task'] += any(s[0] == 'task' for s in every)
             stats['B accepts, copying a text'] += any(ann.get(s[1], {}).get('copy') is not None for s in every
                                                       if s[0] in ('ins', 'seti', 'set'))
+            stats['B accepts, with a node'] += 'node' in text
+            stats['B accepts, with a pouch'] += 'pouch' in text
+            stats['B accepts, with a holder'] += 'holder' in text
             if not is_safe(prog, ann):
                 stats['B accepts, unsafe'] += 1
                 bad.append(prog)
@@ -643,6 +708,9 @@ if __name__ == '__main__':
     if 'records' in sys.argv:
         sys.argv.remove('records')
         regions.RECORDS = BOXES = True
+    if 'shapes' in sys.argv:
+        sys.argv.remove('shapes')
+        regions.SHAPES = SHAPES = True
     if 'text' in sys.argv:
         sys.argv.remove('text')
         TEXT = True
@@ -653,5 +721,5 @@ if __name__ == '__main__':
         mutants(int(sys.argv[2]) if len(sys.argv) > 2 else 30000,
                 int(sys.argv[3]) if len(sys.argv) > 3 else 1)
     else:
-        (compare_B if BOXES or LOOPS or RECURSION or TRIES or CLOSURES or PASSING or MAPS or TASKS or TEXT else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
+        (compare_B if BOXES or LOOPS or RECURSION or TRIES or CLOSURES or PASSING or MAPS or TASKS or TEXT or SHAPES else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
                                           int(sys.argv[2]) if len(sys.argv) > 2 else 1)
