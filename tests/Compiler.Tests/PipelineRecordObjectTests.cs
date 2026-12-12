@@ -38,6 +38,19 @@ public class PipelineRecordObjectTests : PipelineTestBase
         Assert.Equal(InterpretRaw(src), CompileRaw(src));
     }
 
+    /// <summary>
+    /// An object DECLARED and never made still has its struct written, so a map field's lookup
+    /// voidable must be registered before the structs are; registered only where the type was used,
+    /// it was met while they were being written, and gcc found `cvd_0` undeclared (2026-12-12).
+    /// </summary>
+    [Theory]
+    [InlineData("Define object pouch with (the map from number to series of number rows).\nState \"x\".")]
+    [InlineData("Define object pouch with (the map from text to number rows, the series of map from number to text pages).\nDefine object box with (the series of number items).\nState \"y\".")]
+    public void AnObjectWithAMapField_NeverMade_Compiles(string src)
+    {
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
+    }
+
     /// <summary>A generic METHOD on a module — the shape a book written in Cufet has.</summary>
     /// <remarks>
     /// ★ The compiler resolves a method by looking the member up on its type, and a filling is a

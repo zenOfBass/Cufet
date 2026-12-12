@@ -898,6 +898,14 @@ static int cufet_str_code_point(const char* s) {
         // ⚠ Written first and put second: writing a field's type is what makes its series or map known,
         // and an object nothing makes has fields nothing else has asked about. Declared before this
         // was written, such a field named a type the file never declared (2026-11-25).
+        //
+        // ⚠ Every object DECLARED has its struct written, made or not, so its fields are registered
+        // here, before anything is written. Registered only where its type was used, a field of an
+        // object nothing makes was first met while the structs were being written: a map field then
+        // registered its lookup's voidable after the voidables were taken, and gcc met `cvd_0`
+        // undeclared (`Define object pouch with (the map from number to series of number rows).`
+        // with no pouch made, 2026-12-12; found by docs/soundness/model/against_cufet.py).
+        foreach (var objectName in _objectDefs.Keys.ToList()) RegisterNestedRecords(ObjType(objectName));
         var structs = new StringBuilder();
         EmitStructs(structs);
 

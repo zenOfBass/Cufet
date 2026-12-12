@@ -50,6 +50,7 @@ TASKS = False     # a task started in a rabbit, its result awaited or sent throu
 TEXT = False      # text, and series of text: stored by copying, never refused
 SHAPES = False    # a node (an object holding a series of itself), a pouch (a map) and a holder (a function)
 MAPSHAPES = False # maps with text keys, of maps and of boxes; a loop over a map; removing a key
+FNSHAPES = False  # a function value that gives back, one inside another, casting a captured one
 
 
 class Gen:
@@ -60,6 +61,7 @@ class Gen:
         self.in_try = False       # where the expression being made is: inside a Try,
         self.passing = False      # or in a function that may fail, outside any Try
         self.readonly = frozenset()   # inside a task: the names it captured, which it may only read
+        self.lamdepth = 0             # how many functions with no name the code being made is inside
 
     def fresh_sid(self):
         self.sid += 1
@@ -98,6 +100,11 @@ class Gen:
         same = [x for x, t in scope.items() if t == T]
         if same:
             options += [('var', r.choice(same)) for _ in range(4)]
+        if FNSHAPES and T == 'S' and not self.readonly:
+            xs = [x for x, t in scope.items() if t == 'SS']
+            for g, t in scope.items():
+                if t == 'G' and xs:
+                    options += [('castg', g, r.choice(xs))] * 2
         if T == 'ST':
             options += [('kids', n) for n, t in scope.items() if t == 'T'] * 3
         if T == 'MS':
@@ -173,14 +180,22 @@ class Gen:
             return ('var', self.rng.choice(texts))
         return ('newk', self.rng.choice([1, 2]))
 
-    def lam(self, scope, funcs, nest=0):
-        """A function with no name: given a series `q`, capturing up to two names around it."""
+    def lam(self, scope, funcs, nest=0, ret=None):
+        """A function with no name: given a series `q`, capturing up to two names around it. With
+        `ret`, it gives a series of number back."""
         r = self.rng
-        can = [x for x, t in scope.items() if t in ('S', 'SS', 'B', 'SB', 'C', 'T', 'ST', 'P') and x != 'one']
+        kinds = ('S', 'SS', 'B', 'SB', 'C', 'T', 'ST', 'P') + (('F', 'F', 'G', 'G') if FNSHAPES else ())
+        can = [x for x, t in scope.items() if t in kinds and x != 'one']
         caps = r.sample(can, min(len(can), r.choice([0, 1, 1, 2, 2])))
         inner = {'q': 'SS'}
         inner.update({c: scope[c] for c in caps})
-        body, _ = self.body(r.randint(1, 3), inner, funcs, None, nest + 1, in_lambda=True)
+        self.lamdepth += 1
+        try:
+            body, after = self.body(r.randint(1, 3), inner, funcs, ret, nest + 1, in_lambda=True)
+            if ret and not (body and body[-1][0] == 'ret'):
+                body.append(('ret', self.fresh_sid(), self.expr(ret, after, funcs)))
+        finally:
+            self.lamdepth -= 1
         used = set()
 
         def names(x):
@@ -190,7 +205,8 @@ class Gen:
                 for y in x:
                     names(y)
         names(body)
-        return ('lam', self.fresh_sid(), tuple(c for c in caps if c in used), body)
+        out = ('lam', self.fresh_sid(), tuple(c for c in caps if c in used), body)
+        return out + (ret,) if ret else out
 
     def args(self, f, scope):
         out = []
@@ -240,7 +256,7 @@ class Gen:
                 kinds += ['setrows', 'putf', 'putf', 'putf']
             if SHAPES and not in_lambda and [x for x, t in scope.items() if t == 'H']:
                 kinds += ['setact', 'calla', 'calla', 'calla']
-            if CLOSURES and not in_lambda:
+            if CLOSURES and (not in_lambda or FNSHAPES and self.lamdepth < 2):
                 kinds += ['deflam', 'deflam']
                 if [x for x, t in scope.items() if t == 'F']:
                     kinds += ['callf', 'callf', 'callf']
@@ -318,8 +334,8 @@ class Gen:
                 out.append(('setin', sid, c, self.expr('B', scope, funcs)))
             elif k == 'insitem' and nested:
                 out.append(('insitem', sid, r.choice(nested), ('num',)))
-            elif k == 'use' and (series or boxes or [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X', 'T', 'P', 'H')]):
-                x = r.choice(series + boxes + [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X', 'T', 'P', 'H')])
+            elif k == 'use' and (series or boxes or [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X', 'T', 'P', 'H', 'G')]):
+                x = r.choice(series + boxes + [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X', 'T', 'P', 'H', 'G')])
                 out.append(use(sid, x, scope[x]))
             elif k == 'setkids' and [x for x, t in w.items() if t == 'T']:
                 out.append(('setkids', sid, r.choice([x for x, t in w.items() if t == 'T']), self.expr('ST', scope, funcs)))
@@ -368,8 +384,9 @@ class Gen:
                 out.append(('put', sid, m, r.choice([1, 2]), self.expr('S', scope, funcs)))
             elif k == 'deflam':
                 x = self.fresh_name()
-                out.append(('def', sid, x, 'F', self.lam(scope, funcs, nest)))
-                scope[x] = 'F'
+                T = 'G' if FNSHAPES and r.random() < 0.4 else 'F'
+                out.append(('def', sid, x, T, self.lam(scope, funcs, nest, 'S' if T == 'G' else None)))
+                scope[x] = T
             elif k == 'callf':
                 fs = [x for x, t in scope.items() if t == 'F']
                 xs = [x for x, t in scope.items() if t == 'SS']
@@ -481,7 +498,7 @@ class Gen:
 
 def use(sid, x, T):
     """Read x: a function value is read by casting it, on a new series."""
-    return ('usef' if T == 'F' else 'usefs' if T == 'SF' else 'useh' if T == 'H' else 'use', sid, x)
+    return ('usef' if T == 'F' else 'useg' if T == 'G' else 'usefs' if T == 'SF' else 'useh' if T == 'H' else 'use', sid, x)
 
 
 def reductions(prog):
@@ -622,7 +639,9 @@ def compare_B(count, seed):
                            'B accepts, reading an entry of a map', 'B accepts, with a task',
                            'B accepts, copying a text', 'B accepts, with a node', 'B accepts, with a pouch',
                            'B accepts, with a holder', 'B accepts, with a text key', 'B accepts, with a map of maps',
-                           'B accepts, with a map of boxes', 'B accepts, looping over a map', 'B accepts, removing a key'], 0)
+                           'B accepts, with a map of boxes', 'B accepts, looping over a map', 'B accepts, removing a key',
+                           'B accepts, a function value giving back', 'B accepts, a function inside a function',
+                           'B accepts, casting a captured function'], 0)
     bad = []
     start = time.time()
     for _ in range(count):
@@ -664,6 +683,13 @@ def compare_B(count, seed):
             stats['B accepts, with a map of boxes'] += 'map from number to box' in text
             stats['B accepts, looping over a map'] += any(s[0] == 'eachm' for s in every)
             stats['B accepts, removing a key'] += any(s[0] == 'remk' for s in every)
+            lams = list(lambdas(prog))
+            stats['B accepts, a function value giving back'] += any(len(l) > 4 for l in lams) and (
+                "('castg'" in repr(prog) or "('useg'" in repr(prog))
+            stats['B accepts, a function inside a function'] += any(list(lambdas(l[3])) for l in lams)
+            stats['B accepts, casting a captured function'] += any(
+                s[0] == 'callf' and s[2] in l[2] for l in lams for s in flat(l[3])) or any(
+                "('castg', '%s'" % c in repr(l[3]) for l in lams for c in l[2])
             if not is_safe(prog, ann):
                 stats['B accepts, unsafe'] += 1
                 bad.append(prog)
@@ -677,6 +703,16 @@ def compare_B(count, seed):
         print('!! checker B accepted an UNSAFE program (shrunk):')
         print(show(shrink(p, unsafe_under_B)))
     return stats
+
+
+def lambdas(x):
+    """Every function with no name written anywhere in x."""
+    if isinstance(x, tuple) and x[:1] == ('lam',):
+        yield x
+        yield from lambdas(x[3])
+    elif isinstance(x, (tuple, list)):
+        for y in x:
+            yield from lambdas(y)
 
 
 def flat(body):
@@ -766,6 +802,10 @@ if __name__ == '__main__':
     if 'mapshapes' in sys.argv:
         sys.argv.remove('mapshapes')
         regions.MAPSHAPES = MAPSHAPES = MAPS = True
+    if 'fnshapes' in sys.argv:
+        sys.argv.remove('fnshapes')
+        regions.FNSHAPES = FNSHAPES = True
+        assert CLOSURES, 'function values of other shapes need `closures`'
     if 'text' in sys.argv:
         sys.argv.remove('text')
         TEXT = True

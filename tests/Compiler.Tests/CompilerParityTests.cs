@@ -75,6 +75,10 @@ public class CompilerParityTests(ITestOutputHelper output, CompiledCufetCompiler
     /// </summary>
     private static readonly string[] Built =
     [
+        // An object declared and never made, whose field is a map or holds one: its lookup's voidable was
+        // registered while the structs were being written, and gcc met it undeclared (2026-12-12).
+        "Define object pouch with (the map from number to series of number rows).\nState \"x\".",
+        "Define object pouch with (the map from text to number rows, the series of map from number to text pages).\nDefine object box with (the series of number items).\nState \"y\".",
         // A permanent value handed on is a copy; one that is only looked at is not (2026-12-01).
         "Define xs as a series of number with (1) permanently.\nDefine ys as xs.\nInsert 2 into ys.\nState xs.\nState ys.",
         "Define grid as a series of series of number with (a series of number with (1)) permanently.\nFor each row in grid, insert 5 into row.\nDefine first-row as item 1 of grid.\nInsert 7 into first-row.\nState grid.\nState first-row.",

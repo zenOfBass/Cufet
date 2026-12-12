@@ -149,6 +149,17 @@ Programs are plain tuples so they can be generated, printed and compared.
   closes up both buffers and allocates nothing. A loop's row is a pair read out of the map, its value
   shared, and the program stops if the loop's map is changed under it.
 
+  With FNSHAPES (search.py's `fnshapes`, with `closures`), function values of other shapes:
+  type  : 'G'                              series of number function given (the series of series of number)
+  expr  : ('lam', lid, caps, [stmt], 'S')  a function with no name that gives a series of number back:
+                                           its body ends with `Return e.`
+          ('castg', g, x)                  cast g on (x)          (g a G)
+  stmt  : ('useg', sid, g)                 State cast g on (a series of series of number).
+  A function with no name may capture a function value (an F or a G) and cast it, and may have
+  another written inside it, which it casts or drops. Its env is in the arena on top where it is
+  written, which inside another is the arena on top where that one is cast. A value given back is
+  copied out, as a Return from a call is: a Return out of a rabbit of the body merges it down.
+
   A BOX is `Define object box with (the series of number items).` It is a C struct, held in its
   variable and copied whole wherever it is stored — but the series in its field is SHARED with the
   original, as GRAMMAR says a copy treats a series field. So a box carries a pointer into an arena
@@ -162,11 +173,12 @@ Programs are plain tuples so they can be generated, printed and compared.
 """
 
 SERIES = ('S', 'SS', 'SB', 'SF', 'SX', 'ST')
+FUNCS = ('F', 'G')
 ELEM = {'S': 'N', 'SS': 'S', 'SB': 'B', 'SF': 'F', 'MS': 'S', 'SX': 'X', 'ST': 'T', 'MT': 'S', 'MM': 'MS', 'MB': 'B'}
 MAPS_ = ('MS', 'MT', 'MM', 'MB')
 # What carries a pointer into an arena: a series, an object whose field leads to one, and a
 # function value, whose env is in one.
-REGIONED = SERIES + ('B', 'C', 'F', 'MS', 'X', 'T', 'P', 'H', 'MT', 'MM', 'MB')
+REGIONED = SERIES + ('B', 'C', 'F', 'MS', 'X', 'T', 'P', 'H', 'MT', 'MM', 'MB', 'G')
 
 
 def fallible(f):
@@ -187,6 +199,7 @@ HOME = None
 SPARE = False
 SHAPES = False    # a node, a pouch and a holder: objects holding themselves, a map and a function
 MAPSHAPES = False # maps with text keys, maps of maps, maps of boxes, a loop over a map, removing a key
+FNSHAPES = False  # a function value that gives a series back; one inside another; casting a captured one
 RECORDS = False   # print a box as a record, a crate as a record holding one: the same values, by
                   # GRAMMAR's copy rule; a record has no methods, so none are written
 
@@ -470,6 +483,8 @@ class Machine:
         if k == 'lam':
             env = {c: copied(self.lookup(c)) for c in e[2]}
             return Clo(e, env, self.arena() if e[2] else None)
+        if k == 'castg':
+            return self.cast(self.lookup(e[1]), self.lookup(e[2]))
         raise ValueError(k)
 
     def cast(self, clo, arg):
@@ -483,6 +498,9 @@ class Machine:
         self.frames.append(Frame(len(self.stack) - 1, params))
         try:
             self.block(clo.lam[3], scoped=False)
+            return None
+        except Ret as r:
+            return r.value                   # given back: merged down, as a call's Return is
         finally:
             self.frames.pop()
 
@@ -748,6 +766,8 @@ class Machine:
             heap.freed = True
         elif k == 'usef':
             self.cast(self.lookup(s[2]), self.fresh())
+        elif k == 'useg':
+            self.deep(self.cast(self.lookup(s[2]), self.fresh()))
         elif k == 'usefs':
             o = self.chk(self.lookup(s[2]))
             for g in list(o.elems):
@@ -1006,7 +1026,9 @@ def _A_body(body, depth, types, d, funcs, sigs, ann):
 #
 # A FUNCTION VALUE carries ('L', lams, base, unknown, pars):
 #     lams     the functions with no name it may be, written in this frame, each with what its body
-#              stores into (0 its argument, i its i-th capture) and the region each capture had
+#              stores into (0 its argument, i its i-th capture) and the region each capture had;
+#              with FNSHAPES also what it gives back (as a call's summary) and which captured
+#              function values it casts
 #     base     where its env is: joined with what it captured, or None when it captured nothing
 #     unknown  it may also be a function this frame knows nothing of (a parameter, an item, a result)
 #     pars     which of this function's function parameters it may be
@@ -1059,6 +1081,10 @@ MUTANTS = {
     'shape-field-no-bound': 'a node\'s, pouch\'s or holder\'s field given what may be deeper than the object (B14)',
     'key-no-copy': 'a text key is stored into a map without being copied to where the map lives (B41)',
     'map-row-exact': 'a loop\'s row over a map keeps the map\'s region, as if exact (B40)',
+    'captured-cast-unjudged': 'a cast does not judge what a function it captured stores into what that one captured (B42)',
+    'captured-deep-unchecked': 'a function with no name may cast a captured function that stores into its captures below its own top (B42)',
+    'casts-not-storers': 'a function that casts a captured one storing into its captures may be kept or handed back (B42)',
+    'fv-result-at-zero': 'a function value\'s fresh result is taken to live outside every rabbit (B43)',
 }
 
 
@@ -1073,9 +1099,20 @@ def unknown_fn(base, pars=frozenset()):
     return ('L', frozenset(), base, True, frozenset(pars))
 
 
+def stores_captured(lam):
+    """Whether a function with no name stores into what it captured: itself, or through a captured
+    function value it casts that does (B42)."""
+    if any(i >= 1 for i in lam[1]):
+        return True
+    if len(lam) < 5 or MUTANT == 'casts-not-storers':
+        return False
+    return any(lam[2][i - 1][1] is not None and lam[2][i - 1][1][0] == 'L' and storers(lam[2][i - 1][1])
+               for i in lam[4])
+
+
 def storers(r):
     """The functions with no name `r` may be that store into what they captured."""
-    return [lam for lam in r[1] if any(i >= 1 for i in lam[1])]
+    return [lam for lam in r[1] if stores_captured(lam)]
 
 
 def join(r1, r2):
@@ -1175,22 +1212,33 @@ def _B_body(body, env, funcs, summaries, ann, st):
             return
         raise Reject()
 
+    def judge_caps(lam):
+        """Each store a function with no name may make into what it captured, judged here: itself,
+        and through each captured function it casts (B42)."""
+        for i in lam[1]:
+            if i >= 1 and MUTANT != 'capture-store-unchecked':
+                exactly_here(lam[2][i - 1][1])
+        if len(lam) > 4 and MUTANT != 'captured-cast-unjudged':
+            for i in lam[4]:
+                g = lam[2][i - 1][1]
+                if g is not None and g[0] == 'L':
+                    for lam2 in storers(g):
+                        judge_caps(lam2)
+
     def cast(r, arg):
         """Cast the function value `r` on something whose region is `arg`."""
-        if st.get('in_lambda'):
+        if st.get('in_lambda') and not FNSHAPES:
             raise Reject()                   # a function with no name casting one: not in the core
+        st.setdefault('fcast', set()).update(r[4])
         if st.get('in_task') and r[0] == 'L' and r[2] is not None and MUTANT != 'task-casts-storer':
             # A function the task captured shares its env with the thread that made it: one that
             # stores into what it captured, or may be a parameter handed in, would store across.
             if storers(r) or r[4]:
                 raise Reject()
-        for lid, mut, capregs in r[1]:
-            for i in mut:
-                if i == 0:
-                    if MUTANT != 'lambda-arg-unchecked':
-                        exactly_here(arg)
-                elif MUTANT != 'capture-store-unchecked':
-                    exactly_here(capregs[i - 1][1])
+        for lam in r[1]:
+            if 0 in lam[1] and MUTANT != 'lambda-arg-unchecked':
+                exactly_here(arg)
+            judge_caps(lam)
         if r[3] and MUTANT != 'unknown-arg-unchecked':
             exactly_here(arg)                # it may store into its argument; nothing says it does not
         if r[4] and env.d > 0:
@@ -1214,11 +1262,10 @@ def _B_body(body, env, funcs, summaries, ann, st):
                 st['fdeep'].update(r[4])
             if env.d > 0:
                 st['fdeep'].update(r[4])
+            st.setdefault('fcast', set()).update(r[4])
             if MUTANT != 'handover-captures-unchecked':
-                for lid, lmut, capregs in storers(r):
-                    for i in lmut:
-                        if i >= 1:
-                            exactly_here(capregs[i - 1][1])
+                for lam in storers(r):
+                    judge_caps(lam)
         out = _call_result(f, args, ret, mut, setone)
         if funcs[f][2] == 'F' and (out is None or out[0] != 'L'):
             out = unknown_fn(out if out is not None else ('M', env.d))
@@ -1254,7 +1301,10 @@ def _B_body(body, env, funcs, summaries, ann, st):
             return env.region[args[ret[1]]]
         out = None
         for i in ret[1]:
-            out = join(out, weaken(env.region[args[i]]))
+            r = env.region[args[i]]
+            if r is not None and r[0] == 'L':  # a function value leads where its env does, as `Return` takes it
+                r = r[2] if r[2] is not None else ('M', 0)
+            out = join(out, weaken(r))
         return out
 
     def region(e):
@@ -1270,6 +1320,10 @@ def _B_body(body, env, funcs, summaries, ann, st):
             return unknown_fn(weaken(env.region[e[1]]))
         if k == 'lam':
             return lam_region(e)
+        if k == 'castg':
+            r, arg = env.region[e[1]], env.region[e[2]]
+            cast(r, arg)
+            return cast_result(r, arg)
         if k == 'item':
             if env.types[e[1]] not in ('SS', 'SB', 'SX', 'ST'):
                 return None
@@ -1335,6 +1389,29 @@ def _B_body(body, env, funcs, summaries, ann, st):
             return join(r, region(e[3]))
         raise ValueError(k)
 
+    def cast_result(r, arg):
+        """B43: what a function value gives back, from each function it may be as a call's result
+        (B9), its parameters being the argument and the captures as they were when it was made.
+        One not known gives back at most what it can reach: here, its argument, or its env."""
+        out = None
+        for lam in r[1]:
+            ret = lam[3] if len(lam) > 3 else None
+            caps = [arg] + [c[1] for c in lam[2]]
+            if ret == 'F':
+                o = ('E', 0 if MUTANT == 'fv-result-at-zero' else env.d)
+            elif ret in ('M0', None):
+                o = ('M', env.d)
+            elif ret[0] == 'A':
+                o = caps[ret[1]]
+            else:
+                o = None
+                for i in ret[1]:
+                    o = join(o, weaken(caps[i]))
+            out = join(out, o)
+        if r[3]:
+            out = join(out, ('M', max(env.d, ub(arg) if arg else 0, ub(r[2]) if r[2] is not None else 0)))
+        return out
+
     def may_fail():
         """A point the innermost Try may fail from: the regions as they are now, after the call's
         own effects and before its value is put anywhere."""
@@ -1344,24 +1421,45 @@ def _B_body(body, env, funcs, summaries, ann, st):
     def lam_region(e):
         """A function with no name: its body is checked as a function given its argument and its
         captures, which says what it stores into; its env is here, and leads to what it captured."""
-        _, lid, caps, lbody = e
-        if st.get('in_lambda'):
+        lid, caps, lbody = e[1], e[2], e[3]
+        if st.get('in_lambda') and not FNSHAPES:
             raise Reject()                   # one inside another: not in the core
         params = [('q', 'SS')] + [(c, env.types[c]) for c in caps]
         inner = BEnv({p: 0 for p, _ in params},
                      {p: ('A', i) for i, (p, t) in enumerate(params) if t in REGIONED},
                      {p: t for p, t in params}, 0)
+        for i, (p, t) in enumerate(params):
+            if t in FUNCS:                   # a captured function value: nothing known but where it is
+                inner.region[p] = unknown_fn(('A', i), {i})
         st2 = {'ret': None, 'mut': set(), 'setone': False, 'method': False, 'loops': [], 'tries': [],
-               'fdeep': set(), 'in_lambda': True}
+               'fdeep': set(), 'in_lambda': True, 'fcast': set()}
         _B_body(lbody, inner, funcs, summaries, ann, st2)
         capregs = tuple((c, env.region.get(c)) for c in caps)
+        # B42: a captured function it casts below its top, keeps or hands on so, may not store into
+        # what it captured; which of its parameters it may be, this one may cast.
+        pars = set()
+        for i in st2['fdeep'] | st2['fcast']:
+            g = capregs[i - 1][1] if i >= 1 else None
+            if g is None or g[0] != 'L':
+                continue
+            if i in st2['fdeep']:
+                if storers(g) and MUTANT != 'captured-deep-unchecked':
+                    raise Reject()
+                st['fdeep'].update(g[4])
+            pars |= g[4]
+        casts = frozenset(i for i in st2['fcast'] | st2['fdeep'] if i >= 1)
         base = None
         if caps:
             base = None if MUTANT == 'lambda-no-env' else ('E', env.d)
             for _, r in capregs:
+                if r is not None and r[0] == 'L':
+                    r = r[2]                 # a captured function value leads where its env does
                 base = join(base, r)
             if base is None:                 # (under the mutant, captures that carry nothing)
                 base = ('M', 0)
+        if FNSHAPES:
+            return ('L', frozenset([(lid, frozenset(st2['mut']), capregs, st2['ret'], casts)]), base, False,
+                    frozenset(pars))
         return ('L', frozenset([(lid, frozenset(st2['mut']), capregs)]), base, False, frozenset())
 
     def set_carried(x, e, others=False):
@@ -1623,6 +1721,8 @@ def _B_body(body, env, funcs, summaries, ann, st):
             cast(env.region[s[2]], env.region[s[3]])
         elif k == 'usef':
             cast(env.region[s[2]], ('E', env.d))
+        elif k == 'useg':
+            cast(env.region[s[2]], ('E', env.d))
         elif k == 'usefs':
             if st.get('in_lambda'):
                 raise Reject()
@@ -1642,7 +1742,8 @@ TYPE_WORDS = {'N': 'number', 'S': 'series of number', 'SS': 'series of series of
               'SF': 'series of void function given (the series of series of number)',
               'X': 'text', 'SX': 'series of text', 'T': 'node', 'ST': 'series of node', 'P': 'pouch', 'H': 'holder',
               'MT': 'map from text to series of number', 'MM': 'map from number to map from number to series of number',
-              'MB': 'map from number to box'}
+              'MB': 'map from number to box',
+              'G': 'series of number function given (the series of series of number)'}
 LAMBDA = 'a function given (the series of series of number q):'
 
 
@@ -1728,6 +1829,8 @@ def show_expr(e):
         return '(%s or pass the failure off)' % show_expr(e[1])
     if k == 'orelse':
         return '(%s but on failure %s)' % (show_expr(e[1]), show_expr(e[2]))
+    if k == 'castg':
+        return '(cast %s on (%s))' % (e[1], e[2])
     return 'cast %s on (%s)' % (e[1], ', '.join(e[2]))
 
 
@@ -1744,6 +1847,8 @@ def show_body(body, ind):
             out.append('%sCast %s on (%s).' % (pad, s[2], s[3]))
         elif k == 'usef':
             out.append('%sCast %s on (a series of series of number).' % (pad, s[2]))
+        elif k == 'useg':
+            out.append('%sState cast %s on (a series of series of number).' % (pad, s[2]))
         elif k == 'usefs':
             out.append('%sFor each u%d in %s, repeat:' % (pad, s[1], s[2]))
             out.append('%s    Cast u%d on (a series of series of number).' % (pad, s[1]))

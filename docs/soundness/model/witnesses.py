@@ -509,10 +509,83 @@ FORWARD |= {'map-row-exact', 'a map looped over in a rabbit, its values grown fr
 
 
 
+# Function values of other shapes (B42, B43), checked with FNSHAPES.
+# A function that stores into what it captured, captured by another that casts it: cast in a rabbit,
+# the first stores a series made there into a series from outside. B42 judges it where the second is cast.
+WITNESSES['captured-cast-unjudged'] = ([], [
+    ('def', next(n), 'outer', SS, ('new', SS)),
+    ('def', next(n), 'f', 'F', ('lam', next(n), ('outer',), [('ins', next(n), 'outer', ('new', S))])),
+    ('def', next(n), 'h', 'F', ('lam', next(n), ('f',), [('callf', next(n), 'f', 'q')])),
+    ('rabbit', next(n), [('usef', next(n), 'h')]),
+    ('use', next(n), 'outer'),
+])
+# The same function, cast inside a rabbit of the one that captured it: what it stores is made there.
+WITNESSES['captured-deep-unchecked'] = ([], [
+    ('def', next(n), 'outer', SS, ('new', SS)),
+    ('def', next(n), 'f', 'F', ('lam', next(n), ('outer',), [('ins', next(n), 'outer', ('new', S))])),
+    ('def', next(n), 'h', 'F', ('lam', next(n), ('f',), [('rabbit', next(n), [
+        ('def', next(n), 'w', SS, ('new', SS)),
+        ('callf', next(n), 'f', 'w'),
+    ])])),
+    ('usef', next(n), 'h'),
+    ('use', next(n), 'outer'),
+])
+# The one that casts it, kept in a series and cast from there inside a rabbit, where nothing knows it.
+WITNESSES['casts-not-storers'] = ([], [
+    ('def', next(n), 'outer', SS, ('new', SS)),
+    ('def', next(n), 'fs', 'SF', ('new', 'SF')),
+    ('def', next(n), 'f', 'F', ('lam', next(n), ('outer',), [('ins', next(n), 'outer', ('new', S))])),
+    ('def', next(n), 'h', 'F', ('lam', next(n), ('f',), [('callf', next(n), 'f', 'q')])),
+    ('ins', next(n), 'fs', ('var', 'h')),
+    ('rabbit', next(n), [('usefs', next(n), 'fs')]),
+    ('use', next(n), 'outer'),
+])
+# A function value that gives back a series it makes, cast in a rabbit: the series is made there (B43).
+WITNESSES['fv-result-at-zero'] = ([], [
+    ('def', next(n), 'outer', SS, ('new', SS)),
+    ('def', next(n), 'g', 'G', ('lam', next(n), (), [('ret', next(n), ('new', S))], S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'w', SS, ('new', SS)),
+        ('ins', next(n), 'outer', ('castg', 'g', 'w')),
+    ]),
+    ('use', next(n), 'outer'),
+])
+LEGAL['a function casting a captured one, cast where what that one stores into lives'] = ([], [
+    ('def', next(n), 'outer', SS, ('new', SS)),
+    ('def', next(n), 'f', 'F', ('lam', next(n), ('outer',), [('ins', next(n), 'outer', ('new', S))])),
+    ('def', next(n), 'h', 'F', ('lam', next(n), ('f',), [('callf', next(n), 'f', 'q')])),
+    ('usef', next(n), 'h'),
+    ('use', next(n), 'outer'),
+])
+LEGAL['a function value giving back what it captured, stored further out from a rabbit'] = ([], [
+    ('def', next(n), 'outer', SS, ('new', SS)),
+    ('def', next(n), 's', S, ('new', S)),
+    ('def', next(n), 'g', 'G', ('lam', next(n), ('s',), [('ret', next(n), ('var', 's'))], S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'w', SS, ('new', SS)),
+        ('ins', next(n), 'outer', ('castg', 'g', 'w')),
+    ]),
+    ('use', next(n), 'outer'),
+])
+LEGAL['a function written inside another, storing into what the outer one is given'] = ([], [
+    ('def', next(n), 'h', 'F', ('lam', next(n), (), [
+        ('def', next(n), 'k', 'F', ('lam', next(n), (), [('ins', next(n), 'q', ('new', S))])),
+        ('callf', next(n), 'k', 'q'),
+    ])),
+    ('rabbit', next(n), [('def', next(n), 'w', SS, ('new', SS)), ('callf', next(n), 'h', 'w'), ('use', next(n), 'w')]),
+])
+FNS = {'captured-cast-unjudged', 'captured-deep-unchecked', 'casts-not-storers', 'fv-result-at-zero',
+       'a function casting a captured one, cast where what that one stores into lives',
+       'a function value giving back what it captured, stored further out from a rabbit',
+       'a function written inside another, storing into what the outer one is given'}
+FORWARD |= FNS
+
+
 if __name__ == '__main__':
     regions.SPARE = True          # the box has its second field; no other witness uses a box's fields
     for name, prog in WITNESSES.items():
         regions.HOME = 'forward' if name in FORWARD else None
+        regions.FNSHAPES = name in FNS
         regions.MUTANT = None
         refused = not check_B(prog)[0]
         regions.MUTANT = name
@@ -532,5 +605,6 @@ if __name__ == '__main__':
     print()
     for name, prog in LEGAL.items():
         regions.HOME = 'forward' if name in FORWARD else None
+        regions.FNSHAPES = name in FNS
         ok, ann = check_B(prog)
         print('%-62s B accepts and it is safe: %s' % (name, ok and is_safe(prog, ann)))
