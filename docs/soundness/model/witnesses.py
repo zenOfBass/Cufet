@@ -580,6 +580,82 @@ FNS = {'captured-cast-unjudged', 'captured-deep-unchecked', 'casts-not-storers',
        'a function written inside another, storing into what the outer one is given'}
 FORWARD |= FNS
 
+# Exceptions (B44, B45). An exception reaches its handler with what the name held where it was
+# raised, not before the Try, as a failure does (fail-not-joined).
+WITNESSES['raise-not-joined'] = ([], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'v', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'w', S, ('var', 'v')),
+        ('tryx', next(n), [
+            ('set', next(n), 'w', ('new', S)),
+            ('raise', next(n)),
+            ('set', next(n), 'w', ('var', 'v')),
+        ], [
+            ('ins', next(n), 'keep', ('var', 'w')),
+        ], True),
+    ]),
+    ('use', next(n), 'keep'),
+])
+# The same, the exception raised inside a function the body calls.
+WITNESSES['raise-only-where-written'] = ([('f0', [], None, [('raise', next(n))])], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'v', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'w', S, ('var', 'v')),
+        ('tryx', next(n), [
+            ('set', next(n), 'w', ('new', S)),
+            ('calls', next(n), 'f0', []),
+            ('set', next(n), 'w', ('var', 'v')),
+        ], [
+            ('ins', next(n), 'keep', ('var', 'w')),
+        ], True),
+    ]),
+    ('use', next(n), 'keep'),
+])
+# A handler that suppresses: what it gave a name is what the name holds after the Try.
+WITNESSES['suppress-not-joined'] = ([], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'v', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'w', S, ('var', 'v')),
+        ('tryx', next(n), [('raise', next(n))], [('set', next(n), 'w', ('new', S))], True),
+        ('ins', next(n), 'keep', ('var', 'w')),
+    ]),
+    ('use', next(n), 'keep'),
+])
+LEGAL['a handler in a rabbit storing the message into a series from outside it'] = ([], [
+    ('def', next(n), 'kept', 'SX', ('new', 'SX')),
+    ('rabbit', next(n), [
+        ('tryx', next(n), [('raise', next(n))], [('ins', next(n), 'kept', ('msg',))], True),
+    ]),
+    ('rabbit', next(n), [('def', next(n), 'junk', 'SX', ('new', 'SX')), ('ins', next(n), 'junk', ('new', 'X'))]),
+    ('use', next(n), 'kept'),
+])
+LEGAL['an exception raised in a rabbit of a function, caught by its caller'] = ([('f0', [('p', SS)], None, [
+    ('rabbit', next(n), [
+        ('def', next(n), 'w', SS, ('new', SS)),
+        ('ins', next(n), 'w', ('new', S)),
+        ('raise', next(n)),
+    ]),
+    ('ins', next(n), 'p', ('new', S)),
+])], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('tryx', next(n), [('calls', next(n), 'f0', ['keep'])], [('use', next(n), 'keep')], True),
+    ('use', next(n), 'keep'),
+])
+LEGAL['a handler raising again, caught further out'] = ([], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'nums', S, ('new', S)),
+    ('tryx', next(n), [
+        ('rabbit', next(n), [
+            ('tryx', next(n), [('raise', next(n))], [('ins', next(n), 'nums', ('num',))], False),
+        ]),
+    ], [('use', next(n), 'keep')], True),
+    ('use', next(n), 'keep'),
+])
+FORWARD |= {'a handler in a rabbit storing the message into a series from outside it'}
+
 
 if __name__ == '__main__':
     regions.SPARE = True          # the box has its second field; no other witness uses a box's fields

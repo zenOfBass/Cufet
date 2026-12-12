@@ -25,6 +25,9 @@ and a lookup read with `but void is`.
 `passing` adds functions that may fail (and `tries` with them): a failure passed off out of a
 function, a call that fails into a Try, and `but on failure`.
 
+`exceptions` adds a raise anywhere, a Try with an exception handler that suppresses or raises
+again, and, with `text`, the message of the exception stored.
+
 `spare`, `loops`, `recursion` and `tries` add a box's second field, While and For each with Stop and
 Skip, a function that calls itself, and a Try around a call that may fail. `closures` adds function
 values, which capture, are cast, kept and handed over; it needs `forward`. Each judges B alone.
@@ -51,6 +54,7 @@ TEXT = False      # text, and series of text: stored by copying, never refused
 SHAPES = False    # a node (an object holding a series of itself), a pouch (a map) and a holder (a function)
 MAPSHAPES = False # maps with text keys, of maps and of boxes; a loop over a map; removing a key
 FNSHAPES = False  # a function value that gives back, one inside another, casting a captured one
+EXCEPTIONS = False  # a raise anywhere; a Try with an exception handler, suppressing or not; its message
 
 
 class Gen:
@@ -62,6 +66,7 @@ class Gen:
         self.passing = False      # or in a function that may fail, outside any Try
         self.readonly = frozenset()   # inside a task: the names it captured, which it may only read
         self.lamdepth = 0             # how many functions with no name the code being made is inside
+        self.in_handler = 0           # how many exception handlers the code being made is inside
 
     def fresh_sid(self):
         self.sid += 1
@@ -128,6 +133,8 @@ class Gen:
             texts = [x for x, t in scope.items() if t == 'SX']
             if texts:
                 options += [('item', r.choice(texts))] * 3
+            if self.in_handler and not self.lamdepth and not self.readonly:
+                options += [('msg',)] * 4
         if T == 'S' and MAPS:
             maps = [x for x, t in scope.items() if t == 'MS']
             if maps:
@@ -238,6 +245,10 @@ class Gen:
                 kinds += ['fail', 'fail']
             if passing:
                 kinds += ['failoff', 'failoff']
+            if EXCEPTIONS:
+                kinds += ['raise']
+                if nest < 3 and not in_lambda and not self.readonly:
+                    kinds += ['tryx', 'tryx']
             if [f for f in funcs if not f[0].startswith('m')]:
                 kinds += ['calls', 'calls', 'calls']
             if BOXES:
@@ -430,8 +441,17 @@ class Gen:
                 inner[row] = ELEM[scope[x]]
                 out.append(('each', sid, row, x, self.body(m, inner, funcs, ret_type, nest + 1, True, False, in_lambda, passing)[0]))
                 n -= m
-            elif k in ('stop', 'skip', 'fail', 'failoff'):
+            elif k in ('stop', 'skip', 'fail', 'failoff', 'raise'):
                 out.append((k, sid))
+            elif k == 'tryx':
+                # No failure goes into it (it has no failure handler) and none is passed off inside it.
+                m = r.randint(1, max(1, (n - 1) // 2))
+                tried = self.body(m, scope, funcs, ret_type, nest + 1, in_loop, False, in_lambda, False)[0]
+                self.in_handler += 1
+                handler = self.body(m, scope, funcs, ret_type, nest + 1, in_loop, in_try, in_lambda, False)[0]
+                self.in_handler -= 1
+                out.append(('tryx', sid, tried, handler, r.random() < 0.6))
+                n -= 2 * m
             elif k == 'try':
                 m = r.randint(1, max(1, (n - 1) // 2))
                 tried = self.body(m, scope, funcs, ret_type, nest + 1, in_loop, True)[0]
@@ -513,13 +533,13 @@ def reductions(prog):
                 yield body[:i] + s[2] + body[i + 1:]
                 for b in bodies(s[2]):
                     yield body[:i] + [(s[0], s[1], b)] + body[i + 1:]
-            elif s[0] == 'if':
+            elif s[0] in ('if', 'tryx'):
                 yield body[:i] + s[2] + body[i + 1:]
                 yield body[:i] + s[3] + body[i + 1:]
                 for b in bodies(s[2]):
-                    yield body[:i] + [(s[0], s[1], b, s[3])] + body[i + 1:]
+                    yield body[:i] + [(s[0], s[1], b, s[3]) + s[4:]] + body[i + 1:]
                 for b in bodies(s[3]):
-                    yield body[:i] + [(s[0], s[1], s[2], b)] + body[i + 1:]
+                    yield body[:i] + [(s[0], s[1], s[2], b) + s[4:]] + body[i + 1:]
 
     for i in range(len(funcs)):
         yield (funcs[:i] + funcs[i + 1:], main)
@@ -641,7 +661,9 @@ def compare_B(count, seed):
                            'B accepts, with a holder', 'B accepts, with a text key', 'B accepts, with a map of maps',
                            'B accepts, with a map of boxes', 'B accepts, looping over a map', 'B accepts, removing a key',
                            'B accepts, a function value giving back', 'B accepts, a function inside a function',
-                           'B accepts, casting a captured function'], 0)
+                           'B accepts, casting a captured function', 'B accepts, raising into a Try',
+                           'B accepts, raising out of a function', 'B accepts, raising again',
+                           'B accepts, storing the message'], 0)
     bad = []
     start = time.time()
     for _ in range(count):
@@ -690,6 +712,11 @@ def compare_B(count, seed):
             stats['B accepts, casting a captured function'] += any(
                 s[0] == 'callf' and s[2] in l[2] for l in lams for s in flat(l[3])) or any(
                 "('castg', '%s'" % c in repr(l[3]) for l in lams for c in l[2])
+            stats['B accepts, raising into a Try'] += any(s[0] == 'tryx' and (
+                any(x[0] in ('raise', 'calls') for x in flat(s[2])) or "('call'" in repr(s[2])) for s in every)
+            stats['B accepts, raising out of a function'] += any(s[0] == 'raise' for f in prog[0] for s in flat(f[3]))
+            stats['B accepts, raising again'] += any(s[0] == 'tryx' and not s[4] for s in every)
+            stats['B accepts, storing the message'] += "('msg',)" in repr(prog)
             if not is_safe(prog, ann):
                 stats['B accepts, unsafe'] += 1
                 bad.append(prog)
@@ -720,7 +747,7 @@ def flat(body):
         yield s
         if s[0] in ('rabbit', 'loop'):
             yield from flat(s[2])
-        elif s[0] in ('if', 'try'):
+        elif s[0] in ('if', 'try', 'tryx'):
             yield from flat(s[2])
             yield from flat(s[3])
         elif s[0] == 'task':
@@ -806,6 +833,9 @@ if __name__ == '__main__':
         sys.argv.remove('fnshapes')
         regions.FNSHAPES = FNSHAPES = True
         assert CLOSURES, 'function values of other shapes need `closures`'
+    if 'exceptions' in sys.argv:
+        sys.argv.remove('exceptions')
+        regions.EXCEPTIONS = EXCEPTIONS = True
     if 'text' in sys.argv:
         sys.argv.remove('text')
         TEXT = True
@@ -816,5 +846,5 @@ if __name__ == '__main__':
         mutants(int(sys.argv[2]) if len(sys.argv) > 2 else 30000,
                 int(sys.argv[3]) if len(sys.argv) > 3 else 1)
     else:
-        (compare_B if BOXES or LOOPS or RECURSION or TRIES or CLOSURES or PASSING or MAPS or TASKS or TEXT or SHAPES or MAPSHAPES else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
+        (compare_B if BOXES or LOOPS or RECURSION or TRIES or CLOSURES or PASSING or MAPS or TASKS or TEXT or SHAPES or MAPSHAPES or EXCEPTIONS else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
                                           int(sys.argv[2]) if len(sys.argv) > 2 else 1)

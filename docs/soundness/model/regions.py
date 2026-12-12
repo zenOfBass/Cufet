@@ -160,6 +160,21 @@ Programs are plain tuples so they can be generated, printed and compared.
   written, which inside another is the arena on top where that one is cast. A value given back is
   copied out, as a Return from a call is: a Return out of a rabbit of the body merges it down.
 
+  With EXCEPTIONS (search.py's `exceptions`), exceptions:
+  stmt  : ('raise', sid)                   Cast raising on ().   (divides by zero when `chance` is true)
+          ('tryx', sid, [stmt], [stmt], sup)   Try to: ... Done. In case of exception: ... Done.
+                                           sup: the handler ends with `Suppress the exception.`
+  expr  : ('msg',)                         the message of the exception   (a text, in a handler)
+  A raise may be anywhere, in a function too, and goes out through calls and rabbits to the
+  innermost `Try` with an exception handler; every rabbit it leaves is FREED, as `Done.` frees it
+  (the runtime's `longjmp` pops every arena deeper than the `Try`). The message is copied into the
+  arena that was on top at that `Try` (`cufet_raise`, `cufet_exc_arena`), so it is a text made
+  there. A handler that does not suppress raises the exception again at its end. A raise inside
+  a task is raised where the task is: the model raises it at the task's statement, which is its
+  await; with a channel the runtime raises it at the rabbit's `Done.` instead, after the rest of
+  the rabbit has run, which is another of the runs the model already makes. An exception that
+  reaches the top ends the program, which is safe.
+
   A BOX is `Define object box with (the series of number items).` It is a C struct, held in its
   variable and copied whole wherever it is stored — but the series in its field is SHARED with the
   original, as GRAMMAR says a copy treats a series field. So a box carries a pointer into an arena
@@ -200,6 +215,7 @@ SPARE = False
 SHAPES = False    # a node, a pouch and a holder: objects holding themselves, a map and a function
 MAPSHAPES = False # maps with text keys, maps of maps, maps of boxes, a loop over a map, removing a key
 FNSHAPES = False  # a function value that gives a series back; one inside another; casting a captured one
+EXCEPTIONS = False  # a raise anywhere, a Try with an exception handler, the message of the exception
 RECORDS = False   # print a box as a record, a crate as a record holding one: the same values, by
                   # GRAMMAR's copy rule; a record has no methods, so none are written
 
@@ -219,6 +235,11 @@ class Ret(Exception):
 
 class Failed(Exception):
     """A call that failed, on its way to the `Try` around it. Every rabbit it leaves is freed."""
+
+
+class Raised(Exception):
+    """An exception, on its way to the innermost `Try` with an exception handler. Every rabbit it
+    leaves is freed."""
 
 
 class LeaveLoop(Exception):
@@ -326,6 +347,7 @@ class Machine:
         self.stack = [Arena()]
         self.override = None
         self.frames = []
+        self.msgs = []              # the message of each exception handler running, innermost last
 
     # -- allocation and liveness
     def arena(self):
@@ -423,6 +445,8 @@ class Machine:
             if e[1] == 'X':
                 o.text = 't1'
             return o
+        if k == 'msg':
+            return self.msgs[-1]
         if k == 'newk':
             a = self.arena()
             o = Obj('X', a, self.stack.index(a))
@@ -627,8 +651,8 @@ class Machine:
                 top.parent = self.stack[-1]
                 del fr.scopes[depth_scopes:]
                 raise
-            except (LeaveLoop, Failed):
-                # `Stop.`, `Skip.` or a failure out of a rabbit leaves it as `Done.` does: freed
+            except (LeaveLoop, Failed, Raised):
+                # `Stop.`, `Skip.`, a failure or an exception out of a rabbit leaves it as `Done.` does: freed
                 self.stack.pop().freed = True
                 del fr.scopes[depth_scopes:]
                 raise
@@ -670,6 +694,25 @@ class Machine:
             except Failed:
                 del fr.scopes[depth:]
                 self.block(s[3])
+        elif k == 'raise':
+            if self.choose():                    # the run decides whether this one divides by zero
+                raise Raised()
+        elif k == 'tryx':
+            depth = len(fr.scopes)
+            at = len(self.stack) - 1             # the arena on top at the Try
+            try:
+                self.block(s[2])
+            except Raised:
+                del fr.scopes[depth:]
+                msg = Obj('X', self.stack[at], at)   # copied into the Try's arena (cufet_raise)
+                msg.text = 'e1'
+                self.msgs.append(msg)
+                try:
+                    self.block(s[3])
+                finally:
+                    self.msgs.pop()
+                if not s[4]:
+                    raise Raised()               # not suppressed: raised again
         elif k == 'ret':
             raise Ret(copied(self.eval(s[2])))
         elif k == 'use':
@@ -791,7 +834,7 @@ class Machine:
             if self.strong:
                 self.check_everything()
             return 'ok'
-        except Halt:
+        except (Halt, Raised):                   # an exception at the top ends the program
             return 'ok'
         except Unsafe:
             return 'unsafe'
@@ -805,7 +848,7 @@ def count_ifs(prog):
                 t += 1 + n(s[2]) + n(s[3])
             elif s[0] in ('rabbit', 'loop'):
                 t += n(s[2])
-            elif s[0] == 'try':
+            elif s[0] in ('try', 'tryx'):
                 t += 1 + n(s[2]) + n(s[3])
             elif s[0] in ('each', 'eachm'):
                 t += n(s[4])
@@ -866,7 +909,7 @@ def expr_type(e, types, funcs):
         return expr_type(e[1], types, funcs)
     if k == 'entry':
         return ELEM[types[e[1]]]
-    if k == 'newk':
+    if k in ('newk', 'msg'):
         return 'X'
     if k == 'entryt':
         return 'S'
@@ -1085,6 +1128,10 @@ MUTANTS = {
     'captured-deep-unchecked': 'a function with no name may cast a captured function that stores into its captures below its own top (B42)',
     'casts-not-storers': 'a function that casts a captured one storing into its captures may be kept or handed back (B42)',
     'fv-result-at-zero': 'a function value\'s fresh result is taken to live outside every rabbit (B43)',
+    'raise-not-joined':     'an exception handler is checked from the regions before the Try, not those where it may raise (B44)',
+    'raise-only-where-written': 'only a raise written in the Try\'s body is a place it may raise from, not a call or a handler raising again (B44)',
+    'suppress-not-joined':  'after a Try whose handler suppresses, a name has the region at the body\'s end only (B44)',
+    'message-at-zero':      'the message of the exception is taken to live outside every rabbit (B45)',
 }
 
 
@@ -1316,6 +1363,11 @@ def _B_body(body, env, funcs, summaries, ann, st):
             return env.region.get(e[1])
         if k == 'new':
             return ('E', env.d)
+        if k == 'msg':
+            # B45. The message is a text made in the arena on top at the Try: exactly its level.
+            if not st.get('msgd'):
+                raise Reject()
+            return ('E', 0 if MUTANT == 'message-at-zero' else st['msgd'][-1])
         if k == 'item' and env.types[e[1]] == 'SF':
             return unknown_fn(weaken(env.region[e[1]]))
         if k == 'lam':
@@ -1550,6 +1602,10 @@ def _B_body(body, env, funcs, summaries, ann, st):
 
     for s in body:
         k, sid = s[0], s[1]
+        if st.get('xtries') and (MUTANT != 'raise-only-where-written' or k == 'raise'):
+            st['xtries'][-1].append(dict(env.region))   # B44: any statement may raise, before its effects
+        if k == 'raise':
+            continue
         if k == 'loop':
             loop(s[2])
             continue
@@ -1571,6 +1627,32 @@ def _B_body(body, env, funcs, summaries, ann, st):
         if k == 'fail':
             if st['tries']:
                 st['tries'][-1].append(dict(env.region))
+            continue
+        if k == 'tryx':
+            # B44. The handler starts from wherever the body may raise, joined: before any statement
+            # of it, at any depth, and after the last. A handler that does not suppress raises again
+            # at its end, which is a place the Try around it may raise from, recorded as the handler's
+            # own statements are. After the Try, a name has the join of the body's end and, if the
+            # handler suppresses, the handler's end.
+            pre_try = dict(env.region)
+            points = []
+            st.setdefault('xtries', []).append(points)
+            body_env = env.copy()
+            _B_body(s[2], body_env, funcs, summaries, ann, st)
+            st['xtries'].pop()
+            start = pre_try
+            if MUTANT != 'raise-not-joined':
+                for p in points:
+                    start = joined(start, p)
+            handler_env = BEnv(dict(env.slot), dict(start), dict(env.types), env.d)
+            st.setdefault('msgd', []).append(env.d)
+            _B_body(s[3], handler_env, funcs, summaries, ann, st)
+            st['msgd'].pop()
+            for x in env.region:
+                after = body_env.region.get(x, env.region[x])
+                if s[4] and MUTANT != 'suppress-not-joined':
+                    after = join(after, handler_env.region.get(x, env.region[x]))
+                env.region[x] = after
             continue
         if k == 'try':
             # The handler starts from wherever the body may fail, joined; after the Try a name has
@@ -1728,6 +1810,8 @@ def _B_body(body, env, funcs, summaries, ann, st):
                 raise Reject()
             # each item is a function nothing is known of, cast on a new series made here
 
+    if st.get('xtries') and MUTANT != 'raise-only-where-written':
+        st['xtries'][-1].append(dict(env.region))       # B44: and after the last one's
     for x in set(env.slot) - before:
         del env.slot[x]
         env.types.pop(x, None)
@@ -1772,10 +1856,13 @@ POUCH = 'Define object pouch with (the map from number to series of number rows)
 HOLDER = 'Define object holder with (the void function act given (the series of series of number)).'
 CRATE = 'Define object crate with (the box inner).'
 FAILING = 'Bind void or failure to failing:\n    If chance, return a failure "no".\nDone.'
+RAISING = 'Bind void to raising:\n    Define zero as 0.\n    If chance, State 1 / zero.\nDone.'
 
 
 def show_expr(e):
     k = e[0]
+    if k == 'msg':
+        return 'the message of the exception'
     if k == 'num':
         return '5'
     if k == 'var':
@@ -1952,6 +2039,18 @@ def show_body(body, ind):
             out.append(pad + 'Done.')
         elif k == 'fail':
             out.append(pad + 'Cast failing on ().')
+        elif k == 'raise':
+            out.append(pad + 'Cast raising on ().')
+        elif k == 'tryx':
+            out.append(pad + 'Try to:')
+            out += show_body(s[2], ind + 1) or [pad + '    State "".']
+            out.append(pad + 'Done.')
+            out.append(pad + 'In case of exception:')
+            handler = show_body(s[3], ind + 1)
+            if s[4]:
+                handler.append(pad + '    Suppress the exception.')
+            out += handler or [pad + '    State "".']
+            out.append(pad + 'Done.')
         elif k == 'stop':
             out.append(pad + 'Stop.')
         elif k == 'skip':
@@ -1977,6 +2076,8 @@ def show(prog):
     text = '\n'.join(out)
     if 'Cast failing on ()' in text:
         text = FAILING + '\n' + text
+    if 'Cast raising on ()' in text:
+        text = RAISING + '\n' + text
     box = BOX.replace('items)', 'items, the series of number spare)') if SPARE else BOX
     heads = [] if RECORDS else ([box] if 'box' in text or 'crate' in text else []) + ([CRATE] if 'crate' in text else [])
     if SHAPES:

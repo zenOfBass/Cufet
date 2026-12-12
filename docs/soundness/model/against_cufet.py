@@ -82,6 +82,7 @@ def main():
     regions.SHAPES = search.SHAPES = 'shapes' in words   # a node, a pouch (with maps), a holder (with closures)
     regions.MAPSHAPES = search.MAPSHAPES = 'mapshapes' in words   # text keys, maps of maps and of boxes, loops, removal
     regions.FNSHAPES = search.FNSHAPES = 'fnshapes' in words   # a function value giving back, one inside another, a captured one cast
+    regions.EXCEPTIONS = search.EXCEPTIONS = 'exceptions' in words   # a raise anywhere, a Try catching it, its message
     search.MAPS = search.MAPS or search.MAPSHAPES
     search.BOXES = search.BOXES or regions.RECORDS
     regions.HOME = 'forward'

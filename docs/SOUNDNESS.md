@@ -79,6 +79,7 @@ value      5 | a name | a series of T          (a new, empty one)
              | "k{1}"                  (a text key, made where it is written)
              | (the entry for key in m) but void is value     (m keyed by text)
              | the value of r | the key of r                  (r a loop's row over a map)
+             | the message of the exception        (a text, in an exception handler)
 statement  Define x as value.          x becomes value.
            Insert value into x.        Item 1 of x becomes value.
            Insert value into item 1 of x.
@@ -94,6 +95,8 @@ statement  Define x as value.          x becomes value.
            Cast g on (x).              (g a function value)
            Cast h on (x, ...) or pass the failure off.
            Cast failing on () or pass the failure off.     (in an h, outside any Try)
+           Try to: ... Done. In case of exception: ... Done.   (its handler may end `Suppress the exception.`)
+           Cast raising on ().         (raises an exception, or not; anywhere)
            In m, the entry for k becomes value.
            n's kids becomes value.    p's rows becomes value.    h's act becomes value.
            Insert value into n's kids.
@@ -111,9 +114,9 @@ function   Bind T to f, given (...): ... Done.     first-order, sees no outer na
            Bind void to m unto box, given (...): ... Done.     a method; `one` is the box it is cast on
 ```
 
-Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`. And maps: a map whose values are series, stored into by key, which replaces a value or grows the map, and read by key with a default. And tasks: a task started in a rabbit, which reads what it captured, a function value included, makes and changes its own, and hands a series back, awaited or through a channel. And text: a text made where it is written, kept in a name or a series of text, handed to a function and back, and stored further out than it was made. And objects of three more shapes: one that holds itself through a series (`node`, a tree to any depth), one that holds a map (`pouch`), and one that holds a function value (`holder`). And maps of other shapes: a map with text keys, a map of maps, a map of objects, a loop over a map, and removing a key. And function values of other shapes: one that gives a series of number back, one written inside another, and one that casts a function value it captured.
+Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`. And maps: a map whose values are series, stored into by key, which replaces a value or grows the map, and read by key with a default. And tasks: a task started in a rabbit, which reads what it captured, a function value included, makes and changes its own, and hands a series back, awaited or through a channel. And text: a text made where it is written, kept in a name or a series of text, handed to a function and back, and stored further out than it was made. And objects of three more shapes: one that holds itself through a series (`node`, a tree to any depth), one that holds a map (`pouch`), and one that holds a function value (`holder`). And maps of other shapes: a map with text keys, a map of maps, a map of objects, a loop over a map, and removing a key. And function values of other shapes: one that gives a series of number back, one written inside another, and one that casts a function value it captured. And exceptions: raised anywhere, inside a function too, out through calls and rabbits to a `Try` with an exception handler, which suppresses it or raises it again, and the message of one stored further out than its `Try`.
 
-Left out, and so **not covered by the theorem**: maps of the shapes section 8 names, function values of the types section 8 names, a task changing what it captured through a function value it reached through a series, exceptions, a holder handed to a function or handed back, a method on a node, a pouch or a holder, and objects of other shapes than these. Section 8 says what each would need.
+Left out, and so **not covered by the theorem**: maps of the shapes section 8 names, function values of the types section 8 names, a task changing what it captured through a function value it reached through a series, an exception in a task that sends through a channel, a holder handed to a function or handed back, a method on a node, a pouch or a holder, and objects of other shapes than these. Section 8 says what each would need.
 
 ## 4. The checker's rules, and the four obligations they do not meet
 
@@ -416,6 +419,17 @@ A function with no name may give a series of number back, may capture a function
 
 A function with no name written inside another is under B23 in the outer one's frame, where `here(0)` is the arena on top where the outer one is cast: what the inner one stores into, the outer one's checking finds, as it finds a call's.
 
+### Exceptions
+
+An exception is raised by the runtime, never written: dividing by zero, an item past the end, a task's exception where the task is awaited. It may be raised anywhere, inside a function too, and goes out through calls and rabbits to the innermost `Try` with `In case of exception`. Every rabbit it leaves is **freed**, as one a failure passed off leaves is: the runtime's `longjmp` lands where the arena on top is the `Try`'s and pops every one above it. The message is then copied into the `Try`'s arena (`cufet_raise`, `cufet_exc_arena`); a task's is copied out of the task's arena to the heap first, and from there into the `Try`'s arena where the task is awaited. A handler that does not say `Suppress the exception.` raises it again at its end.
+
+| | Construct | Rule |
+|---|---|---|
+| B44 | `Try to: … Done. In case of exception: … Done.` | The handler is checked from the regions before the `Try`, joined with those before each statement of the body, at any depth of it, and at the end of each block in it. A handler that does not suppress raises again at its end, so the regions there are joined into the `Try` around it, as those of its body are. After the `Try`, a name has its region at the body's end, joined with that at the handler's end if the handler suppresses. |
+| B45 | `the message of the exception` | A text made at the `Try`'s level: `here(d)`, with `d` the `Try`'s depth. Stored further out, it is copied (B36). |
+
+B44 is B21 with every statement a place to fail from, since any may raise: a raise inside a call, or inside the statement's own value, is somewhere in the middle of it. A statement of the core changes the region of one name at most, so each name there has the region it had before the statement or the one after, and the join of the two is true of either.
+
 ## 6. The theorem
 
 ### The state
@@ -624,6 +638,18 @@ A function value captured by another is copied into its env as itself: the same 
 **Lemma 4, function values of other shapes (B42).** *A cast of `h`, which casts a captured `g`.* Inside `h`, `g` runs as a parameter function runs in the frame of a callee (Lemma 5, B26): cast at `h`'s top, its base is the base of `h`'s cast. A store `g` makes into its own captures is then judged by B24 where `h` is cast, against the regions W8 makes true of them; and so on down for what `g` casts, since every function in that chain was written in a frame `h`'s cast can see the regions of. Cast below `h`'s top, or kept, or handed on so, `g` would run deeper than anything B42 can judge, and B42 refused it if it stores into what it captured. `h` itself counts as storing into what it captured, so B25 keeps it out of a series and away from a caller, and B26 judges it where it is handed over: W9. *A function written inside another.* B23 in the outer one's frame: Lemma 3 of *Function values* with `b′` for `b`, and the stores the inner one makes are among those checking found in the outer one's body, which B24 judges where the outer one is cast.
 
 **Theorem, with function values of other shapes.** A program of the core language with the function values of section 3, accepted by rules B1 to B43, never reads or writes a freed object.
+
+*Proof.* As before, with the cases above. ∎
+
+### Exceptions
+
+**Leaving early, by an exception.** An exception leaves statements, rabbits and frames from the middle, as a failure passed off does, and stops at the innermost `Try` with an exception handler that it is inside. Each rabbit it leaves is freed by *leaving early*. Each frame it leaves ran as Lemma 5 has it up to that point, so the call it leaves in the caller has had at most its own effects (B8, B16) and has given nothing back.
+
+**Lemma 3, exceptions (B45).** The message is a new text in the arena on top at the `Try`, at level `b + d`, put there after the pops. That arena goes no earlier than the handler's end, since the handler runs at the `Try`'s level and opens only rabbits above it: `here(d)` is true of the message.
+
+**Lemma 4, exceptions (B44).** The handler runs from the state at the raise, with the rabbits deeper than the `Try` freed and their names gone. The raise is in the body, at some depth of it, or in a function it calls, or at the end of a handler inside it that did not suppress. A raise between statements, at a block's end or at such a handler's end has its regions joined in as they are; one inside a statement leaves each of the `Try`'s names with its region before the statement or after it, both joined in; and by Lemma 4 on the body's statements up to there, those regions were true. The join is weaker than each, so the handler starts from true regions. After the `Try`, the program has come from the body's end, or from the end of a handler that suppressed, and the join is true of both. A handler that does not suppress leaves its `Try` as an exception from its end, which the `Try` around it has joined in.
+
+**Theorem, with exceptions.** A program of the core language with the exceptions of section 3, accepted by rules B1 to B45, never reads or writes a freed object.
 
 *Proof.* As before, with the cases above. ∎
 
@@ -886,6 +912,24 @@ Each rule removed in turn (tight, seed 5, 100,000 programs): without B43, an uns
 
 Held to the real tools, 10,000 programs each: the model called 396 unsafe in seed 160 and 200 in seed 161 (tight), and `check` refused every one. With everything else as well, 2,000 (seed 162): of 62 unsafe, `check` refused 58; the other 4 are safe by a copy and run the same both ways. None accepted was wrong. Holding it to the real tools found an object with a map field that would not build when the program never makes one (CHANGELOG).
 
+**Exceptions.** With `exceptions` the search raises an exception anywhere, inside a function too, and catches it in a `Try` whose handler suppresses it or raises it again; with `text`, the handler stores the message (2026-12-12):
+
+| | ordinary, seed 7 | tight, seed 13 |
+|---|---:|---:|
+| programs generated | 400,000 | 400,000 |
+| accepted by B | 379,715 | 391,940 |
+| **accepted by B, and unsafe** | **0** | **0** |
+| accepted by B, raising into a `Try` | 166,462 | 151,731 |
+| accepted by B, raising out of a function | 115,588 | 69,553 |
+| accepted by B, raising again | 182,315 | 169,676 |
+| accepted by B, storing the message | 75,583 | 81,811 |
+
+With everything else as well, 20,000 (seed 37): B accepted 17,037, none unsafe.
+
+Each rule removed in turn (tight, seed 5, 100,000 programs): without B45, an unsafe program is accepted at program 536, the message stored into a series from outside the rabbit its `Try` is in. Without any of B44's three parts none is found in 100,000; `witnesses.py` pins them (`raise-not-joined`, `raise-only-where-written`, `suppress-not-joined`), beside three programs B accepts that are safe.
+
+Held to the real tools, 10,000 programs each: the model called 217 unsafe as written in seed 170 and 131 in seed 171 (tight), and `check` refused 111 and 63; the other 106 and 68 are made safe by a copy of the message and run the same compiled as interpreted. With everything else as well, 2,000 (seed 172): of 36 unsafe, `check` refused 35, and the other is safe by a copy and runs the same both ways. None accepted was wrong.
+
 The limits of this check are the limits of a search: it covers small programs in the core language, it is not exhaustive, and it shares the model's reading of the runtime. It is evidence for the proof, not a replacement for it.
 
 ## 8. What is not covered
@@ -895,7 +939,7 @@ The theorem is about the core, with the objects, loops, recursion, failures, fun
 - **Objects of other shapes.** A record is a struct copied by the same rule and has no methods, so it is the box without B16. The model has no record of its own: it prints its boxes as records, which holds the real tools to the box's rules (section 7, *Records*). An object holding a map, a function value or itself through a series is in the model (section 7, *Objects of other shapes*). Left out: a holder handed to a function or handed back, a method on a node, a pouch or a holder, and objects that mix these shapes.
 - **Maps of other shapes.** Text keys, maps of maps and of objects, a loop over a map and removing a key are in the model (section 7, *Maps of other shapes*). Left out: a key that is a record or an object, a map of function values, and a set, which is stored as a map of each value to itself.
 - **Function values of other shapes.** One that gives a series of number back, one written inside another, and one that casts a function value it captured are in the model (section 7, *Function values of other shapes*). Left out: function values of other types (given anything but one series of series, or giving back anything but a series of number), and one that gives a value back handed to a function, kept in a series or handed back. Each is the same rules over other types, B43 for its result and B25 and B26 for where it goes; that is argued, not searched.
-- **Exceptions.** An exception unwinds out of functions and rabbits as a failure passed off does, to an `In case of exception` that may raise it again. That it keeps the invariants is argued from *leaving a function* in section 6, not searched. (This bullet said until 2026-12-10 that a rabbit left by passing a failure off is merged down as a `Return`'s is; the compiler frees it, and section 5 has that now.)
+- **Exceptions.** A raise anywhere, a `Try` with an exception handler that suppresses it or raises it again, and its message are in the model (section 7, *Exceptions*). Left out: an exception in a task that sends through a channel, which the runtime raises at its rabbit's `Done.`, after the rest of the rabbit has run; the model raises it at the task. B44 has the regions at the rabbit's end joined in, as the end of a block of the body, so that case is argued, not searched. (This bullet said until 2026-12-10 that a rabbit left by passing a failure off is merged down as a `Return`'s is; the compiler frees it, and section 5 has that now.)
 
 ## 9. What the repaired rules cost, and what was built instead
 
@@ -1041,6 +1085,9 @@ python docs/soundness/model/against_cufet.py 10000 150 mapshapes maps text boxes
 python docs/soundness/model/search.py closures fnshapes forward 400000 7   checker B over function values of other shapes
 python docs/soundness/model/search.py closures fnshapes forward tight mutants 100000 5 captured-cast-unjudged captured-deep-unchecked casts-not-storers fv-result-at-zero   and their four rules removed
 python docs/soundness/model/against_cufet.py 10000 160 closures fnshapes   the same, held to the real tools
+python docs/soundness/model/search.py exceptions tries text forward 400000 7   checker B over exceptions
+python docs/soundness/model/search.py exceptions tries text forward tight mutants 100000 5 raise-not-joined raise-only-where-written suppress-not-joined message-at-zero   and their four rules removed
+python docs/soundness/model/against_cufet.py 10000 170 tries text exceptions   the same, held to the real tools
 python docs/soundness/model/fuzz_cufet.py 1000 3 6        the whole language, built under ASan in WSL, 6 at once
 ```
 
