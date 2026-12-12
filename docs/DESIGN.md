@@ -234,7 +234,7 @@ What the toolchain is, and what it declines to become.
 
 ## What 1.0 promises
 
-**A program that checks and runs on 1.0 checks, runs and prints the same thing on every 1.x.** New things may arrive; nothing that works stops working, and breaking that takes 2.0. So 1.0 is ready when nothing still planned would rename, reserve, refuse or change the meaning of something a program can say today; when REFERENCE and GRAMMAR describe what `check` accepts; and when both backends agree on every program either accepts.
+**A program that checks and runs on 1.0 checks, runs and prints the same thing on every 1.x.** New things may arrive; nothing that works stops working, and breaking that takes 2.0.
 
 - **The wording of a message is not part of it.** A refusal stays a refusal, but what it says may get better.
 - **For a concurrent program it covers results, not scheduling.** What the language makes certain is promised — a refusal, the join at `Done.`, a channel's order, an awaited result, and output that does not depend on which task ran first. Which task ran first, and which worker took which item, is not: compiled, tasks are threads, and the interpreter runs them one at a time.

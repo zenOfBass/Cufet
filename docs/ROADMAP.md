@@ -12,7 +12,7 @@ Where Cufet is going.
 | **Why** the language is like this | [DESIGN.md](DESIGN.md) |
 | How to build, test and contribute | [CONTRIBUTING.md](../CONTRIBUTING.md) |
 
-Cufet is pre-1.0 and may still change. Versioning is semantic: feature arcs bump the minor version, and 1.0.0 will mark the point at which the language is considered stable — a program that works on 1.0 keeps working on every 1.x (DESIGN, *What 1.0 promises*). What stood between was programs `check` passes and the interpreter runs but the compiler refuses. A sweep on 2026-11-29 found none left: every hand-written checker-parity program was built and its output compared with the interpreter's, and the compiler's refusals were probed one by one. Those that remain are reached only by programs `check` refuses first, or by a fault in the compiler itself.
+Cufet is pre-1.0 and may still change. Versioning is semantic: feature arcs bump the minor version, and 1.0.0 will mark the point at which the language is considered stable — a program that works on 1.0 keeps working on every 1.x (DESIGN, *What 1.0 promises*). 1.0 is ready when nothing still planned would rename, reserve, refuse or change the meaning of something a program can say today; when REFERENCE and GRAMMAR describe what `check` accepts; and when both backends agree on every program either accepts. What stood between was programs `check` passes and the interpreter runs but the compiler refuses. A sweep on 2026-11-29 found none left: every hand-written checker-parity program was built and its output compared with the interpreter's, and the compiler's refusals were probed one by one. Those that remain are reached only by programs `check` refuses first, or by a fault in the compiler itself.
 
 ## Cufet in Cufet
 
