@@ -152,120 +152,67 @@ What could still carry a label is readability: in a triple-nested loop, a reader
 
 ## The build description, and what a project is
 
-Shipped 0.23.0. The decisions are here because the entry that argued them is gone; the history is in the changelog.
+- **A blueprint produces a plan; it performs nothing.** Running it compiles nothing: it gives back a value, and `cufet build` walks it. So a whole graph can be refused before anything touches disk, and a tool can list a project's targets without building.
 
-**A blueprint PRODUCES A PLAN — it performs nothing.** Running the file compiles nothing; what comes out is a value, and `cufet build` walks it. Zig, CMake, Bazel and Gradle all converged here, and performing is what a `build.sh` does. It is also what lets a whole graph be refused before touching disk, and what lets a tool list a project's targets without building anything.
+- **The graph is never written down.** A step declares `needs` and `makes`, and a step that needs what another makes runs after it. Inputs have to be declared anyway for staleness, so declaring edges too would state one fact twice, with nothing to catch the two disagreeing.
 
-**The graph is never written down.** A step declares `needs` and `makes`; a step that needs a path another step makes runs second, and nothing anywhere states an edge. Staleness is by content, so inputs must be declared regardless — declaring edges too would state one fact twice, and the two could then disagree with nothing to catch it.
+- **A step is a record, and `step` names its shape.** Record typing is structural, so a book hands out the shape with no native machinery, and `a record with (the name …, …)` builds one.
 
-**A step is a structural record, and `step` is a NAME for that shape.** A book cannot hand out a NOMINAL type without native machinery — `BookLoading.MakePrivate` renames whatever a book layer declares, which is why `matrix` and `chase` are C# types. A shape needs none of that: record typing is structural, so `a record with (the name …, …)` builds one and the longhand spelling stays interchangeable. The rule that said a book "cannot hand out a type" was wider than its reason.
+- **`Pull a book on blueprints.` is a gate, not a library.** It lets a file say it is a blueprint, so `cufet build` refuses one that doesn't, rather than treating a function's name as magic.
 
-**`Pull a book on blueprints.` is a GATE, not a library.** The record shape does not need it. It is there so a file can declare what it IS, which is what lets `cufet build` refuse a blueprint that does not say so, rather than treating a bare function name as magic.
+- **A book, not core.** A build vocabulary in the language would spend permanent surface; a build script is an ordinary program using an ordinary library. A blueprint computes its own paths, and never declares a library, since libraries are pulled by the programs that are built.
 
-**A book, not core.** Putting a build vocabulary into the language — targets, steps, artifacts, toolchains — would spend permanent surface and move away from what Zig gets right: a build script is an ordinary program using an ordinary library. Two consequences follow and were both measured. A blueprint computes its own paths, so `the environment variable "OS"` supplies a binary's extension and no CLI output flag is needed. And a blueprint never needs to say a file is a LIBRARY: libraries are not built, they are pulled by the programs that are, and a build wanting one checked runs `cufet check` as an ordinary step.
+- **Two shortcuts were declined.** Inferring `makes` from `runs` would teach the build book one program's behaviour and go silently wrong if that changed, and `needs` cannot be inferred that way at all. A step constructor in the book would be the first item of the vocabulary declined above; a helper written in the blueprint itself does the job.
 
-**How a blueprint reads was worked until it was right.** `step` as a name for the record shape, and returning a series literal rather than building one up, took this repo's own blueprint from 82 lines to 39. Two further reductions were weighed and DECLINED, recorded so they are not re-derived:
+- **A project is a directory holding `blueprint.cufe`, and only its location is read.** Every tool that resolves a pull needs the project root, and none should run a build description to import a book: finding a file is a walk up the tree, running one is arbitrary code.
 
-- **Inferring `makes` from `runs`.** Derivable for a `cufet build` step and nothing else, so it would make the build book know one program's behaviour, and go silently wrong if that behaviour changed. `needs` cannot be inferred that way at all — `terminals.cufe` is a dependency only because `shell.cufe` PULLS it, which is what `cufet pulls` exists to answer.
-- **A step-constructor in the book.** The first item of exactly the build vocabulary this design declined to spend. A helper written in the blueprint ITSELF needs no language change and is what `build.zig` does — MEASURED at two steps it costs about twelve lines to save fourteen, so it starts paying somewhere around five.
+### Staleness is by content
 
-**A project is a directory holding `blueprint.cufe`**, and only the file's LOCATION is read — never its contents. Every tool that resolves a pull needs the project root, and none of them should execute a build description to import a book. Finding a file is a walk up the tree; running one is arbitrary code.
+- **A content hash, never timestamps.** A timestamp answers "was this touched", a build wants "is this different", and git does not keep modification times, so a timestamp's answer depends on how the tree arrived. The usual fast path, hashing only when the size or time changed, brings the timestamp's error back, so it is not to be added. The hash is FNV-1a, written out on both backends rather than taken from a platform.
 
-### Staleness is by content, and the fast path is the unsound one
-
-**Content hash, never timestamps.** A timestamp answers *"was this touched"*; a build wants *"is this different"*. They differ at the edges — a file touched without changing, or a change inside the filesystem's timestamp resolution — and the failure is a wrong build with no complaint, which is the category this language declines everywhere else. Decisive: **git does not preserve modification times**, so a timestamp answer depends on how the tree arrived on the machine.
-
-⚠ **The standard optimisation is the unsound thing.** Stat first and hash only when size or mtime changed is what every fast build system does, and it silently reintroduces the resolution bug as a "fast path". Written down so nobody adds it later as an obvious win.
-
-The algorithm is NAMED by the language rather than taken from the platform — FNV-1a, written out on both backends and pinned to published vectors. The lesson is the shared case table's: .NET casing turned out to be ICU-backed and to differ per machine.
-
-**A build that rebuilds too often looks exactly like one that works.** This is why the skip is never tested alone: an over-declared dependency, a signature compared after being reconstructed, a step with no outputs — each produces correct output forever while doing far too much work. Only the three ways of going stale, tested separately, say the skip was decided rather than guessed.
+- **A build that rebuilds too often looks exactly like one that works**, so each way of going stale is tested on its own.
 
 ### A blueprint can maintain itself
 
-`the contents of the directory` is sorted and identical on both backends, so a blueprint can enumerate its own tree and generate a step per file. `cufet pulls <file>` supplies the other half — which FILES a file brings in, reported from what the loader resolved rather than from re-reading the source. Together, a blueprint that names no file and no dependency rebuilds correctly.
-
-Convention-over-configuration needs no config FORMAT here, because the build file is a program: the loop is the convention and an `If` is the exception, in one language.
-
-Two shapes were declined for `pulls` and should not be re-derived. A **book member** would need a C implementation, since a native member is emitted into compiled programs — and answering *"what does this file pull"* means parsing Cufet, which the C runtime cannot do. An **axiom** hits the same wall: it is a way to call C, and C still cannot parse Cufet. A Cufet-side heuristic that matches `Pull ` works and proves no language surface was needed, but it under-declares on any form it does not know, and an under-declared `need` is a silently stale build.
+`the contents of the directory` is sorted the same on both backends, so a blueprint can make a step per file, and `cufet pulls <file>` reports what a file brings in, from what the loader resolved. The build file is a program, so the convention is a loop and the exception an `If`, with no config format. `pulls` is a command rather than a book member or an axiom, because answering it means parsing Cufet, which the C runtime cannot do.
 
 ### Where a book comes from, and what a pin is
 
-The package manager. Recorded here because the reasoning is what nobody should have to re-derive; what it DOES is in the changelog and in [BOOKS.md](BOOKS.md#pinned-books-cufet-install).
+- **One book per name in a program, wherever it came from.** A book's name is its namespace, so two versions of one book cannot coexist, and Cufet needs version selection, never isolation. `books/` is per project and flat: one file per name.
 
-**One constraint decides nearly all of it: ONE BOOK PER NAME in a program, wherever it came from.** `MakePrivate` renames what a book declares to `<name> in <book>`, so the name IS the namespace, and two versions of one book cannot coexist by construction. Cufet therefore needs version SELECTION and never isolation — npm's nested private copies are structurally unavailable. Python is the precedent rather than npm: `site-packages` is flat with one version per name, and virtualenvs exist because of it. Cufet already has the virtualenv — `books/` is per-project by construction.
+- **Pins are exact, so there is no resolver.** Two pins of one book at different commits are refused, naming both.
 
-What follows from that constraint alone:
+- **Dependencies are derived, not declared.** `Pull a book on canvas.` is the declaration, and a pin carries only what cannot be derived: where the book came from.
 
-- **Exact pins, so there is no resolver.** No constraint sublanguage and no negotiation. A diamond at two commits is a REFUSAL naming both, which is the answer this language gives everywhere else, rather than npm nesting two copies or pip taking whichever landed last.
-- **`books/` stays FLAT**, one file per name on disk, mirroring one book per name in the program. The old complaint that *"two books cannot carry different versions of a third"* DISSOLVES here: it is not a folder problem and no folder shape fixes it.
-- **Dependencies are DERIVED, not declared.** `Pull a book on canvas.` IS the declaration, and `cufet pulls` reports what the loader resolved. A manifest listing dependencies would be a second copy of something derivable. What cannot be derived is ORIGIN — which source, which commit — and that is exactly what a pin carries and nothing else.
-- **A book is a PROJECT when you develop it and a FILE when you consume it.** Its own `blueprint.cufe` carries its pins and travels only as far as the installer; only the `.cufe` lands in `books/`. Forced rather than chosen: a blueprint inside `books/` would mark that directory a project root.
-- **Fetched versus written is then free** — anything in `books/` was fetched, because a book you wrote lives beside the file that pulls it, where *nearest wins* already puts it first.
+- **A book is a project when you develop it and a file when you consume it.** Only the `.cufe` lands in `books/`, since a blueprint there would make it a project root.
 
-**A SOURCE IS A GIT REPOSITORY AND A COMMIT SHA, and the pin format and the transport are COUPLED — which is what decided it.** A pin recording a CONTENT CHECKSUM cannot be fetched by git: MEASURED in this repository, `core.autocrlf=true` with no `.gitattributes`, so a clone rewrites LF to CRLF and a fetched book's bytes differ from the publisher's. Hashing after normalising "fixes" that by discarding what a checksum is for. A commit sha names the commit rather than the working tree, git guarantees it, and it stays true whoever fetched it — so the transport can change later without invalidating a pin already published. Both ecosystems set that precedent: `go get` shelled out to `git` for years before `GOPROXY`, and pip still does for `pip install git+https://…`.
+- **A source is a git repository and a commit.** A checksum of the content cannot survive git rewriting line endings on a clone; a commit names the commit rather than the working tree, and stays true whoever fetched it. The cost is `git` on the PATH, its errors in git's words, and line-ending settings that can make a fetched book's bytes differ, which rebuilds when nothing changed.
 
-**What that costs, recorded so nobody rediscovers it as a surprise:** a consumer needs `git` on PATH; a fetch failure arrives in git's vocabulary rather than Cufet's own voice; and two machines with different autocrlf settings end up with different BYTES in `books/`, so `blueprints` sees a changed input and rebuilds when nothing changed. That last is wasted work rather than a wrong answer, but this project has a line about exactly it — *"a build that rebuilds too often looks exactly like one that works"*.
-
-⚠ **The installer RUNS a fetched blueprint, and the loader never does.** *"Only its LOCATION is read"* constrains the LOADER — `check`, `run`, the editor — so importing a book can never execute a build description. An installer is a build-time tool and by the time the loader runs, `books/` is already populated. The exception is deliberate, so that a blueprint may COMPUTE its pins, and the installer names each blueprint before running it.
-
-**Which is precisely why there is a record.** Because pins can be computed, the closure is not a function of the files at all — MEASURED: one blueprint, unchanged and at one commit, pinned a different book depending on whether it ran inside a git repository. `.cufet-pins` is the tool's own file and never `blueprint.cufe`: writing a closure back into the source you wrote is `go mod tidy`, and every ecosystem keeping a lock splits the two for that reason. Deleting it is the escape hatch, with no flag, exactly as `.cufet-build` offers the build.
-
-**The honest limitation underneath all of it.** `Resolve` accepts exactly `<name>.cufe`, so a book is precisely one file, and a book outgrowing one file must split into OTHER books that take global names. Two libraries each needing a different `utils` cannot coexist — they are refused rather than silently merged, which is the right answer to one-book-per-name, and it is still a limit. This is the one thing that could argue for per-book directories or a real namespace, against the flat shape above.
+- **The installer runs a fetched blueprint; the loader never does.** "Only its location is read" binds what imports, not a build-time tool, so a blueprint may compute its pins. Because it may, what was pinned is kept in `.cufet-pins`, the tool's own file, never written back into the blueprint.
 
 ### A directory is a namespace
 
-That argument was made, and it won. The note above anticipated the shape; what follows is the decision, reached by trying to write a multi-file program (`tools/snake`) and meeting the wall three times in one session.
+- **Inside a project, each directory is a namespace named after itself.** Its files contribute their top-level declarations, another directory's are reached by qualifying them (`terminals's read-key`), and nothing is pulled. A name repeated at the top level of one directory is refused.
 
-**The rule.** A **project** is a directory tree with `blueprint.cufe` at its root. Inside one, **each directory is a namespace named after itself**, and the files in it contribute their top-level declarations to it. Another namespace in the same project is reached by qualifying — `terminals's read-key` — and **nothing is pulled**. A repeated top-level name within one directory is a **refusal**.
+- **`Pull` remains for a region's lifetime and for a book in `books/`**, the two boundaries a qualification cannot cross.
 
-- **`Pull` survives for exactly two things**: opening a REGION's lifetime, and a book fetched into `books/`. Both are boundaries a qualification cannot cross — one is a lifetime, the other is another project's code.
-- **The directory becomes what `and book` declares.** A folder's files already are a group of declarations under one name; saying so a second time in a marker is the duplication this document rejects elsewhere. The marker survives only where a book arrives as a single file.
-- **A book that outgrows one file gets a directory**, which is the limitation above, dissolved.
+- **The file list cannot live in the blueprint.** The editor, `check` and `run` resolve names without running anything, and reading a plan means running it.
 
-**MEASURED: the file list CANNOT live in the blueprint**, which is what decided directory over manifest. Resolution must not execute a build description — the editor resolves names as you type, and `check` and `run` resolve without running anything. A walk up the tree costs nothing; reading a plan costs running it. The first sketch put the tree in the blueprint and had to be withdrawn for this reason.
+- **What a directory offers is its declarations.** A type or a `permanently` value is a name of the directory; a plain `Define` is a program's working variable and is not. Only the file you run runs: a neighbour contributes declarations, since two programs sharing a directory is ordinary. The blueprint is in no namespace, and a directory does not qualify itself.
 
-**MEASURED: the directory rule breaks nothing in this repository.** Top-level name collisions between files in one directory are everywhere — `play` appears in five files in `examples/parsing` alone — and **every one of those directories has no blueprint above it**, so none is a project and none is affected. The only project in the tree has zero. The first scan of this over-counted by matching locals inside function bodies; the number that matters is top-level only.
+- **A qualified name is rewritten before the hoist** into one name no one can write (`read-key in terminals`), so the checker and both backends meet an ordinary declaration and none learns that directories exist. The rewrite runs before any scope exists, so a declaration taking a directory's name is refused; a parameter or a loop variable of that name is not.
 
-**What it does NOT solve.** Crossing into `books/` is unchanged, and so is the question of where a shared book lives: a program in a subfolder reaches `beside itself` and `<project>/books/`, never the project root. That is a separate gap and it stays open.
+### The tree the blueprint draws
 
-#### What building it settled
+- **A folder is two things, how files are organised and a namespace wall, and at size they pull apart.** So the blueprint may draw the tree, folders only, and the drawing says which each folder is: at the left edge, its own namespace; indented under another, part of it.
 
-- **A local book or module is LEGAL, just pointless.** Books and modules are for external code. Nothing refuses one inside a project and nothing should — the directory does the grouping, so there is no job left for the marker, and `Pull` is unchanged.
+- **The drawing is data, read and never run.** `tree`'s body is one `Return` of written-out text, parsed as a drawing, so resolving a name still runs nothing. Once there is a tree it names every source folder, since a partial one would be read as the whole.
 
-- **A plain `Define` is not a name a directory offers**, and `permanently` is exactly the word that says otherwise. MEASURED, and it is what the rule costs if you get it wrong: `tools/shell.cufe` and `tools/repl.cufe` each open their body with `Define asking as cast terminals's interactive.` Counting those made two programs' WORKING VARIABLES a name clash between two libraries — and splicing one into the other would have ASKED THE TERMINAL whether anybody was there, at the top of an unrelated program. The distinction was already written down in `AstSearch.EveryStatement`: *a TYPE declaration is program-scope wherever it is written, and a VALUE binding is not.*
+- **The programmer keeps it right.** An editor may maintain it on a move or a rename, but not infer it: fold or wall is intent.
 
-- **Only the file you RUN runs.** A neighbour contributes its declarations and nothing else. This is NOT the decision `RefuseAProgram` makes about a pulled file, and deliberately: a pulled file is a library and may not be a program, but two programs sharing a directory is the ordinary case — `shell.cufe` and `repl.cufe` both start something on their last line.
+### A folded folder keeps its own names
 
-- **The blueprint is in no namespace, in either direction.** It is never brought in as a neighbour, and checking it brings in nobody. It describes the project rather than belonging to it, and the alternative would have `cufet build` parse every file in the root to read a plan.
-
-- **A directory cannot qualify itself.** Its own names are already flat, so `terminals's put` written INSIDE `tools/terminals/` is refused. Measured against the real file, which referred to itself fifteen times — eight through `one's` and seven through `terminals's`.
-
-- **How it is implemented, and why there is no third answer to disagree with.** `terminals's read-key` is rewritten BEFORE THE HOIST into the single unwritable name `read-key in terminals`, and that directory's files are spliced under those names. It is the third pass to use that trick, after the loader's file privacy and `ModuleTypeLifting` — so the checker, the interpreter and the compiler each meet an ordinary top-level declaration, and none of the three learns that directories exist.
-
-**The gap that leaves.** The rewrite runs before any scope exists, so it cannot tell a directory from a name spelled the same. A DECLARATION or a `Define` taking a directory's name is refused, which removes the half anyone is likely to write; a PARAMETER or a loop variable is not, and would need a member name to collide as well before anything went wrong. Recorded rather than met with a walk over every name-introducing form in the language.
-
-**A project cannot build itself through its own blueprint until the new compiler is installed.** A blueprint step shells out to the `cufet` on the PATH, so `cufet build` in `tools/` failed with *"'spot' is not a defined type"* against 0.24.0 while the local build compiled the same files. An ordinary bootstrap gap, recorded so nobody reads it as a defect.
-
-#### The tree the blueprint draws
-
-**A folder is two things — how files are organised, and a namespace wall — and at size they pull apart.** The checker written in Cufet showed it from both ends: kept in one folder, its 38 files shared one namespace and names ran short; split into folders, `node` would have been written `tree's node` about 490 times and the shared helpers qualified about 1,370 times, and a type cannot cross a folder at all. So the blueprint may draw the tree, and the drawing says which each folder is: at the left edge, its own namespace; indented under another, part of it.
-
-**Data, read and never run — which is what reconciles it with the measurement above.** The file list was kept out of the blueprint because resolving a name must not execute a build description. The tree is not executed: `tree`'s body must be one `Return` of a written-out text, PARSED and read as a drawing. A computed tree is refused rather than run.
-
-- **A drawing rather than a list of paths**, because it looks like what it describes. The cost is that it is the one place indentation means something, so its reader never guesses.
-- **Folders only** — the filesystem already lists the files, and listing them again would drift.
-- **Every source folder, once there is a tree.** A partial drawing would be read as the whole project and be wrong; a drawing you can trust is the reason to have one. No tree, no change.
-- **The programmer is responsible for it being right.** The editor may MAINTAIN it — update it on a move or rename, prompt "own namespace, or part of its parent?" on a new folder — but must not INFER it: fold or wall is intent, and an inferred tree is a cache of a guess.
-
-#### A folded folder keeps its own names
-
-**The north star is "explicit for reference and scope", so one name has to mean one thing wherever it can be reached — and the cure for names running short is to put fewer of them in reach, never to let one mean two things.** Writing the checker in Cufet measured the cost of one pool per folded tree: about eight collisions in a week, every one a local against a function declared in another folder, and each surfacing at a distance — a helper added in one file broke a local in a file nobody was editing.
-
-- **Up the tree only.** A file sees its own folder and each folder above it in the namespace, by plain name; a sibling, or a folder beneath, is reached by QUALIFYING it — `parser's program-tree`. Every bare name is then found by walking up from where the file sits. Siblings in the default lookup were weighed and declined: a bare name could come from a folder the reader is neither in nor under.
-- **A folder and one above it may not share a name.** The nearer would win silently — the reason a local must say `a shadow`. No opt-in is offered: every collision measured was an accident, and an escape waits for a program that overrides a parent's function on purpose.
-- **A local does not clash with a sibling's function.** The function is not a name the file sees bare, so taking the name hides nothing a reader could have meant.
-- **What it cost to adopt:** what the folders genuinely share moved up into `front-end/` — the lexer's scanner and keyword table, the tree builders, and the words for types. That last one was found by the change itself: the parser had been calling the checker's `type-words`, a dependency the one shared pool had hidden.
+One name means one thing wherever it can be reached, and names running short are cured by putting fewer in reach. A file sees its own folder and each folder above it by plain name; a sibling, or a folder beneath, is reached by qualifying it. A folder and one above it may not share a name, since the nearer would win silently. A local may take a sibling's function name, since that name is not in reach.
 
 ---
 
@@ -273,29 +220,15 @@ That argument was made, and it won. The note above anticipated the shape; what f
 
 What the toolchain is, and what it declines to become.
 
-- **GENERATED PAGES.** `cufet page` writes a reader's page for a book. What it does is in the changelog; the decisions are here.
+- **`cufet page` writes a book's page, and is small because the language did the work.** A signature is English, so a page copies the declaration out; a book is an object, so its members are a list the checker already holds. It prints to stdout and decides nothing about where a page lives, as `check`, `tokens` and `pulls` report and let you redirect.
 
-  **The generator is small because the language did the work.** A Cufet signature is English, so a page's declaration line is the declaration copied out and there is no rendering of types into prose — which is most of what a documentation generator normally is. A book is an object, so the member list is one the checker already holds.
+- **The bundled books keep `BOOKS.md`.** It holds an inventory and book-level behaviour, while the `///` comments carry each member's meaning, so there was nothing to generate away. `BookDocumentationTests` keeps the inventory true in both directions.
 
-  **It prints to stdout and decides nothing about where a page lives.** *Where is it published* sat as an open fork for weeks alongside a hosting question that had already been answered. It was never a question the tool should have an opinion about: `check`, `tokens` and `pulls` all report and let you redirect, and doing the same dissolves the fork rather than answering it.
+- **A book whose surface is syntax or a native member has no page**, and says why: there's no declaration to read. Parameters can't be documented one by one, because the language has no syntax for it.
 
-  **Pages are for books, not for the bundled ones.** `BOOKS.md` and the `///` comments do not say the same things, MEASURED. `BOOKS.md` is an INVENTORY plus book-level behaviour (*"Each yields void for an empty series"*); the `///` carries per-member semantics (*"`-2.5` floors to `-3`, not `-2`"*) that appear nowhere in `BOOKS.md`. They are complementary, so there was nothing to generate away. The only real staleness was the inventory, and `BookDocumentationTests` pins it in both directions.
+- **The REPL shells out to `cufet`.** An evaluator written in Cufet would be a third implementation of the language, and would say less about a bad line than the checker already does.
 
-  **A book whose surface is SYNTAX or a native member has no page**, and says why rather than claiming not to be a book — `blueprints` carries no `Define object` on purpose, because a Cufet layer would put its native `checksum` out of reach. This is not a policy about bundled books: `math` is bundled and pages perfectly well. What is missing is a declaration to read.
-
-  **Parameters cannot be documented individually**, because the language has no syntax for it. A page lists a signature and cannot annotate its arguments. Stated so nobody reads it as a bug.
-
-- **THE REPL SHELLS OUT — there is no evaluator written in Cufet.** The REPL weighed writing one against shelling out to `cufet`, and shelled out: `cufet` already holds the type checker, and a hand-written evaluator would say something worse about a bad line than the compiler already says. An evaluator is also a THIRD implementation of the language.
-
-- **A LANGUAGE SERVER — DECLINED.** Not deferred: every trigger that could have called for one has been ruled out.
-
-  **The front end reports at most ONE error.** A run stops at the first one, so a report is that error plus whatever warnings were collected on the way — each already carrying a line, a column and a prose explanation. A language server exists so that incremental, resident analysis pays for itself across many diagnostics. There is nothing here for it to earn back.
-
-  **And the editor already has both halves of what it would provide.** `cufet check --json` writes one diagnostic per line, so the squiggles are the front end's OWN answers rather than a second implementation that could disagree with it; `cufet tokens --json` writes the semantic kind of every name it can place, which is the other thing an editor normally gets from a server. A grammar cannot tell a type from a parameter in Cufet, so that half had to exist regardless.
-
-  **The last candidate trigger is gone.** Building a blueprint's steps ALGORITHMICALLY looked like the one thing that might want a resident index, and it does not: a blueprint is an ordinary Cufet program, so it gets the same one-error report as everything else.
-
-  ▶ **What would reopen it:** wanting go-to-definition, completion or rename. Those genuinely need a resident index and nothing else here does — and nobody has asked for them.
+- **No language server.** The front end reports at most one error, so a resident, incremental analysis has nothing to pay for itself across. The editor already has both halves a server would give: `cufet check --json` provides the front end's own diagnostics, and `cufet tokens --json` the kind of every name, which a grammar can't tell. Go-to-definition, completion or rename would need a resident index; nothing else here does, and nobody has asked for them.
 
 ---
 
@@ -311,268 +244,99 @@ What the toolchain is, and what it declines to become.
 
 The two arcs where soundness was the whole problem.
 
-- **Region model soundness — the adversarial arc.** The outward-only invariant ("a value may escape to a longer-lived region but never inward to a shorter-lived one") is the whole safety story for the regions model. Its teeth were tested adversarially — deliberately probing whether the invariant held against real attacks — and three holes were found and closed.
+- **A value may move to a longer-lived region, never to a shorter one** (pillar 5). This outward-only rule is the whole safety story. Depth is an integer per name, joined by `max`, not a lifetime parameter: that's why it can be inferred, and why `f(x) = x` needs no annotation. When the checker can't tell, it takes the deeper answer, since over-strictness costs a safe program and under-strictness costs freed memory. What is proved and what is only tested is in `docs/SOUNDNESS.md`.
 
-  *How the holes were found:* the reference-linked-rabbit test (a rabbit containing objects that reference each other) was used as an adversarial probe: "does the downward-only invariant actually prevent unsound escapes, or can we launder depth through legitimate-looking code?" It found hole #1 (function-call depth laundering). Investigating #1 surfaced #2 and #3.
+- **Tasks pass messages; they don't share memory.** Shared mutable state would break the region rule, since arenas are per thread and an alias across tasks is a use after free once compiled. Values are deep-copied at a channel and at a task's capture.
 
-  **Hole #1 — return-depth laundering through function calls.** A function call (`cast f on (ref-param)`) fell through `ValueDepthOf` to depth 0, making the return value appear shallower than it was. A function that "returned its parameter" would appear to return a depth-0 fresh value, not the depth-N rabbit-allocated value it actually returned. *Closed via return-depth inference:* `ReturnDepthSignature` on `FunctionType` — a list of which parameter indices (0-based) flow into the return. Computed by `ComputeReturnDepthSignature` at the end of `CheckBind`. `ValueDepthOf` reads the signature and uses `max(subset)` of the actual argument depths. Conservative fallback (unknown callee → max of all ref-type inputs) is always safe: over-strict, never under-strict.
+- **Concurrency is structured: a task can't outlive the rabbit that started it.** Tasks join at the rabbit's `Done.`, through exceptions too. So a task is a scope with a name, and the depth rules already keep its values in; nothing new had to be proved.
 
-  **Hole #3 — methods/getters residue of #1.** Methods and getters had `ReturnDepthSignature == null` → depth 0, the same laundering vector as free functions. Possessive field reads (`alice's cards`, `the items of obj`) also fell through `ValueDepthOf` to 0. *Closed* by extending the signature machinery to method/getter bodies with the receiver as a depth source (`ReceiverDepthIndex = -1` sentinel means "receiver's depth flows to return"). `_possessiveDepthCache` / `_rnaDepthCache` populated from `InferPossessiveAccess` / `InferRecordNamedAccess`.
+- **A task may not change what it captured.** The interpreter hands a task its enclosing variables live, so a silent copy would disagree with it. Sharing is unsound, since a series grown in a task would grow into the task's arena. And the pattern is a data race. So it's refused, with the message pointing at channels.
 
-  **Hole #2 — capture-store laundering.** A nested function that captures a reference-type *parameter* of its enclosing function can store it into outer state. Parameters are registered at `RabbitDepth = 0` (the function's own perspective), regardless of what the caller passes. If the caller passes a rabbit-allocated (depth-N) value, the captured parameter appears at depth 0 inside the nested function; the depth check passes (`0 > 0` is false → no error). At runtime the value is depth-N → use-after-free in native. *Closed conservatively:* `TypeInfo.IsParameter` flag set at all parameter-registration sites (free-function params, receiver `one`, method params, setter params, lambda params). In nested-scope import (`isNested = true`), any captured `TypeInfo` where `IsParameter && IsReferenceType` is upgraded to `RabbitDepth = CapturedParameterDepth = int.MaxValue`. The existing `CheckRegionStore` then rejects any outward store (MaxValue > any real depth). No new check logic; no call-site changes.
+- **Interpreted, tasks take turns; compiled, they're threads** (pillar 4). Only what the language makes certain is part of a program's meaning, so tests of concurrent programs assert results, not interleavings.
 
-  *Key insights (the load-bearing reasoning for future contributors):*
-  - **The depth model is integers joined by `max`** — not Rust's arbitrary lifetime parameters. This is why inference was tractable (depth is a simple number; `max` is associative and monotone) and why no user-facing annotations were needed (identity functions — `f(x) = x` — stay annotation-free because inference derives their signature).
-  - **Conservative bias is mandatory for soundness.** Over-estimate depth (→ stricter → never permit unsafe) rather than under-estimate (→ might permit unsafe). The only cost of over-strictness is rejecting contrived-safe code, which can be addressed with an explicit annotation. The cost of under-strictness is a soundness hole.
-  - **The conservative prohibition (hole #2) is triply rare** — requires: (a) double nesting, (b) a reference-type parameter capture, and (c) an outward store. The over-rejection cost is nil; the workaround is trivial (pass the value as an explicit parameter to the nested function instead of capturing it).
-  - **This was adversarial-find-and-fix, not formal proof.** The invariant is sound with respect to the three holes found. A fresh-eyes red-team or a formal proof remains open for a contributor to take on, and the native backend makes it worth more rather than less: the interpreter's GC forgives a region error that compiled code turns into a use-after-free.
+- **A map's key compares by value, never by identity.** A key compared by identity would stop matching once a copy crossed to another task.
 
-  **Hole #4 — the possessive method call.** `cast box's contents` reached the method through a resolved copy of its type that had dropped its `ReturnDepthSignature`, so the result read as depth 0 — #1 again, through a path #3 had not covered. Found by USE, not attack: writing the checker in Cufet. Pinned by `escape-method-possessive.cufe`.
+- **A task's fault reaches its rabbit.** One nobody claimed surfaces at the rabbit's `Done.`, several in the order the tasks were started, since completion order would differ between backends. Reading a result claims its failure, so the join doesn't report it again.
 
-  *Status:* four holes closed, no known open one — which says what has been found, not that nothing is left: #4 arrived after this line first claimed "no known remaining gaps", and the attempt at a proof in November 2026 found twenty-two programs these four had missed, every one now refused or right on both compilers. Constants, chases and sets came after that, out of no obligation the proof names: no rule had mentioned them. And O2 and O4 as built did not hold at a call, in seven places, now closed (`docs/SOUNDNESS.md`, *At a call*). The account of that, the four obligations any repair has to meet, and what is proved as against only tested, is `docs/SOUNDNESS.md`.
+- **An exception doesn't become a failure by crossing to another task.** `1 / n` forces no proof that `n` isn't zero anywhere else, and shouldn't change category one thread over. The awaiter is told, since the fault is raised at the await and a `Try` there catches it, but it isn't compelled. A `return a failure` still rides in the type.
 
-- **Concurrency arc — message-passing + structured concurrency, cooperative (v0.9.0).** The complete concurrency core (all five slices) is built, validated, and hardened by five programs. The design decisions and coherent narrative:
+- **A rabbit with a channel is an actor.** It has an identity (`Pull a rabbit as hopper`), a mailbox (a channel), several kinds of message (a channel of a union), proof that each kind is handled (`Judge`), and a way to be stopped (`Close`). Other languages need a select because a channel there carries one type; Cufet puts the alternation in the type. A message-send shorthand was declined: an explicit channel gives an inbox and an outbox, each typed and closed on its own. See `examples/concurrency/actor-mailbox.cufe`.
 
-  *Model decision — message-passing, not shared-state+locks.* Shared mutable state destroys the outward-only region invariant: cross-task reference aliasing is use-after-free in native, exactly the class of bugs the invariant is designed to prevent. Message-passing keeps regions sound by construction — values deep-copied at channel boundaries, no cross-task aliasing. This is the Hoare CSP / Dijkstra-validated model: the theory-approved choice for a language where region safety is load-bearing.
+- **No repeating task form.** A `While` with a `Try` inside an ordinary task does more: it survives a faulting job, keeps a tally and counts what it dropped. The repeating form's one distinctive behaviour was swallowing a fault silently, and "let it crash" doesn't apply where each turn has no state to lose. It was built once and removed; don't rebuild it without answering this.
 
-  *Model decision — structured concurrency.* A task cannot outlive its spawning scope. Tasks join before the spawning rabbit's `Done.`. This composes directly with the `Done.`-bounded region discipline — no new lifetime concept needed, and the join is guaranteed even through exceptions.
+### Composition modes for rabbits
 
-  *The key insight — "a structured task is just a scope with a name."* A structured task joins before its rabbit's `Done.`, making it shorter-lived than the spawning scope. The existing region depth model + `CheckRegionStore` handle soundness: task-body locals cannot escape to the enclosing scope for the same reason inner-scope values cannot escape in sequential programs. **Zero new soundness machinery was needed.** The sequencing (soundness arc first, concurrency arc second) was deliberate — this inheritance was the goal.
+Occam's SEQ, PAR and ALT are `sequential`, `parallel` and `automatic`.
 
-  *Model decision — cooperative scheduling (interpreter era).* One task runs at a time; tasks interleave only at explicit yield points. C# async/ await with `CufetScheduler` (custom `SynchronizationContext`) routes all continuations to a single per-thread FIFO queue — no OS-thread parallelism, no interpreter-internal data races by construction. Sequential programs unchanged. *Resolved:* the compiler lowers tasks to pthreads, so compiled programs are genuinely parallel. Their tests assert order-independent invariants rather than a particular interleaving, and run under ThreadSanitizer.
+- **An automatic rabbit's tasks are marked where they're written.** `Have dispatcher start a task for an order in orders:` names the channel in the header, hiding no branch.
 
-  *Five slices:*
-  1. **Scheduler** — `CufetScheduler` engine. Validated: two async units interleave at yield points and both complete; exception propagation correct.
-  2. **Structured tasks** — `Have rabbit start a task [as <name>]: … Done.` Spawn, task-body scope, join-at-Done.
-  3. **Channels** — `a channel of T`; `Send`/`the delivery from`/`Close`. Deep-copy at send = the cross-task aliasing guarantee.
-  4. **Task results** — `return <value>.` + `the awaited result of <name>`. Concurrent functions — same keyword, same fallible/void machinery.
-  5. **SIGINT-at-yield + `Yield.`** — scheduler drain loop checks interrupt at each dequeue; blocked receive and await also wake on interrupt. Pays down the longest-standing interpreter-era debt.
+- **Whatever was sent first wins**, across channels, by one counter for every send and close, never at random. The task written first was the other candidate. It loses when many orders queued before a cancel would all be served before the cancel.
 
-  *Safety guarantee validated — channel-deepcopy concept car.* Proved deep-copy holds under nested structures (record-of-series, map-of-series). The central safety claim — no cross-task aliasing — is earned, not asserted. Also found: series literals not accepted in expression position → wired into `ParseCorePrimary`.
+- **A closed, empty channel runs its task with void**, as `the delivery from` does, so the program learns the channel finished. Changing this later would break programs silently, so anything more, such as a test for a closed channel, is added beside it.
 
-  *Fan-out native-characteristic — work-queue concept car.* Validated coordination correctness (close reaches all blocked workers, exclusive delivery, no hang). Also found: fan-out distribution doesn't balance under the cooperative scheduler — one worker drains everything while others starve. This is an interpreter-era characteristic: the FIFO cooperative scheduler serves one worker until it blocks. *Resolved as predicted* — under real OS threads the work actually distributes, and the compiled fan-out test asserts it.
+- **No timeout**, since no program needs one yet.
 
-  *The Dijkstra connection — map-key value-type constraint (test #5).* The Dijkstra example surfaced the root cause of its silent-wrong-answer bug: objects used as map keys break under deep-copy semantics (reference identity lost). The fix was a principled type-level constraint — map keys must be value types (text, number, fact). Reference-type keys produce a static type error with an educational message explaining the identity semantics. Option A (value-equality objects as keys, analogous to Python's hashable/Rust's Hash+Eq) is deferred — it requires a deliberate equality contract that Cufet doesn't have yet.
+- **The chosen task runs on the rabbit's own thread, at its `Done.`** Nothing runs beside it, so the capture rule's reason is absent, and the task may change the names around it, as Occam's ALT and Go's `select` allow. A `return` in it is refused, since it would leave whatever the rabbit sits in, and so is a name from a block that has already ended.
 
-  *Named constraint — now enforced.* This was recorded as a note for a future enforcer: **task bodies must not mutate captured reference-type state from outer scopes.** The compiler enforces it. A captured series, map, object, or text is deep-copied across the thread boundary the same way a channel message is, and a task that would *change* one is refused at compile time, with the error pointing at channels instead. Three reasons it is a refusal rather than a silent copy: the interpreter hands task bodies the live enclosing binding, so a copy would visibly disagree with it; sharing instead is unsound, because arenas are per-thread and a mutation that grows a shared series would reallocate into the task's own arena; and the pattern is a genuine data race that only the cooperative scheduler was hiding.
-
-- **A task's fault reaches its rabbit, and an exception does not become a failure on the way.** Three rules, one sentence each, and the third is the one that was weighed and declined.
-
-  *A fault nobody claimed surfaces at the rabbit's `Done.`* The rabbit already owns the tasks and joins them, so it is the thing to tell. A worker that ended the process instead cut the rabbit's own body off mid-sentence — measured at 48 to 87 lines out of 200, a different number every run. Several failures are reported together, in the order the tasks were **started**: completion order would make the same program print different text on each backend, which is a worse bug than the truncation it replaced because it looks deliberate.
-
-  *Reading a result takes ownership of its failure.* A task whose result was awaited is that awaiter's business, so the join does not announce it again — without that rule, catching a task's fault at the await and suppressing it still ended the program. Fire-and-forget needs no separate rule: it has no result to read, so it is never claimed and always reports.
-
-  *An exception does NOT become a failure by crossing a task boundary — weighed and declined.* The tempting version makes every `the awaited result of` a `T or failure`, so an awaiter is compelled to handle whatever the task might do. It was declined on consistency: `1 / n` does not make you prove `n` is not zero anywhere else in the language, and a division by zero should not change category because it happened one thread over. Awaiting would have become the single place where a possible exception is forced into a type.
-
-  The argument on the other side is real and was not dismissed: you can see `1 / n` in front of you and cannot see inside a task body from the await site, which is exactly why concurrency is different. What settled it is that the parent is *already told* — the fault is raised at the await, and a `Try` there catches it exactly as it would locally. The choice was between telling and compelling, not between telling and silence. A deliberate `return a failure` is unaffected: that rides in the type as it always has, and the await must still handle it.
-
-- **Rabbits as actors: the language already has it.** An actor needs five things, and Cufet had all five before anyone set out to build one: an identity (`Pull a rabbit as hopper`), a mailbox (a channel), more than one kind of message (**a channel of a union**), a guarantee every kind is handled (`Judge`, coverage proved by the checker), and a way to be told to stop (`Close` makes the next delivery void). Worked example, run on both backends by the corpus suite: `examples/concurrency/actor-mailbox.cufe`.
-
-  **The recorded blocker was wrong, and it is worth knowing why it was believed.** The ROADMAP held that the mailbox waited on `automatic` — a guarded multi-input wait — reasoning from Go's `select` and Occam's `ALT`, *"and how an actor-rabbit would read a mailbox"*. **That reasoning does not transfer.** Those languages need a select because a channel there carries ONE type, so an actor must listen on several at once and take whichever speaks first. Cufet puts the alternation in the TYPE instead: one channel of `(number or text)`, dispatched by a `Judge` whose exhaustiveness is checked. For a mailbox, that is all a select would give, and the coverage is proved rather than hoped for.
-
-  The entry contradicted itself and the wrong half was load-bearing: a later line already said *"the mailbox and message-send surface are separate, later work."* MEASURED before deleting the item — a full actor with state, multi-kind dispatch and replies, byte-identical on both backends, on the already-shipped 0.23.0 with no new feature.
-
-  **`automatic` was built later for what a union channel cannot do:** senders that each own a pipe of their own, so no single channel exists to carry the union. See *Composition modes for rabbits*.
-
-  **What was declined:** a `Have hopper …` message-send sugar, making the mailbox implicit. It would trade capability for a shorter line — an explicit channel gives an inbox AND an outbox, separately typed and separately closed, where one implicit mailbox gives neither.
-
-- **A repeating task form — built, and removed.** `Have rabbit start a task, repeat: … Done.` made a task's body a loop: `Stop` ended it, `Skip` took the next turn, and an undeclared fault ended the turn rather than the program. It worked on both backends and was removed anyway. **Do not rebuild it without answering what follows.**
-
-  **The justification was "let it crash", and the analogy does not survive contact.** That pattern is valuable because a crashing process **loses corrupted state and restarts clean**. A repeating task has no state to lose: each turn is a scope, so a body-local resets, and the place a loop normally keeps a total — *above* the loop — does not exist, because the body **is** the loop. Nothing to corrupt and nothing to restore, so the argument was borrowed rather than earned.
-
-  **MEASURED: a `While` loop with a `Try` inside an ordinary task already does more.** It survives the faulting job, keeps a tally, *and counts what it dropped* — verified identical on both backends. The repeating form could not produce that last line at all. Its one distinctive behaviour was swallowing a fault **silently, with no way to observe it happened**, which is a misfeature rather than a feature.
-
-  **And the obvious fix converges on what exists.** The cure for the tally gap is a preamble before the loop — at which point the construct *is* a loop inside an ordinary task.
-
-  What it did buy was real but small: the receive written once instead of twice, since a `While`-shaped worker must prime the pump and advance at the bottom. Not worth its price, which was a **narrowed grammar** — `Have rabbit start a task, Repeat: … Until x.` was legal before — plus a new form in two documents and a capture rule existing only to serve it.
-
-  **It was not wasted.** Building it surfaced a live divergence reaching back to 0.23.0: a rabbit ran its own scope's unmakers *before* joining its tasks, destroying rabbit-local objects while the tasks that could still read them ran. That fix stayed. See the CHANGELOG entry.
-
-- **Composition modes for rabbits.** Occam's SEQ, PAR and ALT are `sequential`, `parallel` and `automatic`.
-
-  **The tasks of an automatic rabbit are marked where they are written, and nothing is hidden.** `Have dispatcher start a task for an order in orders:` names the channel and the delivery in the header. Two shapes were refused: a guard on the task's first line, which hides a branch, and borrowing `it` from `Judge`.
-
-  **Whatever was SENT first wins**, across channels. The choice is principled, never random. The task written first was the other candidate, and it loses on a plain case: had a hundred orders queued before a cancel was sent, all hundred would be packed before the older cancel. So every send and close takes the next number from one counter, in both backends.
-
-  **A closed, empty channel runs its task with void**, exactly as `the delivery from` does. The alternative, never running that task, gives the program no way to learn the channel finished. ⚠ **Swapping this rule later would break programs silently**: their void branches would go dead and loops waiting on them would hang. So anything further, such as a test for a closed channel or a task that skips one, is ADDED beside it, and only once a real program shows its shape.
-
-  **No timeout**, for the same reason: no program needs one yet, and one would sit beside the rest.
-
-  **The chosen task runs on the rabbit's own thread, at its `Done.`** (agreed the same day). It was first built as a thread like every other task, and writing the closed-pipe loop showed the cost: a task may not change what it captured, so the loop could only learn what the chosen task did through an extra channel and a send in every task. But nothing ever runs beside an automatic rabbit's chosen task, so the reason for the capture rule is absent. Occam's ALT runs its chosen branch in the process that ran the ALT, and Go's `select` runs a case in its own goroutine, for that same reason. So the task may change the names around it, as ordinary code. Two refusals follow from where it runs: a `return` in it would leave whatever the rabbit sits in, and a name from a block ended by `Done.` (the loop that offered the task) is gone by then. The cost is that a task follows different rules in this one mode, and the docs say so rather than hide it.
-
-  **`parallel` is a label** for what a rabbit always did. **`sequential`** starts each task once the one before has ended; compiled, each thread joins the one before it, so `Done.` joins only the last.
+- **`parallel` is a label for what a rabbit always did; `sequential` starts each task when the one before has ended.**
 
 ---
 
 ## Foreign interoperability
 
-How anything that is not Cufet gets reached from inside Cufet — C libraries, and source written in other languages. What is still to come lives in [ROADMAP.md](ROADMAP.md); this is the *why*.
+How code that is not Cufet is reached: C libraries, and source written in other languages. What is still to come is in [ROADMAP.md](ROADMAP.md).
 
 ### A book does not add phrases to the grammar
 
-A book declaring phrase shapes (`from each <name> in <series> where <fact>`, live inside a pull of it) was on the roadmap and is declined. Such a shape could make a statement that is valid today read differently inside the pull, which breaks the promise 1.0 makes: a program that works keeps working. A DSL lives inside brackets instead, as `regex` does, where nothing outside them changes.
+A phrase a book declared, live inside a pull of it, could make a statement that is valid today read differently inside the pull, which breaks the promise that a program that works keeps working. A language of its own lives inside brackets, as `regex` does, where nothing outside them changes.
 
-### The rabbit block is the unsafe marker
+### Pointers live in a rabbit block, as an `address`
 
-Pointers exist **only inside a rabbit block**, and nowhere else. That block already means *region-scoped memory work*, so it is also the closest thing Cufet has to `unsafe` — and it needs no new keyword to say so. Leaving the block ends the pointer.
+- **The rabbit block is the unsafe marker** (pillar 6). It already means memory work scoped to a region, and the arena that knows when a region dies is the thing that knows when a pointer dies. So pointers exist only inside one, and leaving the block ends them, with no new keyword.
 
-The reason it is the rabbit and not a new marker: **a pointer is a rabbit responsibility.** The arena that knows when a region dies is the thing that knows when a pointer dies. That *extends* the existing safety model rather than holing it.
+- **The type is `address`**, plain English for what it is; `pointer` is C's word. A type name need not be reserved, so `address` stays free as a field name.
 
-### The type is an `address`
+- **Cufet never creates an address.** One only comes back from C and goes back into C, and there is no address-of operator.
 
-Not `pointer`. `address` is plain English for exactly what it is, where `pointer` is C's word for it. The FFI item always described "an explicit address-of", so the word was already in play.
+- **There is one kind, opaque and inert.** `char*` and `FILE*` are the same type; what differs is what the writer does with it. Reading through one is an explicit act that copies into the arena, and `the text at <address>` is the only read there is: a struct's field or a scalar comes back as an axiom's ordinary return. So reading foreign memory is visible in a diff.
 
-It costs nothing. `address` and `pointer` both have zero uses across `examples/` and the prelude, and a type name does not have to be reserved — `rabbit` appears nowhere in the lexer and is resolved in the type checker instead. So `the text address` stays available as a field name.
+- **Every address from C is a `voidable address`.** NULL is C's universal failure, so every way C fails lands in the absence the language already has, and the checker will not let it be skipped.
 
-There is no address-*of* operator. Cufet never creates an address: one only ever comes back from C and goes back into C. See "Cufet never models a C struct".
-
-```
-Define c-language close-file, given (the address handle), as [fclose(the handle)].
-Define handle as cast open-file on (path, "r").      ← voidable address; NULL is void
-```
-
-### One concept, and it is inert
-
-There is **one kind of foreign pointer**: opaque, rabbit-scoped, and impossible to dereference implicitly. Reading through it is an **explicit act that always copies into the arena** — `the text at handle` yields rabbit-owned text, never a view into foreign memory.
-
-**`the text at <address>` is the only read there is**, and it yields `voidable text`. Reading a struct or a scalar was considered and is unnecessary: an axiom can project a field (`[readdir(the dir)->d_name]`) or declare a local and return it (`[int status; waitpid(the pid, &status, 0); return status;]`), so the value comes back as an ordinary return rather than through an address. Text is the one case with no single-expression answer on the C side, because the bytes belong to C and have to be copied out.
-
-**Every address coming back from C is `voidable address`.** NULL is C's universal failure signal — `fopen`, `malloc`, `getenv`, `opendir` all use it — so every way C can fail lands in the mechanism the language already has, and the checker will not let it be skipped. No new failure concept anywhere in the FFI.
-
-`char*` and `FILE*` are therefore the *same type*. What differs is not the value but what the writer does with it: you read through the first and never through the second. An earlier draft split "data" from "handles" and that was a mechanism invented where an operation would do.
-
-Explicit reads are the guardrail working in the open. You are inside a rabbit block *because* this is the dangerous area, so reading foreign memory should be a thing visible in a diff rather than marshalling hidden in a declaration.
-
-⚠ **The residual danger, accepted deliberately:** a stale handle can still be handed back to C. Refusing that would mean never letting the pointer exist at all, which costs `fopen`. This is the smallest residue that still lets real C be called, and it is where "as many guardrails as we reasonably can" ends.
+- **A stale handle can still be handed back to C.** Refusing that would mean never letting the pointer exist, which costs `fopen`; this is where the guardrails stop.
 
 ### Freeing is the unmaker registry
 
-A foreign allocation is registered with the function that releases it, exactly as an unmakeable object already is:
-
-| C call | registers |
-|---|---|
-| `strdup` | the pointer, with `free` |
-| `fopen` | the handle, with `fclose` |
-| `opendir` | the handle, with `closedir` |
-| `getenv` | *nothing* — static memory |
-
-There is no second list for "does not need freeing"; those are simply not registered. The writer never frees anything by hand — the **declaration** names the release function, once per binding, because `getenv` and `strdup` have identical C signatures and opposite obligations and nothing can infer which is which.
-
-`UnwindTo` already fires unmakers at every nonlocal exit, so a handle is released whether the block is left by `Return`, `Stop`, an exception or `Suppress`, with no new cleanup code. That was the point of collapsing the cleanup families into one `CleanupPoint`.
-
-**When a declaration says nothing, do not free.** A leak is recoverable, visible to a leak checker, and bounded by the rabbit's lifetime; a double-free is memory corruption that surfaces somewhere else entirely. Guardrails fail toward the recoverable side.
+A declaration names the function that releases what it returns (`and free it with fclose`), once, because `getenv` and `strdup` have the same C signature and opposite obligations, and nothing could infer which is which. The release runs on every way out of the block, as an unmaker does. A declaration that names none frees nothing: a leak is recoverable and shows in a leak checker, where a double free is corruption that surfaces somewhere else.
 
 ### The boundary conversions, and the shim
 
-**One number type survives FFI**, as it has survived everything else. C types live only in the declaration.
+- **One number type survives the boundary; C types live only in the declaration.** An unsigned width is `bits`. A signed integer is `number`, which holds every 64-bit integer exactly, so converting is a range check that refuses loudly. `char*` is text, copied, and `bool` is `fact`. `double` is the only lossy conversion, from base 2 into base 10.
 
-| C | Cufet | why it is safe |
-|---|---|---|
-| `uint8_t`/`uint32_t`, flags, masks | `bits` at that width | `bits` carries a width, and narrowing already refuses to drop a set bit — loudly, in the divide-by-zero class |
-| `int`, `long`, `ssize_t` | `number` | `bits` is unsigned (`not 0b0000` is `0b1111`), and `read()` returning −1 must be −1 |
-| `char*` | `text` | the arena copy above |
-| `void*`, `FILE*` | the opaque pointer | never dereferenced |
-| `bool` | `fact` | |
-| `double` | `number` | **the only lossy conversion in the boundary** |
+- **The shim owns the conversion rules, written once in C for both backends** (pillar 4). Two conversions of a `double` written separately would differ in the last place. The compiler knows each signature and calls directly; only the interpreter dispatches, through a few fixed imports.
 
-Neither integer path can be silently wrong. `number` is a decimal with 28–29 significant digits, so it holds every `int64` *exactly* — converting is a **range check**, not a lossy narrowing, and it refuses loudly like the `bits` rule does.
+- **Headers and link flags are one feature.** Headers alone would declare a library and then fail at "undefined reference", for exactly the case that motivates them.
 
-**`double` is the exception, and it is why the shim exists.** `number` is base-10 and a C `double` is base-2; `0.1` is exact as one and not the other. Two separately-written conversions would differ in the last ULP — which is exactly the libm caveat this project already retired once by going pure decimal, and exactly the shape of the casing bug that the shared case table exists to neutralise.
+- **Calling C ships only when both backends run it.** It is where being wrong means corrupted memory rather than a wrong number, so it is the last place to give up a second opinion. The playground's interpreter runs in wasm and cannot call C at all, so "cannot run here" is a required outcome.
 
-**So the shim owns the conversion rules**, written once in C, called by both backends. It is not "FFI implemented twice": the compiler knows each signature statically and emits a direct call, so only the *interpreter* dispatches dynamically. What is shared is the part that can silently disagree.
+### A pipeline of programs streams, through Cufet
 
-Because the dynamic dispatch lives in C, the interpreter's P/Invoke surface is a handful of fixed `DllImport`s — no `DynamicMethod`, no `calli`.
-
-**A subprocess pipeline streams, and every hop passes through Cufet so the two backends agree on how it ends.** `run A | run B` runs every stage at once, as a shell does. It used to buffer, each stage running to completion before the next, because streaming is observable through TERMINATION rather than merely through output order: a streaming compiler against a buffering interpreter is a divergence that hangs. So both backends stream, and 1.0 promises a shell's pipe rather than a weaker one.
-
-The one place streaming backends could still disagree is a stage cut off by the end of the pipe, `yes | head -1`. A writer whose reader has gone finds out from the platform: SIGPIPE on Linux, status 141, which a shell's `pipefail` reports; a write error on Windows, and whatever exit code the program chooses; exit 1 from a program that ignores SIGPIPE, as Python does. So neither backend joins one program straight to the next. Each hands every stage's output on itself, and when handing on fails because the next stage has ended, it stops the writer and leaves its status out of the pipe's. That test reads the same in the interpreter, in the compiled runtime on Linux, and on Windows. The price is one copy per hop. A stage that never writes again after the next one ends is not stopped; it finishes and its status counts, as in a shell.
-
-**Stages start last to first.** When a stage cannot be started, the stages before it have never run, and the first stage is the one that can read the program's own input or act before the failure is known. The stages after it have been started, but wait on input nobody has given them, and are stopped with none.
-
-**A pipe built when the program runs is `run` given a `series of series of text`.** A written pipe fixes its programs in the source, and a shell running a typed line cannot. The type alone says the list is a pipe, each inner series a program and its arguments, so the form needs no new word.
-
-The FUNCTION pipe still differs between backends (buffered interpreted, one thread per stage compiled), and legitimately: each channel is FIFO, so what it prints is the same either way.
-
-**Headers and LINK FLAGS are one feature, not two.** The bundled header set covers what links by default, so binding a library of your own is the gap — and shipping headers alone would be worse than shipping nothing: `#include <sqlite3.h>` gets the declarations and then fails at "undefined reference", i.e. a feature that cannot work for the case that motivates it.
-
-**FFI does not ship until both backends run it.** The interpreter is the oracle; FFI is the one area where being wrong means memory corruption rather than a wrong number, and it is the last place to give up a second opinion.
-
-The playground runs the interpreter in **wasm**, where FFI cannot work at all. "This program cannot run in this environment" is therefore a required outcome regardless.
+`run A | run B` runs every stage at once, as a shell does: one backend buffering and the other streaming would differ in whether a program ends, not just in the order of its output. Each backend hands every stage's output on itself, so a stage cut off by the end of the pipe (`yes | head -1`) is stopped and its status left out the same way everywhere, where the platform alone would say SIGPIPE on Linux and something else on Windows. Stages start last to first, so a stage that cannot start is found before any earlier one has read input or acted. A pipe decided as the program runs is `run` given a series of series of text: the type says it is a pipe, so it needs no new word.
 
 ### Cufet never models a C struct
 
-There is **no C-compatible record type, no layout question, and no address-of operator.** A struct is C's idea, so struct work happens in C:
-
-```
-Define c-language set-raw-mode, given (the number fd),
-    as [struct termios t;
-        tcgetattr(the fd, &t);
-        t.c_lflag &= ~(ICANON | ECHO);
-        tcsetattr(the fd, TCSANOW, &t);
-        return 0;].
-```
-
-One axiom, the whole job. The struct is declared, addressed and mutated where structs are cheap and correct by construction, and what crosses back is a plain return value.
-
-A struct that must **persist** across calls — saved terminal state to restore on exit — is held as an opaque `address`, allocated in one axiom and `released by` another. Cufet stores it and hands it back; it never looks inside.
-
-**This is the same argument that removed struct reads and scalar reads**, applied once more. Every out-parameter, every field access, every layout question is answerable in C, by the person who is already writing C. Modelling any of it on the Cufet side would be building a second, worse C.
-
-**What it removes**, all of which earlier drafts of this section carried:
-
-- C type names inside Cufet (`the int input-flags`) — the boundary has Cufet types only
-- struct layout, alignment, and the question of who computes offsets
-- `the address of <value>` — an address now only ever comes *from* C and goes *back* to C, so Cufet never creates one and needs no operator to
-- reading a struct or a scalar through an address — `the text at` is the only read there is
-
-The rejected alternative is recorded because it will look tempting: declaring C structs in Cufet and having the interpreter compute layouts from standard alignment rules. It works for scalars, arrays and nested structs and quietly gets **bitfields, packed structs and unions** wrong — silently, which is the failure mode this project keeps refusing.
+There is no C-compatible record, no layout, and no address-of. A struct is C's idea, so struct work happens in an axiom, where structs are cheap and correct, and what crosses back is a plain value. A struct that must persist is an opaque `address`, made by one axiom and freed by another. Declaring C structs in Cufet and computing their layout from alignment rules works for the plain cases and silently gets bitfields, packed structs and unions wrong.
 
 ### The shim is the compiled axioms
 
-The shim is not a fixed prebuilt library and not generated from declarations — **it is the program's axioms, compiled.** The compiled backend pastes them into its own C; the interpreter compiles and loads them. One artifact, and no separate declaration language to keep in step with it.
-
-**The cost:** interpreted FFI needs a C toolchain. Two things make that mild:
-
-- **It caches.** `RuntimeCache` already content-addresses compiled objects by a SHA of source, header, gcc identification and flags. A shim keyed the same way means gcc runs **once per distinct set of axioms**, not once per run.
-- **A book's axioms can ship precompiled**, so a bundled `c` book works with no toolchain at all.
-
-> **The constraint, in full:** interpreted FFI needs a C toolchain the first time a given set of axioms is seen, and not at all for bundled books. Wasm cannot do it in any case.
+It is the program's axioms, compiled: pasted into the compiled program's C, and compiled and loaded by the interpreter. So calling C interpreted needs a C toolchain the first time a given set of axioms is seen, cached by content after that, and not at all for a book shipped precompiled.
 
 ### `c-language` is the tag; a bundled collection is optional
 
-Two things could be called "the C book" and only one has to exist.
+You pull `c-language` to write C axioms at all. A book of ready-made C bindings is just a module that contains axioms. If one ships, it is one book, split neither by domain nor by platform, since a program calling `tcgetattr` is POSIX-only whatever its book is called. There is no warning for a call that only one platform has: a missing function fails loudly, and the guardrails are where failures hide.
 
-- **`c-language` is the tag book.** You pull it to write C axioms at all. It is the language, not a library of anything.
-- **A bundled collection of ready-made axioms** — common POSIX calls, say — is *optional*. Axioms live wherever they are defined: at the top level, or inside a module a writer wrote. A "book of C bindings" is now just a module that happens to contain axioms, with no special status.
+### A bounded set of signatures, not libffi, for now
 
-That dissolves a gap the earlier design had and never closed: if a `c` book were **bundled**, writers could not add to it, because `unto` may not target a bundled book. Under axioms there is nothing to add to — you write your own.
-
-**If a bundled collection does ship, it is one book** — not split by domain and not split by platform. The arguments against that were both wrong and are recorded so they do not come back:
-
-- *"libc is too big"* — such a book holds what was actually **bound**, not all of libc, and members are reached as `c's read`, so a large book pollutes nothing at the pull site.
-- *"split by domain so the platform difference lands on the book"* — weak. Portability is not a naming question: a program calling `tcgetattr` is POSIX-only whatever the book is called. Naming changes only *where* the failure is reported, not whether it happens.
-
-Splitting by platform (`c-windows`, `c-linux`) is the wrong axis entirely — it puts the platform in the book's identity, and a program written against one still does not run on the other.
-
-**No portability warning.** A linter note saying *"you used a Linux-only function without handling other platforms"* was considered and rejected: writers get access to platform-specific functions without being nagged for using them. It is also a weaker case than it looks next to the void guardrail — void must be handled because ignoring it gives a **silent wrong answer**, whereas a function absent on this platform fails loudly and early. The guardrails exist where failures hide.
-
-A warning is only worth issuing if the reader can act on it, and acting on this one would need a platform-branch concept in the language. That is a real feature, worth revisiting only if programs are ever distributed to machines the author does not control — which needs a loader and a package manager first.
-
-### Bounded signature set, not libffi — for now
-
-The shim calls foreign functions through a generated switch over the signature shapes actually supported, rather than taking a dependency. libffi is the conventional answer and would be the right one the moment any of these arrive:
-
-- struct-by-value in either direction — hand-rolling the x86-64 SysV classification algorithm, with different rules on Windows x64, would be a genuine mistake
-- varargs beyond a fixed shape
-- **callbacks from C into Cufet**
-
-With scalars and pointers only, every argument passes the same way and the switch is small and inspectable. The design keeps it that way: foreign pointers are opaque, so structs arrive and depart *as pointers*, never by value.
-
-**Callbacks are out of this arc**, and the deciding rule is: *you need a callback when the library owns the loop.* Nothing in the target set does — sockets, `ioctl`, terminal mode, `epoll`/`select` (you poll them), job control. Signals are already handled by the emitted runtime's own `sigaction`, and a Cufet signal handler would be wrong anyway, since handlers must be async-signal-safe and cannot run an arena allocator.
-
-**Callbacks are also asymmetric between backends**, which is the sharper reason. In the compiled backend C-calls-Cufet is nearly free, because compiled Cufet *is* C. In the interpreter the same callback needs a trampoline that re-enters the interpreter. Under "ships only when both backends run it", that makes them expensive, full stop.
-
-**The trigger for revisiting:** the first API actually wanted that owns the loop. Checkable, unlike "when we need more power". Reversing is cheap — the conversion rules are identical either way, and the switch is the throwaway part.
+The shim calls through a generated switch over the signature shapes it supports; with scalars and pointers only, every argument passes the same way. libffi becomes right the moment struct by value, varargs beyond a fixed shape, or callbacks from C into Cufet arrive. A callback is needed when the library owns the loop, and nothing wanted so far does; in the interpreter it would also need a way back in, so it would cost the two backends unequally. The trigger is the first wanted library that owns the loop.
 
 ### An axiom: foreign source as a value
 
