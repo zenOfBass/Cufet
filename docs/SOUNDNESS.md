@@ -967,19 +967,39 @@ Two things to read off it. The runtime change alone removes about four fifths of
 
 The second row. Both compilers give a series and a map header its arena and grow it there, and `cufet_arena_merge_down` leaves a forwarding stub. That is "F4 now" in section 2, and it is why six probes are right. Nothing was refused that was accepted before.
 
-It is checked by the model's search and by the test suite, and the argument is short enough to give here.
+It is proved here, over every step the runtime takes with arenas, and checked on a model of the C that tries every sequence of those steps up to a length (`docs/soundness/model/arenas.py`), besides the model's search and the test suite.
 
-**Claim.** For every series or map a program can still reach, following its header's `home` through the `fwd` of each stub ends at the arena that holds its header. Growing it, or copying a value into it (`cufet_arena_alloc_in`, `cufet_alloc_home`), allocates in that arena; so a buffer is always in the arena of its own header, which is W1 of section 6.
+**The state.** Each thread has its own stack of arenas (`cufet_arenas`, `_Thread_local`). An arena is a heap block holding the list of blocks allocated in it, a `fwd`, and the clean-ups to run when it goes. An arena on the stack is *open*; one a merge has emptied is a *stub*; one freed is gone. A container (a series, a map, which a set is stored as, or a chase) is a header and its buffers, and the header records an arena, `home`. Its *chain* is `home` and each `fwd` after it; its *end* is the arena the chain stops at.
 
-The proof is by induction over what the runtime does to arenas, read from the code generator.
+**Claim.** On every thread, after every step:
 
-- **Made.** `_new` allocates the header with `cufet_arena_alloc` and records `cufet_arena_here()`. The two choose the same arena by the same rule (an arena named by `cufet_alloc_home`, followed through its stubs; else the override's depth; else the top). The chain is one step long.
-- **Pushed.** A new arena moves nothing.
-- **Merged** (`cufet_arena_merge_down`, F3). Every block of the top arena `a`, headers and buffers alike, moves to the arena below, `p`; `a` stays behind as a stub with `fwd = p`, and the stub is itself made one of `p`'s blocks. A chain that ended at `a` now ends at `p`, which holds the header now. A chain that ended anywhere else is untouched.
-- **Popped** (`Done.`, F1). The top arena `t` and every block it holds are freed, stubs included. A header in `t` is unreachable by Lemma 1, so its chain no longer matters. For a header that survives, in some arena `x`, every stub on its chain was made one of the blocks of the arena it forwards to, and was carried along by every later merge, so every stub on the chain is now a block of `x`. None of them is in `t`, so none is freed. A stub lives exactly as long as the arena its blocks went to, which is why no chain a program can still follow ever reaches a freed one, and why a freed arena's address being handed out again for a new arena cannot be mistaken for it.
-- **Grown, or copied into.** The allocation follows the chain first, so it lands in the arena the claim names.
+- **I1.** Every open arena is live and forwards nowhere.
+- **I2.** Every stub is live, and is one of the blocks of the arena at the end of its own chain.
+- **I3.** The chain of every live header meets no freed arena, and ends at the arena whose blocks hold the header.
 
-A value that crosses to another thread is deep-copied into the receiving thread's arena, and the copy records that arena (`CopyHome`), so the claim holds there from its making. A header built on the heap for the crossing records no arena and is never grown, only copied out again.
+So growing a container, or copying a value into it, allocates in the arena that holds its header, which is W1 of section 6: `cufet_arena_alloc_in` and `cufet_alloc_home` each walk the chain first.
+
+**What the runtime does to arenas**, read from the code generator, every case of it:
+
+- **Opened** (`cufet_arena_push`), by a rabbit and by a pull of a module that says `and region`. A new arena goes on top.
+- **Freed** (`cufet_arena_pop`), at `Done.` and by every way out of the block that carries no value: `Stop`, `Skip`, a failure that goes to a handler or is passed off, a `Try`'s catch popping down to the depth it recorded, an interrupt, and the end of `main`, of a task and of a pipe stage. The top arena and every block it holds are freed, stubs among them.
+- **Merged** (`cufet_arena_merge_down`, F3), by a `Return` out of the block. Every block of the top arena `a` moves to the one below, `p`; `a` becomes a stub with `fwd = p`, and is made one of `p`'s blocks.
+- **Allocated in.** `cufet_arena_alloc` allocates at the end of `cufet_alloc_home`'s chain if that is set, else at the override's depth if that is set, else in the top arena, and `cufet_arena_here` names the same arena by the same rule. `cufet_arena_alloc_at` allocates at a depth on the stack, for an exception's or a failure's message. `cufet_arena_alloc_in` allocates at the end of a header's chain, or as `cufet_arena_alloc` does for a header with no arena.
+- **A header made.** A container's `_new`, and a copy of one made with the arena allocator, allocate the header with `cufet_arena_alloc` and record `cufet_arena_here()` (`CopyHome`), with nothing in between.
+
+**Two facts the cases use.** *Balance:* every arena opened is freed or merged exactly once, by the block that opened it, so the arena an exit frees or merges is the one its block opened, and no merge is asked of a thread's bottom arena. A pull of a region broke this until 2026-12-12 (CHANGELOG); `main` now checks at its end that only its own arena is open (`cufet_unbalanced`), and the tests that build programs fail when it is not. *Redirection is brief:* the override and `cufet_alloc_home` are set for one store and restored after it, and the store opens and frees arenas only in pairs above the depth it started at, so the arena either names stays open while it is set.
+
+**Proof,** by induction over the steps. At the start a thread has one open arena and no header.
+
+- *Opened.* The new arena is live and forwards nowhere (I1). No chain and no block changes.
+- *Freed,* the top arena `t`. By I2 a stub is a block of the end of its own chain, so the stubs freed with `t` are exactly those whose chains end at `t`, and every other stub lives (I2). A header in `t` is freed with it. A header that lives is in some other arena `x`, and its chain ends at `x` by I3, so every stub on that chain is a block of `x`, not of `t`: none is freed, and the chain still ends at `x` (I3). The open arenas below `t` are untouched (I1). That no live chain reaches a freed arena is also why a freed arena's address, handed out again for a new one, cannot be mistaken for it.
+- *Merged,* `a` into `p`. `a` was open, so by I1 no chain passed through it: the chains that met `a` ended there. Each now ends at `p`, which holds every block `a` held, the headers whose chains those are and the stubs among them (I2, I3). `a` is live and is a block of `p`, the end of its own chain (I2). No other chain changes. A merge of a thread's bottom arena would free it instead, and by balance none is asked for.
+- *A header made,* in the arena `cufet_arena_alloc` chose. Its `home` is the arena `cufet_arena_here` chose, by the same rule from the same state, so its chain is that arena alone, or one that ends there (I3). Under `cufet_alloc_home` that arena is the end of a live header's chain, open by I3 and kept open while it is set.
+- *Allocated in.* `cufet_arena_alloc_in` walks the header's chain, which by I3 meets no freed arena and ends at the header's own arena: the buffer goes there (W1). Every other allocation adds a block to an open arena and changes no chain. ∎
+
+**Threads.** The claim is per thread, since each thread's arenas are its own. A value crosses only as a copy: deep-copied to the heap (`cchan_N_heapenv`), and deep-copied again into the receiving thread's arena where it is received, awaited or given to a task (`cchan_N_arenacopy`), the copy recording that arena. A header on the heap records no arena and is never grown, only copied out and freed. What a task captures is copied into its own arena the same way, all but a function value, whose env is shared. So the claim needs one thing of the checker: that no thread grows a container held in another thread's arenas, or copies into one. The language refuses a task that changes what it captured, and section 3 leaves out the one way around that the model does not have, a function value reached through a series.
+
+**Checked mechanically.** `arenas.py` follows the C's steps on one thread: it opens, frees and merges arenas, makes headers and grows them, and sets the override and `cufet_alloc_home` for a store. It tries every sequence of those up to 12 steps, three arenas deep with three headers, and checks I1 to I3 and W1 after each step: 350,070 states, and the invariants hold in all of them. Four runtimes that are not the one built are each caught within four steps: a header that remembers only its depth (the third row of the table above), a stub freed at the merge, growth that does not follow `fwd`, and a header that records the top arena when the allocation went elsewhere.
 
 This is the runtime half. W2 to W5 are about what the checker allows, and section 6's argument for them uses W1 only as a fact about where buffers are. It needs no change for this runtime, which asks less of the checker than the one it was written for.
 
@@ -1022,7 +1042,7 @@ Then text, O4's second half. A text, or anything else held in a region that hold
 - **The compilers**, for a store marked `-1`, copy the value into the region the target lives in, found when the program runs: a series' or a map's own arena, which its header has recorded since O3, or the program's own arena for a field of an object, which records none. A field's copy is therefore kept until the program ends.
 - **Setting an item** (`Item 1 of names becomes …`) copied nothing at all, even outside any function, where every other store copied; `text-1` is that program, and it read freed memory on the compiler written in C#. It copies as inserting does now.
 
-What is left is what no test can show: sections 6 and 8 prove the core, the arena that forwards is argued above, and O2 and O4 as built are checked by the probes, the suite and the model's random programs run against the real tools (`docs/soundness/model/against_cufet.py`), not by proof. That search's first run, on 2026-11-19, found `result-5`.
+What is left is what no test can show: sections 6 and 8 prove the core, the arena that forwards is proved above, and O2 and O4 as built are checked by the probes, the suite and the model's random programs run against the real tools (`docs/soundness/model/against_cufet.py`), not by proof. That search's first run, on 2026-11-19, found `result-5`.
 
 The model knows only the core, so the rules of the full language are searched a second way (`docs/soundness/model/fuzz_cufet.py`): random programs written straight in Cufet, with text, maps, an object with fields, a method and a getter, functions as values, closures, a series of functions and functions nested in functions, tasks (awaited, and sending through a channel), fallible functions and `Try`. Each one `check` accepts is built under AddressSanitizer and run both ways, which reports any read of freed memory on the first run, with no model to be wrong. Its runs on 2026-11-19 found no read of freed memory. They found bugs that were not about regions — in the compilers, in a task's capture check, and in a task that fails before it sends — all fixed (CHANGELOG). After the first fixes, 4,000 programs had 2,917 accepted and run clean and 1,056 refused by the region rules; with tasks and `Try` added, 1,000 more had 755 accepted and run clean.
 
@@ -1088,6 +1108,8 @@ python docs/soundness/model/against_cufet.py 10000 160 closures fnshapes   the s
 python docs/soundness/model/search.py exceptions tries text forward 400000 7   checker B over exceptions
 python docs/soundness/model/search.py exceptions tries text forward tight mutants 100000 5 raise-not-joined raise-only-where-written suppress-not-joined message-at-zero   and their four rules removed
 python docs/soundness/model/against_cufet.py 10000 170 tries text exceptions   the same, held to the real tools
+python docs/soundness/model/arenas.py 12   the runtime that forwards, every sequence of its steps up to 12
+python docs/soundness/model/arenas.py mutants 8   and four runtimes that are not it, each caught
 python docs/soundness/model/fuzz_cufet.py 1000 3 6        the whole language, built under ASan in WSL, 6 at once
 ```
 
