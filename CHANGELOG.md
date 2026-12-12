@@ -944,11 +944,7 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 
   ⚠ `unmaker` was already in circulation as an undeclared third name, and that had REFERENCE **stating one rule twice under two vocabularies, 550 lines apart**: *"a second destructor for the same type is a static error"* and *"duplicate unmaker is a static error"*. A reader who arrived at one could not grep their way to the other.
 
-  ★ Both REFERENCE sections keep a one-clause bridge to the word a reader arrives with — *"a named maker is a function that builds and returns an object — a constructor, in the C++ or Java sense"* — so the familiar term still finds the page.
-
   This is visible in diagnostics: `'gate' already has a destructor` now reads `'gate' already has an unmaker`. ⚠ Internal C# identifiers and comments were deliberately left alone — a dozen of `src/`'s `constructor` mentions are real C# constructors, and renaming those would corrupt working prose to no reader's benefit.
-
-- **GRAMMAR no longer calls `unmaking` an `unmake`.** There is no such keyword; the marker is `unmaking`, and the declaration-placement rule had been citing a form that does not exist.
 
 - **Compiled tests write to one directory, `%TEMP%/cufet-tests`, instead of scattering across `%TEMP%`.** Names underneath are still unique per test, so nothing about collision-safety or parallelism changes — only the location.
 
@@ -965,8 +961,6 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
   The drop now covers any privacy-renamed declaration — `Bind`, `Define`, object, interface — whose owning book is unpulled and unneeded, trimmed at the **last** `" in "` the way module type lifting does. `BookDroppingTests` pins both directions, because neither half means anything alone: dropping everything would pass the absence test, and dropping nothing would pass the guard that a pulled book keeps its engine.
 
   ⚠ **And a book pulling ITSELF no longer counts as the program pulling it.** A bundled book's helper is a free function, and a free function reaches a module only where it is written — so the `blueprints` staleness helpers pull their own book to reach `checksum`. Recorded naively, that marked the book pulled in every program on earth and undid the whole drop. The checker now knows which pull sites came from the prelude and does not count them as the program's.
-
-- **GRAMMAR no longer claims a fractional `power` is platform-owned.** It named exactly two results as *"genuinely platform-owned"*: filesystem enumeration order, and `power` with a fractional exponent, which *"may differ in its last digit"*. That stopped being true when `math` became a book written in Cufet — `power` is built from that book's own `log` and `exp`, nothing in it touches a `double`, and BOOKS already said so in the past tense. ⚠ A determinism guarantee is precisely the kind of claim a reader cannot check for themselves, which is what made a stale one worth chasing down rather than leaving.
 
 ## [0.22.0] — 2026-09-12
 
