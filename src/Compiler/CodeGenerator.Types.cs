@@ -329,7 +329,6 @@ static int cufet_str_code_point(const char* s) {
         // the pointer; cufet_arena_pop() frees all of them in one shot.
         // When a series data buffer grows, the old buffer stays in ptrs
         // (wasted but harmless — freed at pop). No use-after-free, no leak.
-        runtime.AppendLine("#define CUFET_ARENA_MAX_DEPTH 64");
         // ★ An arena is its own heap block, not a slot in the stack, so that something can NAME it and
         // the name stays good for as long as the arena's contents do. A series does: its header
         // remembers the arena it was made in and grows there (`cufet_arena_alloc_in`), whatever rabbit
@@ -344,7 +343,11 @@ static int cufet_str_code_point(const char* s) {
         runtime.AppendLine("typedef struct CufetArena { void** ptrs; int len; int cap; struct CufetArena* fwd; void (**fins)(void*); void** finp; int nfin; int capfin; } CufetArena;");
         // Thread-local: each pthread bump-allocates in its OWN arena stack (no cross-thread arena
         // contention — sound because nothing mutable is shared; values cross threads via heap copy).
-        runtime.AppendLine("static _Thread_local CufetArena* cufet_arenas[CUFET_ARENA_MAX_DEPTH];");
+        // ⚠ The stack GROWS. It was 64 slots with no check, so a function that calls itself and opens
+        // a rabbit each time wrote past the end at the 65th level: 300 deep printed 300 interpreted and
+        // corrupted the heap compiled (2026-12-12). It is freed when the thread's last arena is popped.
+        runtime.AppendLine("static _Thread_local CufetArena** cufet_arenas = NULL;");
+        runtime.AppendLine("static _Thread_local int cufet_arena_cap = 0;");
         runtime.AppendLine("static _Thread_local int cufet_arena_top = -1;");
         runtime.AppendLine();
         // ★ A rabbit VALUE. The interpreter's is a name and nothing else (`RabbitValue`), printing
@@ -357,6 +360,10 @@ static int cufet_str_code_point(const char* s) {
         runtime.AppendLine("static int cufet_rabbit_eq(cufet_rabbit a, cufet_rabbit b) { return strcmp(a.name, b.name) == 0; }");
         runtime.AppendLine();
         runtime.AppendLine("static void cufet_arena_push(void) {");
+        runtime.AppendLine("    if (cufet_arena_top + 1 >= cufet_arena_cap) {");
+        runtime.AppendLine("        cufet_arena_cap = cufet_arena_cap ? cufet_arena_cap * 2 : 16;");
+        runtime.AppendLine("        cufet_arenas = (CufetArena**)realloc(cufet_arenas, (size_t)cufet_arena_cap * sizeof(CufetArena*));");
+        runtime.AppendLine("    }");
         runtime.AppendLine("    cufet_arenas[++cufet_arena_top] = (CufetArena*)calloc(1, sizeof(CufetArena));");
         runtime.AppendLine("}");
         runtime.AppendLine();
@@ -441,12 +448,22 @@ static int cufet_str_code_point(const char* s) {
         runtime.AppendLine("    free(a);");
         runtime.AppendLine("    cufet_arenas[cufet_arena_top] = NULL;");
         runtime.AppendLine("    --cufet_arena_top;");
+        // The thread's last arena: its stacks go with it, the handlers' too (a task's thread ends here).
+        runtime.AppendLine("    if (cufet_arena_top < 0) { free(cufet_arenas); cufet_arenas = NULL; cufet_arena_cap = 0; cufet_exc_release(); }");
+        runtime.AppendLine("}");
+        runtime.AppendLine();
+        // Read at the end of main: anything but the program's own arena, or any handler, still there.
+        runtime.AppendLine("static int cufet_unbalanced(void) {");
+        runtime.AppendLine("    if (cufet_arena_top == 0 && cufet_exc_top == -1) return 0;");
+        runtime.AppendLine("    fflush(stdout);");
+        runtime.AppendLine("    fprintf(stderr, \"cufet: internal error: the program ended with %d region(s) and %d exception handler(s) still open. Please report this.\\n\", cufet_arena_top, cufet_exc_top + 1);");
+        runtime.AppendLine("    return 1;");
         runtime.AppendLine("}");
         runtime.AppendLine();
         // ESC.3 — pop WITHOUT freeing: hand the top arena's blocks to its parent, then discard the
         // level. Used where a nonlocal exit leaves a rabbit carrying a value out (a `return`), so the
         // returned value cannot be freed here — but the LEVEL must still go, or cufet_arena_top
-        // drifts upward on every such exit (past CUFET_ARENA_MAX_DEPTH = an out-of-bounds write).
+        // drifts upward on every such exit (when the stack was 64 fixed slots, an out-of-bounds write).
         // Ownership moves outward; the blocks die at the destination's own pop. No copying, so a
         // returned value that ALIASES the caller's data stays the same pointer (measured: the
         // interpreter shares here, so copying would diverge).
@@ -828,6 +845,11 @@ static int cufet_str_code_point(const char* s) {
                 EmitStatement(body, stmt, "    ");
             }
             _inMain = false;
+            // Every way out of a region pops or merges it, and every `Try` uninstalls its handler, so a
+            // program that reaches its end has only its own arena left and no handler. One that does
+            // not is a compiler bug, said loudly rather than leaked quietly: a region pull's early exits
+            // left its arena on the stack, and nothing could see it (2026-12-12).
+            body.AppendLine("    if (cufet_unbalanced()) return 70;");
             body.AppendLine("    cufet_arena_pop();");
             body.AppendLine("    return 0;");
             body.AppendLine("}");

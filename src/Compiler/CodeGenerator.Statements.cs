@@ -896,8 +896,14 @@ public sealed partial class CodeGenerator
                 }
                 // Binds in the body were HOISTED to free functions at Generate time — skip them here,
                 // except one that captures, which is a closure made in place.
+                // ⚠ Counted as a rabbit is, because every early exit pops or merges `_rabbitDepth`
+                // arenas: uncounted, a `Return`, `Stop`, `Skip` or failure passed off from inside left
+                // this arena on the stack, and the 65th such exit wrote past `cufet_arenas`
+                // (2026-12-12, found proving the forwarding arena; the compiler in Cufet counted it).
+                if (opensRegion) _rabbitDepth++;
                 EmitScopedBlock(sb, ps.Body.Where(s => s is not BindStatement b || _pullClosures.Contains(b)).ToList(),
                                 indent + "    ");
+                if (opensRegion) _rabbitDepth--;
                 sb.AppendLine($"{indent}}}");
                 if (opensRegion) sb.AppendLine($"{indent}cufet_arena_pop();");
                 foreach (var l in added) _bookAliases.Remove(l);

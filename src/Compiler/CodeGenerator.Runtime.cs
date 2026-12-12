@@ -200,10 +200,42 @@ static _Thread_local int cufet_out_depth = 0;
    Trys nest; innermost wins), the fault longjmps to it; otherwise the pre-exception behavior
    (print + exit 1) is unchanged. Messages match the interpreter's RuntimeException text
    (arena-allocated so a bound `the message of the exception` outlives later faults). */
-#define CUFET_EXC_MAX 64
-static _Thread_local jmp_buf cufet_exc_bufs[CUFET_EXC_MAX];
+/* ⚠ The handler stack GROWS. It was 64 slots with no check, so a function that calls itself inside
+   a `Try` wrote past the end at the 65th level: 300 deep printed 300 interpreted and corrupted the
+   heap compiled (2026-12-12). Both compilers write `cufet_exc_bufs[++cufet_exc_top]`,
+   `cufet_exc_um[...]` and `cufet_exc_arena[...]`, so those names stay, as macros that make room
+   first: for two more than the top, which covers the `++` whether it is done before or after the
+   call. Moving a jmp_buf moves only the registers it saved; nothing in one points into itself. */
+static _Thread_local jmp_buf* cufet_exc_bufs_ = NULL;
+static _Thread_local int* cufet_exc_um_ = NULL;
+static _Thread_local int* cufet_exc_arena_ = NULL;
+static _Thread_local int cufet_exc_cap = 0;
 static _Thread_local int cufet_exc_top = -1;
 static _Thread_local const char* cufet_exc_msg = 0;
+static int cufet_exc_need(void) {
+    if (cufet_exc_top + 2 > cufet_exc_cap) {
+        int cap = cufet_exc_cap ? cufet_exc_cap * 2 : 16;
+        while (cap < cufet_exc_top + 2) cap *= 2;
+        cufet_exc_bufs_ = (jmp_buf*)realloc(cufet_exc_bufs_, (size_t)cap * sizeof(jmp_buf));
+        cufet_exc_um_ = (int*)realloc(cufet_exc_um_, (size_t)cap * sizeof(int));
+        cufet_exc_arena_ = (int*)realloc(cufet_exc_arena_, (size_t)cap * sizeof(int));
+        /* ⚠ Zeroed, as the static arrays were: a program with no unmakers never writes its slot of
+           cufet_exc_um, and cufet_raise still reads it as the count to unwind to. */
+        memset(cufet_exc_um_ + cufet_exc_cap, 0, (size_t)(cap - cufet_exc_cap) * sizeof(int));
+        memset(cufet_exc_arena_ + cufet_exc_cap, 0, (size_t)(cap - cufet_exc_cap) * sizeof(int));
+        cufet_exc_cap = cap;
+    }
+    return 0;
+}
+/* When the thread's last arena goes (cufet_arena_pop), and no handler is installed. */
+static void cufet_exc_release(void) {
+    if (cufet_exc_top >= 0) return;
+    free(cufet_exc_bufs_); free(cufet_exc_um_); free(cufet_exc_arena_);
+    cufet_exc_bufs_ = NULL; cufet_exc_um_ = NULL; cufet_exc_arena_ = NULL; cufet_exc_cap = 0;
+}
+#define cufet_exc_bufs (cufet_exc_need(), cufet_exc_bufs_)
+#define cufet_exc_um (cufet_exc_need(), cufet_exc_um_)
+#define cufet_exc_arena (cufet_exc_need(), cufet_exc_arena_)
 /* Unmaker (destructor) registry (UNMK) — user `unmaking` bodies run at block scope-exit. A longjmp
    (exception) abandons the C-stack objects those bodies touch, so cufet_raise runs the pending
    unmakers BEFORE it jumps, down to the target handler's snapshot (cufet_exc_um[]). Normal / return /
@@ -213,7 +245,6 @@ static _Thread_local const char* cufet_exc_msg = 0;
 static _Thread_local void* cufet_um_obj[CUFET_UNMAKERS_MAX];
 static _Thread_local void (*cufet_um_fn[CUFET_UNMAKERS_MAX])(void*);
 static _Thread_local int cufet_num = 0;
-static _Thread_local int cufet_exc_um[CUFET_EXC_MAX];
 static void cufet_reg_unmaker(void* o, void (*f)(void*)) { if (cufet_num < CUFET_UNMAKERS_MAX) { cufet_um_obj[cufet_num] = o; cufet_um_fn[cufet_num] = f; cufet_num++; } }
 static void cufet_run_unmakers_to(int n) { while (cufet_num > n) { cufet_num--; cufet_um_fn[cufet_num](cufet_um_obj[cufet_num]); } }
 static void* cufet_arena_alloc(size_t size);            /* defined with the arena, below */
@@ -336,9 +367,8 @@ static const char* cufet_getenv(const char* name) {
     return getenv(name);
 #endif
 }
-/* Arena depth at each Try's setjmp — the exception MESSAGE is copied into that arena at raise time
-   (see cufet_raise) so it survives the arena pops the catch performs on the way in. */
-static _Thread_local int cufet_exc_arena[CUFET_EXC_MAX];
+/* `cufet_exc_arena` (above) holds the arena depth at each Try's setjmp — the exception MESSAGE is
+   copied into that arena at raise time (see cufet_raise) so it survives the catch's pops. */
 static const char* cufet_msgf(const char* fmt, ...) {
     va_list ap; va_start(ap, fmt);
     va_list ap2; va_copy(ap2, ap);

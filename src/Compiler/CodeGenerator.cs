@@ -317,12 +317,14 @@ public sealed partial class CodeGenerator
     // (UnmakerRunStmt + FileCleanupStmts + ExcPopStmts). Arenas were the one resource missing from
     // that list, so a return/Stop/Skip/failure-goto out of a `Pull a rabbit` jumped straight past
     // the rabbit's `Done.` pop — which does NOT merely leak: cufet_arena_top is left one level too
-    // high, so every later allocation lands in the dead rabbit's arena and, after
-    // CUFET_ARENA_MAX_DEPTH such exits, the push writes past the end of cufet_arenas[].
+    // high, so every later allocation lands in the dead rabbit's arena and, while the stack was 64
+    // fixed slots, the 65th such exit wrote past the end of cufet_arenas[]. It grows now, and main
+    // ends by checking that only its own arena is left (`cufet_unbalanced`).
     //
     // `k` levels to unwind = _rabbitDepth − (the rabbit depth recorded where the jump lands), the
-    // same shape as ExcPopStmts. Rabbits are the only arena pushers inside a frame, so the count is
-    // exact. How each level goes depends on what the jump carries out:
+    // same shape as ExcPopStmts. Rabbits and pulls of a module that says `and region` are the only
+    // arena pushers inside a frame, and both are counted in _rabbitDepth, so the count is exact
+    // (the region pull was not, until 2026-12-12). How each level goes depends on what the jump carries out:
     //   Stop / Skip          — nothing crosses (outward stores were already copied by ESC.1/ESC.2),
     //                          so a true pop: identical to the rabbit's own normal `Done.` exit.
     //   failure-goto /       — only the message/category strings cross; copy them outward first

@@ -180,6 +180,12 @@ public abstract class PipelineTestBase
                     $"The compiled binary died rather than finishing: exit code {proc.ExitCode} (0x{raw:X8}).\n" +
                     $"stdout so far:\n{output}\n" +
                     $"stderr:\n{(errors.Length == 0 ? "(nothing)" : errors)}");
+            // Nor is ending with a region or a handler still open (`cufet_unbalanced`): every compiled
+            // program here is held to that, which is how a drift that prints the right answer shows.
+            if (errors.Contains("cufet: internal error", StringComparison.Ordinal))
+                throw new Xunit.Sdk.XunitException(
+                    $"The compiled binary reported an internal error (exit code {proc.ExitCode}):\n{errors}\n" +
+                    $"stdout:\n{output}");
 
             return output;
         }

@@ -448,9 +448,108 @@ public class PipelineEscapeTests : PipelineTestBase
     // ── ESC.3 — nonlocal exits out of a rabbit unwind its arena ────────────────────────────────
     // Jumping out of a `Pull a rabbit` used to skip the rabbit's `Done.` arena pop entirely. That
     // was not merely a leak: cufet_arena_top was left one level too high, so it climbed by one on
-    // every such exit and, past CUFET_ARENA_MAX_DEPTH (64), the next push wrote off the end of the
-    // arena array. Each of the four exits below crashed with a SEGV at ~64 iterations before the
-    // fix; all four run to 100 here, so the loop count is load-bearing — do not lower it.
+    // every such exit and, past the 64 slots the stack had then, the next push wrote off the end of
+    // the arena array. Each of the four exits below crashed with a SEGV at ~64 iterations before the
+    // fix; all four run to 100 here. The stack grows now, so a drift no longer crashes; instead the
+    // program ends with an internal error when any region is still open (`cufet_unbalanced`), and a
+    // drift fails these on its first iteration.
+
+    // A pull of a module that says `and region` opens an arena as a rabbit does, and its early exits
+    // jumped past its pop: the compiler did not count it among the rabbits a jump unwinds. Nothing
+    // printed differently, even at 200 exits; the end-of-program check is what sees it (2026-12-12).
+    [Theory]
+    [InlineData("""
+        Bind series of number to build:
+            Pull workspace as bench.
+                Define inner as a series of number with (1, 2, 3).
+                Return inner.
+            Done.
+            Return a series of number with ().
+        Done.
+        Define total as 0.
+        For each i in the range 1 to 100, repeat:
+            Define r as cast build on ().
+            total becomes total + the number of r.
+        Done.
+        State total.
+        """)]
+    [InlineData("""
+        Define t as 0.
+        For each i in the range 1 to 100, repeat:
+            Pull workspace as bench.
+                Define s as a series of number with (1, 2).
+                t becomes t + the number of s.
+                If i is greater than 0, skip.
+            Done.
+        Done.
+        State t.
+        """)]
+    [InlineData("""
+        Define t as 0.
+        While t is less than 1000, repeat:
+            Pull workspace as bench.
+                Define s as a series of number with (1, 2).
+                t becomes t + the number of s.
+                If t is greater than 150, stop.
+            Done.
+        Done.
+        State t.
+        """)]
+    [InlineData("""
+        Bind number or failure to risky, given (the number n):
+            If n is greater than 0, return a failure "no".
+            Return n.
+        Done.
+        Bind number or failure to relay, given (the number n):
+            Pull workspace as bench.
+                Define s as a series of number with (n).
+                Define got as cast risky on (n) or pass the failure off.
+            Done.
+            Return 0.
+        Done.
+        Define t as 0.
+        For each i in the range 1 to 100, repeat:
+            t becomes t + (cast relay on (i) but on failure 1).
+        Done.
+        State t.
+        """)]
+    public void Esc3_ExitOutOfARegionPull_DoesNotDriftArenaDepth(string body)
+    {
+        string src = "Define object workspace with () and region.\n" + body;
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
+    }
+
+    // The arena stack and the handler stack were 64 fixed slots with no check, so a function that
+    // calls itself 300 deep, opening a rabbit or a Try at each level, printed 300 interpreted and
+    // corrupted the heap compiled (2026-12-12). Both grow now. The interpreter is not the oracle here:
+    // inside the test host it has the stack for about 49 levels, not the 65 this needs (the command
+    // line has room for 300). Each level adds one, so the answer is the depth.
+    [Theory]
+    [InlineData("""
+            Pull a rabbit.
+                Define s as a series of number with (n).
+                got becomes (cast deep on (n - 1)) + the number of s.
+            Done.
+        """)]
+    [InlineData("""
+            Try to:
+                got becomes (cast deep on (n - 1)) + 1.
+            Done.
+            In case of exception:
+                Suppress the exception.
+            Done.
+        """)]
+    public void ARegionOrATryAtEachLevel_OfDeepRecursion_Compiles(string level)
+    {
+        string src = "Bind number to deep, given (the number n):\n"
+                   + "    If n is 0, return 0.\n"
+                   + "    Define got as 0.\n"
+                   + level + "\n"
+                   + "    Return got.\n"
+                   + "Done.\n"
+                   + "State cast deep on (300).\n";
+        Assert.Equal("300", CompileRaw(src).Trim());
+    }
 
     [Fact]
     public void Esc3_ReturnOutOfRabbit_DoesNotDriftArenaDepth()
