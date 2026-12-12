@@ -49,6 +49,7 @@ MAPS = False      # a map from number to series of number: stored into by key, r
 TASKS = False     # a task started in a rabbit, its result awaited or sent through a channel
 TEXT = False      # text, and series of text: stored by copying, never refused
 SHAPES = False    # a node (an object holding a series of itself), a pouch (a map) and a holder (a function)
+MAPSHAPES = False # maps with text keys, of maps and of boxes; a loop over a map; removing a key
 
 
 class Gen:
@@ -101,6 +102,17 @@ class Gen:
             options += [('kids', n) for n, t in scope.items() if t == 'T'] * 3
         if T == 'MS':
             options += [('rows', p) for p, t in scope.items() if t == 'P'] * 3
+        if MAPSHAPES:
+            # An entry of a map whose values are T; for a map with text keys, by a text key.
+            for x, t in scope.items():
+                if t in ('MM', 'MB') and ELEM[t] == T:
+                    options += [('entry', x, r.choice([1, 2]), self.default(T, scope))] * 2
+                if t == 'MT' and T == 'S':
+                    options += [('entryt', x, self.key(scope), self.default('S', scope))] * 2
+                if t.startswith('R') and t[1:-1] == T:
+                    options += [('val', x)] * 3
+                if t.startswith('R') and t[-1] == 'X' and T == 'X':
+                    options += [('keyof', x)] * 2
         if T == 'S':
             pouches = [x for x, t in scope.items() if t == 'P']
             if pouches:
@@ -153,6 +165,13 @@ class Gen:
         if T == 'P':
             return ('newp', ('new', 'MS'))
         return ('new', T)
+
+    def key(self, scope):
+        """A text key: one made here, or a text in a name."""
+        texts = [x for x, t in scope.items() if t == 'X']
+        if texts and self.rng.random() < 0.3:
+            return ('var', self.rng.choice(texts))
+        return ('newk', self.rng.choice([1, 2]))
 
     def lam(self, scope, funcs, nest=0):
         """A function with no name: given a series `q`, capturing up to two names around it."""
@@ -211,6 +230,10 @@ class Gen:
                     kinds += ['callm', 'callm']
             if MAPS and [x for x, t in scope.items() if t == 'MS']:
                 kinds += ['put', 'put', 'put']
+            if MAPSHAPES and [x for x, t in scope.items() if t in ('MT', 'MM', 'MB')]:
+                kinds += ['putm', 'putm', 'putm', 'remk']
+            if MAPSHAPES and [x for x, t in scope.items() if t in ('MS', 'MT', 'MM', 'MB')]:
+                kinds += ['remk', 'eachm']
             if SHAPES and [x for x, t in scope.items() if t == 'T']:
                 kinds += ['setkids', 'insk', 'insk', 'insk']
             if SHAPES and [x for x, t in scope.items() if t == 'P']:
@@ -249,7 +272,10 @@ class Gen:
                              + (['X', 'X', 'SX', 'SX'] if TEXT else [])
                              + (['T', 'T', 'ST'] if SHAPES else [])
                              + (['P', 'P'] if SHAPES and MAPS else [])
-                             + (['H', 'H'] if SHAPES and CLOSURES and not in_lambda else []))
+                             + (['H', 'H'] if SHAPES and CLOSURES and not in_lambda else [])
+                             + (['MM', 'MM'] if MAPSHAPES else [])
+                             + (['MT', 'MT'] if MAPSHAPES and TEXT else [])
+                             + (['MB', 'MB'] if MAPSHAPES and BOXES else []))
                 v = self.expr(T, scope, funcs)
                 if v is None:
                     continue
@@ -317,6 +343,26 @@ class Gen:
                 if not hs or not xs:
                     continue
                 out.append(('calla', sid, r.choice(hs), r.choice(xs)))
+            elif k == 'putm' and [x for x, t in w.items() if t in ('MT', 'MM', 'MB')]:
+                m = r.choice([x for x, t in w.items() if t in ('MT', 'MM', 'MB')])
+                v = self.expr(ELEM[scope[m]], scope, funcs)
+                if v is None:
+                    continue
+                if scope[m] == 'MT':
+                    out.append(('putt', sid, m, self.key(scope), v))
+                else:
+                    out.append(('put', sid, m, r.choice([1, 2]), v))
+            elif k == 'remk' and [x for x, t in w.items() if t in regions.MAPS_]:
+                m = r.choice([x for x, t in w.items() if t in regions.MAPS_])
+                out.append(('remk', sid, m, self.key(scope) if scope[m] == 'MT' else r.choice([1, 2])))
+            elif k == 'eachm' and [x for x, t in w.items() if t in regions.MAPS_]:
+                m = r.choice([x for x, t in w.items() if t in regions.MAPS_])
+                row = 'r%d' % sid
+                body_n = r.randint(1, max(1, n - 1))
+                inner = dict(scope)
+                inner[row] = 'R' + ELEM[scope[m]] + ('X' if scope[m] == 'MT' else 'N')
+                out.append(('eachm', sid, row, m, self.body(body_n, inner, funcs, ret_type, nest + 1, True, False, in_lambda, passing)[0]))
+                n -= body_n
             elif k == 'put' and [x for x, t in w.items() if t == 'MS']:
                 m = r.choice([x for x, t in w.items() if t == 'MS'])
                 out.append(('put', sid, m, r.choice([1, 2]), self.expr('S', scope, funcs)))
@@ -575,7 +621,8 @@ def compare_B(count, seed):
                            'B accepts, with `but on failure`', 'B accepts, storing into a map',
                            'B accepts, reading an entry of a map', 'B accepts, with a task',
                            'B accepts, copying a text', 'B accepts, with a node', 'B accepts, with a pouch',
-                           'B accepts, with a holder'], 0)
+                           'B accepts, with a holder', 'B accepts, with a text key', 'B accepts, with a map of maps',
+                           'B accepts, with a map of boxes', 'B accepts, looping over a map', 'B accepts, removing a key'], 0)
     bad = []
     start = time.time()
     for _ in range(count):
@@ -612,6 +659,11 @@ def compare_B(count, seed):
             stats['B accepts, with a node'] += 'node' in text
             stats['B accepts, with a pouch'] += 'pouch' in text
             stats['B accepts, with a holder'] += 'holder' in text
+            stats['B accepts, with a text key'] += any(s[0] == 'putt' for s in every)
+            stats['B accepts, with a map of maps'] += 'map from number to map' in text
+            stats['B accepts, with a map of boxes'] += 'map from number to box' in text
+            stats['B accepts, looping over a map'] += any(s[0] == 'eachm' for s in every)
+            stats['B accepts, removing a key'] += any(s[0] == 'remk' for s in every)
             if not is_safe(prog, ann):
                 stats['B accepts, unsafe'] += 1
                 bad.append(prog)
@@ -637,7 +689,7 @@ def flat(body):
             yield from flat(s[3])
         elif s[0] == 'task':
             yield from flat(s[3])
-        elif s[0] == 'each':
+        elif s[0] in ('each', 'eachm'):
             yield from flat(s[4])
 
 
@@ -711,6 +763,9 @@ if __name__ == '__main__':
     if 'shapes' in sys.argv:
         sys.argv.remove('shapes')
         regions.SHAPES = SHAPES = True
+    if 'mapshapes' in sys.argv:
+        sys.argv.remove('mapshapes')
+        regions.MAPSHAPES = MAPSHAPES = MAPS = True
     if 'text' in sys.argv:
         sys.argv.remove('text')
         TEXT = True
@@ -721,5 +776,5 @@ if __name__ == '__main__':
         mutants(int(sys.argv[2]) if len(sys.argv) > 2 else 30000,
                 int(sys.argv[3]) if len(sys.argv) > 3 else 1)
     else:
-        (compare_B if BOXES or LOOPS or RECURSION or TRIES or CLOSURES or PASSING or MAPS or TASKS or TEXT or SHAPES else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
+        (compare_B if BOXES or LOOPS or RECURSION or TRIES or CLOSURES or PASSING or MAPS or TASKS or TEXT or SHAPES or MAPSHAPES else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
                                           int(sys.argv[2]) if len(sys.argv) > 2 else 1)

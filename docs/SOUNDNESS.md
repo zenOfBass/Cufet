@@ -55,6 +55,8 @@ type       number | series of number | series of series of number
              | map from number to series of number
              | text | series of text
              | node | series of node | pouch | holder
+             | map from text to series of number
+             | map from number to map from number to series of number | map from number to box
 object     Define object box with (the series of number items).
            Define object crate with (the box inner).
            Define object node with (the series of node kids).
@@ -74,6 +76,9 @@ value      5 | a name | a series of T          (a new, empty one)
              | a new holder { the act g }           (g a name holding a function value)
              | n's kids | p's rows | h's act | item 1 of n's kids
              | (the entry for k in p's rows) but void is value
+             | "k{1}"                  (a text key, made where it is written)
+             | (the entry for key in m) but void is value     (m keyed by text)
+             | the value of r | the key of r                  (r a loop's row over a map)
 statement  Define x as value.          x becomes value.
            Insert value into x.        Item 1 of x becomes value.
            Insert value into item 1 of x.
@@ -94,6 +99,8 @@ statement  Define x as value.          x becomes value.
            Insert value into n's kids.
            In p's rows, the entry for k becomes value.
            Cast the act of h on (x).
+           In m, the entry for key becomes value.            (m keyed by text)
+           Remove k from m.            For each r in m, repeat: ... Done.
            Have rabbit start a task as t: ... Return value. Done.     (straight inside a rabbit)
            Define x as the awaited result of t.
            Define c as a channel of T.
@@ -104,9 +111,9 @@ function   Bind T to f, given (...): ... Done.     first-order, sees no outer na
            Bind void to m unto box, given (...): ... Done.     a method; `one` is the box it is cast on
 ```
 
-Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`. And maps: a map whose values are series, stored into by key, which replaces a value or grows the map, and read by key with a default. And tasks: a task started in a rabbit, which reads what it captured, a function value included, makes and changes its own, and hands a series back, awaited or through a channel. And text: a text made where it is written, kept in a name or a series of text, handed to a function and back, and stored further out than it was made. And objects of three more shapes: one that holds itself through a series (`node`, a tree to any depth), one that holds a map (`pouch`), and one that holds a function value (`holder`).
+Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`. And maps: a map whose values are series, stored into by key, which replaces a value or grows the map, and read by key with a default. And tasks: a task started in a rabbit, which reads what it captured, a function value included, makes and changes its own, and hands a series back, awaited or through a channel. And text: a text made where it is written, kept in a name or a series of text, handed to a function and back, and stored further out than it was made. And objects of three more shapes: one that holds itself through a series (`node`, a tree to any depth), one that holds a map (`pouch`), and one that holds a function value (`holder`). And maps of other shapes: a map with text keys, a map of maps, a map of objects, a loop over a map, and removing a key.
 
-Left out, and so **not covered by the theorem**: maps of other shapes, a function with no name written inside another or casting a function value, function values of other types, a task changing what it captured through a function value it reached through a series, exceptions, a holder handed to a function or handed back, a method on a node, a pouch or a holder, and objects of other shapes than these. Section 8 says what each would need.
+Left out, and so **not covered by the theorem**: maps of the shapes section 8 names, a function with no name written inside another or casting a function value, function values of other types, a task changing what it captured through a function value it reached through a series, exceptions, a holder handed to a function or handed back, a method on a node, a pouch or a holder, and objects of other shapes than these. Section 8 says what each would need.
 
 ## 4. The checker's rules, and the four obligations they do not meet
 
@@ -387,6 +394,17 @@ A node, a pouch and a holder are each a struct of one field, held and copied as 
 | B38 | `item 1 of n's kids` | An element of the series the region of `n` names: B2, weakened. |
 | B39 | `Insert v into n's kids.`, `In p's rows, the entry for k becomes v.`, `(the entry for k in p's rows) but void is v`, `Cast the act of h on (x).` | B15 for a node. B30 and B31 for a pouch, by the region of `p`. B24 for a holder, with the region of `h` as the region of the function. |
 
+### Maps of other shapes
+
+A map with text keys holds a text beside each value; a map of maps or of boxes holds a map or a box as its value, as a series of them does. A loop over a map binds a row, its key and value read out of the map. Removing a key closes up both buffers and allocates nothing.
+
+| | Construct | Rule |
+|---|---|---|
+| B40 | `For each r in m`, `the value of r`, `the key of r` | A row is an element of the map (B2): the loop binds it with the region of `m`, weakened, and its value and key have that region. The body is checked to a fixed point as B19's. |
+| B41 | `In m, the entry for key becomes v.`, `m` keyed by text | The value is stored as B30 stores it. The key is a text, stored as B35 stores one: copied to the level of `m` when that is known and the key may be deeper, else into the arena `m` lives in. Never refused for the key. |
+
+A map of maps or of boxes is under B30 and B31 with the value's region, as a series of series is under B5 and B2. `Remove k from m.` changes no region and is never refused.
+
 ## 6. The theorem
 
 ### The state
@@ -573,6 +591,18 @@ W4 speaks of what a name leads to, and a node, a pouch and a holder lead where t
 **Lemma 5, objects of other shapes.** A node or a pouch passed to a function, or handed back, is copied and leads where the original does, as a box (B17). No holder crosses a call: none is a parameter or a result in the core.
 
 **Theorem, with objects of other shapes.** A program of the core language with the objects of section 3, accepted by rules B1 to B39, never reads or writes a freed object.
+
+*Proof.* As before, with the cases above. ∎
+
+### Maps of other shapes
+
+W2 already speaks of a map's values; for a map of maps or of boxes it reads as W2′ does for a series of boxes, and by induction on the steps from the outer map, everything reached through it is at most at its level. A map's keys are added to what W2 speaks of: every text key a map holds is at the map's level or a shallower one.
+
+**Lemma 3, maps of other shapes.** A row's value and key were read out of `m`, so by W2 they are at most at the level of `m`, which is what B40's weakened region claims.
+
+**Lemma 4, maps of other shapes.** *A put with a text key (B41).* The value is B30's case. The key, copied, is at exactly the map's level by Lemma 7; not copied, it is at most that level by Lemma 2, which is when B41 copies nothing. Either way W2 holds for the keys. *Removing a key.* Nothing is allocated and nothing gains an entry, so no invariant can break; what is removed stays wherever it was. *A loop over a map.* As B19's loop: each turn starts from regions the fixed point makes true, by Lemma 3 for the row.
+
+**Theorem, with maps of other shapes.** A program of the core language with the maps of section 3, accepted by rules B1 to B41, never reads or writes a freed object.
 
 *Proof.* As before, with the cases above. ∎
 
@@ -799,6 +829,25 @@ Held to the real tools, 10,000 programs each: the model called 707 unsafe in see
 
 Writing the model found a fault outside what this section measures: a node put into its own kids makes a cycle, and printing it, comparing it and copying it into a task each followed the cycle until the stack ran out, on both backends. It is fixed (CHANGELOG), and the model takes a copy that meets a cycle as the run stopping.
 
+**Maps of other shapes.** With `mapshapes` the search makes maps with text keys, maps of maps and maps of objects: stored into and read by key, a key made in a rabbit and stored further out, a loop over a map's rows, and a key removed (2026-12-12):
+
+| | ordinary, seed 7 | tight, seed 13 |
+|---|---:|---:|
+| programs generated | 400,000 | 400,000 |
+| accepted by B | 320,216 | 341,140 |
+| **accepted by B, and unsafe** | **0** | **0** |
+| accepted by B, with a text key | 13,543 | 13,719 |
+| accepted by B, with a map of maps | 95,747 | 95,344 |
+| accepted by B, with a map of objects | 96,489 | 95,610 |
+| accepted by B, looping over a map | 33,221 | 30,582 |
+| accepted by B, removing a key | 51,269 | 48,468 |
+
+With everything else as well, 20,000 (seed 33): B accepted 15,811, none unsafe.
+
+Each rule removed in turn (tight, seed 5, 100,000 programs): without B41's copy, an unsafe program is accepted at program 4,791, a text key made in a rabbit stored into a map made outside it. Without B40's weakening none is found in 100,000; `witnesses.py` pins it (`map-row-exact`), beside a loop over a map that B accepts and that is safe.
+
+Held to the real tools, 10,000 programs each: the model called 953 unsafe as written in seed 150 and 759 in seed 151 (tight), and `check` refused 858 and 706; the other 95 and 53 are made safe by a copy and run the same compiled as interpreted. With everything else as well, seed 152: of 331 unsafe, `check` refused 322, two of them for another reason, and the other 9 are safe by a copy and run the same both ways. None accepted was wrong.
+
 The limits of this check are the limits of a search: it covers small programs in the core language, it is not exhaustive, and it shares the model's reading of the runtime. It is evidence for the proof, not a replacement for it.
 
 ## 8. What is not covered
@@ -806,7 +855,7 @@ The limits of this check are the limits of a search: it covers small programs in
 The theorem is about the core, with the objects, loops, recursion, failures, function values, failures passed on, maps, tasks, channels and text of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
 
 - **Objects of other shapes.** A record is a struct copied by the same rule and has no methods, so it is the box without B16. The model has no record of its own: it prints its boxes as records, which holds the real tools to the box's rules (section 7, *Records*). An object holding a map, a function value or itself through a series is in the model (section 7, *Objects of other shapes*). Left out: a holder handed to a function or handed back, a method on a node, a pouch or a holder, and objects that mix these shapes.
-- **Maps of other shapes.** The core's map has number keys and series for values. A key that is text brings text in, and text is not in the core. A map whose values are maps or objects is to B31 what a series of them is to B2, argued and not searched. A loop over a map, and removing a key, which closes up both buffers and allocates nothing (`cmap_N_remove`), are not in the model.
+- **Maps of other shapes.** Text keys, maps of maps and of objects, a loop over a map and removing a key are in the model (section 7, *Maps of other shapes*). Left out: a key that is a record or an object, a map of function values, and a set, which is stored as a map of each value to itself.
 - **Function values of other shapes.** The core's function values take one series of series and give nothing back, and none is written inside another or casts one. One that gives a value back is a call whose result is B9's, with what it may return found by checking its body as B23 checks it; that is argued, not searched. One written inside another captures the outer one's captures and parameters, which B23 treats as parameters already, but casting a function value from inside one needs the captured function's own record carried in the env, which none of these rules has.
 - **Exceptions.** An exception unwinds out of functions and rabbits as a failure passed off does, to an `In case of exception` that may raise it again. That it keeps the invariants is argued from *leaving a function* in section 6, not searched. (This bullet said until 2026-12-10 that a rabbit left by passing a failure off is merged down as a `Return`'s is; the compiler frees it, and section 5 has that now.)
 
@@ -948,6 +997,9 @@ python docs/soundness/model/against_cufet.py 5000 128 records   boxes printed as
 python docs/soundness/model/search.py shapes maps closures forward 400000 7   checker B over nodes, pouches and holders
 python docs/soundness/model/search.py shapes maps closures forward tight mutants 100000 5 kid-keeps-exact shape-field-no-bound   and their two rules removed
 python docs/soundness/model/against_cufet.py 10000 140 shapes maps closures   the same, held to the real tools
+python docs/soundness/model/search.py mapshapes maps text boxes forward 400000 7   checker B over maps of other shapes
+python docs/soundness/model/search.py mapshapes maps text boxes forward tight mutants 100000 5 key-no-copy map-row-exact   and their two rules removed
+python docs/soundness/model/against_cufet.py 10000 150 mapshapes maps text boxes   the same, held to the real tools
 python docs/soundness/model/fuzz_cufet.py 1000 3 6        the whole language, built under ASan in WSL, 6 at once
 ```
 

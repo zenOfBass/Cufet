@@ -134,6 +134,21 @@ Programs are plain tuples so they can be generated, printed and compared.
   held in a variable, since a function with no name is written only as a block; one is never a
   parameter nor handed back.
 
+  With MAPSHAPES (search.py's `mapshapes`, with `maps`), maps of other shapes:
+  type  : 'MT'                             map from text to series of number   (with TEXT)
+          'MM'                             map from number to map from number to series of number
+          'MB'                             map from number to box               (with BOXES)
+  expr  : ('newk', n)                      "k{n}", a text key made where it is written (n is 1 or 2)
+          ('entryt', m, key, e)            (the entry for key in m) but void is e, m an MT
+          ('val', r) ('keyof', r)          the value of r, the key of r   (r a loop's row)
+  stmt  : ('putt', sid, m, key, e)         In m, the entry for key becomes e.   (m an MT)
+          ('remk', sid, m, key)            Remove key from m.
+          ('eachm', sid, r, m, [stmt])     For each r in m, repeat: ... Done.
+  A text key is a text the map holds beside its value, so it is stored as a text is: copied to where
+  the map lives when it may be deeper (the compiler's KeyEscapeToDepth), never refused. Removing a key
+  closes up both buffers and allocates nothing. A loop's row is a pair read out of the map, its value
+  shared, and the program stops if the loop's map is changed under it.
+
   A BOX is `Define object box with (the series of number items).` It is a C struct, held in its
   variable and copied whole wherever it is stored — but the series in its field is SHARED with the
   original, as GRAMMAR says a copy treats a series field. So a box carries a pointer into an arena
@@ -147,10 +162,11 @@ Programs are plain tuples so they can be generated, printed and compared.
 """
 
 SERIES = ('S', 'SS', 'SB', 'SF', 'SX', 'ST')
-ELEM = {'S': 'N', 'SS': 'S', 'SB': 'B', 'SF': 'F', 'MS': 'S', 'SX': 'X', 'ST': 'T'}
+ELEM = {'S': 'N', 'SS': 'S', 'SB': 'B', 'SF': 'F', 'MS': 'S', 'SX': 'X', 'ST': 'T', 'MT': 'S', 'MM': 'MS', 'MB': 'B'}
+MAPS_ = ('MS', 'MT', 'MM', 'MB')
 # What carries a pointer into an arena: a series, an object whose field leads to one, and a
 # function value, whose env is in one.
-REGIONED = SERIES + ('B', 'C', 'F', 'MS', 'X', 'T', 'P', 'H')
+REGIONED = SERIES + ('B', 'C', 'F', 'MS', 'X', 'T', 'P', 'H', 'MT', 'MM', 'MB')
 
 
 def fallible(f):
@@ -170,6 +186,7 @@ HOME = None
 # A box with a second series field, `spare`: one region then speaks for two series.
 SPARE = False
 SHAPES = False    # a node, a pouch and a holder: objects holding themselves, a map and a function
+MAPSHAPES = False # maps with text keys, maps of maps, maps of boxes, a loop over a map, removing a key
 RECORDS = False   # print a box as a record, a crate as a record holding one: the same values, by
                   # GRAMMAR's copy rule; a record has no methods, so none are written
 
@@ -212,7 +229,7 @@ def find(a):
 
 
 class Obj:
-    __slots__ = ('hdr', 'buf', 'elems', 'T', 'depth', 'keys')
+    __slots__ = ('hdr', 'buf', 'elems', 'T', 'depth', 'keys', 'text')
 
     def __init__(self, T, arena, depth=0):
         self.T = T
@@ -221,6 +238,21 @@ class Obj:
         self.buf = arena            # a map's two buffers always grow together: one stands for both
         self.elems = []
         self.keys = []              # a map's keys, beside its values in `elems`
+        self.text = None            # a text's content, which a text key is compared by
+
+
+class Pair:
+    """A loop's row over a map: the key and the value, read out of it."""
+    __slots__ = ('key', 'value')
+
+    def __init__(self, key, value):
+        self.key = key
+        self.value = value
+
+
+def key_of(k):
+    """What a key is compared by: a number as itself, a text by its content."""
+    return ('t', k.text) if isinstance(k, Obj) else k
 
 
 class Box:
@@ -308,6 +340,10 @@ class Machine:
             for c in v.env.values():
                 self.deep(c, seen)
             return
+        if isinstance(v, Pair):
+            self.deep(v.key, seen)
+            self.deep(v.value, seen)
+            return
         if not isinstance(v, Obj):
             return
         seen = seen if seen is not None else set()
@@ -317,6 +353,9 @@ class Machine:
         self.chk(v)
         for e in v.elems:
             self.deep(e, seen)
+        for k in v.keys:
+            if isinstance(k, Obj):
+                self.chk(k)
 
     def copy_into(self, v, arena, path=None):
         # A node put into its own kids makes a cycle, and a deep copy of one never ends: the real
@@ -334,7 +373,8 @@ class Machine:
         path = path | {id(v)}
         c = Obj(v.T, arena, self.stack.index(arena) if arena in self.stack else 0)
         c.elems = [self.copy_into(e, arena, path) for e in v.elems]
-        c.keys = list(v.keys)
+        c.keys = [self.copy_into(k, arena, path) for k in v.keys]
+        c.text = v.text
         return c
 
     def check_everything(self):
@@ -366,7 +406,26 @@ class Machine:
             return self.lookup(e[1])
         if k == 'new':
             a = self.arena()
-            return Obj(e[1], a, self.stack.index(a))
+            o = Obj(e[1], a, self.stack.index(a))
+            if e[1] == 'X':
+                o.text = 't1'
+            return o
+        if k == 'newk':
+            a = self.arena()
+            o = Obj('X', a, self.stack.index(a))
+            o.text = 'k%d' % e[1]
+            return o
+        if k == 'entryt':
+            o = self.chk(self.lookup(e[1]))
+            want = key_of(self.chk(self.eval(e[2])))
+            for i, kk in enumerate(o.keys):
+                if key_of(self.chk(kk)) == want:
+                    return o.elems[i]
+            return self.eval(e[3])
+        if k == 'val':
+            return self.lookup(e[1]).value
+        if k == 'keyof':
+            return self.lookup(e[1]).key
         if k == 'item':
             o = self.chk(self.lookup(e[1]))
             if not o.elems:
@@ -622,6 +681,49 @@ class Machine:
                 o.elems.append(v)
         elif k == 'calla':
             self.cast(self.lookup(s[2]).items, self.lookup(s[3]))
+        elif k == 'putt':
+            key = self.chk(self.eval(s[3]))
+            v = copied(self.eval(s[4]))
+            o = self.chk(self.lookup(s[2]))
+            v = self.store_value(sid, v)
+            a = self.ann.get(sid) or {}
+            if a.get('kcopy') == 'home':
+                key = self.copy_into(key, find(o.hdr))
+            elif a.get('kcopy') is not None:
+                key = self.copy_into(key, self.stack[self.frames[-1].base + a['kcopy']])
+            want = key_of(key)
+            for i, kk in enumerate(o.keys):
+                if key_of(self.chk(kk)) == want:
+                    o.elems[i] = v
+                    break
+            else:
+                self.grow(sid, o)
+                o.keys.append(key)
+                o.elems.append(v)
+        elif k == 'remk':
+            o = self.chk(self.lookup(s[2]))
+            want = key_of(self.chk(self.eval(s[3])) if isinstance(s[3], tuple) else s[3])
+            for i, kk in enumerate(o.keys):
+                if key_of(self.chk(kk)) == want:
+                    del o.keys[i]
+                    del o.elems[i]
+                    break
+        elif k == 'eachm':
+            o = self.chk(self.lookup(s[3]))
+            n = len(o.keys)
+            for i in range(n):
+                if len(o.keys) != n:
+                    raise Halt()             # the map changed under its loop: the program stops
+                fr.scopes.append({s[2]: Pair(o.keys[i], copied(o.elems[i]))})
+                try:
+                    self.block(s[4], scoped=False)
+                except LeaveLoop as leave:
+                    if leave.stop:
+                        break
+                finally:
+                    fr.scopes.pop()
+                if len(o.keys) != n:
+                    raise Halt()
         elif k == 'useh':
             self.cast(self.lookup(s[2]).items, self.fresh())
         elif k == 'task':
@@ -685,7 +787,7 @@ def count_ifs(prog):
                 t += n(s[2])
             elif s[0] == 'try':
                 t += 1 + n(s[2]) + n(s[3])
-            elif s[0] == 'each':
+            elif s[0] in ('each', 'eachm'):
                 t += n(s[4])
         return t
     return n(prog[1]) + sum(n(f[3]) for f in prog[0])
@@ -744,6 +846,10 @@ def expr_type(e, types, funcs):
         return expr_type(e[1], types, funcs)
     if k == 'entry':
         return ELEM[types[e[1]]]
+    if k == 'newk':
+        return 'X'
+    if k == 'entryt':
+        return 'S'
     if k in ('newn', 'itemk'):
         return 'T'
     if k == 'newp':
@@ -951,6 +1057,8 @@ MUTANTS = {
     'handover-captures-unchecked': 'a function handed over is not judged as though cast where it is handed',
     'kid-keeps-exact': 'a node read out of a node\'s kids keeps the region of the kids, as if exact (B38)',
     'shape-field-no-bound': 'a node\'s, pouch\'s or holder\'s field given what may be deeper than the object (B14)',
+    'key-no-copy': 'a text key is stored into a map without being copied to where the map lives (B41)',
+    'map-row-exact': 'a loop\'s row over a map keeps the map\'s region, as if exact (B40)',
 }
 
 
@@ -1176,6 +1284,16 @@ def _B_body(body, env, funcs, summaries, ann, st):
             if fallible(e[1]):
                 may_fail()                   # bare, so inside a Try: its failure lands there
             return out
+        if k == 'newk':
+            return ('E', env.d)
+        if k == 'entryt':
+            region(e[2])
+            r = env.region[e[1]]
+            if MUTANT != 'entry-keeps-exact':
+                r = weaken(r)
+            return join(r, region(e[3]))
+        if k in ('val', 'keyof'):
+            return env.region.get(e[1])       # B40: a row is an element of its map (B2), weakened at the loop
         if k == 'entry':
             # An entry is an element (B2); it is that or the default.
             r = env.region[e[1]]
@@ -1464,6 +1582,28 @@ def _B_body(body, env, funcs, summaries, ann, st):
             store_into(sid, env.region[s[2]], s[4])
         elif k == 'calla':
             cast(env.region[s[2]], env.region[s[3]])
+        elif k == 'putt':
+            # B41: the value is stored as B30 stores it; the key, a text, as B35 stores a text — copied
+            # to the map's level when it may be deeper, into the map's own arena when that is not known.
+            target = env.region[s[2]]
+            kr = region(s[3])
+            store_into(sid, target, s[4])
+            if kr is None or MUTANT == 'key-no-copy':
+                kcopy = None
+            elif target[0] == 'E':
+                kcopy = target[1] if ub(kr) > target[1] else None
+            else:
+                kcopy = 'home'
+            ann.setdefault(sid, {'ov': None, 'copy': None})['kcopy'] = kcopy
+        elif k == 'remk':
+            if isinstance(s[3], tuple):
+                region(s[3])                 # read only; nothing is stored and nothing allocated
+        elif k == 'eachm':
+            T = env.types[s[3]]
+            r = env.region.get(s[3])
+            if r is not None and MUTANT != 'map-row-exact':
+                r = weaken(r)
+            loop(s[4], (s[2], 'R' + ELEM[T] + ('X' if T == 'MT' else 'N'), r))
         elif k == 'useh':
             cast(env.region[s[2]], ('E', env.d))
         elif k == 'task':
@@ -1500,7 +1640,9 @@ TYPE_WORDS = {'N': 'number', 'S': 'series of number', 'SS': 'series of series of
               'SB': 'series of box', 'C': 'crate', 'MS': 'map from number to series of number',
               'F': 'void function given (the series of series of number)',
               'SF': 'series of void function given (the series of series of number)',
-              'X': 'text', 'SX': 'series of text', 'T': 'node', 'ST': 'series of node', 'P': 'pouch', 'H': 'holder'}
+              'X': 'text', 'SX': 'series of text', 'T': 'node', 'ST': 'series of node', 'P': 'pouch', 'H': 'holder',
+              'MT': 'map from text to series of number', 'MM': 'map from number to map from number to series of number',
+              'MB': 'map from number to box'}
 LAMBDA = 'a function given (the series of series of number q):'
 
 
@@ -1562,6 +1704,14 @@ def show_expr(e):
         return "(%s's inner)" % e[1]
     if k == 'entry':
         return '((the entry for %d in %s) but void is %s)' % (e[2], e[1], show_expr(e[3]))
+    if k == 'newk':
+        return '"k{%d}"' % e[1]
+    if k == 'entryt':
+        return '((the entry for %s in %s) but void is %s)' % (show_expr(e[2]), e[1], show_expr(e[3]))
+    if k == 'val':
+        return '(the value of %s)' % e[1]
+    if k == 'keyof':
+        return '(the key of %s)' % e[1]
     if k == 'newn':
         return 'a new node { the kids (%s) }' % show_expr(e[1])
     if k == 'newp':
@@ -1638,6 +1788,14 @@ def show_body(body, ind):
             out.append("%sIn %s's rows, the entry for %d becomes %s." % (pad, s[2], s[3], show_expr(s[4])))
         elif k == 'calla':
             out.append('%sCast the act of %s on (%s).' % (pad, s[2], s[3]))
+        elif k == 'putt':
+            out.append('%sIn %s, the entry for %s becomes %s.' % (pad, s[2], show_expr(s[3]), show_expr(s[4])))
+        elif k == 'remk':
+            out.append('%sRemove %s from %s.' % (pad, show_expr(s[3]) if isinstance(s[3], tuple) else s[3], s[2]))
+        elif k == 'eachm':
+            out.append('%sFor each %s in %s, repeat:' % (pad, s[2], s[3]))
+            out += show_body(s[4], ind + 1) or [pad + '    State "".']
+            out.append(pad + 'Done.')
         elif k == 'useh':
             out.append('%sCast the act of %s on (a series of series of number).' % (pad, s[2]))
         elif k == 'task':

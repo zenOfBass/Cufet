@@ -477,6 +477,36 @@ LEGAL['a tree grown in a rabbit from nodes made outside it'] = ([], [
     ('use', next(n), 'root'),
 ])
 FORWARD |= {'kid-keeps-exact', 'a tree grown in a rabbit from nodes made outside it'}
+# A loop's row over a map is an element of it (B40): its value may be a map put there from further out.
+# An outer map put into a rabbit's map of maps, read back as a row, and given a series made in the
+# rabbit: the outer map then leads into the rabbit. Kept exact, that store is allowed and dangles.
+WITNESSES['map-row-exact'] = ([], [
+    ('def', next(n), 'outer', 'MS', ('new', 'MS')),
+    ('rabbit', next(n), [
+        ('def', next(n), 'nest', 'MM', ('new', 'MM')),
+        ('put', next(n), 'nest', 1, ('var', 'outer')),
+        ('eachm', next(n), 'r', 'nest', [
+            ('def', next(n), 'inner', 'MS', ('val', 'r')),
+            ('put', next(n), 'inner', 2, ('new', 'S')),
+        ]),
+    ]),
+    ('use', next(n), 'outer'),
+])
+LEGAL['a map looped over in a rabbit, its values grown from outside it'] = ([], [
+    ('def', next(n), 'outer', 'MS', ('new', 'MS')),
+    ('def', next(n), 'row', 'S', ('new', 'S')),
+    ('put', next(n), 'outer', 1, ('var', 'row')),
+    ('rabbit', next(n), [
+        ('eachm', next(n), 'r', 'outer', [
+            ('def', next(n), 'got', 'S', ('val', 'r')),
+            ('ins', next(n), 'got', ('num',)),
+        ]),
+        ('remk', next(n), 'outer', 2),
+    ]),
+    ('use', next(n), 'outer'),
+])
+FORWARD |= {'map-row-exact', 'a map looped over in a rabbit, its values grown from outside it'}
+
 
 
 if __name__ == '__main__':
