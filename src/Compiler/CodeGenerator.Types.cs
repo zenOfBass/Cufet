@@ -2263,9 +2263,11 @@ static int cufet_str_code_point(const char* s) {
             sb.AppendLine($"static void {name}_remove_value({name}* s, {ec} v) {{ for (int i = 0; i < s->len; i++) {{ if ({EqCall("s->data[i]", "v", elem)}) {{ if (s->len - i - 1 > 0) memmove(s->data + i, s->data + i + 1, (size_t)(s->len - i - 1) * sizeof({ec})); s->len--; return; }} }} }}");
             // Writes as (e1, e2, ...) — no trailing newline, so it nests inside record/object fields.
             sb.AppendLine($"static void {name}_write({name}* s) {{");
-            sb.AppendLine($"    printf(\"(\");");
+            // ★ Met again inside itself — a node in its own kids — it prints `(…)` (cufet_walk).
+            sb.AppendLine($"    if (cufet_walk_at(s) >= 0) {{ printf(\"(\\xE2\\x80\\xA6)\"); return; }}");
+            sb.AppendLine($"    cufet_walk_push(s, NULL); printf(\"(\");");
             sb.AppendLine($"    for (int i = 0; i < s->len; i++) {{ if (i > 0) printf(\", \"); {WriteCall("s->data[i]", elem)}; }}");
-            sb.AppendLine($"    printf(\")\");");
+            sb.AppendLine($"    printf(\")\"); cufet_walk_pop();");
             sb.AppendLine($"}}");
             // Element-wise, in-order value equality (series are ordered sequences — no canonicalization).
             sb.AppendLine($"static int {name}_eq({name}* a, {name}* b) {{ if (a->len != b->len) return 0; for (int i = 0; i < a->len; i++) if (!({EqCall("a->data[i]", "b->data[i]", elem)})) return 0; return 1; }}");
@@ -2335,12 +2337,13 @@ static int cufet_str_code_point(const char* s) {
             else
                 sb.AppendLine($"static int {name}_has_entry({name}* m, {kc} k) {{ return {name}_index(m, k) >= 0; }}");
             sb.AppendLine($"static void {name}_write({name}* m) {{");
-            sb.AppendLine($"    printf(\"map {{\");");
+            sb.AppendLine($"    if (cufet_walk_at(m) >= 0) {{ printf(\"map {{\\xE2\\x80\\xA6}}\"); return; }}");
+            sb.AppendLine($"    cufet_walk_push(m, NULL); printf(\"map {{\");");
             sb.AppendLine($"    for (int i = 0; i < m->len; i++) {{");
             sb.AppendLine($"        if (i > 0) printf(\", \");");
             sb.AppendLine($"        {WriteCall("m->keys[i]", k)}; printf(\": \"); {WriteCall("m->vals[i]", v)};");
             sb.AppendLine($"    }}");
-            sb.AppendLine($"    printf(\"}}\");");
+            sb.AppendLine($"    printf(\"}}\"); cufet_walk_pop();");
             sb.AppendLine($"}}");
             // ★ A set printed as the collection it reads as — its elements in the order they went in,
             // spelled as a series is — not through the map it is stored as, which named each member twice.

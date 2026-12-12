@@ -2860,7 +2860,7 @@ public sealed partial class Interpreter
         // half of what a program MEANS, so it cannot be the reader's locale's business.
         decimal d        => NormalizeDecimal(d).ToString(CultureInfo.InvariantCulture),
         BitsValue bv     => bv.ToString(),   // prints in the base it was written in
-        List<object> lst => "(" + string.Join(", ", lst.Select(Format)) + ")",
+        List<object> lst => FormatList(lst),
         // ★★ Printed like the COLLECTION it is, not like the text it will become. `(h, e, l, l, o)`
         // rather than `hello`, so a reader never mistakes a buffer for a `text` — and if the text
         // is what you want, `converted to text` is the explicit copy that says so. Above
@@ -2911,12 +2911,33 @@ public sealed partial class Interpreter
         // `map {zoe: zoe, adam: adam}`: the storage, showing through. Ahead of the map's arm,
         // since a set IS a dictionary underneath.
         CufetSet set     => "(" + string.Join(", ", set.Values.Select(Format)) + ")",
-        Dictionary<object, object> dict =>
-            "map {" + string.Join(", ", dict.Select(kvp => $"{Format(kvp.Key)}: {Format(kvp.Value)}")) + "}",
+        Dictionary<object, object> dict => FormatMap(dict),
         MappingValue mv  => $"mapping({Format(mv.Key)}: {Format(mv.Value)})",
         MatrixValue mx   => FormatMatrix(mx),
         _                => val.ToString()!,
     };
+
+    /// <summary>The series and maps a print is inside, innermost last.</summary>
+    /// <remarks>★ An object that holds itself through a series — a node put into its own kids — makes a
+    /// cycle, and printing one never ended: the process died of a stack overflow (2026-12-11). A series
+    /// or a map met again inside itself prints as `(…)` or `map {…}`, as the compiled program does.</remarks>
+    [ThreadStatic] private static HashSet<object>? _printing;
+
+    private static string FormatList(List<object> lst)
+    {
+        var inside = _printing ??= new HashSet<object>(ReferenceEqualityComparer.Instance);
+        if (!inside.Add(lst)) return "(…)";
+        try { return "(" + string.Join(", ", lst.Select(Format)) + ")"; }
+        finally { inside.Remove(lst); }
+    }
+
+    private static string FormatMap(Dictionary<object, object> dict)
+    {
+        var inside = _printing ??= new HashSet<object>(ReferenceEqualityComparer.Instance);
+        if (!inside.Add(dict)) return "map {…}";
+        try { return "map {" + string.Join(", ", dict.Select(kvp => $"{Format(kvp.Key)}: {Format(kvp.Value)}")) + "}"; }
+        finally { inside.Remove(dict); }
+    }
 
     // matrix((1, 2), (3, 4)) — mirrors the literal syntax (rows as parenthesized lists), the same
     // convention as record(...)/mapping(...). Added when the native compiler gained matrices: the

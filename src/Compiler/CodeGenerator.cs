@@ -886,19 +886,22 @@ public sealed partial class CodeGenerator
             {
                 string sn = RegisterSeriesStruct(st), ec = EmitCType(st.ElementType);
                 int ei = ChanIdxOf(st.ElementType);
-                sb.Append($"if (!v || cufet_copy_shares) return v; {sn}* r = ({sn}*)a(sizeof({sn})); r->len = v->len; r->cap = v->len; r->home = {CopyHome}; ");
+                // ★ Met again inside itself (a node in its own kids), it is the copy being made (cufet_walk).
+                sb.Append($"if (!v || cufet_copy_shares) return v; {{ int w = cufet_walk_at(v); if (w >= 0) return ({sn}*)cufet_walk_made[w]; }} ");
+                sb.Append($"{sn}* r = ({sn}*)a(sizeof({sn})); r->len = v->len; r->cap = v->len; r->home = {CopyHome}; ");
                 sb.Append($"r->data = v->len ? ({ec}*)a((size_t)v->len * sizeof({ec})) : NULL; ");
-                sb.Append($"for (int i = 0; i < v->len; i++) r->data[i] = cchan_{ei}_copy(v->data[i], a); return r;");
+                sb.Append($"cufet_walk_push(v, r); for (int i = 0; i < v->len; i++) r->data[i] = cchan_{ei}_copy(v->data[i], a); cufet_walk_pop(); return r;");
                 break;
             }
             case MapType mt:
             {
                 string mn = RegisterMapStruct(mt), kc = EmitCType(mt.KeyType), vc = EmitCType(mt.ValueType);
                 int ki = ChanIdxOf(mt.KeyType), vi = ChanIdxOf(mt.ValueType);
-                sb.Append($"if (!v || cufet_copy_shares) return v; {mn}* r = ({mn}*)a(sizeof({mn})); r->len = v->len; r->cap = v->len; r->home = {CopyHome}; ");
+                sb.Append($"if (!v || cufet_copy_shares) return v; {{ int w = cufet_walk_at(v); if (w >= 0) return ({mn}*)cufet_walk_made[w]; }} ");
+                sb.Append($"{mn}* r = ({mn}*)a(sizeof({mn})); r->len = v->len; r->cap = v->len; r->home = {CopyHome}; ");
                 sb.Append($"r->keys = v->len ? ({kc}*)a((size_t)v->len * sizeof({kc})) : NULL; ");
                 sb.Append($"r->vals = v->len ? ({vc}*)a((size_t)v->len * sizeof({vc})) : NULL; ");
-                sb.Append($"for (int i = 0; i < v->len; i++) {{ r->keys[i] = cchan_{ki}_copy(v->keys[i], a); r->vals[i] = cchan_{vi}_copy(v->vals[i], a); }} return r;");
+                sb.Append($"cufet_walk_push(v, r); for (int i = 0; i < v->len; i++) {{ r->keys[i] = cchan_{ki}_copy(v->keys[i], a); r->vals[i] = cchan_{vi}_copy(v->vals[i], a); }} cufet_walk_pop(); return r;");
                 break;
             }
             case SetType set:
@@ -987,10 +990,10 @@ public sealed partial class CodeGenerator
                 sb.Append("if (v) free((void*)v);");
                 break;
             case SeriesType st:
-                sb.Append($"if (!v) return; for (int i = 0; i < v->len; i++) cchan_{ChanIdxOf(st.ElementType)}_freeheap(v->data[i]); free(v->data); free(v);");
+                sb.Append($"if (!v || cufet_walk_at(v) >= 0) return; cufet_walk_push(v, NULL); for (int i = 0; i < v->len; i++) cchan_{ChanIdxOf(st.ElementType)}_freeheap(v->data[i]); cufet_walk_pop(); free(v->data); free(v);");
                 break;
             case MapType mt:
-                sb.Append($"if (!v) return; for (int i = 0; i < v->len; i++) {{ cchan_{ChanIdxOf(mt.KeyType)}_freeheap(v->keys[i]); cchan_{ChanIdxOf(mt.ValueType)}_freeheap(v->vals[i]); }} free(v->keys); free(v->vals); free(v);");
+                sb.Append($"if (!v || cufet_walk_at(v) >= 0) return; cufet_walk_push(v, NULL); for (int i = 0; i < v->len; i++) {{ cchan_{ChanIdxOf(mt.KeyType)}_freeheap(v->keys[i]); cchan_{ChanIdxOf(mt.ValueType)}_freeheap(v->vals[i]); }} cufet_walk_pop(); free(v->keys); free(v->vals); free(v);");
                 break;
             case SetType set:
                 // Each element is its own key, so it is freed once.

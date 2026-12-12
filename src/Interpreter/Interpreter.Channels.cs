@@ -89,20 +89,46 @@ public sealed partial class Interpreter
         _ => DeepCopyForChannel(value),
     };
 
+    /// <summary>The series and maps a copy is inside, each with the copy being made of it.</summary>
+    /// <remarks>★ A node put into its own kids leads back to the series it is in, and a copy that
+    /// followed it never ended (2026-12-11). Met again inside itself, a series is the copy already
+    /// being made, so the copy has the same cycle. Only one the copy is INSIDE: a series reached twice
+    /// by two routes is copied twice, as it always was.</remarks>
+    [ThreadStatic] private static Dictionary<object, object>? _copying;
+
+    private static List<object> CopyList(List<object> list)
+    {
+        var inside = _copying ??= new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
+        if (inside.TryGetValue(list, out var made)) return (List<object>)made;
+        var copy = new List<object>(list.Count);
+        inside[list] = copy;
+        try { foreach (var item in list) copy.Add(DeepCopyForChannel(item)); }
+        finally { inside.Remove(list); }
+        return copy;
+    }
+
+    // ⚠ The COMPARER travels with the copy. A map made without it uses the default one, where a
+    // record key compares by reference — so a map that worked before the send would silently find
+    // nothing after it, on the far side of a thread boundary.
+    private static Dictionary<object, object> CopyMap(Dictionary<object, object> dict)
+    {
+        var inside = _copying ??= new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
+        if (inside.TryGetValue(dict, out var made)) return (Dictionary<object, object>)made;
+        var copy = new Dictionary<object, object>(dict.Count, CufetKeyComparer.Instance);
+        inside[dict] = copy;
+        try { foreach (var (key, value) in dict) copy[key] = DeepCopyForChannel(value); }
+        finally { inside.Remove(dict); }
+        return copy;
+    }
+
     private static object DeepCopyForChannel(object value) => value switch
     {
         // A buffer is copied as a series is: each side has its own from here.
         CufetChase chase => CopyOf(chase),
         // Before the map it is stored as, or what arrived would be one.
         CufetSet set => CopyOf(set),
-        List<object> list => list.Select(DeepCopyForChannel).ToList(),
-        // ⚠ The COMPARER travels with the copy. `ToDictionary` without it hands back a map using
-        // the default one, where a record key compares by reference — so a map that worked before
-        // the send would silently find nothing after it, on the far side of a thread boundary.
-        Dictionary<object, object> dict => dict.ToDictionary(
-            kvp => kvp.Key,
-            kvp => DeepCopyForChannel(kvp.Value),
-            CufetKeyComparer.Instance),
+        List<object> list => CopyList(list),
+        Dictionary<object, object> dict => CopyMap(dict),
         ObjectValue ov => new ObjectValue(
             ov.TypeName,
             ov.PositionalFields.Select(DeepCopyForChannel),

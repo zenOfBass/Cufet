@@ -695,6 +695,40 @@ typedef struct { unsigned long long value; char base; int width; } CufetBits;
 static void cufet_write_number(CufetDec d) { char b[64]; cufet_format_number(b, sizeof(b), d); printf("%s", b); }
 static void cufet_write_fact(int b) { printf("%s", b ? "true" : "false"); }
 static void cufet_write_text(const char* s) { printf("%s", s); }
+/* The series and maps a print or a heap free is inside, innermost last; and, for a deep copy, each
+   with the copy being made of it. An object that holds itself through a series (a node put into its
+   own kids) makes a cycle, and a walk that met a container it is already inside never ended: the
+   program ran out of stack (2026-12-11). A print shows `(…)` there, a copy points back to the copy
+   being made, and a free leaves it to the walk already freeing it.
+   ⚠ Each thread has 32 places of its own, so a walk no deeper than that allocates nothing; one that
+   goes deeper grows onto the heap, and gives it back when it ends. Grown and kept, it leaked from
+   every task's thread (LeakSanitizer, 2026-12-11). */
+#define CUFET_WALK_OWN 32
+static _Thread_local const void* cufet_walk_own[CUFET_WALK_OWN];
+static _Thread_local void* cufet_walk_made_own[CUFET_WALK_OWN];
+static _Thread_local const void** cufet_walk = NULL;
+static _Thread_local void** cufet_walk_made = NULL;
+static _Thread_local int cufet_walk_n = 0, cufet_walk_cap = 0;
+static int cufet_walk_at(const void* p) { for (int i = cufet_walk_n - 1; i >= 0; i--) if (cufet_walk[i] == p) return i; return -1; }
+static void cufet_walk_push(const void* p, void* made) {
+    if (cufet_walk_cap == 0) { cufet_walk = cufet_walk_own; cufet_walk_made = cufet_walk_made_own; cufet_walk_cap = CUFET_WALK_OWN; }
+    if (cufet_walk_n == cufet_walk_cap) {
+        int cap = cufet_walk_cap * 2;
+        const void** walk = (const void**)malloc((size_t)cap * sizeof(void*));
+        void** made_too = (void**)malloc((size_t)cap * sizeof(void*));
+        memcpy((void*)walk, (const void*)cufet_walk, (size_t)cufet_walk_n * sizeof(void*));
+        memcpy(made_too, cufet_walk_made, (size_t)cufet_walk_n * sizeof(void*));
+        if (cufet_walk != cufet_walk_own) { free((void*)cufet_walk); free(cufet_walk_made); }
+        cufet_walk = walk; cufet_walk_made = made_too; cufet_walk_cap = cap;
+    }
+    cufet_walk[cufet_walk_n] = p; cufet_walk_made[cufet_walk_n] = made; cufet_walk_n++;
+}
+static void cufet_walk_pop(void) {
+    if (--cufet_walk_n == 0 && cufet_walk != cufet_walk_own) {
+        free((void*)cufet_walk); free(cufet_walk_made);
+        cufet_walk = cufet_walk_own; cufet_walk_made = cufet_walk_made_own; cufet_walk_cap = CUFET_WALK_OWN;
+    }
+}
 /* Digits are padded out to the declared width, so 0x0F prints as 0x0F and not 0xF. A value that
    outgrew its width prints in the smallest width that holds it — nothing is ever truncated.
    Hex digits are canonically uppercase: a computed value has no literal to take its case from. */

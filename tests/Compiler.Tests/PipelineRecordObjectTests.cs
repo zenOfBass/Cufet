@@ -443,6 +443,71 @@ public class PipelineRecordObjectTests : PipelineTestBase
     }
 
     [Fact]
+    public void AnObjectInItsOwnSeries_PrintsAndCrossesATaskWithItsCycle()
+    {
+        // ★ A node put into its own kids made a cycle that every walk followed forever: State, a channel and a
+        // task's capture overflowed the stack on both backends (2026-12-11). A series met again inside itself
+        // prints `(…)`, and a copy keeps the cycle: the node read back out of what was received sees what is
+        // inserted into what was received. The answers are stated.
+        const string printed = """
+            Define object node with (the series of node kids).
+            Define root as a new node { the kids a series of node }.
+            Insert root into root's kids.
+            State root.
+            """;
+        Assert.Equal("node(kids: (node(kids: (…))))", InterpretRaw(printed).Trim());
+        Assert.Equal(InterpretRaw(printed), CompileRaw(printed));
+        const string crossed = """
+            Define object node with (the series of node kids).
+            Define root as a new node { the kids a series of node }.
+            Insert root into root's kids.
+            Pull a rabbit.
+                Define c as a channel of node.
+                Have rabbit start a task:
+                    Send root through c.
+                    Close c.
+                Done.
+                Define got as (the delivery from c) but void is a new node { the kids a series of node }.
+                Insert (a new node { the kids a series of node }) into got's kids.
+                Define first as item 1 of got's kids.
+                State the number of first's kids.
+                State the number of root's kids.
+                Have rabbit start a task as t:
+                    Define again as item 1 of root's kids.
+                    Return the number of again's kids.
+                Done.
+                State the awaited result of t.
+                State the number of root's kids.
+                State got.
+            Done.
+            """;
+        Assert.Equal("2\n1\n1\n1\nnode(kids: (node(kids: (…)), node(kids: ())))", InterpretRaw(crossed).Trim().Replace("\r", ""));
+        Assert.Equal(InterpretRaw(crossed), CompileRaw(crossed));
+        // Deeper than the 32 places a compiled walk has of its own, so it grows and gives them back.
+        const string deep = """
+            Define object node with (the series of node kids).
+            Define top as a new node { the kids a series of node }.
+            Insert top into top's kids.
+            Define n as 0.
+            While n is less than 40, repeat:
+                top becomes a new node { the kids a series of node with (top) }.
+                n becomes n + 1.
+            Done.
+            Pull a rabbit.
+                Define c as a channel of node.
+                Have rabbit start a task:
+                    Send top through c.
+                    Close c.
+                Done.
+                Define got as (the delivery from c) but void is a new node { the kids a series of node }.
+                State got.
+            Done.
+            State top.
+            """;
+        Assert.Equal(InterpretRaw(deep), CompileRaw(deep));
+    }
+
+    [Fact]
     public void ARecordWrittenOutAsAReturnType_MayBeAFailure()
     {
         // `Bind record with (…) or failure to …` did not parse: the record shape returned before the `or`
