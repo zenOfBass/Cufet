@@ -19,6 +19,15 @@ Pull a book on collections.
             or kind is "ChannelType" or kind is "AddressType".
     Done.
 
+    /// `TracksDepth`: a value whose region is tracked — one held by reference, or a record that holds a
+    /// container, which lives where that container lives. ★ The record half was missing wherever a depth
+    /// is recorded, while the compiler copied a record out whole, which covered for it (2026-12-11).
+    Bind fact to tracks-depth unto checker, given (the node shape):
+        If cast is-reference-type on (shape), return true.
+        If shape's kind is not "RecordType", return false.
+        Return cast one's holds-container on (shape).
+    Done.
+
     Bind fact to is-rabbit-type, given (the node shape):
         If shape's kind is not "ObjectType", return false.
         Return (cast unquoted on (cast field-of on (shape, 1)) in lowercase) is "rabbit".
@@ -80,6 +89,7 @@ Pull a book on collections.
         If value-type's kind is "FunctionType", return cast one's lives-at on (value).
         If cast one's is-region-bearing on (value-type):
             Define kind as value's kind.
+            If kind is "RecordLiteral" or kind is "ObjectLiteral", return cast one's fields-depth on (value, value-type, "escaping").
             If kind is "VariableReference":
                 Define found as cast one's look-up on (cast unquoted on (cast field-of on (value, 1))).
                 If found is not void, the value-depth becomes found's depth.
@@ -106,6 +116,99 @@ Pull a book on collections.
             If kind is "SeriesAccess" or kind is "MapLookup", return cast one's escaping-from on (cast field-of on (value, 1), value-type).
         Done.
         Return value-depth.
+    Done.
+
+    /// `FieldsDepth`: a record or an object made here lives as deep as the deepest thing in its fields,
+    /// each judged by `mode`: "value" (`depth-of-value`), "escaping" (`escaping-from`) or "lives"
+    /// (`made-lives-at`, for a field that holds a container). ⚠ What it does not read is made here, as
+    /// in C#: a voidable, a union or a failure field holding something in a region, a default filled in
+    /// for a field that holds one, an object that embeds another, and one of a template.
+    Bind number to fields-depth unto checker, given (the node said, the node shape, the text mode):
+        Define values as a series of node.
+        Define shapes as a series of node.
+        If said's kind is "RecordLiteral":
+            If shape's kind is not "RecordType", return one's rabbit-depth.
+            Define positional-shapes as (cast field-of on (shape, 1))'s children.
+            Define positional-values as (cast field-of on (said, 1))'s children.
+            If the number of positional-values is not the number of positional-shapes, return one's rabbit-depth.
+            For each piece in positional-values, repeat:
+                Insert piece into values.
+            Done.
+            For each piece-shape in positional-shapes, repeat:
+                Insert piece-shape into shapes.
+            Done.
+            For each pair in (cast field-of on (said, 2))'s children, repeat:
+                Define named-field as cast unquoted on (cast field-of on (pair, 1)).
+                Define found as false.
+                For each shape-pair in (cast field-of on (shape, 2))'s children, repeat:
+                    If found is false and cast unquoted on (cast field-of on (shape-pair, 1)) is named-field:
+                        Insert cast field-of on (pair, 2) into values.
+                        Insert cast field-of on (shape-pair, 2) into shapes.
+                        The found becomes true.
+                    Done.
+                Done.
+                If found is false, return one's rabbit-depth.
+            Done.
+        Done.
+        Otherwise:
+            If the number of (cast field-of on (said, 6))'s children is greater than 0, return one's rabbit-depth.
+            Define definition as cast one's definition-of on (cast unquoted on (cast field-of on (said, 1))).
+            If definition is void, return one's rabbit-depth.
+            If cast embedded-name on (definition) is not "", return one's rabbit-depth.
+            Define positional-shapes as (cast field-of on (definition, 2))'s children.
+            Define positional-values as (cast field-of on (said, 2))'s children.
+            If the number of positional-values is not the number of positional-shapes, return one's rabbit-depth.
+            For each piece in positional-values, repeat:
+                Insert piece into values.
+            Done.
+            For each piece-shape in positional-shapes, repeat:
+                Insert cast one's resolved on (piece-shape) into shapes.
+            Done.
+            Define named-values as (cast field-of on (said, 3))'s children.
+            For each def-pair in (cast field-of on (definition, 3))'s children, repeat:
+                Define field-name as cast unquoted on (cast field-of on (def-pair, 1)).
+                Define field-shape as cast one's resolved on (cast field-of on (def-pair, 2)).
+                Define supplied as false.
+                For each pair in named-values, repeat:
+                    If supplied is false and cast unquoted on (item 1 of pair's children) is field-name:
+                        Insert item 2 of pair's children into values.
+                        Insert field-shape into shapes.
+                        The supplied becomes true.
+                    Done.
+                Done.
+                // Left out, so filled in from its default, which is made here.
+                If supplied is false and cast one's is-region-bearing on (field-shape), return one's rabbit-depth.
+            Done.
+            For each pair in named-values, repeat:
+                Define known as false.
+                For each def-pair in (cast field-of on (definition, 3))'s children, repeat:
+                    If cast unquoted on (cast field-of on (def-pair, 1)) is cast unquoted on (item 1 of pair's children), the known becomes true.
+                Done.
+                If known is false, return one's rabbit-depth.
+            Done.
+        Done.
+        Define deepest as 0.
+        Define place as 0.
+        For each part in values, repeat:
+            Increment place by 1.
+            Define part-shape as item place of shapes.
+            Define part-kind as part-shape's kind.
+            If cast one's is-region-bearing on (part-shape):
+                If part-kind is "VoidableType" or part-kind is "UnionType" or part-kind is "FailureType", return one's rabbit-depth.
+                Define part-depth as 0.
+                If mode is "value", the part-depth becomes cast one's depth-of-value on (part, part-shape).
+                If mode is "escaping", the part-depth becomes cast one's escaping-from on (part, part-shape).
+                If mode is "lives" and cast one's holds-container on (part-shape), the part-depth becomes cast one's made-lives-at on (part, part-shape).
+                The deepest becomes cast deeper-of on (deepest, part-depth).
+            Done.
+        Done.
+        Return deepest.
+    Done.
+
+    /// `MadeLivesAt`: `lives-at`, but a record or an object made here lives as deep as the containers in its fields.
+    Bind number to made-lives-at unto checker, given (the node said, the node shape):
+        If said's kind is "RecordLiteral" or said's kind is "ObjectLiteral", return cast one's fields-depth on (said, shape, "lives").
+        Return cast one's lives-at on (said).
     Done.
 
     /// Writes C#'s `EscapeToDepth` (or `KeyEscapeToDepth`, by `mark`) onto a store — the depth a
@@ -239,7 +342,6 @@ Pull a book on collections.
     /// A value stored where it would outlive its region is refused.
     Bind void or failure to check-region-store unto checker, given (the node value, the node value-type,
             the number target-depth, the number at-row, the text action):
-        If cast is-reference-type on (value-type) is false, return.
         Define value-depth as cast one's depth-of-value on (value, value-type).
         If value-depth is greater than target-depth, return a failure (cast shorter-lived on (at-row, action)).
     Done.

@@ -34,7 +34,20 @@ public class PipelineMemoryTests : PipelineTestBase
             Done.
             State the items of keeper.
             """;
-        Assert.Equal(InterpretRaw(recordOfSeries), CompileRaw(recordOfSeries));
+        // ★ A record made in a rabbit around a series made there lives in the rabbit, as the series
+        // does, so it is refused rather than copied out (2026-12-11, SOUNDNESS section 7, *Records*).
+        Assert.Throws<TypeException>(() => InterpretRaw(recordOfSeries));
+        // Around a series from outside, it is kept with no copy, and shares that series.
+        const string recordOfOuterSeries = """
+            Define outer as a series of number with (1, 2).
+            Define keeper as a record with (the items (a series of number with (0))).
+            Pull a rabbit.
+                keeper becomes a record with (the items outer).
+            Done.
+            Insert 3 into outer.
+            State the items of keeper.
+            """;
+        Assert.Equal(InterpretRaw(recordOfOuterSeries), CompileRaw(recordOfOuterSeries));
         const string voidableText = """
             Bind voidable text to make-it, given (the text s):
                 Return s.
@@ -84,16 +97,19 @@ public class PipelineMemoryTests : PipelineTestBase
     [Fact]
     public void Escape_NestedValue_CopiesRecursively()
     {
-        // A record whose fields are BOTH a series of text and a text, every part built in the
-        // rabbit — the copy must recurse through the whole shape.
+        // A record whose fields are BOTH a series of text and a text, the text built in the rabbit —
+        // the copy must recurse through the whole shape, copying the text and sharing the series.
+        // ★ The series is from outside the rabbit: one made in it is refused with its record now
+        // (2026-12-11, SOUNDNESS section 7, *Records*).
         const string src = """
             Define keeper as a record with (the lines (a series of text with ("z")), the tag "outer").
+            Define built as a series of text with ().
             Pull a rabbit.
-                Define built as a series of text with ().
                 Insert ("x" joined to "1") into built.
                 Insert ("y" joined to "2") into built.
                 keeper becomes a record with (the lines built, the tag ("t" joined to "ag")).
             Done.
+            Insert "w" into built.
             State the tag of keeper.
             State the lines of keeper.
             """;

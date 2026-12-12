@@ -193,7 +193,7 @@ public sealed partial class TypeChecker
             if (getterType != null)
             {
                 _getterReads.Add(rna);
-                if (IsReferenceType(getterType))
+                if (TracksDepth(getterType))
                     _rnaDepthCache[rna] = ComputeMemberAccessDepth(ot, rna.FieldName, rna.Record);
                 return getterType;
             }
@@ -201,7 +201,7 @@ public sealed partial class TypeChecker
             var found = FindFieldInOtOrPromoted(ot, rna.FieldName);
             if (found != null)
             {
-                if (IsReferenceType(found))
+                if (TracksDepth(found))
                     _rnaDepthCache[rna] = ComputeMemberAccessDepth(ot, rna.FieldName, rna.Record);
                 return found;
             }
@@ -299,6 +299,8 @@ public sealed partial class TypeChecker
                 fix);
         }
 
+        // A field of a record lives no deeper than the record: a copy of one shares what it holds.
+        _rnaDepthCache[rna] = LivesAt(rna.Record);
         return field.Type;
     }
 

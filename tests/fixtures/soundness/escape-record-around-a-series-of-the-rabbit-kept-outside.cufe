@@ -1,0 +1,14 @@
+/*  EXPECTED: REJECTED at type-check, identically by both backends.
+    A record made in a rabbit, around a series made in the rabbit, is kept in a series outside it.
+
+    A copy of a record shares the series in it, so the record lives where that series lives: here,
+    in the rabbit. It used to be copied out whole, series and all, and the compiled program then
+    printed `()` where the interpreter printed `(7)` (docs/SOUNDNESS.md, section 7, *Records*). */
+
+Define keep as a series of records like (the series of number items).
+Pull a rabbit.
+    Define s as a series of number.
+    Insert a record with (the items s) into keep.
+    Insert 7 into s.
+    State the items of item 1 of keep.
+Done.

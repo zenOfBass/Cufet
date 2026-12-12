@@ -1,0 +1,18 @@
+/*  EXPECTED: REJECTED at type-check, identically by both backends.
+    A function hands back a record around a series it makes; cast in a rabbit, the record is kept
+    in a series outside it.
+
+    What a call makes lives in the region it is cast in, a record holding a series as much as the
+    series (SOUNDNESS section 9, a call's result made in a rabbit is refused, not copied). A call
+    handing back a record recorded no depth at all, so it was taken as safe and copied out whole;
+    once a copy of a record shared its series, it read freed memory (docs/SOUNDNESS.md, section 7,
+    *Records*). */
+
+Bind record with (the series of number items) to made:
+    Return a record with (the items (a series of number with (1))).
+Done.
+Define keep as a series of records like (the series of number items).
+Pull a rabbit.
+    Insert cast made on () into keep.
+Done.
+State the items of item 1 of keep.

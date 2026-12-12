@@ -305,6 +305,8 @@ public sealed partial class CodeGenerator
     private readonly HashSet<string> _chanTopElems = new();
     // ESC.2 — types needing an `escapecopy` wrapper (a value stored into longer-lived storage).
     private readonly HashSet<string> _escapeElems = new();
+    // Those of them copied out by a store, for a record or an object: their containers are shared.
+    private readonly HashSet<string> _escapeShareElems = new();
     // The C var holding this frame's BASE arena depth. A rabbit depth `d` (the checker's counter,
     // which resets per frame) maps to arena depth `base + d`, because every `Pull a rabbit` pushes
     // exactly one arena and a plain call pushes none. Set by EnterFrame; null at top level (base 0).
@@ -849,6 +851,14 @@ public sealed partial class CodeGenerator
             sb.AppendLine($"static {tc} cchan_{idx}_escapecopy({tc} v, int d) {{ int s = cufet_alloc_override; cufet_alloc_override = d; {tc} r = cchan_{idx}_copy(v, cufet_arena_alloc); cufet_alloc_override = s; return r; }}");
             sb.AppendLine($"static {tc} cchan_{idx}_homecopy({tc} v, CufetArena* h) {{ CufetArena* s = cufet_alloc_home; cufet_alloc_home = h; {tc} r = cchan_{idx}_copy(v, cufet_arena_alloc); cufet_alloc_home = s; return r; }}");
         }
+        // The same for a record or an object stored outward: its containers are shared, not copied.
+        foreach (var (idx, t) in _chanElemList)
+        {
+            if (!_escapeShareElems.Contains(TypeSig(t))) continue;
+            string tc = EmitCType(t);
+            sb.AppendLine($"static {tc} cchan_{idx}_escapeshare({tc} v, int d) {{ int c = cufet_copy_shares; cufet_copy_shares = 1; {tc} r = cchan_{idx}_escapecopy(v, d); cufet_copy_shares = c; return r; }}");
+            sb.AppendLine($"static {tc} cchan_{idx}_homeshare({tc} v, CufetArena* h) {{ int c = cufet_copy_shares; cufet_copy_shares = 1; {tc} r = cchan_{idx}_homecopy(v, h); cufet_copy_shares = c; return r; }}");
+        }
         sb.AppendLine();
     }
 
@@ -876,7 +886,7 @@ public sealed partial class CodeGenerator
             {
                 string sn = RegisterSeriesStruct(st), ec = EmitCType(st.ElementType);
                 int ei = ChanIdxOf(st.ElementType);
-                sb.Append($"if (!v) return v; {sn}* r = ({sn}*)a(sizeof({sn})); r->len = v->len; r->cap = v->len; r->home = {CopyHome}; ");
+                sb.Append($"if (!v || cufet_copy_shares) return v; {sn}* r = ({sn}*)a(sizeof({sn})); r->len = v->len; r->cap = v->len; r->home = {CopyHome}; ");
                 sb.Append($"r->data = v->len ? ({ec}*)a((size_t)v->len * sizeof({ec})) : NULL; ");
                 sb.Append($"for (int i = 0; i < v->len; i++) r->data[i] = cchan_{ei}_copy(v->data[i], a); return r;");
                 break;
@@ -885,7 +895,7 @@ public sealed partial class CodeGenerator
             {
                 string mn = RegisterMapStruct(mt), kc = EmitCType(mt.KeyType), vc = EmitCType(mt.ValueType);
                 int ki = ChanIdxOf(mt.KeyType), vi = ChanIdxOf(mt.ValueType);
-                sb.Append($"if (!v) return v; {mn}* r = ({mn}*)a(sizeof({mn})); r->len = v->len; r->cap = v->len; r->home = {CopyHome}; ");
+                sb.Append($"if (!v || cufet_copy_shares) return v; {mn}* r = ({mn}*)a(sizeof({mn})); r->len = v->len; r->cap = v->len; r->home = {CopyHome}; ");
                 sb.Append($"r->keys = v->len ? ({kc}*)a((size_t)v->len * sizeof({kc})) : NULL; ");
                 sb.Append($"r->vals = v->len ? ({vc}*)a((size_t)v->len * sizeof({vc})) : NULL; ");
                 sb.Append($"for (int i = 0; i < v->len; i++) {{ r->keys[i] = cchan_{ki}_copy(v->keys[i], a); r->vals[i] = cchan_{vi}_copy(v->vals[i], a); }} return r;");
@@ -896,7 +906,7 @@ public sealed partial class CodeGenerator
                 // Its own key and its own value, so each element is copied once and pasted twice.
                 string mn = RegisterSetStruct(set), ec = EmitCType(set.ElementType);
                 int ei = ChanIdxOf(set.ElementType);
-                sb.Append($"if (!v) return v; {mn}* r = ({mn}*)a(sizeof({mn})); r->len = v->len; r->cap = v->len; r->home = {CopyHome}; ");
+                sb.Append($"if (!v || cufet_copy_shares) return v; {mn}* r = ({mn}*)a(sizeof({mn})); r->len = v->len; r->cap = v->len; r->home = {CopyHome}; ");
                 sb.Append($"r->keys = v->len ? ({ec}*)a((size_t)v->len * sizeof({ec})) : NULL; ");
                 sb.Append($"r->vals = v->len ? ({ec}*)a((size_t)v->len * sizeof({ec})) : NULL; ");
                 sb.Append($"for (int i = 0; i < v->len; i++) r->keys[i] = r->vals[i] = cchan_{ei}_copy(v->vals[i], a); return r;");
@@ -904,12 +914,12 @@ public sealed partial class CodeGenerator
             }
             case ChaseType:
                 // ⚠ Room for one more even when empty: growing one doubles the room it has.
-                sb.Append($"if (!v) return v; CufetChase* r = (CufetChase*)a(sizeof(CufetChase)); r->len = v->len; r->cap = v->len + 1; r->home = {CopyHome}; ");
+                sb.Append($"if (!v || cufet_copy_shares) return v; CufetChase* r = (CufetChase*)a(sizeof(CufetChase)); r->len = v->len; r->cap = v->len + 1; r->home = {CopyHome}; ");
                 sb.Append("r->data = (int32_t*)a((size_t)r->cap * sizeof(int32_t)); ");
                 sb.Append("memcpy(r->data, v->data, (size_t)v->len * sizeof(int32_t)); return r;");
                 break;
             case MatrixType:
-                sb.Append("if (!v) return v; CufetMatrix* r = (CufetMatrix*)a(sizeof(CufetMatrix)); r->rows = v->rows; r->cols = v->cols; ");
+                sb.Append("if (!v || cufet_copy_shares) return v; CufetMatrix* r = (CufetMatrix*)a(sizeof(CufetMatrix)); r->rows = v->rows; r->cols = v->cols; ");
                 sb.Append("int nn = v->rows * v->cols; r->data = nn ? (CufetDec*)a((size_t)nn * sizeof(CufetDec)) : NULL; ");
                 sb.Append("for (int i = 0; i < nn; i++) r->data[i] = v->data[i]; return r;");
                 break;

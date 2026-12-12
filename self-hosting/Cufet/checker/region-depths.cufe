@@ -34,7 +34,7 @@ Pull a book on collections.
         For each parameter in parameters's children, repeat:
             Define name as cast unquoted on (cast field-of on (parameter, 2)).
             In positions, the entry for name becomes index.
-            If cast is-reference-type on (cast one's resolved on (cast field-of on (parameter, 1))), insert index into referenced.
+            If cast one's tracks-depth on (cast one's resolved on (cast field-of on (parameter, 1))), insert index into referenced.
             Increment index by 1.
         Done.
         If with-receiver:
@@ -356,13 +356,14 @@ Pull a book on collections.
 
     /// `ValueDepthOf`: how deep the value an expression gives lives.
     Bind number to depth-of-value unto checker, given (the node said, the node shape):
-        If cast is-reference-type on (shape) is false, return 0.
+        If cast one's tracks-depth on (shape) is false, return 0.
         Define kind as said's kind.
         If kind is "VariableReference":
             Define found as cast one's look-up on (cast unquoted on (cast field-of on (said, 1))).
             If found is not void, return found's depth.
             Return 0.
         Done.
+        If kind is "RecordLiteral" or kind is "ObjectLiteral", return cast one's fields-depth on (said, shape, "value").
         If kind is "SeriesLiteral" or kind is "MapLiteral" or kind is "SetLiteral" or kind is "ChaseLiteral" or kind is "MatrixLiteral" or kind is "MatrixSized"
                 or kind is "ObjectLiteral" or kind is "RangeExpression" or kind is "ChannelCreation":
             Return one's rabbit-depth.
@@ -410,7 +411,7 @@ Pull a book on collections.
     /// positions its callee's signature names, and as deep as the call itself when the callee may
     /// have made it.
     Bind void to record-call-depth unto checker, given (the node said, the call reached, the node call-args, the node gives):
-        If cast is-reference-type on (gives) is false, return.
+        If cast one's tracks-depth on (gives) is false, return.
         Define callee as cast field-of on (said, 1).
         Define receiver as cast unknown-type.
         Define given-args as call-args's children.

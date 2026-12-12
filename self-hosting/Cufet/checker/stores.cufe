@@ -670,6 +670,7 @@ Pull a book on collections.
         Define kind as shape's kind.
         If kind is "SeriesType" or kind is "MapType" or kind is "SetType" or kind is "ChaseType" or kind is "MatrixType" or kind is "ChannelType" or kind is "AddressType", return true.
         If kind is "ObjectType", return cast one's object-holds-container on (cast unquoted on (cast field-of on (shape, 1)), a map from text to fact).
+        If kind is "RecordType", return cast one's field-holds-container on (shape, a map from text to fact).
         Return cast holds-function on (shape).
     Done.
 
@@ -2271,7 +2272,7 @@ Pull a book on collections.
         If cast one's copies-out on (value-type, a map from text to fact):
             The upper becomes cast one's escape-depth-for on (value, value-type, cast one's container-depth on (target)).
         Done.
-        If upper is less than 0, the upper becomes cast one's lives-at on (value).
+        If upper is less than 0, the upper becomes cast one's made-lives-at on (value, value-type).
         Define reach as cast one's depth-target on (target).
         Define stored as cast one's floor-term on (value, value-type).
         Define limit as cast one's limit-of on (target).
@@ -2812,6 +2813,8 @@ Pull a book on collections.
             Done.
             Return fresh.
         Done.
+        // ⚠ PROVISIONAL, as in C#: a record or an object written out counts as made here, whatever its
+        // fields hold; letting one around what the function was given through is planned (ROADMAP).
         If kind is "RecordLiteral":
             Define recorded as cast one's traced-carrier on (said, 3).
             If recorded's kind is not "RecordType", return fresh.

@@ -1176,7 +1176,7 @@ public sealed partial class CodeGenerator
                 // Synthetic reference to a captured name — only the name is read, so the
                 // column has nothing to point at.
                 string capExpr = EmitExpr(new VariableReference(v, line, 0));
-                if (Escapes(v)) capExpr = EmitEscapeCopy(capExpr, savedVT[v], escTo);   // ESC.4 deep-copy outward
+                if (Escapes(v)) capExpr = EmitEscapeCopy(capExpr, savedVT[v], escTo, deep: true);   // ESC.4 deep-copy outward
                 _preEmits.Add($"{envVar}->{MangleName(v)} = {capExpr};");
             }
             // `the failure` isn't a VariableReference target — copy the enclosing Try's CufetFailure.

@@ -60,7 +60,10 @@ public sealed partial class CodeGenerator
     /// <remarks><paramref name="home"/> is the C expression of the arena the target lives in, for a
     /// store the checker marked <see cref="TypeChecker.HomeEscape"/>: a series' or a map's own, or
     /// the program's (`cufet_arenas[0]`) for a field, which records none.</remarks>
-    private string EmitEscapeCopy(string valueExpr, CufetType? valueType, int? escapeToDepth, string? home = null)
+    /// ★ <paramref name="deep"/>: everything in it is copied. Otherwise a record or an object keeps the
+    /// series and maps in it, which a store shares (GRAMMAR, *Value vs. reference semantics*), and only
+    /// its text is copied; the checker refuses the store when one of those lives deeper than the target.
+    private string EmitEscapeCopy(string valueExpr, CufetType? valueType, int? escapeToDepth, string? home = null, bool deep = false)
     {
         if (escapeToDepth is not { } d || valueType == null) return valueExpr;
         if (!TypeChecker.IsRegionBearing(valueType)) return valueExpr;
@@ -78,9 +81,12 @@ public sealed partial class CodeGenerator
         try { idx = RegisterChanElem(valueType, isTop: false); }
         catch (CompilerException) { return valueExpr; }   // not copy-expressible yet
         _escapeElems.Add(TypeSig(valueType));
+        bool shares = !deep && valueType is RecordType or ObjectType;
+        if (shares) _escapeShareElems.Add(TypeSig(valueType));
+        string kind = shares ? "share" : "copy";
         return d == TypeChecker.HomeEscape
-            ? $"cchan_{idx}_homecopy({valueExpr}, {home})"
-            : $"cchan_{idx}_escapecopy({valueExpr}, {EscapeArenaDepth(d)})";
+            ? $"cchan_{idx}_home{kind}({valueExpr}, {home})"
+            : $"cchan_{idx}_escape{kind}({valueExpr}, {EscapeArenaDepth(d)})";
     }
 
     /// <summary>A permanent value handed on (<c>VariableReference.CopiedOut</c>): a deep copy of it.</summary>
@@ -357,7 +363,7 @@ public sealed partial class CodeGenerator
                         sb.AppendLine($"{indent}{{ int cf_ov = cufet_alloc_override; cufet_alloc_override = 0; "
                                     + $"{shared} = {valExpr}; cufet_alloc_override = cf_ov; }}");
                     else
-                        sb.AppendLine($"{indent}{shared} = {(d.Place == ConstantPlace.Copied ? EmitEscapeCopy(valExpr, vt, 0) : valExpr)};");
+                        sb.AppendLine($"{indent}{shared} = {(d.Place == ConstantPlace.Copied ? EmitEscapeCopy(valExpr, vt, 0, deep: true) : valExpr)};");
                     _varRabbitDepth[d.Name] = 0;
                     if (_constLines.ContainsKey(d.Name) && !_constAlwaysSet.Contains(d.Name))
                     {

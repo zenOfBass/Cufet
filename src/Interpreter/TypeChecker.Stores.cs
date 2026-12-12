@@ -522,6 +522,12 @@ public sealed partial class TypeChecker
         _ => _rabbitDepth,
     };
 
+    /// <summary>Where a value lives: a record or an object made here lives as deep as the containers in its fields.</summary>
+    private int MadeLivesAt(IExpression expr, CufetType? type) =>
+        expr is RecordLiteral or ObjectLiteral
+            ? FieldsDepth(expr, type, (part, partType) => HoldsContainer(partType, null) ? MadeLivesAt(part, partType) : 0)
+            : LivesAt(expr);
+
     // The functions written out that use a name from around them.
     private readonly HashSet<LambdaLiteral> _capturing = new(ReferenceEqualityComparer.Instance);
 
@@ -673,6 +679,7 @@ public sealed partial class TypeChecker
     {
         SeriesType or MapType or SetType or ChaseType or MatrixType or ChannelType or AddressType => true,
         ObjectType objectType => ObjectHoldsContainer(objectType, seen ?? new HashSet<string>(StringComparer.Ordinal)),
+        RecordType record => FieldHoldsContainer(record, seen ?? new HashSet<string>(StringComparer.Ordinal)),
         _ => HoldsFunction(type),
     };
 
@@ -1501,7 +1508,7 @@ public sealed partial class TypeChecker
         // A value with no name is copied to where the target's own name was made, when that is
         // further out than here; otherwise it stays where it is.
         int upper = (CopiesOut(valueType, []) ? EscapeDepthFor(value, valueType, ContainerDepthOf(target)) : null)
-                 ?? LivesAt(value);
+                 ?? MadeLivesAt(value, valueType);
         var (key, exact) = DepthTarget(target);
         var stored = FloorTerm(value, valueType);
         var limit = LimitOf(target);
@@ -1801,6 +1808,11 @@ public sealed partial class TypeChecker
                     ? made.Pairs.SelectMany(pair => new[] { (pair.Key, map.KeyType), (pair.Value, map.ValueType) })
                           .Where(part => LeadsToContainer(part.Item2)).Select(part => part.Item1)
                     : []);
+            // ⚠ PROVISIONAL: a record or an object written out counts as MADE here, whatever its fields
+            // hold, so a function storing one around a series it was given into what it was given is
+            // refused when cast in a rabbit. The model gives it the region of its fields (SOUNDNESS
+            // B13), and letting it through is planned (ROADMAP); it also needs a text in it copied home
+            // with its series shared (`cchan_N_homeshare`).
             case RecordLiteral made:
                 return Made(_carriers.TryGetValue(made, out var typed) && typed is RecordType record
                     ? made.PositionalFields.Where((_, i) => LeadsToContainer(record.PositionalTypes[i]))

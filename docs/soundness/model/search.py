@@ -47,6 +47,7 @@ CLOSURES = False  # function values: functions with no name that capture, cast, 
 PASSING = False   # functions that may fail: failures passed off, into a Try, or replaced by a default
 MAPS = False      # a map from number to series of number: stored into by key, read with `but void is`
 TASKS = False     # a task started in a rabbit, its result awaited or sent through a channel
+TEXT = False      # text, and series of text: stored by copying, never refused
 
 
 class Gen:
@@ -86,6 +87,10 @@ class Gen:
         same = [x for x, t in scope.items() if t == T]
         if same:
             options += [('var', r.choice(same)) for _ in range(4)]
+        if T == 'X':
+            texts = [x for x, t in scope.items() if t == 'SX']
+            if texts:
+                options += [('item', r.choice(texts))] * 3
         if T == 'S' and MAPS:
             maps = [x for x, t in scope.items() if t == 'MS']
             if maps:
@@ -212,12 +217,13 @@ class Gen:
             if k == 'def':
                 T = r.choice(['S', 'S', 'SS'] + (['B', 'B', 'SB', 'C'] if BOXES else [])
                              + (['SF', 'SF'] if CLOSURES and not in_lambda else [])
-                             + (['MS', 'MS'] if MAPS else []))
+                             + (['MS', 'MS'] if MAPS else [])
+                             + (['X', 'X', 'SX', 'SX'] if TEXT else []))
                 x = self.fresh_name()
                 out.append(('def', sid, x, T, self.expr(T, scope, funcs)))
                 scope[x] = T
-            elif k == 'set' and (series or [b for b in boxes if b != 'one'] or [x for x, t in w.items() if t in ('C', 'F', 'MS')]):
-                crates = [x for x, t in w.items() if t in ('C', 'F', 'MS')]
+            elif k == 'set' and (series or [b for b in boxes if b != 'one'] or [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X')]):
+                crates = [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X')]
                 x = r.choice(series + [b for b in boxes if b != 'one'] + crates)   # `one` is never given a new box
                 out.append(('set', sid, x, self.expr(scope[x], scope, funcs)))
             elif k == 'setf' and boxes:
@@ -238,8 +244,8 @@ class Gen:
                 if v is None:
                     continue
                 out.append(('ins', sid, x, v))
-            elif k == 'seti' and (nested or [x for x, t in w.items() if t in ('SB', 'SF')]):
-                x = r.choice(nested + [x for x, t in w.items() if t in ('SB', 'SF')])
+            elif k == 'seti' and (nested or [x for x, t in w.items() if t in ('SB', 'SF', 'SX')]):
+                x = r.choice(nested + [x for x, t in w.items() if t in ('SB', 'SF', 'SX')])
                 v = self.expr(ELEM[scope[x]], scope, funcs)
                 if v is None:
                     continue
@@ -249,8 +255,8 @@ class Gen:
                 out.append(('setin', sid, c, self.expr('B', scope, funcs)))
             elif k == 'insitem' and nested:
                 out.append(('insitem', sid, r.choice(nested), ('num',)))
-            elif k == 'use' and (series or boxes or [x for x, t in w.items() if t in ('C', 'F', 'MS')]):
-                x = r.choice(series + boxes + [x for x, t in w.items() if t in ('C', 'F', 'MS')])
+            elif k == 'use' and (series or boxes or [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X')]):
+                x = r.choice(series + boxes + [x for x, t in w.items() if t in ('C', 'F', 'MS', 'X')])
                 out.append(use(sid, x, scope[x]))
             elif k == 'put' and [x for x, t in w.items() if t == 'MS']:
                 m = r.choice([x for x, t in w.items() if t == 'MS'])
@@ -340,8 +346,8 @@ class Gen:
             max_funcs = 1
         funcs = []
         kinds = ['S', 'S', 'SS'] + (['B', 'SB', 'C'] if BOXES else []) + (['F', 'F', 'SF'] if CLOSURES else []) \
-            + (['MS', 'MS'] if MAPS else [])
-        if BOXES and r.random() < 0.7:
+            + (['MS', 'MS'] if MAPS else []) + (['X', 'X', 'SX'] if TEXT else [])
+        if BOXES and r.random() < 0.7 and not regions.RECORDS:
             # A method that changes `one`: its receiver is the caller's box, not a copy.
             params = [('one', 'B')] + [('p%d' % j, r.choice(kinds)) for j in range(r.randint(0, 1))]
             itself = [('m0', params, None, None)] if RECURSION else []
@@ -351,7 +357,7 @@ class Gen:
             params = [('p%d' % j, r.choice(kinds)) for j in range(r.randint(0, 2))]
             may = PASSING and r.random() < 0.6
             ret = r.choice([None, 'S', 'SS'] + (['B', 'SB', 'C'] if BOXES else []) + (['F', 'SF'] if CLOSURES and not may else [])
-                           + (['MS'] if MAPS else []))
+                           + (['MS'] if MAPS else []) + (['X', 'SX'] if TEXT else []))
             name = ('h%d' if may else 'f%d') % i
             itself = [(name, params, ret, None)] if RECURSION else []
             stmts, after = self.body(r.randint(1, fsize), dict(params), funcs + itself, ret, 0, passing=may)
@@ -506,7 +512,8 @@ def compare_B(count, seed):
                            'B accepts, casting a function with no name', 'B accepts, handing a function value over',
                            'B accepts, passing a failure off', 'B accepts, a call failing into a Try',
                            'B accepts, with `but on failure`', 'B accepts, storing into a map',
-                           'B accepts, reading an entry of a map', 'B accepts, with a task'], 0)
+                           'B accepts, reading an entry of a map', 'B accepts, with a task',
+                           'B accepts, copying a text'], 0)
     bad = []
     start = time.time()
     for _ in range(count):
@@ -538,6 +545,8 @@ def compare_B(count, seed):
             stats['B accepts, storing into a map'] += any(s[0] == 'put' for s in every)
             stats['B accepts, reading an entry of a map'] += 'the entry for' in text
             stats['B accepts, with a task'] += any(s[0] == 'task' for s in every)
+            stats['B accepts, copying a text'] += any(ann.get(s[1], {}).get('copy') is not None for s in every
+                                                      if s[0] in ('ins', 'seti', 'set'))
             if not is_safe(prog, ann):
                 stats['B accepts, unsafe'] += 1
                 bad.append(prog)
@@ -631,11 +640,18 @@ if __name__ == '__main__':
     if 'tasks' in sys.argv:
         sys.argv.remove('tasks')
         TASKS = True
+    if 'records' in sys.argv:
+        sys.argv.remove('records')
+        regions.RECORDS = BOXES = True
+    if 'text' in sys.argv:
+        sys.argv.remove('text')
+        TEXT = True
+        assert regions.HOME == 'forward', 'text is modelled on the runtime that forwards: add `forward`'
     ONLY = tuple(a for a in sys.argv if a in regions.MUTANTS)
     sys.argv = [a for a in sys.argv if a not in regions.MUTANTS]
     if len(sys.argv) > 1 and sys.argv[1] == 'mutants':
         mutants(int(sys.argv[2]) if len(sys.argv) > 2 else 30000,
                 int(sys.argv[3]) if len(sys.argv) > 3 else 1)
     else:
-        (compare_B if BOXES or LOOPS or RECURSION or TRIES or CLOSURES or PASSING or MAPS or TASKS else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
+        (compare_B if BOXES or LOOPS or RECURSION or TRIES or CLOSURES or PASSING or MAPS or TASKS or TEXT else compare)(int(sys.argv[1]) if len(sys.argv) > 1 else 200000,
                                           int(sys.argv[2]) if len(sys.argv) > 2 else 1)

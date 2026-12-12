@@ -1,0 +1,13 @@
+/*  EXPECTED: REJECTED at type-check, identically by both backends.
+    A record read out of a field of a record made in a rabbit, around a series made there, is
+    given to a name outside it.
+
+    A field of a record lives no deeper than the record (docs/SOUNDNESS.md, section 7, *Records*). */
+
+Define keeper as a record with (the items (a series of number with (0))).
+Pull a rabbit.
+    Define s as a series of number with (1).
+    Define r as a record with (the inner (a record with (the items s))).
+    keeper becomes the inner of r.
+Done.
+State the items of keeper.

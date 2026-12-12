@@ -139,7 +139,7 @@ Pull a book on collections.
                 "Make it a method, 'Bind {cast type-words on (returned)} to {getter-name} unto {owner}:', and cast it.")).
         Done.
         Cast one's check-member-body on (owner, self-row, cast listed, at-row, false, returned, body, "", false) or pass the failure off.
-        If cast is-reference-type on (returned):
+        If cast one's tracks-depth on (returned):
             In one's getter-signatures, the entry for "{owner}\t{getter-name}" becomes
                 cast one's return-depth-signature on (cast listed, body, true).
         Done.

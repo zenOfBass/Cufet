@@ -27,7 +27,7 @@ public sealed partial class TypeChecker
         for (int i = 0; i < bind.Parameters.Count; i++)
         {
             paramIdx[bind.Parameters[i].Name] = i;
-            if (IsReferenceType(ResolveParamType(bind.Parameters[i].Type)))
+            if (TracksDepth(ResolveParamType(bind.Parameters[i].Type)))
                 refParamIdxs.Add(i);
         }
         if (includeReceiver)
@@ -412,7 +412,7 @@ public sealed partial class TypeChecker
             // CheckRegionStore to reject any outward store — the capture-store soundness hole.
             foreach (var scope in saved.V)
                 foreach (var (k, v) in scope)
-                    Scope[k] = v.IsParameter && IsReferenceType(v.Type)
+                    Scope[k] = v.IsParameter && TracksDepth(v.Type)
                         ? v with { RabbitDepth = CapturedParameterDepth }
                         : v;
         }
@@ -479,7 +479,7 @@ public sealed partial class TypeChecker
             // nested functions).  Mutating it here propagates to the saved outer scope because
             // FunctionType is a reference type — after RestoreScopes the caller sees the update.
             var effectiveRetType = bind.ReturnType is FailureType frt0 ? frt0.Inner : bind.ReturnType;
-            if (IsReferenceType(effectiveRetType)
+            if (TracksDepth(effectiveRetType)
                 && TryLookup(bind.Name, out var selfTi)
                 && selfTi!.Type is FunctionType selfFt)
             {
@@ -578,7 +578,7 @@ public sealed partial class TypeChecker
         // owned by this frame's rabbit, so it is marked as coming from outside it (ESC.4).
         foreach (var scope in saved.V)
             foreach (var (k, v) in scope)
-                Scope[k] = v.IsParameter && IsReferenceType(v.Type)
+                Scope[k] = v.IsParameter && TracksDepth(v.Type)
                     ? v with { RabbitDepth = CapturedParameterDepth }
                     : v;
         foreach (var (type, name) in lambda.Parameters)
@@ -1064,7 +1064,7 @@ public sealed partial class TypeChecker
         IReadOnlyList<IExpression> argsToValidate,
         IExpression?               receiverExpr = null)
     {
-        if (!IsReferenceType(effectiveRetType)) return;
+        if (!TracksDepth(effectiveRetType)) return;
 
         var sig = funcType.ReturnDepthSignature;
         int retDepth = sig == null ? _rabbitDepth : 0;

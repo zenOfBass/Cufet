@@ -277,7 +277,7 @@ Pull a book on collections.
             For each scope in saved, repeat:
                 For each pair in scope, repeat:
                     Define held as the value of pair.
-                    If held's parameter and cast is-reference-type on (held's shape):
+                    If held's parameter and cast one's tracks-depth on (held's shape):
                         In fresh, the entry for (the key of pair) becomes a new binding {
                             the shape held's shape, the established-by held's established-by, the line held's line,
                             the permanent held's permanent, the module held's module,
@@ -353,7 +353,7 @@ Pull a book on collections.
             Define effective as returned.
             If returned's kind is "FailureType", the effective becomes cast field-of on (returned, 1).
             Define self as cast one's look-up on (name).
-            If cast is-reference-type on (effective):
+            If cast one's tracks-depth on (effective):
                 If self is not void:
                     If self's shape's kind is "FunctionType":
                         In one's depth-signatures, the entry for "{name}@{self's line}" becomes
@@ -411,7 +411,7 @@ Pull a book on collections.
         For each scope in saved, repeat:
             For each pair in scope, repeat:
                 Define held as the value of pair.
-                If held's parameter and cast is-reference-type on (held's shape):
+                If held's parameter and cast one's tracks-depth on (held's shape):
                     In fresh, the entry for (the key of pair) becomes a new binding {
                         the shape held's shape, the established-by held's established-by, the line held's line,
                         the permanent held's permanent, the module held's module,

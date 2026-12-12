@@ -1,0 +1,25 @@
+/*  EXPECTED: COMPILES and runs; compiled output must match the interpreter.
+
+    An object made in a rabbit, around a series from outside it, is kept in a series outside it, and
+    the series is changed afterwards.
+
+    The object lives where the series in it lives, outside the rabbit. It used to be refused as made
+    in the rabbit, though nothing in it ends there (docs/SOUNDNESS.md, section 7, *Records*). */
+
+Define object box with (the series of number items).
+Define keep as a series of box.
+Define outer as a series of number.
+Pull a rabbit.
+    Insert a new box { the items outer } into keep.
+Done.
+Insert 7 into outer.
+
+/*  Make and drop enough values that freed memory is handed out again. */
+Define churn as a series of text.
+Define tick as 0.
+While tick is less than 400, repeat:
+    Insert ("zzzzzzzz" joined to "yyyyyyyy") into churn.
+    tick becomes tick + 1.
+Done.
+Define first as item 1 of keep.
+State first's items.

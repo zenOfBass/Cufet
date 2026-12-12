@@ -362,6 +362,14 @@ public sealed partial class TypeChecker
     // outer rabbit was read after its `and free it with` had run — measured 2026-11-25, the
     // interpreter printed freed memory. Only the address is unwrapped: a voidable series is a copy
     // of a value, and widening that would refuse programs that are sound (see ESC.1 below).
+    /// <summary>A value whose region is tracked: one held by reference, or a record that holds a
+    /// container, which lives where that container lives (2026-12-11, SOUNDNESS section 7, *Records*).</summary>
+    /// <remarks>★ The record half was missing everywhere a depth is recorded — a call's result, a
+    /// getter's, a field's — while the compiler copied a record out whole, which covered for it. Once
+    /// a record's series is shared rather than copied, a record a call made in a rabbit was kept
+    /// outside it and read freed memory (found by `against_cufet.py records`, seeds 128 and 129).</remarks>
+    private bool TracksDepth(CufetType? t) => IsReferenceType(t) || t is RecordType && HoldsContainer(t, null);
+
     private static bool IsReferenceType(CufetType? t) =>
         t is SeriesType or MapType or SetType or ChaseType or ObjectType or MatrixType or ChannelType or AddressType
             or VoidableType { Inner: AddressType };
@@ -437,8 +445,9 @@ public sealed partial class TypeChecker
     //   Anything else           → 0 (value type, unknown — treated as safe).
     private int ValueDepthOf(IExpression expr, CufetType? inferredType)
     {
-        if (!IsReferenceType(inferredType)) return 0;
+        if (!TracksDepth(inferredType)) return 0;
         if (expr is VariableReference vr && TryLookup(vr.Name, out var ti)) return ti.RabbitDepth;
+        if (expr is RecordLiteral or ObjectLiteral) return FieldsDepth(expr, inferredType, ValueDepthOf);
         if (expr is SeriesLiteral or MapLiteral or SetLiteral or ChaseLiteral or MatrixLiteral or MatrixSized
                  or ObjectLiteral or RangeExpression or ChannelCreation)
             return _rabbitDepth;
@@ -502,8 +511,61 @@ public sealed partial class TypeChecker
     private int? EscapeDepthFor(IExpression valueExpr, CufetType? valueType, int targetDepth) =>
         EscapingFrom(valueExpr, valueType) > targetDepth ? targetDepth : null;
 
+    /// <summary>A record or an object made here lives as deep as the deepest thing in its fields: as deep
+    /// as the series it was given, by <paramref name="depthOf"/>, and no deeper than the program for one
+    /// that holds nothing in a region.</summary>
+    /// <remarks>★ It used to be taken as made HERE, as a series written out is. A record was then copied
+    /// out of a rabbit whole, the series in it too, so the compiled program no longer shared a series the
+    /// interpreter shares; and an object was refused, though nothing in it dies with the rabbit
+    /// (2026-12-11, SOUNDNESS section 7, *Records*). A copy of one shares its series (GRAMMAR, *Value vs.
+    /// reference semantics*), so a series in it from outside is still that series outside.
+    /// ⚠ What this does not read is taken as made here, as before: a field that is a voidable, a union or
+    /// a failure holding something in a region, a default filled in for a field that holds one, an
+    /// object that embeds another, and one of a template.</remarks>
+    private int FieldsDepth(IExpression expr, CufetType? type, Func<IExpression, CufetType?, int> depthOf)
+    {
+        var parts = new List<(IExpression, CufetType?)>();
+        if (expr is RecordLiteral record && type is RecordType recordType)
+        {
+            if (record.PositionalFields.Count != recordType.PositionalTypes.Count) return _rabbitDepth;
+            for (int i = 0; i < record.PositionalFields.Count; i++) parts.Add((record.PositionalFields[i], recordType.PositionalTypes[i]));
+            foreach (var (name, value) in record.NamedFields)
+            {
+                int at = recordType.NamedFields.ToList().FindIndex(f => f.Name == name);
+                if (at < 0) return _rabbitDepth;
+                parts.Add((value, recordType.NamedFields[at].Type));
+            }
+        }
+        else if (expr is ObjectLiteral made && made.TypeArguments is not { Count: > 0 }
+                 && _objectDefs.TryGetValue(made.TypeName, out var def) && def.EmbeddedTypeName == null)
+        {
+            if (made.PositionalValues.Count != def.PositionalTypes.Count) return _rabbitDepth;
+            for (int i = 0; i < made.PositionalValues.Count; i++) parts.Add((made.PositionalValues[i], def.PositionalTypes[i]));
+            foreach (var (name, _) in made.FilledDefaults ?? [])
+            {
+                int at = def.NamedFields.ToList().FindIndex(f => f.FieldName == name);
+                if (at < 0 || IsRegionBearing(def.NamedFields[at].FieldType)) return _rabbitDepth;
+            }
+            foreach (var (name, value) in made.NamedValues)
+            {
+                int at = def.NamedFields.ToList().FindIndex(f => f.FieldName == name);
+                if (at < 0) return _rabbitDepth;
+                parts.Add((value, def.NamedFields[at].FieldType));
+            }
+        }
+        else return _rabbitDepth;
+        int depth = 0;
+        foreach (var (value, fieldType) in parts)
+        {
+            if (fieldType is VoidableType or UnionType or FailureType && IsRegionBearing(fieldType)) return _rabbitDepth;
+            depth = Math.Max(depth, IsRegionBearing(fieldType) ? depthOf(value, fieldType) : 0);
+        }
+        return depth;
+    }
+
     private int EscapingFrom(IExpression valueExpr, CufetType? valueType) =>
             !IsRegionBearing(valueType) ? _rabbitDepth
+            : valueExpr is RecordLiteral or ObjectLiteral ? FieldsDepth(valueExpr, valueType, EscapingFrom)
             : valueType is FunctionType ? LivesAt(valueExpr)
             // ★ One of two values is from wherever the deeper side is, each side judged by the whole's
             // type, as in ValueDepthOf. Taken as BORN HERE, `v becomes (cast f on (outer) but on

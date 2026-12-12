@@ -1,0 +1,24 @@
+/*  EXPECTED: COMPILES and runs; compiled output must match the interpreter.
+
+    A record read out of a field of a record from outside a rabbit, around a series from outside,
+    is given to a name outside it in the rabbit, and the series is changed afterwards.
+
+    The field lives no deeper than its record, outside the rabbit, so it is kept with no copy and
+    shares the series (docs/SOUNDNESS.md, section 7, *Records*). */
+
+Define outer as a series of number.
+Define keeper as a record with (the items (a series of number with (0))).
+Define r as a record with (the inner (a record with (the items outer))).
+Pull a rabbit.
+    keeper becomes the inner of r.
+Done.
+Insert 7 into outer.
+
+/*  Make and drop enough values that freed memory is handed out again. */
+Define churn as a series of text.
+Define tick as 0.
+While tick is less than 400, repeat:
+    Insert ("zzzzzzzz" joined to "yyyyyyyy") into churn.
+    tick becomes tick + 1.
+Done.
+State the items of keeper.

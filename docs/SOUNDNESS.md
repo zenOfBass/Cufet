@@ -53,6 +53,7 @@ type       number | series of number | series of series of number
              | box | crate | series of box
              | void function given (the series of series of number) | a series of those
              | map from number to series of number
+             | text | series of text
 object     Define object box with (the series of number items).
            Define object crate with (the box inner).
 value      5 | a name | a series of T          (a new, empty one)
@@ -64,6 +65,7 @@ value      5 | a name | a series of T          (a new, empty one)
              | cast h on (x, ...) or pass the failure off
              | cast h on (x, ...) but on failure value
              | (the entry for k in m) but void is value     (k is 1 or 2)
+             | "t{1}"                  (a text, made where it is written)
 statement  Define x as value.          x becomes value.
            Insert value into x.        Item 1 of x becomes value.
            Insert value into item 1 of x.
@@ -90,9 +92,9 @@ function   Bind T to f, given (...): ... Done.     first-order, sees no outer na
            Bind void to m unto box, given (...): ... Done.     a method; `one` is the box it is cast on
 ```
 
-Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`. And maps: a map whose values are series, stored into by key, which replaces a value or grows the map, and read by key with a default. And tasks: a task started in a rabbit, which reads what it captured, a function value included, makes and changes its own, and hands a series back, awaited or through a channel.
+Kept: sharing of a series between names, series inside series, rabbits to any depth, functions that are handed series and may store into them, functions that return series, a `Return` from inside a rabbit, and a branch whose arms leave a name pointing at different things. And objects: an object copied whole wherever it is stored while the series it holds is shared, an object with two fields that each lead to a series (`the series of number spare` beside `items`), an object inside an object, a series of objects, and a method that changes the very object it is cast on. And control: a loop that runs its body any number of times and is left by `Stop` and `Skip`, a function that calls itself, and a call that fails into a `Try`'s handler, each leaving rabbits early. And function values: a function with no name that captures the names around it and stores into them or into what it is given, kept in a name, a series of functions or handed back, and handed to a function that casts it. And failures that leave a function: passed off to its caller from inside its rabbits and loops, on up through callers that pass it off too, into a `Try`, or replaced by a default with `but on failure`. And maps: a map whose values are series, stored into by key, which replaces a value or grows the map, and read by key with a default. And tasks: a task started in a rabbit, which reads what it captured, a function value included, makes and changes its own, and hands a series back, awaited or through a channel. And text: a text made where it is written, kept in a name or a series of text, handed to a function and back, and stored further out than it was made.
 
-Left out, and so **not covered by the theorem**: text, maps of other shapes, a function with no name written inside another or casting a function value, function values of other types, a task changing what it captured through a function value it reached through a series, exceptions, and objects of other shapes than these. Section 8 says what each would need.
+Left out, and so **not covered by the theorem**: maps of other shapes, a function with no name written inside another or casting a function value, function values of other types, a task changing what it captured through a function value it reached through a series, exceptions, and objects of other shapes than these. Section 8 says what each would need.
 
 ## 4. The checker's rules, and the four obligations they do not meet
 
@@ -354,6 +356,15 @@ A task runs on a thread of its own, in an arena of its own (`EmitLaunchTask`). W
 
 B33 is the env: a function the task captured shares what it captured with the thread that made it, so a store through it would come from the task's thread, and what it stored, made in the task's arena, would be gone when the task ends.
 
+### Text
+
+A text is made in the arena that is current where it is written, and is never changed after: nothing is ever stored *into* one. So a text has a level and a region as a series does, by B1 to B4, B9 and B12, and holds nothing. Where a series that may be too deep is refused, a text is **copied** instead, to where it is stored (`cchan_N_escapecopy` to an arena whose depth the checker knows, `cchan_N_homecopy` to the arena the target series' header names, found when the program runs). On the runtime as it is now, where a series grows in its own arena.
+
+| | Construct | Rule |
+|---|---|---|
+| B35 | `Insert t into x.` and `Item 1 of x becomes t.`, `t` a text | If `x` is `here(k)`: when the bound of `t` is more than `k`, `t` is copied to depth `k` first. If `x` is anything else, `t` is copied into the arena `x` lives in. Never refused, and `x` is not recorded as stored into. |
+| B36 | `x becomes t.`, `t` a text | When the bound of `t` is more than the slot of `x`, `t` is copied to depth slot first, and `x` is `here(slot)`. Otherwise B4. |
+
 ## 6. The theorem
 
 ### The state
@@ -514,6 +525,18 @@ Each thread has its own stack of arenas and its own frames, and W1 to W9 are rea
 **Lemma 4, tasks.** *Starting one (B32).* Its arena is new, at level 0 of the new thread's stack, and its names are copies (Lemma 6) made there: `here(0)` is true of each, W1 to W5 hold in its first frame, and W10 holds by Lemma 6, since a captured env is in this thread's arena at the rabbit or further out. *Inside it.* As any function body, by the cases before, with one more: a cast of a captured function value (B33) stores into nothing it captured, so W10's last clause holds, and so does W9 for it. *Its end.* What it hands back is copied to the heap (Lemma 6) before its arena goes; by W10 nothing outside the task leads into that arena, so freeing it frees nothing reachable. *Receiving (B34).* The envelope is copied into the arena on top, at level `b + d`: `here(d)` is true of it, and it leads into nothing that goes before that arena does. *The join.* The rabbit's `Done.` waits for its tasks before it frees its arena, so every env a task shares outlives the task.
 
 **Theorem, with tasks.** The theorems above hold with tasks started in a rabbit, awaited or sending through a channel, by rules B32 to B34 beside the others.
+
+*Proof.* As before, with the cases above. ∎
+
+### Text
+
+A text is an object with a level that holds nothing, so W1 and W2 say nothing of what is inside it, and the proof reads "series" as "series or text" wherever a name holds one: a new text is B1's case, a name's is W3 and W4, an element of a series of text is B2's, and a call, a `Return`, a rabbit's end, a task and a function value's env carry a text as they carry a series. What is new is the store.
+
+**Lemma 7, a copy lands where it is sent.** A copy of a text into an arena that is alive is a new object at that arena's level, and leads to nothing (Lemma 6). The copy is made after the value is worked out, so no call runs while it is redirected.
+
+**Lemma 4, text.** *A store into `here(k)` (B35).* The target is at level exactly `b + k` by W4, alive by Lemma 1, and `k` ≤ `d` by Lemma 2, so arena `b + k` exists. If the bound of `t` is at most `k`, `t` is at most `b + k` by Lemma 2; else the copy is at exactly `b + k` by Lemma 7. Either way what is stored is no deeper than the target: W2. Growth goes to the target's own arena: W1. *A store into anything else (B35).* The target is alive by Lemma 1, and the arena its header names is the one it lives in, after any merge that moved it, by F3 and F4 as it is now (section 2), whose merged arena forwards. The copy is at exactly that level, by Lemma 7: W2. No parameter is stored into by a series, so W5 is untouched, which is why B35 records none. *Becomes (B36).* Copied, the text is at exactly `b` + the slot of `x`, so `here(slot)` is true of it and W3 holds; not copied, it is B4's case. ∎
+
+**Theorem, with text.** The theorems above hold with text and series of text, by rules B35 and B36 beside the others.
 
 *Proof.* As before, with the cases above. ∎
 
@@ -702,14 +725,32 @@ Each rule removed in turn (tight, seed 5, 100,000 programs): without B34, so tha
 
 Held to the real tools, 10,000 programs each: with `tasks` (seed 122) the model called 348 unsafe, tight (seed 123) 183, and with everything else as well (seed 124), 297. `check` refused every one, all for a region but three in seed 122 and three in seed 124: in seed 122 because the task changed something it captured, which `check` refuses before it looks at regions; in seed 124 one of that kind, and two for a `but on failure` on a call that cannot fail, which the generator should not write. And 1,500 random programs of the wider language with tasks, built under AddressSanitizer (`fuzz_cufet.py`, seed 11, 2026-12-11): 1,176 accepted and run the same by both backends, none reading freed memory; 324 refused, 308 of them for a region, 14 for a task changing what it captured, and 2 for a constant the generator meant to define and never did.
 
+**Text.** With `text` the search makes texts (`"t{1}"`) and series of text, kept in names, stored into series by `Insert` and `Item 1 of x becomes`, given to a name with `becomes`, read by `item 1 of`, and handed to functions and back (2026-12-11):
+
+| | ordinary, seed 7 | tight, seed 13 |
+|---|---:|---:|
+| programs generated | 400,000 | 400,000 |
+| accepted by B | 372,758 | 388,165 |
+| **accepted by B, and unsafe** | **0** | **0** |
+| accepted by B, copying a text | 55,118 | 32,071 |
+
+With everything else as well, 60,000 (seed 27): B accepted 48,367, none unsafe, 2,411 of them copying a text.
+
+Each rule removed in turn (tight, seed 5, 20,000 programs): without B35's copy, an unsafe program is accepted at program 49; with a copy into the frame's base for a target not known exactly, in place of the target's own arena, at program 3,043; without B36's copy, at program 73.
+
+Held to the real tools, the question is not whether `check` refuses, since a text is never refused, but whether the compiled program copies where B does. Of 6,300 programs (seeds 125, 126 and 127, the last tight), the model called 310 unsafe as written, with no copies made. `check` refused 130 of them, all for a region; why each was unsafe was not looked into. It accepted 180, and every one is safe with the copies B asks for; each was built and run with `chance` true and false, after a churn that hands freed memory out again, and ran the same as interpreted.
+
+**Records.** With `records` the search prints its boxes as records: `a record with (the items (…))`, `the items of b`, and a crate as a record holding one. A record is copied where it is stored and shares the series in it, as an object does, so the values and B's rules are the box's and its numbers are those above; only the real tools' code differs (2026-12-11). Held to them, 5,000 programs each (seed 128; tight, seed 129; with everything else as well, seed 130), the checker as it was accepted 109, 114 and 20 programs the model called unsafe. None read freed memory: a record kept outside its rabbit was copied out whole, series and all. But the compiled program then kept a different series from the one the interpreter keeps, and printed `()` where the interpreter printed `(7)`. An object in the same place was refused, though nothing in it ends with the rabbit.
+
+The rule now is the model's: a record or an object written out lives as deep as the containers in its fields (`FieldsDepth` in C#, `fields-depth` in Cufet), and a store's copy of one copies its text and shares its containers (`cchan_N_escapeshare`, `cchan_N_homeshare`). On that build the same seeds found 5 programs that `check` accepted and that read freed memory compiled. A record that a call handed back, or that was read out of a field of a record, had no depth recorded at all, since only a reference type's was; the old whole copy had hidden that. A record that holds a container now has its depth recorded wherever a reference type's is (`TracksDepth`, `tracks-depth`). Then the model called 275, 186 and 154 unsafe. `check` refused all 275 and all 186. In seed 130 it refused 143 and accepted 11 that are safe only by a copy of a text, each running the same compiled as interpreted. 17 of the 143 were refused for another reason: the parser takes no `or failure` after a record written out as a return type (`Bind record with (…) or failure to h0:`), so they never reached the checker.
+
 The limits of this check are the limits of a search: it covers small programs in the core language, it is not exhaustive, and it shares the model's reading of the runtime. It is evidence for the proof, not a replacement for it.
 
 ## 8. What is not covered
 
-The theorem is about the core, with the objects, loops, recursion, failures, function values, failures passed on, maps, tasks and channels of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
+The theorem is about the core, with the objects, loops, recursion, failures, function values, failures passed on, maps, tasks, channels and text of section 3. For each thing left out, this is what a proof would have to add. None of it has been done.
 
-- **Text.** Immutable, so it cannot be stored *into*. What applies is O1 and the copy: a text is as deep as where it was made, and a text stored outward has to be copied. Section 9 says how a copy finds where to go when the depth of the target is not known; that is tested, not proved.
-- **Objects of other shapes.** A record is a struct copied by the same rule and has no methods, so it is the box without B16; that is argued, not searched. An object holding a map, a function value or itself through a series (a tree) is in none of this.
+- **Objects of other shapes.** A record is a struct copied by the same rule and has no methods, so it is the box without B16. The model has no record of its own: it prints its boxes as records, which holds the real tools to the box's rules (section 7, *Records*). An object holding a map, a function value or itself through a series (a tree) is in none of this.
 - **Maps of other shapes.** The core's map has number keys and series for values. A key that is text brings text in, and text is not in the core. A map whose values are maps or objects is to B31 what a series of them is to B2, argued and not searched. A loop over a map, and removing a key, which closes up both buffers and allocates nothing (`cmap_N_remove`), are not in the model.
 - **Function values of other shapes.** The core's function values take one series of series and give nothing back, and none is written inside another or casts one. One that gives a value back is a call whose result is B9's, with what it may return found by checking its body as B23 checks it; that is argued, not searched. One written inside another captures the outer one's captures and parameters, which B23 treats as parameters already, but casting a function value from inside one needs the captured function's own record carried in the env, which none of these rules has.
 - **Exceptions.** An exception unwinds out of functions and rabbits as a failure passed off does, to an `In case of exception` that may raise it again. That it keeps the invariants is argued from *leaving a function* in section 6, not searched. (This bullet said until 2026-12-10 that a rabbit left by passing a failure off is merged down as a `Return`'s is; the compiler frees it, and section 5 has that now.)
@@ -845,6 +886,10 @@ python docs/soundness/model/against_cufet.py 10000 119 maps   the same, held to 
 python docs/soundness/model/search.py tasks forward 400000 7   checker B over programs with tasks
 python docs/soundness/model/search.py tasks forward tight mutants 100000 5   and each of their rules removed in turn
 python docs/soundness/model/against_cufet.py 10000 122 tasks   the same, held to the real tools
+python docs/soundness/model/search.py text forward 400000 7   checker B over programs with text
+python docs/soundness/model/search.py text forward tight mutants 20000 5   and each of their rules removed in turn
+python docs/soundness/model/against_cufet.py 3000 126 text   the same, held to the real tools
+python docs/soundness/model/against_cufet.py 5000 128 records   boxes printed as records, held to the real tools
 python docs/soundness/model/fuzz_cufet.py 1000 3 6        the whole language, built under ASan in WSL, 6 at once
 ```
 

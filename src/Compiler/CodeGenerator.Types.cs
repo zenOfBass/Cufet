@@ -399,6 +399,10 @@ static int cufet_str_code_point(const char* s) {
         // a map or the program itself lives in, which no depth can name from inside a function
         // (TypeChecker.HomeEscape). Followed to wherever a merge moved that arena's blocks.
         runtime.AppendLine("static _Thread_local CufetArena* cufet_alloc_home = NULL;");
+        // Set while a record or an object is copied out to where it is stored: its text is copied, and
+        // a series, a map, a set, a chase or a matrix in it is the same one still, as the interpreter
+        // has it. The checker refuses the store when one of those lives deeper than the target.
+        runtime.AppendLine("static _Thread_local int cufet_copy_shares = 0;");
         runtime.AppendLine("static void* cufet_arena_alloc(size_t size) {");
         runtime.AppendLine("    if (cufet_alloc_home) {");
         runtime.AppendLine("        CufetArena* h = cufet_alloc_home;");

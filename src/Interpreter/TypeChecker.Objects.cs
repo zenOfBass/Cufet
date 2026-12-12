@@ -718,7 +718,7 @@ public sealed partial class TypeChecker
             // Compute and store the method's return-depth signature so call sites can
             // propagate rabbit depth through method calls instead of treating every return as depth-0.
             var effectiveRetType = method.ReturnType is FailureType frt0 ? frt0.Inner : method.ReturnType;
-            if (IsReferenceType(effectiveRetType))
+            if (TracksDepth(effectiveRetType))
             {
                 var methodFt = FindMethodInOtOrPromoted(objType, method.Name);
                 if (methodFt != null)
@@ -804,7 +804,7 @@ public sealed partial class TypeChecker
             CloseStoreFrame(storeFrame);
 
             // Compute and store the getter's return-depth signature.
-            if (IsReferenceType(getter.ReturnType))
+            if (TracksDepth(getter.ReturnType))
             {
                 if (!_getterDepthSigs.TryGetValue(objType.Name, out var dict))
                     _getterDepthSigs[objType.Name] = dict = new Dictionary<string, IReadOnlyList<int>>();
@@ -1259,7 +1259,7 @@ public sealed partial class TypeChecker
         if (getterType != null)
         {
             _getterReads.Add(poss);
-            if (IsReferenceType(getterType))
+            if (TracksDepth(getterType))
                 _possessiveDepthCache[poss] = ComputeMemberAccessDepth(ot, poss.Member, poss.Target);
             return getterType;
         }
@@ -1276,7 +1276,7 @@ public sealed partial class TypeChecker
                 $"Read the field and call what it holds: 'cast the {poss.Member} of {FormatExpr(poss.Target)} on (…)'.");
         if (fieldType != null)
         {
-            if (IsReferenceType(fieldType))
+            if (TracksDepth(fieldType))
                 _possessiveDepthCache[poss] = ComputeMemberAccessDepth(ot, poss.Member, poss.Target);
             return fieldType;
         }

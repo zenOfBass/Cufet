@@ -1,7 +1,7 @@
 """
 The model's random programs, held to the REAL checker and compiler rather than to a model of them.
 
-    python against_cufet.py [count] [seed] [tight] [boxes] [spare] [loops] [recursion] [tries] [closures] [passing] [maps] [tasks]
+    python against_cufet.py [count] [seed] [tight] [boxes] [spare] [loops] [recursion] [tries] [closures] [passing] [maps] [tasks] [text] [records]
                                                                 (from PowerShell, so gcc is on PATH)
 
 For each program the generator makes, the model's machine says whether some run of it reaches
@@ -13,6 +13,10 @@ compiled output differs from the interpreted one, or which crashes, is a hole sh
 right is listed too, for a person to read, since the model's runs take every path and these take
 two.
 
+With `text`, a program may be unsafe as written and safe once a text is copied where it is stored,
+as checker B asks: `check` should accept it, and the compiled program should copy. Such a program
+is counted, not listed, when it runs the same both ways.
+
 The tool is `CUFET` below: the C# build in the repository, so that what is tested is the code.
 """
 import os
@@ -23,7 +27,7 @@ import tempfile
 import time
 
 import regions
-from regions import is_safe, show
+from regions import check_B, is_safe, show
 import search
 
 CUFET = os.environ.get('CUFET', r'C:\dev\Cufet\src\App\bin\Debug\net10.0\Cufet.App.exe')
@@ -73,13 +77,16 @@ def main():
     search.TRIES = search.TRIES or search.PASSING
     search.MAPS = 'maps' in words          # a map from number to series of number: stored into by key, read by entry
     search.TASKS = 'tasks' in words        # a task in a rabbit, its result awaited or sent through a channel
+    search.TEXT = 'text' in words          # text and series of text, stored by copying
+    regions.RECORDS = 'records' in words   # the boxes printed as records: the real checker's other code
+    search.BOXES = search.BOXES or regions.RECORDS
     regions.HOME = 'forward'
     rng = random.Random(seed)
     work = tempfile.mkdtemp(prefix='cufet-against-')
     out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'against-out')
     os.makedirs(out_dir, exist_ok=True)
 
-    tried = unsafe = refused = accepted = shown = quiet = odd = 0
+    tried = unsafe = refused = accepted = shown = quiet = odd = copies = 0
     started = time.time()
     for n in range(count):
         prog = search.Gen(rng).program()
@@ -88,6 +95,10 @@ def main():
             continue
         tried += 1
         unsafe += 1
+        # Made safe by the copies of a text that checker B asks for: `check` should accept it, and
+        # the compiled program, copying, should run as the interpreted one does.
+        ok_b, ann_b = check_B(prog)
+        by_copy = ok_b and is_safe(prog, ann_b)
         path = os.path.join(work, 'p.cufe')
         open(path, 'w', encoding='utf-8', newline='\n').write(source(prog, True))
         code, said, err = run([CUFET, 'check', path])
@@ -119,6 +130,9 @@ def main():
                 verdicts.append('same')
         bad = any(v != 'same' for v in verdicts)
         shown += bad
+        if by_copy and not bad:
+            copies += 1
+            continue
         quiet += not bad
         name = '%s-%d-%d.cufe' % ('hole' if bad else 'candidate', seed, n)
         open(os.path.join(out_dir, name), 'w', encoding='utf-8', newline='\n').write(
@@ -126,8 +140,9 @@ def main():
             '    chance true: %s; chance false: %s  */\n\n%s' % (name, verdicts[0], verdicts[-1], source(prog, True)))
         print('#%d accepted, model unsafe: %s -> %s' % (n, ', '.join(verdicts), name))
         sys.stdout.flush()
-    print('programs %d, model-unsafe %d, refused %d (%d for another reason), ACCEPTED %d: %d shown wrong, %d ran right  [%.0f s, seed %d%s]'
-          % (tried, unsafe, refused, odd, accepted, shown, quiet, time.time() - started, seed,
+    print('programs %d, model-unsafe %d, refused %d (%d for another reason), ACCEPTED %d: %d shown wrong, %d ran right, '
+          '%d made safe by a copy and ran the same both ways  [%.0f s, seed %d%s]'
+          % (tried, unsafe, refused, odd, accepted, shown, quiet, copies, time.time() - started, seed,
              (', tight' if search.TIGHT else '') + (', boxes' if search.BOXES else '')))
 
 

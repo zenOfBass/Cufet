@@ -715,7 +715,7 @@ Pull a book on collections.
         If cast is-nothing on (returned) is false:
             Define effective as returned.
             If returned's kind is "FailureType", the effective becomes cast field-of on (returned, 1).
-            If cast is-reference-type on (effective):
+            If cast one's tracks-depth on (effective):
                 In one's depth-signatures, the entry for "{owner}'s {method-name}" becomes
                     cast one's return-depth-signature on (cast field-of on (method, 3), cast field-of on (method, 4), true).
             Done.
@@ -1017,7 +1017,7 @@ Pull a book on collections.
         Define getter as cast one's getter-type-of on (owner, member).
         If getter is not void:
             Cast one's note-getter-read on (said).
-            If cast is-reference-type on (cast one's resolved on (getter)), cast one's record-member-depth on (said, cast field-of on (said, 1), owner, member).
+            If cast one's tracks-depth on (cast one's resolved on (getter)), cast one's record-member-depth on (said, cast field-of on (said, 1), owner, member).
             Return getter.
         Done.
         Define field as cast one's field-type-of on (owner, member).
@@ -1030,7 +1030,7 @@ Pull a book on collections.
                     at-row, "call '{spoken}' as a method",
                     "Read the field and call what it holds: 'cast the {member} of {cast expression-words on (cast field-of on (said, 1))} on (…)'.")).
             Done.
-            If cast is-reference-type on (cast one's resolved on (field)), cast one's record-member-depth on (said, cast field-of on (said, 1), owner, member).
+            If cast one's tracks-depth on (cast one's resolved on (field)), cast one's record-member-depth on (said, cast field-of on (said, 1), owner, member).
             Return field.
         Done.
 
@@ -1059,12 +1059,12 @@ Pull a book on collections.
                 Define getter as cast one's getter-type-of on (owner, field).
                 If getter is not void:
                     Cast one's note-getter-read on (said).
-                    If cast is-reference-type on (cast one's resolved on (getter)), cast one's record-member-depth on (said, reached, owner, field).
+                    If cast one's tracks-depth on (cast one's resolved on (getter)), cast one's record-member-depth on (said, reached, owner, field).
                     Return getter.
                 Done.
                 Define found as cast one's field-type-of on (owner, field).
                 If found is not void:
-                    If cast is-reference-type on (cast one's resolved on (found)), cast one's record-member-depth on (said, reached, owner, field).
+                    If cast one's tracks-depth on (cast one's resolved on (found)), cast one's record-member-depth on (said, reached, owner, field).
                     Return found.
                 Done.
                 Define available as cast comma-joined on (a series with (
@@ -1110,7 +1110,12 @@ Pull a book on collections.
                 If cast beyond-types on (target):
                     Return a failure (cast not-judged on ("the {field} of a {kind}")).
                 Done.
-                If kind is "RecordType", return cast record-field-access on (target, field, at-row) or pass the failure off.
+                If kind is "RecordType":
+                    Define record-field as cast record-field-access on (target, field, at-row) or pass the failure off.
+                    // A field of a record lives no deeper than the record: a copy of one shares what it holds.
+                    In one's member-depths, the entry for cast node-place on (said, 3) becomes cast one's lives-at on (reached).
+                    Return record-field.
+                Done.
                 If kind is "BitsType" and field is "width", return cast plain-type on ("NumberType").
                 If kind is "TextType" and field is "length", return cast plain-type on ("NumberType").
                 If kind is "MapType" and field is "size", return cast plain-type on ("NumberType").

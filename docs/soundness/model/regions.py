@@ -96,6 +96,22 @@ Programs are plain tuples so they can be generated, printed and compared.
   an order the other thread cannot tell from its own. The language refuses a task that changes
   what it captured; the generator never writes one.
 
+  With TEXT (search.py's `text`), text, which needs `forward`:
+  type  : 'X'                              text
+          'SX'                             series of text
+  expr  : ('new', 'X')                     "t{1}", a text made where it is written
+          ('item', x)                      item 1 of x, x a series of text
+  A text is a string the program makes, in the arena that is current, and is never changed after.
+  Nothing is ever stored INTO one, so no store of a text is refused: one that may live deeper than
+  where it is stored is copied there instead (`cchan_N_escapecopy`, to an arena whose depth the
+  checker knows; `cchan_N_homecopy`, to the arena the target series names, when it does not). A
+  plain literal is static and lives forever; the model has only made ones.
+
+  With RECORDS (search.py's `records`), a box is printed as `a record with (the items (…))`, its
+  field as `the items of b`, and a crate as a record holding one: a record is copied wherever it is
+  stored, and a series in it shared, by the same rule as an object (GRAMMAR, *Value vs. reference
+  semantics*), so the values and the rules are the box's. Only the real checker's code differs.
+
   A BOX is `Define object box with (the series of number items).` It is a C struct, held in its
   variable and copied whole wherever it is stored — but the series in its field is SHARED with the
   original, as GRAMMAR says a copy treats a series field. So a box carries a pointer into an arena
@@ -108,11 +124,11 @@ Programs are plain tuples so they can be generated, printed and compared.
   prog  : ([func], [stmt])
 """
 
-SERIES = ('S', 'SS', 'SB', 'SF')
-ELEM = {'S': 'N', 'SS': 'S', 'SB': 'B', 'SF': 'F', 'MS': 'S'}
+SERIES = ('S', 'SS', 'SB', 'SF', 'SX')
+ELEM = {'S': 'N', 'SS': 'S', 'SB': 'B', 'SF': 'F', 'MS': 'S', 'SX': 'X'}
 # What carries a pointer into an arena: a series, an object whose field leads to one, and a
 # function value, whose env is in one.
-REGIONED = SERIES + ('B', 'C', 'F', 'MS')
+REGIONED = SERIES + ('B', 'C', 'F', 'MS', 'X')
 
 
 def fallible(f):
@@ -131,6 +147,8 @@ HOME = None
 
 # A box with a second series field, `spare`: one region then speaks for two series.
 SPARE = False
+RECORDS = False   # print a box as a record, a crate as a record holding one: the same values, by
+                  # GRAMMAR's copy rule; a record has no methods, so none are written
 
 
 class Unsafe(Exception):
@@ -398,9 +416,12 @@ class Machine:
             if scoped:
                 fr.scopes.pop()
 
-    def store_value(self, sid, v):
+    def store_value(self, sid, v, target=None):
         a = self.ann.get(sid)
-        if a and a.get('copy') is not None:
+        if a and a.get('copy') == 'home':
+            # Into the arena the target series names, wherever it is now (`cchan_N_homecopy`).
+            v = self.copy_into(v, find(self.chk(target).hdr))
+        elif a and a.get('copy') is not None:
             v = self.copy_into(v, self.stack[self.frames[-1].base + a['copy']])
         return v
 
@@ -447,7 +468,7 @@ class Machine:
         elif k == 'ins':
             v = copied(self.eval(s[3]))
             o = self.chk(self.lookup(s[2]))
-            v = self.store_value(sid, v)
+            v = self.store_value(sid, v, o)
             self.grow(sid, o)
             o.elems.append(v)
         elif k == 'put':
@@ -474,7 +495,7 @@ class Machine:
             o = self.chk(self.lookup(s[2]))
             if not o.elems:
                 raise Halt()
-            o.elems[0] = self.store_value(sid, copied(v))
+            o.elems[0] = self.store_value(sid, copied(v), o)
         elif k == 'rabbit':
             self.stack.append(Arena())
             depth_scopes = len(fr.scopes)
@@ -837,6 +858,9 @@ MUTANTS = {
     'entry-keeps-exact':    "a map's entry is taken to live exactly where the map does",
     'awaited-at-zero':      'what a task gives back is taken to live outside every rabbit, not where it is received',
     'task-casts-storer':    'a task may cast a function it captured that stores into what that function captured',
+    'text-no-copy':         'a text stored where it may outlive its region is not copied',
+    'text-home-at-base':    "a text stored into a series not known exactly is copied to the frame's base, not the series' own arena",
+    'text-set-no-copy':     'a text given to a name further out is not copied to it',
     'entry-default-not-joined': "`but void is` on an entry is taken to give the entry, not the default too",
     'lambda-no-env':        'a function value is taken to live where what it captured lives, its env forgotten',
     'capture-store-unchecked': 'a cast does not judge what the function stores into what it captured',
@@ -1057,7 +1081,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
         if k == 'lam':
             return lam_region(e)
         if k == 'item':
-            if env.types[e[1]] not in ('SS', 'SB'):
+            if env.types[e[1]] not in ('SS', 'SB', 'SX'):
                 return None
             r = env.region[e[1]]
             if MUTANT == 'item-keeps-exact' and r[0] == 'E':
@@ -1136,8 +1160,21 @@ def _B_body(body, env, funcs, summaries, ann, st):
                 r = join(env.region[x], r)
             env.region[x] = r
 
-    def store_into(sid, target, e):
+    def store_into(sid, target, e, text=False):
         r = region(e)
+        if text:
+            # B35. A text is never stored into, so it is never refused: one that may be deeper than
+            # the target is copied to it. Exactly where the target is, when that is known; else into
+            # the arena the target names, found when the program runs.
+            if r is None or MUTANT == 'text-no-copy':
+                ann[sid] = {'ov': None, 'copy': None}
+            elif target[0] == 'E':
+                ann[sid] = {'ov': target[1], 'copy': target[1] if ub(r) > target[1] else None}
+            elif MUTANT == 'text-home-at-base':
+                ann[sid] = {'ov': 0, 'copy': 0}
+            else:
+                ann[sid] = {'ov': 0, 'copy': 'home'}
+            return
         if HOME and r is None:
             return                           # no pointer is stored, and growth finds its own way
         if target[0] == 'E':
@@ -1246,6 +1283,15 @@ def _B_body(body, env, funcs, summaries, ann, st):
             env.types[s[2]] = s[3]
             if r is not None:
                 env.region[s[2]] = r
+        elif k == 'set' and env.types[s[2]] == 'X':
+            # B36. A text given to a name is copied to the name's level when it may be deeper: the
+            # name then holds a text exactly there.
+            r = region(s[3])
+            if r is not None and ub(r) > env.slot[s[2]] and MUTANT != 'text-set-no-copy':
+                ann[sid] = {'ov': None, 'copy': env.slot[s[2]]}
+                env.region[s[2]] = ('E', env.slot[s[2]])
+            elif r is not None:
+                env.region[s[2]] = r
         elif k == 'set':
             r = region(s[3])
             if r is not None:
@@ -1269,7 +1315,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
                 let_go(region(s[3]))
             target = env.region.get(s[2])
             if target is not None:           # none only under `object-unregioned`: it is not checked
-                store_into(sid, target, s[3])
+                store_into(sid, target, s[3], text=env.types[s[2]] == 'SX')
         elif k == 'insitem':
             # the target is an element, whose region is weakened, so its level is never known
             # exactly and the store is always refused
@@ -1337,8 +1383,25 @@ def _B_body(body, env, funcs, summaries, ann, st):
 TYPE_WORDS = {'N': 'number', 'S': 'series of number', 'SS': 'series of series of number', 'B': 'box',
               'SB': 'series of box', 'C': 'crate', 'MS': 'map from number to series of number',
               'F': 'void function given (the series of series of number)',
-              'SF': 'series of void function given (the series of series of number)'}
+              'SF': 'series of void function given (the series of series of number)',
+              'X': 'text', 'SX': 'series of text'}
 LAMBDA = 'a function given (the series of series of number q):'
+
+
+def type_words(T, name=None):
+    """TYPE_WORDS, but a box and a crate as records under RECORDS. With `name`, a parameter: the
+    words and the name, as `the record p with (...)` has to be written."""
+    if RECORDS and T in ('B', 'C'):
+        fields = 'the series of number items' + (', the series of number spare' if SPARE else '')
+        if T == 'C':
+            fields = 'the record like (%s) inner' % fields
+        return 'record %swith (%s)' % (name + ' ' if name else '', fields)
+    if RECORDS and T == 'SB':
+        fields = 'the series of number items' + (', the series of number spare' if SPARE else '')
+        words = 'series of records like (%s)' % fields
+    else:
+        words = TYPE_WORDS[T]
+    return words + (' ' + name if name else '')
 
 
 def show_lam_lines(pad, head, e, ind):
@@ -1356,9 +1419,18 @@ def show_expr(e):
     if k == 'var':
         return e[1]
     if k == 'new':
-        return 'a ' + TYPE_WORDS[e[1]]
+        return '"t{1}"' if e[1] == 'X' else 'a ' + type_words(e[1])
     if k == 'item':
         return 'item 1 of ' + e[1]
+    if k == 'newbox' and RECORDS:
+        spare = ', the spare (%s)' % show_expr(e[2]) if len(e) > 2 else ''
+        return 'a record with (the items (%s)%s)' % (show_expr(e[1]), spare)
+    if k == 'field' and RECORDS:
+        return '(the %s of %s)' % (e[2] if len(e) > 2 else 'items', e[1])
+    if k == 'newcrate' and RECORDS:
+        return 'a record with (the inner (%s))' % show_expr(e[1])
+    if k == 'inner' and RECORDS:
+        return '(the inner of %s)' % e[1]
     if k == 'newbox':
         if len(e) > 2:
             return 'a new box { the items (%s), the spare (%s) }' % (show_expr(e[1]), show_expr(e[2]))
@@ -1444,6 +1516,12 @@ def show_body(body, ind):
                 out.append('%s    Close %s.' % (pad, ch))
                 out.append(pad + 'Done.')
                 out.append('%sDefine %s as (the delivery from %s) but void is a %s.' % (pad, s[6], ch, TYPE_WORDS[s[5]]))
+        elif k == 'setf' and RECORDS:
+            out.append('%sThe %s of %s becomes %s.' % (pad, s[4] if len(s) > 4 else 'items', s[2], show_expr(s[3])))
+        elif k == 'insf' and RECORDS:
+            out.append('%sInsert %s into the %s of %s.' % (pad, show_expr(s[3]), s[4] if len(s) > 4 else 'items', s[2]))
+        elif k == 'setin' and RECORDS:
+            out.append('%sThe inner of %s becomes %s.' % (pad, s[2], show_expr(s[3])))
         elif k == 'setf':
             out.append("%s%s's %s becomes %s." % (pad, s[2], s[4] if len(s) > 4 else 'items', show_expr(s[3])))
         elif k == 'insf':
@@ -1480,14 +1558,14 @@ def show_body(body, ind):
 def show(prog):
     out = []
     for name, params, ret, body in prog[0]:
-        head = 'Bind %s%s to %s' % (TYPE_WORDS[ret] if ret else 'void', ' or failure' if fallible(name) else '', name)
+        head = 'Bind %s%s to %s' % (type_words(ret) if ret else 'void', ' or failure' if fallible(name) else '', name)
         if name.startswith('m'):                 # a method: `one` is not written among its parameters
             head += ' unto box'
             params = params[1:]
         if params:
             head += ', given (%s)' % ', '.join(
                 'the void function %s given (the series of series of number)' % p if t == 'F' else
-                'the %s %s' % (TYPE_WORDS[t], p) for p, t in params)
+                'the ' + type_words(t, p) for p, t in params)
         out.append(head + ':')
         out += show_body(body, 1)
         out.append('Done.')
@@ -1496,7 +1574,7 @@ def show(prog):
     if 'Cast failing on ()' in text:
         text = FAILING + '\n' + text
     box = BOX.replace('items)', 'items, the series of number spare)') if SPARE else BOX
-    heads = ([box] if 'box' in text or 'crate' in text else []) + ([CRATE] if 'crate' in text else [])
+    heads = [] if RECORDS else ([box] if 'box' in text or 'crate' in text else []) + ([CRATE] if 'crate' in text else [])
     return '\n'.join(heads + [text])
 
 
