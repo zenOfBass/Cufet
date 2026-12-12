@@ -338,187 +338,55 @@ You pull `c-language` to write C axioms at all. A book of ready-made C bindings 
 
 The shim calls through a generated switch over the signature shapes it supports; with scalars and pointers only, every argument passes the same way. libffi becomes right the moment struct by value, varargs beyond a fixed shape, or callbacks from C into Cufet arrive. A callback is needed when the library owns the loop, and nothing wanted so far does; in the interpreter it would also need a way back in, so it would cost the two backends unequally. The trigger is the first wanted library that owns the loop.
 
-### An axiom: foreign source as a value
+### An axiom is foreign source as a value
 
-The type is an **axiom**, written in square brackets, tagged by the language book it belongs to:
+- **It is written in square brackets, tagged by its language:** `Define a c-language axiom get-pid as [getpid()].` Square brackets appear nowhere else, and this is the one construct whose content is not Cufet at all, so it takes the last free delimiter rather than punctuation that would need reading by context.
 
-```
-Pull a book on the c-language.
-    Define a c-language axiom get-pid as [getpid()].
-    Bind number to process-id, get-pid.
-Done.
-```
+- **`axiom` names the contract.** An axiom is taken as given without proof, which is what Cufet does with a C listing it cannot check. `source` and `block` describe how it looks, and `block` already names a `… Done.` structure.
 
-**Why `axiom`.** It names the *contract*, not the appearance. An axiom is taken as given without proof — which is exactly what this is: Cufet cannot check a C listing, cannot prove anything about it, and accepts it on trust. `listing`, `source` and `block` describe how it looks; only this one describes what the language is agreeing to. It also fits how Cufet names things — `rabbit`, `bury`, `stash`, `book` are all evocative rather than literal.
+- **The tag cannot be dropped.** The brackets say the text is foreign, not which language, and inferring the language from what is pulled would make a line's meaning depend on the scope above it, and break once two language books are pulled.
 
-Measured before choosing: `source` appears 48 times in `examples/` and the prelude and `block` 12, against 0 for `axiom`. `block` also collides with the language's own word for a `… Done.` structure, and `expression` is a core term used 72 times in GRAMMAR and REFERENCE. `code` is a mass noun — *a code* is a cipher, which is the sense `huffmancoding.cufe` already uses it in.
-
-**Square brackets**, which appear nowhere else in the language. They earn the last free delimiter because this is the one construct whose content is not Cufet at all: anything reusing existing punctuation would need disambiguating by context, which is what you least want around foreign text.
-
-**The tag cannot be dropped.** `Define a c-language axiom x as […]` may shorten to `Define c-language x as […]` — the brackets say "axiom" — but not to `Define x as […]`. The brackets say *this is verbatim foreign text*; they cannot say *which* language, and the tag names the consumer. Making it inferable from what happens to be pulled would make a line's meaning depend on scope above it, and break the moment both `c-language` and `sql` are pulled.
-
-### Naming a language book
-
-By ear — the language's common name, qualified only where the bare name needs it:
-
-```
-Pull a book on the c-language.      ← `c` alone is a single letter
-Pull a book on sql.                 ← `sql-language` says language twice
-Pull a book on regex.
-```
-
-The constraint that survives in every case: `c` on its own is a single letter, which the style rule refuses, so C is qualified regardless of what the rest do.
-
-A mechanical `<name>-language` rule was the alternative and was not taken. It buys consistency — you always know how to spell it, and the suffix says *this is a foreign language book* at a glance — at the cost of reading redundantly wherever the name already ends in "language", which SQL and HTML both do. The judgment is per language now, so someone adding a binding decides rather than looks up.
+- **A language book is named by ear:** `the c-language`, since `c` alone is a single letter, and `sql` and `regex` bare. A mechanical `-language` suffix would say "language" twice wherever a name already does.
 
 ### Splicing: values stay values, and the marker is `the`
 
-Parameters are declared the way every Cufet function declares them, and referred to inside the axiom by **the article**:
+- **A parameter is named in the axiom with its article:** `[open(the file-path, the flags)]`. `the file-path` is never valid C or SQL, so the marker needs no escaping, and it reads as its declaration does. Each symbol failed: `?` says nothing about which argument, `#` is the C preprocessor, and `{}` is taken twice in Cufet and is C's commonest punctuation.
 
-```
-Define c-language open-file, given (the text file-path, the number flags),
-    as [open(the file-path, the flags)].
+- **The text is fixed where it is written, and only values vary**, as `run` takes a list of values and never a command string. C receives a marshalled number and SQL a bound parameter; neither receives text, so an axiom cannot be assembled from strings. The one edge: `the file-path` inside a string literal in the foreign text is filled too.
 
-Define the number handle as cast open-file on (config-path, read-only).
-```
+- **A pattern takes no parameters.** The marker works because the embedded language has syntax it violates, and every character sequence is a valid regex, so no marker could be told from literal text; no regex flavour interpolates either. So a pattern is fixed where it is written, and a bad one is refused at its declaration.
 
-**`the file-path` is never valid C or SQL.** That is what makes a symbol-free marker unambiguous — it is English sitting in code that is not English, so nothing has to be escaped or disambiguated. It also reads as the line above it: `the text file-path` in the declaration, `the file-path` in the body. `path` itself is RESERVED (`the path <p> exists`), so it cannot be a parameter name.
+### What an axiom gives back is on its declaration
 
-Rejected markers, with the reason each failed: `?` says nothing about which argument goes where; bare `x, y, z` collide with the foreign language's own identifiers and break the no-single-letter rule; `#path` collides with the C preprocessor, which a C axiom will very often open with; `{path}` is taken twice in Cufet (interpolation, object construction) and is C's commonest punctuation — `{x}` is also a valid scalar initialiser. `@path` was the best symbol and remains the fallback.
+`Define c-language number add, given (…), as [the left + the right].` The tag comes first because it qualifies the axiom: a C-language axiom that yields a number. Taking the type from the line that uses the axiom made every call the whole right side of a typed `Define`, so a call could not sit in a condition, a hole or an argument.
 
-**The precedent is `run`.** `Run "grep" with arguments ("-v", "3")` passes a *list of values*, never a concatenated command string — which is why there is no shell injection there. An axiom does the same: the text is fixed at definition and only values vary at use, so an axiom cannot be assembled from strings. The C side receives a marshalled `int`; the SQL side receives a bound parameter. Neither receives text.
+Inferring it from the C is ruled out three ways. The checker needs the type with no C toolchain in sight, and the playground is wasm. `size_t` and `time_t` vary by platform, which would make Cufet's own types vary (pillar 4). And C says how many bits arrive, never what they mean: `isatty`'s `int` is a fact, and `getchar`'s is a character or an end.
 
-The parameter list also supplies what marshalling needs — the C types of the arguments — which otherwise had nowhere to come from once binding declarations were dropped.
-
-**Known edge:** `the file-path` inside a string literal in the foreign text would be substituted — `[printf("the file-path is %s", the file-path)]` has one hole and one piece of prose. Every candidate marker shares this, so it did not separate them, but it is real.
-
-### Splicing cannot reach `regex`, and the reason is the marker's own reason
-
-A pattern takes no parameters — `Define regex p, given (…)` is refused, with a test. That is not a temporary limitation awaiting a slice; it follows from why `the` works everywhere else.
-
-**The marker is unambiguous because the embedded language has a syntax that can be VIOLATED.** `the file-path` is not valid C, not valid SQL, not valid Cufet — it is English sitting in code that is not English, which is exactly what makes it impossible to mistake for the host text.
-
-**Regex has no invalid syntax to borrow.** `the needle` is a perfectly good pattern: it matches the literal characters `the needle`. Every character sequence is a valid regex, so there is no marker — not `the`, not `@`, not any candidate weighed above — that a pattern could not also have meant literally. The property every rejected marker failed on is the property regex denies to all of them at once.
-
-Nor does the embedded language supply one. **No regex flavour interpolates.** Perl's `/$foo/` and Ruby's `/#{foo}/` are the HOST language's interpolation applied before the engine ever sees a string; Python, Java and JS build a string and hand it over. That every one of those ecosystems also ships an escaping function — `re.escape`, `Regexp.quote`, `Pattern.quote` — is the evidence that splicing into a pattern is a known hazard rather than a feature regex offers.
-
-So the honest consequence is the one the book already states: **a pattern is fixed where it is written.** A program cannot take a pattern on its command line, and `examples/systems/search.cufe` can never become grep. That is the guarantee working, not a gap in it — and the reason a bad pattern is refused at its declaration rather than failing on the line that uses it.
-
-### What an axiom gives back is on its DECLARATION
-
-```
-Define c-language number add, given (the number left, the number right), as [the left + the right].
-Define the c-language number axiom add, ...                    ← the same thing, spelled out
-```
-
-**The order is `c-language number axiom`, not `number c-language axiom`**, because the tag qualifies the *axiom*: this is a C-language axiom that yields a number, not a number that came from C. Both middle words drop, and every rung of the ladder still reads — `the c-language number axiom add`, `c-language number add`, `c-language axiom add`, `c-language add`.
-
-**The alternative** took the result type from the line *using* the axiom (`Define the number fd as cast open-file on (…)`), on the reasoning that a declared type is already what a value must fit into. It works, and the cost was much larger in practice than on paper: the call had to be the **entire right-hand side of a typed binding**, so it could not appear in a condition, in an interpolation, inside arithmetic, or as an argument. Every result went through a named intermediate first — measured at one line becoming two at three of four call sites in the first real program written against it. The cost fell on *uses*, and uses are what multiply.
-
-**And it could not be inferred from the C**, which is the tempting third answer. The C type is knowable — `_Generic` already reads it, which is why no C type is ever written down — but three things stop it deciding the *Cufet* type:
-
-- **It is needed too early.** The checker must know the type to check `s + 1`; that happens in the front end with no toolchain in sight. Inferring would put a C compiler behind `cufet check`, which today needs none and runs where none can exist — the playground is wasm.
-- **It would vary by platform.** `size_t` and `time_t` are not the same width everywhere, so the same program would have different Cufet types on different machines. That is a divergence in the language, not in a backend.
-- **The C type does not determine the meaning.** `isatty` gives an `int` that is really a fact; `fopen` gives a pointer that is really a handle; `getchar` gives an `int` that is a character *or* an end. C says how many bits arrive, never what they are. Inferring would be Cufet claiming to know something it cannot, which is exactly what "taken as given without proof" refuses.
-
-So the one party who knows says so, once, where the source is written.
-
-**An axiom runs when it is returned or cast**, and an axiom that declares no result may be written but not run — which is what keeps composition possible, since a function assembling a SQL fragment hands one back unrun. Passing an axiom around does not run it.
+An axiom runs when it is returned or cast. One that declares no result may be written but not run, so it can be passed around unrun.
 
 ### One type for code as data
 
-Quoted Cufet and embedded foreign source live under **one type name**, tagged by language.
-
-**The unification is real, not cosmetic: hygiene and SQL injection are the same problem.** Both are "splice this in as a **value**, never as text". One splicing rule gives macros their hygiene and SQL its parameterisation, from the same mechanism.
-
-It is also the same shape as the pointer design one level up — a block is inert until an explicit consumer interprets it, exactly as a foreign pointer is inert until an explicit read.
-
-**Two rules, both single:**
-
-1. **The tag names the consumer.** A block is consumed by whoever speaks its language, at whatever moment that consumer exists. Cufet's consumer is the compiler, so a `cufet` block is consumed at compile time; a database is a runtime program, so a `sql` block is consumed at run time. They differ in *when* because they are different programs — not because blocks behave inconsistently.
-2. **A block is validated as early as its language allows.** Fully for `cufet`, by the checker. As far as a supplied validator manages for the rest — which lets a SQL wrapper get better at checking over time without the language changing.
-
-Neither timing is a choice. Running a `cufet` block at run time hits the wall below; executing a `sql` block at compile time has no database to execute against.
-
-**DSLs bottom out in FFI. They never get their own execution path** — that is the specific discipline that keeps this from becoming JNI plus JDBC plus annotations, three mechanisms where one belongs. A SQL wrapper contributes *syntax and validation*; FFI carries it.
+Quoted Cufet and foreign source are one type, tagged by language, because hygiene and SQL injection are one problem: splice in a value, never text. The tag names the consumer. Cufet's consumer is the compiler, so a `cufet` block is consumed at compile time; a database runs beside the program, so a `sql` block is consumed then. A block is checked as early as its language allows. A language of its own never gets its own way to run: it contributes syntax and validation, and calling C carries it.
 
 ### An axiom's text as a value
 
-**The problem:** the compiler written in Cufet builds its C as quoted text, so every C brace is `\{` or `\}` — 306 lines, 194 of them with a hole as well. The axiom already has the splicing marker that needs no escaping. What it lacks is a way to hand back its TEXT instead of running.
+- **`cast x on (…)` fills and runs; `x on (…)` fills and keeps.** Filling gives back an unrun axiom, so it can fill another axiom's hole, and `converted to text` is the only step that makes text. A bare `on` meant nothing before, so no program changed meaning; on anything but an axiom that declares no result it is refused, naming `cast`.
 
-**One mechanism serves this and macros**, and this comes first. A compile-time macro is the same filled source consumed by the compiler instead of turned into text; it comes later, run by the shipped interpreter, and the Cufet-written front end refuses a macro-using program as unsupported rather than growing an evaluator.
+- **A hole is one of three kinds, decided by its parameter:** another axiom of the same language, pasted as written; a `term`, text that must be a valid identifier of the language; or a value, written as the language's own literal. There is no door for trusted text, so values stay values.
 
-**A source axiom takes parameters, and filling it is `on` without `cast`:**
+- **`term` is a mark, not a type.** It only says the text enters as a name. The word is from logic, and from Spinoza, where the axioms come from.
 
-```
-Pull a book on the c-language.
-    Define c-language eq-function, given (the term type-c, the term eq-name, the c-language axiom test), as [
-        static int the eq-name(the type-c a, the type-c b) {
-            if (a.has != b.has) return 0;
-            if (!a.has) return 1;
-            return the test;
-        }
-    ].
-    Define c-language value-equal, given (the term eq-name), as [the eq-name(a.value, b.value)].
+- **A hole counts only where no letter, digit, `_` or `-` follows it**, so there is no gluing syntax: a glued name is built in Cufet and passed as its own term. Holes are filled in one pass over the axiom's own text, so what is pasted in is never searched.
 
-    Define fragment as eq-function on (type-c, "{type-c}_eq", value-equal on ("{inner-c}_eq")).
-    Insert fragment converted to text into out.
-Done.
-```
-
-- **`cast x on (…)` fills and runs; `x on (…)` fills and keeps.** Measured: a bare `on` after a name meant nothing in an expression (the parser read `on` only after `cast`, in `but on failure` and in `Pull a book on`), so nothing is reserved and no program changes meaning. The bare form is allowed only on an axiom that declares no result; anywhere else it is refused and names `cast`. Forgetting `cast` on an ordinary call is therefore loud, never a fragment by accident.
-- **Filling gives back an UNRUN AXIOM, not text.** That is what lets it fill another axiom's code hole — the "function assembling a SQL fragment hands one back unrun" above. `converted to text`, which gave `<axiom>`, gives the filled source; it is the only step that makes text.
-- This lifts "a resultless axiom takes no parameters". The reason for that rule was that nothing calls a preamble; filling one is now the call.
-
-**Three kinds of hole, decided by the parameter:**
-
-| declared | takes | goes in as |
-| --- | --- | --- |
-| `the c-language axiom test` | another axiom of the SAME language that takes nothing — a filled one, or one with no parameters | its source, as written |
-| `the term type-c` | text | itself — refused when filled unless it is a valid identifier of the language |
-| `the text x`, `the number n`, … | a value | the language's own literal — quoted and escaped |
-
-**There is no "trust this text" door.** Text reaches code only as another axiom or as a term that passed the identifier check, so "values stay values, never text" holds by default, and the injection argument above survives intact. It has a cost, measured: the compiler passes C around as TEXT far beyond the brace lines (`cast c-equal on (inner, "a.value", "b.value")`), and every such piece becomes an axiom, `[a.value]`.
-
-**`term` is a mark, not a type.** A term is plain text; only the `given` says it enters as a name. A separate type was weighed: it would move the refusal from where the name is FILLED to where it is MADE — a few lines apart in the compiler, whose names are all assembled at run time — for a whole new type. The word is from logic, and from Spinoza's *Ethics*, where the axioms come from: a term is a word standing for a thing. `definition` was closer still and lost to `Define`; `lemma` and `postulate` name assumptions, not names.
-
-**A bare `[…]` may be an argument, and takes its language from the hole it fills** — `cast c-equal on (inner, [a.value], [b.value])`. A NAMED axiom with no result and no parameters stays a preamble, pasted above every wrapper, so a small fragment cannot be named: `a.value` at file scope does not build. A bare one had been refused (nothing named its language), so no program changed meaning.
-
-**`on` fills only `c-language` source.** Cufet source is filled at compile time, by `Cite`: see *Holes in cufet source*, below.
-
-**No gluing syntax.** A hole counts only where no letter, digit, `_` or `-` follows it, so `the type-c_eq` fills nothing and stays as written — and when that is the name's only appearance, the unused-parameter refusal says so. A glued name is built in Cufet, where text holes already build names, and passed as its own term: `"{type-c}_eq"`. The cost is one parameter per glued name.
-
-**This answers the recorded reason splicing was declined.** Splicing one axiom into another was refused because the outer substitution would search the inner text, merging two parameter lists. Holes are filled in **one pass over the axiom's own text**; what is pasted in is never searched.
+- **A bare `[…]` may be an argument**, taking its language from the hole it fills.
 
 ### Holes in cufet source
 
-The same axiom with its other consumer: the tag names who reads it, and for `cufet` that is the compiler, so the fill happens at compile time and leaves ordinary declarations.
+The same axiom with its other consumer: for `cufet`, the compiler fills it at compile time (`Cite x on (…)`), leaving ordinary declarations. What it folds that a function cannot is which method is called: a method cannot be passed, and a lambda calling one works on a copy of the object. A name the block makes is a `term`, and a name it calls states its type, so each `Cite` is checked where it is placed and the filled copies are ordinary code. It is not a generic: a generic's body waits for its filling because a blank could be anything, while a hole says what it is. No hole takes a Cufet fragment yet; nothing has needed one.
 
-**The need, measured:** 1,286 declarations across `self-hosting/`, `examples/` and `tools/` held 23 families of near-copies (56 declarations). Most differ in a string, a number or their own name, and an ordinary function folds those. What it cannot fold is a difference in WHICH METHOD is called: a method cannot be passed, and a lambda calling one works on a snapshot of the object, so a parser's step through it is lost (measured: it printed `1` and then `0`). The parser's ladder was five such copies. It is the first use, in `parser/chains.cufe`.
+### Running Cufet at run time stays out
 
-**A name hole says what it is.** Holes in C source need no types, since Cufet never reads C. Cufet source is checked, and `cast one's next` means nothing until `next` is known. So a name a block MAKES is a `term`, and its own declaration says what it is; a name it CALLS states its type.
-
-**This settles the macro entry's open question — typed holes want types before expansion, and expansion runs before the checker — without moving either.** A hole's type is compared with the name that fills it as each `Cite` is placed, so the blame lands on the `Cite`. Past that, a body right against the hole is right for every name that fits, and the filled copies are ordinary code holding the block's own lines, so checking them IS checking the block, blamed where it was written. Only a block nothing cites needs anything more: a throwaway copy of the program with the block standing in its own place, a stand-in declared for each hole.
-
-**Different from a generic on purpose.** A generic's body is checked only when filled, because `element` could be anything and there is nothing to check against. A hole states what it is, so that reason does not reach it.
-
-**No code hole yet, and nothing wants one.** Every family above varies by a name or a literal. A hole taking a Cufet fragment is the next tier and has its own question: what type a fragment has.
-
-### Runtime `eval` of Cufet stays out — the reason that actually holds
-
-Fexprs were already ruled out on Wand's result: no two expressions are ever equivalent, which takes out `check`, monomorphization, and any compiled backend that is not an embedded interpreter.
-
-That is true but it is **not the decisive reason**, and the decisive one should be on record because it survives disagreeing with the theory:
-
-> A compiled Cufet binary is standalone C from gcc. Running a Cufet block at run time would require **a Cufet interpreter written in C**.
-
-"We already have an interpreter" does not transfer — that one is C#, and the compiled artifact deliberately does not depend on .NET. So the options are a second interpreter in C (three implementations to keep bit-identical, when two is already the hardest thing here), or compiled binaries that refuse `eval` (a divergence), or not having it.
-
-Note the distinction the earlier framing missed: an explicit `eval` is **not** a fexpr. A fexpr makes *every* call site potentially non-evaluating, which is what collapses the theory; an explicit `eval` is visible where it is used and leaves reasoning about the rest of the program intact. `check` and monomorphization would survive it. The C-interpreter cost is what does not.
-
-**The umbrella survives intact anyway:** a `cufet` block need not exist at run time at all, because a macro consumes it before the checker.
-
-⚠ **Monomorphization is load-bearing, not speculative** — the prelude ships `Bind series of element to unique, given (the series of element xs)`, so every program that calls `unique` monomorphizes. It is the mechanism generics run on.
+A compiled program is standalone C, so running Cufet at run time would need a Cufet interpreter written in C: a third implementation to keep identical, or compiled programs that refuse `eval`, which is a divergence (pillar 4). An explicit `eval` is not a fexpr, and `check` would survive one; the interpreter in C is what does not. A `cufet` block need not exist at run time at all, since the compiler consumes it.
 
 ---
 
@@ -526,32 +394,12 @@ Note the distinction the earlier framing missed: an explicit `eval` is **not** a
 
 Why the interpreter and the compiler must agree, and what that agreement is standing in for.
 
-- **The interpreter is the oracle, and every disagreement is a bug — settled.** A program's compiled output must equal its interpreted output, and a divergence never ships as a documented caveat. [CONTRIBUTING.md](../CONTRIBUTING.md) states the rule as practice; this is the reasoning under it.
+- **The interpreter is the oracle, and every disagreement is a bug** (pillar 4). Compiled output must equal interpreted output, and a divergence never ships as a documented caveat. Cufet has no written formal semantics, so the interpreter is the definition, and agreement is how a second implementation is checked against the only definition there is. There's no undefined behaviour to differ inside: "consult your implementation" teaches a rule that holds until it silently doesn't. The exceptions are what the platform genuinely owns: the last place of `pow`, the order a directory lists in, and running out of stack.
 
-  *Why agreement rather than conformance.* Two implementations of a language are normally only obliged to satisfy its specification, and are free to differ wherever the specification is silent — which is why GCC, Clang and MSVC are all correct C++ compilers that produce different programs. That freedom is not available here, for a plain reason: **Cufet has no written formal semantics.** The interpreter is the definition. Agreement is not a stylistic preference between two peers; it is how a second implementation is checked against the only definition that exists.
+- **Every disagreement has a forced resolution:** make it exact on both sides, or make the compiler refuse. A refusal admits that one backend can't yet do what the other does; silence is a program that means two things.
 
-  *Why there is nowhere for them to legitimately differ.* The C++ answer works because C++ has a category called undefined behaviour — a place the specification deliberately declines to look, where implementations may diverge and remain conforming. Cufet has no such category, and that is itself a teaching decision. "This is undefined; consult your implementation" teaches a learner a rule that holds until it silently doesn't, which is the single worst thing a teaching language can do. Having refused the category, the project cannot also claim the latitude that comes with it. The narrow exception is behaviour that is genuinely platform-owned — last-ULP `pow`, filesystem enumeration order, **running out of stack** — where there is no single right answer to converge on.
+- **Running out of stack is caught, not predicted.** The interpreter refuses at a fixed depth with an ordinary exception, which `In case of exception` catches. A compiled program uses the room it has, then says it ran out and exits 1, uncatchable. Predicting overflow would take a check on every call, and any such check takes a local's address, which stops gcc turning a tail call into a loop, so a program that ran in constant space would die. The compiler itself turns a function's call to itself in tail position into a jump, at every optimisation level, so that case never depends on gcc. What isn't accepted is silence: an overflow always says so.
 
-  *Running out of stack, in full, because it is the widest of those exceptions.* The interpreter refuses at a fixed call depth and raises an ordinary exception: `In case of exception` catches it, `Suppress the exception.` continues, and the program exits 0. A compiled program instead runs until the machine's real stack is gone, and then prints that it ran out and exits 1 — uncatchable, and naming no function or line. So the two differ in **how deep**, in **what is said**, and in **whether it can be caught**.
+- **What agreement costs, and doesn't prove.** Making the interpreter the definition makes an interpreter bug correct, and nothing in the rule catches two backends agreeing on a wrong answer. Comparing output over a written suite samples one observable on the programs someone thought of; interleaving, timing, memory and programs that never end all escape it. A random program can't be compared at all, so its tests assert what it checks about itself. The way from "tested to agree" to "both conform" is wider observables, generated programs, and in the end a written semantics.
 
-  The depth is the easy part: a compiled program should be allowed the room it actually has rather than be held to a number chosen for an interpreter. The other two are the price of *catching* the overflow rather than *predicting* it, and predicting it was measured and rejected. Any per-call check has to take the address of a local, and gcc will not reuse the frame of a function whose local's address was taken — so a depth counter and a how-much-room-is-left test both disable tail-call flattening. Measured on one self-recursive function at `-O2`: with no check it flattened into a loop and ran forever on no stack at all; with a depth counter it segfaulted; with a headroom check it grew the stack until it tripped. **Either check turns a program that runs in constant space into one that dies.** Refusing to break those programs is worth a coarser message and an uncatchable end, on the grounds that running out of stack is a defect rather than a condition anyone plans around.
-
-  ⚠ **That measurement was of gcc's willingness, and it was not ours to rely on.** Emitted C returns a number through a hidden pointer — `CufetDec` is 24 bytes — so the callee's result is copied into the caller's slot *after the call comes back*, and `return f(x)` is therefore not a tail call at all. Measured 2026-09-06: `__attribute__((musttail))` on that shape is refused outright — *"cannot tail-call: return value used after call"* — while the same function returning a fact is accepted and loops with no optimiser at all. A recent gcc at `-O2` sees through the copy and jumps anyway; an older one does not, so the same program ran in constant space on one machine and died on another.
-
-  **The compiler now emits the loop itself.** A `return <call to this same function>`, where nothing has to run between the call and the return, becomes an assignment to the parameters and a jump to the top of the function — no call, so no frame. It holds at every `-O` level and on mingw, which is why the test that pins it is no longer Linux-only. The reasoning above is unchanged and still decides the general case: a per-call check would still take a local's address, and gcc's own flattening of every shape this rewrite does not cover still depends on it not being there.
-
-  What is NOT accepted here is silence: a compiled program that overflows unguarded exits `0xC00000FD` on Windows with nothing on either stream, and segfaults on Linux where the only word — "Segmentation fault" — comes from the shell and vanishes the moment the program is run from anything else.
-
-  *What the rule buys.* Every disagreement has a known location and a forced resolution: make it precise on both sides, or make the compiler **refuse**. A `CompilerException` is an honest admission that one backend cannot yet do what the other does; silence is a program that means two things.
-
-  *The cost, stated plainly.* Making the interpreter the definition makes an interpreter bug correct by construction. Nothing in the discipline can catch "both backends agree, and both are wrong" — that needs a reader with an opinion about what the program *should* do, and the rule offers no help in forming one.
-
-  *What agreement does not prove.* Output-equality over a finite suite samples observational equivalence over exactly one observable, on exactly the programs someone thought to write. Task interleaving, timing, memory use, stack-depth limits and non-terminating programs all escape it, and two backends can agree on every printed line while differing on all of them. `chance` already forced the edge into the open: random output cannot be compared for equality at all, so those tests assert invariants the program checks about itself. That is what every one of these tests is really doing — the rest just have the luxury of an invariant that reads as "the same bytes".
-
-  *The path from "tested to agree" to "both conform", for whoever wants it.* Widen the observables (exit status, stderr, filesystem effects — partly done). Widen the inputs, by generating programs rather than writing them. And eventually write the semantics down, so both implementations are checked against a definition instead of against each other. [REFERENCE.md](REFERENCE.md) is the closest thing that exists today, and the gap is exact: it describes what each construct does, rather than defining it.
-
-- **Narrowing is decided once, by the checker.** The checker writes the type a narrowing gives a read onto the read (`VariableReference.NarrowedType`, printed `:NarrowedType`), a judgement's `it` included, and both compilers read it. Working every narrowing out again in each compiler made each new rule a change in every copy, and MEASURED, each first fix CREATED a divergence (runs interpreted, refused compiled) until the other copy caught up: three in one week, with four copies once the compiler was written in Cufet.
-
-  What a compiler keeps is only how its C REACHES a type: a voidable's value, then a union's case member. A union narrowed to fewer of its cases is a representation choice each makes for itself — C#'s keeps the union it was declared as, the Cufet one converts to the smaller union.
-
-  Measured before the switch, by having C#'s compiler log every read where its own answer and the checker's differed: across the compiler suite the one real disagreement was a shared node — two fillings of a generic shared one variable read, so the type the checker wrote was the last filling's. A filling's reads are fresh nodes now, as its calls already were.
+- **Narrowing is decided once, by the checker.** It writes the type a narrowing gives each read onto the read, and both compilers read it. Working narrowing out again in each compiler made every new rule a change in every copy, and each first fix opened a divergence until the other copies caught up. A compiler keeps only how its C reaches a type.
