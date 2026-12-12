@@ -1,0 +1,28 @@
+/*  EXPECTED: COMPILES and runs; compiled output must match the interpreter.
+
+    A function stores a record it makes, around a series it is given, into a series it is given; it
+    is cast in a rabbit on series from outside it, and the outer series is changed afterwards.
+
+    A record is a value that leads where its fields lead, so this stores the given series into the
+    given series, which the model accepts (SOUNDNESS B13). It was refused, as though the record were
+    made in the rabbit; before that it was copied out whole, and the compiled program printed `()`
+    where the interpreter printed `(7)` (docs/SOUNDNESS.md, section 7, *Records*). */
+
+Bind void to add-pair, given (the series of record like (the series of number items) bag, the series of number s):
+    Insert (a record with (the items s)) into bag.
+Done.
+Define pairs as a series of record like (the series of number items).
+Define outer as a series of number.
+Pull a rabbit.
+    Cast add-pair on (pairs, outer).
+Done.
+Insert 7 into outer.
+
+/*  Make and drop enough values that freed memory is handed out again. */
+Define churn as a series of text.
+Define tick as 0.
+While tick is less than 400, repeat:
+    Insert ("zzzzzzzz" joined to "yyyyyyyy") into churn.
+    tick becomes tick + 1.
+Done.
+State the items of item 1 of pairs.

@@ -1792,6 +1792,24 @@ public sealed partial class TypeChecker
             foreach (var part in parts) made.UnionWith(Of(part));
             return made;
         }
+        // What a record or an object written out leads to: what its fields lead to, and made here only
+        // when one of them is.
+        HashSet<int> FieldsReach(IEnumerable<(IExpression Value, CufetType? Type)> fields)
+        {
+            var reach = new HashSet<int>();
+            foreach (var (value, type) in fields)
+            {
+                if (!IsRegionBearing(type)) continue;
+                if (type is VoidableType or UnionType or FailureType || !HoldsContainer(type, null))
+                {
+                    reach.Add(FreshDepthIndex);
+                    if (LeadsToContainer(type)) reach.UnionWith(Of(value));
+                    continue;
+                }
+                reach.UnionWith(Of(value));
+            }
+            return reach;
+        }
         switch (expr)
         {
             case ButVoidDefault either:        return [.. Of(either.Voidable), .. Of(either.Default)];
@@ -1808,21 +1826,33 @@ public sealed partial class TypeChecker
                     ? made.Pairs.SelectMany(pair => new[] { (pair.Key, map.KeyType), (pair.Value, map.ValueType) })
                           .Where(part => LeadsToContainer(part.Item2)).Select(part => part.Item1)
                     : []);
-            // ⚠ PROVISIONAL: a record or an object written out counts as MADE here, whatever its fields
-            // hold, so a function storing one around a series it was given into what it was given is
-            // refused when cast in a rabbit. The model gives it the region of its fields (SOUNDNESS
-            // B13), and letting it through is planned (ROADMAP); it also needs a text in it copied home
-            // with its series shared (`cchan_N_homeshare`).
+            // ★ A record or an object written out is a value, copied wherever it goes, so it leads only
+            // where its fields lead: one around a series this function was given, stored into what it
+            // was given, is that series stored there, as the model has it (SOUNDNESS B13). It counted
+            // as MADE here, whatever its fields held, so cast in a rabbit on something from outside it
+            // was refused (2026-12-11, d8r2). It still counts as made here when anything in it is: a
+            // text written in this body, which lives where the function is cast; a voidable, a union or
+            // a failure, which this does not read into; or a part this cannot place.
             case RecordLiteral made:
-                return Made(_carriers.TryGetValue(made, out var typed) && typed is RecordType record
-                    ? made.PositionalFields.Where((_, i) => LeadsToContainer(record.PositionalTypes[i]))
-                          .Concat(made.NamedFields.Where(f => LeadsToContainer(record.NamedFields.First(t => t.Name == f.Name).Type)).Select(f => f.Value))
-                    : []);
+                if (_carriers.TryGetValue(made, out var typed) && typed is RecordType record
+                    && made.PositionalFields.Count == record.PositionalTypes.Count
+                    && made.NamedFields.All(f => record.NamedFields.Any(t => t.Name == f.Name)))
+                    return FieldsReach(made.PositionalFields.Select((value, i) => (value, (CufetType?)record.PositionalTypes[i]))
+                        .Concat(made.NamedFields.Select(f => (f.Value, (CufetType?)record.NamedFields.First(t => t.Name == f.Name).Type))));
+                return Made([]);
             case ObjectLiteral made:
+            {
                 _objectDefs.TryGetValue(made.TypeName, out var madeType);
+                if (madeType != null && madeType.EmbeddedTypeName == null && made.TypeArguments is not { Count: > 0 }
+                    && made.PositionalValues.Count == madeType.PositionalTypes.Count
+                    && (made.FilledDefaults ?? []).All(d => FindFieldInOtOrPromoted(madeType, d.Name) is { } defaulted && !IsRegionBearing(defaulted))
+                    && made.NamedValues.All(f => FindFieldInOtOrPromoted(madeType, f.Name) is not null))
+                    return FieldsReach(made.PositionalValues.Select((value, i) => (value, (CufetType?)madeType.PositionalTypes[i]))
+                        .Concat(made.NamedValues.Select(f => (f.Value, (CufetType?)FindFieldInOtOrPromoted(madeType, f.Name)))));
                 return Made(made.PositionalValues
                     .Where((_, i) => madeType == null || i >= madeType.PositionalTypes.Count || LeadsToContainer(madeType.PositionalTypes[i]))
                     .Concat(made.NamedValues.Where(f => CarriedField(madeType, f.Name).Carries).Select(f => f.Value)));
+            }
             case CastExpression cast when _castNotes.TryGetValue(cast, out var call):
             {
                 if (StoresKnown(call.Callee)) return HandedBack(call, PlacesOf(call.Callee, summary => summary.Reaches), Of);

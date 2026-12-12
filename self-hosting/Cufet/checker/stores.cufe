@@ -2775,6 +2775,30 @@ Pull a book on collections.
         Return cast one's symbolic-depth on (said, positions, referenced, locals, captured, true).
     Done.
 
+    /// What a record or an object written out leads to: what its fields lead to, and made here only when
+    /// one of them is (`FieldsReach` in C#).
+    Bind series of number to fields-reach unto checker, given (the series of node values, the series of node shapes,
+            the map from text to number positions, the series of number referenced, the map from text to series of number locals,
+            the map from text to number captured, the map from text to series of number holds):
+        Define reach as a series of number.
+        Define place as 0.
+        For each part in values, repeat:
+            Increment place by 1.
+            Define part-shape as item place of shapes.
+            If cast one's is-region-bearing on (part-shape):
+                Define part-kind as part-shape's kind.
+                If part-kind is "VoidableType" or part-kind is "UnionType" or part-kind is "FailureType" or cast one's holds-container on (part-shape) is false:
+                    If cast holds-number on (reach, -2) is false, insert -2 into reach.
+                    If cast one's leads-to-container on (part-shape), cast union-into on (cast one's reach-of on (part, positions, referenced, locals, captured, holds), reach).
+                Done.
+                Otherwise:
+                    Cast union-into on (cast one's reach-of on (part, positions, referenced, locals, captured, holds), reach).
+                Done.
+            Done.
+        Done.
+        Return reach.
+    Done.
+
     /// Where an expression's value may come from, what its root was given, and everything written into
     /// it: what it can lead to.
     Bind series of number to reach-of unto checker, given (the node said, the map from text to number positions,
@@ -2813,11 +2837,36 @@ Pull a book on collections.
             Done.
             Return fresh.
         Done.
-        // ⚠ PROVISIONAL, as in C#: a record or an object written out counts as made here, whatever its
-        // fields hold; letting one around what the function was given through is planned (ROADMAP).
+        // A record or an object written out leads where its fields lead, and is made here only when
+        // something in it is (`ReachOf` in C#, 2026-12-11).
         If kind is "RecordLiteral":
             Define recorded as cast one's traced-carrier on (said, 3).
             If recorded's kind is not "RecordType", return fresh.
+            Define record-values as a series of node.
+            Define record-shapes as a series of node.
+            Define record-known as true.
+            If the number of (cast field-of on (said, 1))'s children is not the number of (cast field-of on (recorded, 1))'s children, the record-known becomes false.
+            If record-known:
+                Define record-place as 0.
+                For each piece in (cast field-of on (said, 1))'s children, repeat:
+                    Increment record-place by 1.
+                    Insert piece into record-values.
+                    Insert item record-place of (cast field-of on (recorded, 1))'s children into record-shapes.
+                Done.
+                For each pair in (cast field-of on (said, 2))'s children, repeat:
+                    Define named-field as cast unquoted on (cast field-of on (pair, 1)).
+                    Define found-shape as false.
+                    For each shape-pair in (cast field-of on (recorded, 2))'s children, repeat:
+                        If found-shape is false and cast unquoted on (cast field-of on (shape-pair, 1)) is named-field:
+                            Insert cast field-of on (pair, 2) into record-values.
+                            Insert cast field-of on (shape-pair, 2) into record-shapes.
+                            The found-shape becomes true.
+                        Done.
+                    Done.
+                    If found-shape is false, the record-known becomes false.
+                Done.
+            Done.
+            If record-known, return cast one's fields-reach on (record-values, record-shapes, positions, referenced, locals, captured, holds).
             Define piece-shapes as (cast field-of on (recorded, 1))'s children.
             Define piece-place as 0.
             For each piece in (cast field-of on (said, 1))'s children, repeat:
@@ -2837,6 +2886,42 @@ Pull a book on collections.
         If kind is "ObjectLiteral":
             Define made-name as cast unquoted on (cast field-of on (said, 1)).
             Define definition as cast one's definition-of on (made-name).
+            If definition is not void:
+                Define object-values as a series of node.
+                Define object-shapes as a series of node.
+                Define object-known as true.
+                If cast embedded-name on (definition) is not "", the object-known becomes false.
+                If the number of (cast field-of on (said, 6))'s children is greater than 0, the object-known becomes false.
+                If the number of (cast field-of on (said, 2))'s children is not the number of (cast field-of on (definition, 2))'s children, the object-known becomes false.
+                If object-known:
+                    Define object-place as 0.
+                    For each piece in (cast field-of on (said, 2))'s children, repeat:
+                        Increment object-place by 1.
+                        Insert piece into object-values.
+                        Insert item object-place of (cast field-of on (definition, 2))'s children into object-shapes.
+                    Done.
+                    // A field left out takes its default, made here.
+                    For each def-pair in (cast field-of on (definition, 3))'s children, repeat:
+                        Define def-field as cast unquoted on (cast field-of on (def-pair, 1)).
+                        Define written as false.
+                        For each pair in (cast field-of on (said, 3))'s children, repeat:
+                            If cast unquoted on (item 1 of pair's children) is def-field, the written becomes true.
+                        Done.
+                        If written is false and cast one's is-region-bearing on (cast field-of on (def-pair, 2)), the object-known becomes false.
+                    Done.
+                    For each pair in (cast field-of on (said, 3))'s children, repeat:
+                        Define named-type as cast one's written-field-type on (made-name, cast unquoted on (item 1 of pair's children)).
+                        If named-type is void:
+                            The object-known becomes false.
+                        Done.
+                        Otherwise:
+                            Insert item 2 of pair's children into object-values.
+                            Insert named-type into object-shapes.
+                        Done.
+                    Done.
+                Done.
+                If object-known, return cast one's fields-reach on (object-values, object-shapes, positions, referenced, locals, captured, holds).
+            Done.
             Define field-place as 0.
             For each piece in (cast field-of on (said, 2))'s children, repeat:
                 Increment field-place by 1.
