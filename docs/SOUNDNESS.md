@@ -869,6 +869,23 @@ Each rule removed in turn (tight, seed 5, 100,000 programs): without B41's copy,
 
 Held to the real tools, 10,000 programs each: the model called 953 unsafe as written in seed 150 and 759 in seed 151 (tight), and `check` refused 858 and 706; the other 95 and 53 are made safe by a copy and run the same compiled as interpreted. With everything else as well, seed 152: of 331 unsafe, `check` refused 322, two of them for another reason, and the other 9 are safe by a copy and run the same both ways. None accepted was wrong.
 
+**Function values of other shapes.** With `fnshapes` the search makes function values that give back a series, functions with no name written inside others, and a function cast inside another that captured it (2026-12-12):
+
+| | ordinary, seed 7 | tight, seed 13 |
+|---|---:|---:|
+| programs generated | 400,000 | 400,000 |
+| accepted by B | 326,369 | 365,188 |
+| **accepted by B, and unsafe** | **0** | **0** |
+| accepted by B, a function value giving back | 75,688 | 83,961 |
+| accepted by B, a function inside a function | 99,773 | 101,531 |
+| accepted by B, casting a captured function | 32,618 | 31,257 |
+
+With everything else as well, 20,000 (seed 35): B accepted 16,759, none unsafe.
+
+Each rule removed in turn (tight, seed 5, 100,000 programs): without B43, an unsafe program is accepted at program 31,363, a new series given back by a function value cast in a rabbit and stored into a series from outside it. Without any of B42's three parts none is found in 100,000; `witnesses.py` pins them (`captured-cast-unjudged`, `captured-deep-unchecked`, `casts-not-storers`), beside three programs B accepts that are safe.
+
+Held to the real tools, 10,000 programs each: the model called 396 unsafe in seed 160 and 200 in seed 161 (tight), and `check` refused every one. With everything else as well, 2,000 (seed 162): of 62 unsafe, `check` refused 58; the other 4 are safe by a copy and run the same both ways. None accepted was wrong. Holding it to the real tools found an object with a map field that would not build when the program never makes one (CHANGELOG).
+
 The limits of this check are the limits of a search: it covers small programs in the core language, it is not exhaustive, and it shares the model's reading of the runtime. It is evidence for the proof, not a replacement for it.
 
 ## 8. What is not covered
@@ -1021,6 +1038,9 @@ python docs/soundness/model/against_cufet.py 10000 140 shapes maps closures   th
 python docs/soundness/model/search.py mapshapes maps text boxes forward 400000 7   checker B over maps of other shapes
 python docs/soundness/model/search.py mapshapes maps text boxes forward tight mutants 100000 5 key-no-copy map-row-exact   and their two rules removed
 python docs/soundness/model/against_cufet.py 10000 150 mapshapes maps text boxes   the same, held to the real tools
+python docs/soundness/model/search.py closures fnshapes forward 400000 7   checker B over function values of other shapes
+python docs/soundness/model/search.py closures fnshapes forward tight mutants 100000 5 captured-cast-unjudged captured-deep-unchecked casts-not-storers fv-result-at-zero   and their four rules removed
+python docs/soundness/model/against_cufet.py 10000 160 closures fnshapes   the same, held to the real tools
 python docs/soundness/model/fuzz_cufet.py 1000 3 6        the whole language, built under ASan in WSL, 6 at once
 ```
 
