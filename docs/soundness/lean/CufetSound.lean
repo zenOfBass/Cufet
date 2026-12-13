@@ -6,3 +6,9 @@ import CufetSound.Read
 import CufetSound.Hoare
 import CufetSound.Inv
 import CufetSound.Reads
+import CufetSound.Arenas
+import CufetSound.Regions
+import CufetSound.Writes
+import CufetSound.Returns
+import CufetSound.Scopes
+import CufetSound.Frames

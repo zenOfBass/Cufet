@@ -112,7 +112,7 @@ def lookup (x : String) : M Val := do
 def assignIn : List (List (String × Val)) → String → Val → Option (List (List (String × Val)))
   | [], _, _ => none
   | sc :: rest, x, v =>
-    if (sc.lookup x).isSome then some (sc.map (fun (y, w) => if y == x then (y, v) else (y, w)) :: rest)
+    if (sc.lookup x).isSome then some (sc.map (fun b => if b.1 == x then (b.1, v) else b) :: rest)
     else (assignIn rest x v).map (sc :: ·)
 
 def assign (x : String) (v : Val) : M Unit := do
