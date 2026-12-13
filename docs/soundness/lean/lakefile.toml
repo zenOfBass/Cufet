@@ -1,5 +1,5 @@
 name = "cufet-soundness"
-defaultTargets = ["difftest"]
+defaultTargets = ["CufetSound", "difftest"]
 
 [[lean_lib]]
 name = "CufetSound"

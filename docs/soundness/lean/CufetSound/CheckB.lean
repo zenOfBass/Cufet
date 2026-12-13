@@ -84,6 +84,8 @@ structure BSt where
   ann : Ann
   ret : Option RetSum
   stores : List Nat
+  /-- In the certificate pass, the annotations are given, and each store must have its own. -/
+  fixed : Option Ann := none
   deriving Inhabited
 
 abbrev CM := StateT BSt (Except Unit)
@@ -93,8 +95,10 @@ def reject {α} : CM α := throw ()
 def put {β} [BEq β] (l : List (String × β)) (x : String) (v : β) : List (String × β) :=
   (x, v) :: l.filter (·.1 != x)
 
-def setAnn (sid : Nat) (ov : Option Nat) : CM Unit :=
-  modify fun s => { s with ann := (sid, ov) :: s.ann.filter (·.1 != sid) }
+def setAnn (sid : Nat) (ov : Option Nat) : CM Unit := do
+  match (← get).fixed with
+  | some a => if a.lookup sid == some ov then pure () else reject
+  | none => modify fun s => { s with ann := (sid, ov) :: s.ann.filter (·.1 != sid) }
 
 def addMut (i : Nat) : CM Unit :=
   modify fun s => { s with stores := union s.stores [i] }
@@ -230,8 +234,29 @@ end
 
 def gasB : Nat := 100000
 
-/-- `check_B`: the verdict, and the annotations of the stores. -/
-def checkB (p : Prog) : Bool × Ann :=
+def paramEnv (fn : Func) : Env :=
+  { slot := fn.params.map (·.1, 0),
+    region := (fn.params.zip (List.range fn.params.length)).map fun ((x, _), i) => (x, .A i),
+    types := fn.params, d := 0 }
+
+/-- The certificate: with every function's summary `S` and every store's annotation `ann` given,
+one pass over each body agrees with them. The theorem is about this. -/
+def certify (p : Prog) (S : List (String × Summary)) (ann : Ann) : Bool :=
+  let go : CM Unit := do
+    for fn in p.funcs do
+      let some sm := S.lookup fn.name | reject
+      modify fun s => { s with ret := none, stores := [] }
+      let _ ← checkBody gasB (paramEnv fn) fn.body
+      let s ← get
+      if joinRet sm.ret s.ret != sm.ret || union sm.stores s.stores != sm.stores then reject
+    modify fun s => { s with ret := none, stores := [] }
+    let _ ← checkBody gasB { slot := [], region := [], types := [], d := 0 } p.main
+  match go.run { funcs := p.funcs, summaries := S, ann := [], ret := none, stores := [], fixed := some ann } with
+  | .ok _ => true
+  | .error () => false
+
+/-- The fixed point of `check_B`: every function's summary and every store's annotation. -/
+def fixpoint (p : Prog) : Option (List (String × Summary) × Ann) :=
   let go : CM Unit := do
     for fn in p.funcs do
       modify fun s => { s with funcs := s.funcs ++ [fn], summaries := put s.summaries fn.name {} }
@@ -253,7 +278,14 @@ def checkB (p : Prog) : Bool × Ann :=
     modify fun s => { s with ret := none, stores := [] }
     let _ ← checkBody gasB { slot := [], region := [], types := [], d := 0 } p.main
   match go.run { funcs := [], summaries := [], ann := [], ret := none, stores := [] } with
-  | .ok ((), s) => (true, s.ann)
-  | .error () => (false, [])
+  | .ok ((), s) => some (s.summaries, s.ann)
+  | .error () => none
+
+/-- `check_B`: the verdict, and the annotations of the stores. It accepts only what its
+certificate confirms. -/
+def checkB (p : Prog) : Bool × Ann :=
+  match fixpoint p with
+  | some (S, ann) => if certify p S ann then (true, ann) else (false, [])
+  | none => (false, [])
 
 end Cufet

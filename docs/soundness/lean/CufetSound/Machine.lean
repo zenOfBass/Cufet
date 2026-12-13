@@ -16,9 +16,10 @@ inductive Val where
   | obj (i : Nat)
   deriving DecidableEq, Repr, Inhabited
 
+/-- An arena. One merged down is marked freed as well: its blocks have moved to the arena below,
+and nothing names it any more. -/
 structure Arena where
   freed : Bool := false
-  parent : Option Nat := none      -- the arena a merge put its blocks in
   deriving Repr, Inhabited
 
 structure Obj where
@@ -56,18 +57,8 @@ inductive Stop where
 
 abbrev M := EStateM Stop St
 
-/-- The arena an arena's blocks are in now: through each merge. -/
-def find (arenas : Array Arena) (a : Nat) : Nat :=
-  go arenas.size a
-where
-  go : Nat → Nat → Nat
-    | 0, a => a
-    | n + 1, a => match (arenas[a]?.bind (·.parent)) with
-      | some p => go n p
-      | none => a
-
 def isFreed (s : St) (a : Nat) : Bool :=
-  (s.arenas[find s.arenas a]?.map (·.freed)).getD true
+  (s.arenas[a]?.map (·.freed)).getD true
 
 def alive (s : St) (o : Obj) : Bool :=
   !isFreed s o.hdr && !isFreed s o.buf
@@ -87,21 +78,15 @@ def chk (v : Val) : M Val := do
 /-- Everything reachable from `v` is alive. -/
 def deep : Nat → Val → M Unit
   | 0, _ => pure ()
-  | n + 1, v => do
-    match v with
-    | .obj i =>
-      let _ ← chk v
-      let o ← getObj i
-      for e in o.elems do
-        deep n e
-    | _ => pure ()
+  | n + 1, .obj i => do
+    let _ ← chk (.obj i)
+    let o ← getObj i
+    o.elems.toList.forM (deep n)
+  | _ + 1, _ => pure ()
 
 def checkEverything : M Unit := do
   let s ← get
-  for fr in s.frames do
-    for sc in fr.scopes do
-      for (_, v) in sc do
-        deep (s.heap.size + 1) v
+  s.frames.forM fun fr => fr.scopes.forM fun sc => sc.forM fun b => deep (s.heap.size + 1) b.2
 
 def frame : M Frame := do
   match (← get).frames with
@@ -204,11 +189,17 @@ def popFreed : M Unit :=
     let a := s.stack.back!
     { s with stack := s.stack.pop, arenas := s.arenas.modify a fun r => { r with freed := true } }
 
+/-- A merge (F3): every block of the top arena moves to the one below. `regions.py` leaves the merged
+arena behind, pointing at the one below (`find`); here each object that named it names the one below
+instead, which every later read of it comes to the same. -/
 def popMerged : M Unit :=
   modify fun s =>
     let a := s.stack.back!
     let st := s.stack.pop
-    { s with stack := st, arenas := s.arenas.modify a fun r => { r with parent := some st.back! } }
+    let p := st.back!
+    let mv (x : Nat) := if x = a then p else x
+    { s with stack := st, arenas := s.arenas.modify a fun r => { r with freed := true },
+             heap := s.heap.map fun o => { o with hdr := mv o.hdr, buf := mv o.buf } }
 
 def pushScope : M Unit := do
   let fr ← frame
