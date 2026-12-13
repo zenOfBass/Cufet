@@ -209,6 +209,16 @@ def popScope : M Unit := do
   let fr ← frame
   setFrame { fr with scopes := fr.scopes.drop 1 }
 
+/-- The values of a call's arguments, each name looked up. -/
+def lookupAll : List String → M (List Val)
+  | [] => pure []
+  | a :: rest => do
+    let v ← lookup a
+    let vs ← lookupAll rest
+    pure (v :: vs)
+
+def popFrame : M Unit := modify fun s => { s with frames := s.frames.drop 1 }
+
 def lookupFunc (f : String) : M Func := do
   match (← get).funcs.find? (·.name == f) with
   | some fn => pure fn
@@ -224,21 +234,21 @@ mutual
       let o ← chk (← lookup x)
       firstElem o
     | g + 1, .call f args => do
-      let vs ← args.mapM lookup
+      let vs ← lookupAll args
       callF g f vs
 
   def callF : Nat → String → List Val → M Val
     | 0, _, _ => throw .halt
     | g + 1, f, vs => do
-      if (← get).frames.length > 40 then throw .halt
-      let fn ← lookupFunc f
       let s ← get
-      let fr : Frame := { base := s.stack.size - 1, scopes := [fn.params.map (·.1) |>.zip vs] }
-      set { s with frames := fr :: s.frames }
-      let pop : M Unit := modify fun s => { s with frames := s.frames.drop 1 }
-      tryCatch (do runBlock g fn.body; pop; pure Val.none) fun
-        | .ret v => do pop; pure v
-        | e => throw e
+      if s.frames.length > 40 then throw .halt else
+      match s.funcs.find? (·.name == f) with
+      | none => throw .halt
+      | some fn =>
+        set { s with frames := { base := s.stack.size - 1, scopes := [(fn.params.map (fun q : String × Ty => q.1)).zip vs] } :: s.frames }
+        tryCatch (do runBlock g fn.body; popFrame; pure Val.none) fun
+          | .ret v => do popFrame; pure v
+          | e => throw e
 
   def runBlock : Nat → List Stmt → M Unit
     | 0, _ => throw .halt
@@ -252,8 +262,8 @@ mutual
     | g + 1, st => do
       let s ← get
       set { s with fuel := s.fuel - 1 }
-      if s.fuel - 1 < 0 then throw .halt
-      match st with
+      if s.fuel - 1 < 0 then throw .halt else do
+      (match st with
       | .define _ x _ e => do
         let v ← evalE g e
         defineName x v
@@ -295,9 +305,10 @@ mutual
       | .use _ x => do
         deep ((← get).heap.size + 1) (← lookup x)
       | .calls _ f args => do
-        let vs ← args.mapM lookup
-        let _ ← callF g f vs
-      if (← get).strong then checkEverything
+        let vs ← lookupAll args
+        let _ ← callF g f vs)
+      let s' ← get
+      if s'.strong then checkEverything else pure ()
 end
 
 inductive Outcome where

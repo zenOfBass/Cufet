@@ -243,10 +243,13 @@ end
 
 def gasB : Nat := 100000
 
+/-- Each parameter's region: it is the series passed as parameter `k`, `k + 1`, … -/
+def paramRegions : Nat → List (String × Ty) → List (String × Reg)
+  | _, [] => []
+  | k, (x, _) :: ps => (x, .A k) :: paramRegions (k + 1) ps
+
 def paramEnv (fn : Func) : Env :=
-  { slot := fn.params.map (·.1, 0),
-    region := (fn.params.zip (List.range fn.params.length)).map fun ((x, _), i) => (x, .A i),
-    types := fn.params, d := 0 }
+  { slot := fn.params.map (·.1, 0), region := paramRegions 0 fn.params, types := fn.params, d := 0 }
 
 /-- The checker's state for the certificate: summaries and annotations given, nothing found yet. -/
 def bst0 (p : Prog) (S : List (String × Summary)) (ann : Ann) : BSt :=
@@ -281,9 +284,7 @@ def fixpoint (p : Prog) : Option (List (String × Summary) × Ann) :=
       modify fun s => { s with funcs := s.funcs ++ [fn], summaries := put s.summaries fn.name {} }
       let mut done := false
       for _ in [0:30] do
-        let env : Env := { slot := fn.params.map (·.1, 0),
-                           region := (fn.params.zip (List.range fn.params.length)).map fun ((x, _), i) => (x, .A i),
-                           types := fn.params, d := 0 }
+        let env : Env := paramEnv fn
         modify fun s => { s with ret := none, stores := [] }
         let _ ← checkBody gasB env fn.body
         let s ← get
