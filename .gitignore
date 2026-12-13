@@ -66,3 +66,5 @@ __pycache__/
 # What docs/soundness/model/against_cufet.py writes on each run: the programs it found. A real
 # hole found there is kept as a probe in docs/soundness/probes/.
 docs/soundness/model/against-out/
+# Lake's build of the Lean proof (docs/soundness/lean): rebuilt by `lake build`.
+docs/soundness/lean/.lake/

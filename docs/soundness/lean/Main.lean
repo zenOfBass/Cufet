@@ -1,0 +1,44 @@
+import CufetSound.Syntax
+import CufetSound.Machine
+import CufetSound.CheckB
+import CufetSound.Read
+/-
+The differential test: for each case `export.py` wrote, the Lean checker's verdict and annotations
+and the Lean machine's verdicts must be the model's.
+
+    lake exe difftest cases.txt
+-/
+open Cufet
+
+def sorted (a : Ann) : Ann :=
+  (a.toArray.qsort (fun x y => x.1 < y.1)).toList
+
+def main (args : List String) : IO UInt32 := do
+  let some path := args.head? | do IO.eprintln "usage: difftest cases.txt"; return 2
+  let lines ← IO.FS.lines path
+  let mut n := 0
+  let mut bad := 0
+  let mut accepted := 0
+  let mut unsafeAccepted := 0
+  for line in lines do
+    if line.all Char.isWhitespace then continue
+    let some sx := readLine line | do IO.eprintln s!"unreadable: {line.take 120}"; return 2
+    let some c := Cufet.case sx | do IO.eprintln s!"not a case: {line.take 120}"; return 2
+    n := n + 1
+    let (ok, ann) := checkB c.prog
+    let safe := isSafe c.prog (if ok then ann else [])
+    let plain := isSafe c.prog []
+    if ok then accepted := accepted + 1
+    if ok && !safe then unsafeAccepted := unsafeAccepted + 1
+    let why :=
+      (if ok != c.ok then [s!"checker: lean {ok}, model {c.ok}"] else []) ++
+      (if ok && c.ok && sorted ann != sorted c.ann then [s!"annotations: lean {repr (sorted ann)}, model {repr (sorted c.ann)}"] else []) ++
+      (if safe != c.safe then [s!"safe: lean {safe}, model {c.safe}"] else []) ++
+      (if plain != c.plain then [s!"plain: lean {plain}, model {c.plain}"] else [])
+    if !why.isEmpty then
+      bad := bad + 1
+      if bad ≤ 5 then
+        IO.println s!"case {n} differs: {why}"
+        IO.println s!"  {line.take 600}"
+  IO.println s!"{n} cases, {bad} differ; the Lean checker accepted {accepted}, of which {unsafeAccepted} unsafe"
+  return (if bad = 0 then 0 else 1)

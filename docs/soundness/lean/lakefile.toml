@@ -1,0 +1,9 @@
+name = "cufet-soundness"
+defaultTargets = ["difftest"]
+
+[[lean_lib]]
+name = "CufetSound"
+
+[[lean_exe]]
+name = "difftest"
+root = "Main"

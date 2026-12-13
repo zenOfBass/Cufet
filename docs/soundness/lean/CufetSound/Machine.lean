@@ -1,0 +1,355 @@
+import CufetSound.Syntax
+/-
+The machine of `regions.py` (class `Machine`), for the core, on the runtime of 0.29.0: arenas that
+a `Return` merges down and `Done.` frees, series with a header and a buffer, each in an arena, and
+growth that allocates in the arena on top, or where a store's annotation points it.
+
+Written as total functions. `gas` bounds the depth of the interpreter's own recursion and is never
+the reason a run of the model's programs stops: the model's limits are `fuel` (400 steps) and 41
+frames, as in `regions.py`.
+-/
+namespace Cufet
+
+inductive Val where
+  | none
+  | num
+  | obj (i : Nat)
+  deriving DecidableEq, Repr, Inhabited
+
+structure Arena where
+  freed : Bool := false
+  parent : Option Nat := none      -- the arena a merge put its blocks in
+  deriving Repr, Inhabited
+
+structure Obj where
+  hdr : Nat
+  buf : Nat
+  elems : Array Val
+  deriving Repr, Inhabited
+
+structure Frame where
+  base : Nat                                  -- stack index on top when the call began
+  scopes : List (List (String × Val))         -- innermost first
+  deriving Repr, Inhabited
+
+structure St where
+  funcs : List Func
+  ann : Ann
+  realloc : Bool
+  strong : Bool
+  arenas : Array Arena
+  stack : Array Nat                           -- arena ids, bottom first
+  heap : Array Obj
+  frames : List Frame                         -- running frame first
+  override : Option Nat
+  fuel : Int
+  choices : Array Bool
+  pos : Nat
+  asked : Nat
+  deriving Inhabited
+
+inductive Stop where
+  | halt          -- the run stopped itself: an item of an empty series, fuel, too many frames
+  | freed         -- a freed object was reached
+  | ret (v : Val) -- a Return on its way out
+  deriving Repr, Inhabited
+
+abbrev M := EStateM Stop St
+
+/-- The arena an arena's blocks are in now: through each merge. -/
+def find (arenas : Array Arena) (a : Nat) : Nat :=
+  go arenas.size a
+where
+  go : Nat → Nat → Nat
+    | 0, a => a
+    | n + 1, a => match (arenas[a]?.bind (·.parent)) with
+      | some p => go n p
+      | none => a
+
+def isFreed (s : St) (a : Nat) : Bool :=
+  (s.arenas[find s.arenas a]?.map (·.freed)).getD true
+
+def alive (s : St) (o : Obj) : Bool :=
+  !isFreed s o.hdr && !isFreed s o.buf
+
+def getObj (i : Nat) : M Obj := do
+  match (← get).heap[i]? with
+  | some o => pure o
+  | none => throw .halt
+
+def chk (v : Val) : M Val := do
+  match v with
+  | .obj i =>
+    let o ← getObj i
+    if alive (← get) o then pure v else throw .freed
+  | _ => pure v
+
+/-- Everything reachable from `v` is alive. -/
+def deep : Nat → Val → M Unit
+  | 0, _ => pure ()
+  | n + 1, v => do
+    match v with
+    | .obj i =>
+      let _ ← chk v
+      let o ← getObj i
+      for e in o.elems do
+        deep n e
+    | _ => pure ()
+
+def checkEverything : M Unit := do
+  let s ← get
+  for fr in s.frames do
+    for sc in fr.scopes do
+      for (_, v) in sc do
+        deep (s.heap.size + 1) v
+
+def frame : M Frame := do
+  match (← get).frames with
+  | fr :: _ => pure fr
+  | [] => throw .halt
+
+def setFrame (fr : Frame) : M Unit :=
+  modify fun s => { s with frames := match s.frames with
+    | _ :: rest => fr :: rest
+    | [] => [fr] }
+
+def lookupIn : List (List (String × Val)) → String → Option Val
+  | [], _ => none
+  | sc :: rest, x => match sc.lookup x with
+    | some v => some v
+    | none => lookupIn rest x
+
+def lookup (x : String) : M Val := do
+  match lookupIn (← frame).scopes x with
+  | some v => pure v
+  | none => throw .halt
+
+def assignIn : List (List (String × Val)) → String → Val → Option (List (List (String × Val)))
+  | [], _, _ => none
+  | sc :: rest, x, v =>
+    if (sc.lookup x).isSome then some (sc.map (fun (y, w) => if y == x then (y, v) else (y, w)) :: rest)
+    else (assignIn rest x v).map (sc :: ·)
+
+def assign (x : String) (v : Val) : M Unit := do
+  let fr ← frame
+  match assignIn fr.scopes x v with
+  | some scs => setFrame { fr with scopes := scs }
+  | none => throw .halt
+
+def defineName (x : String) (v : Val) : M Unit := do
+  let fr ← frame
+  match fr.scopes with
+  | sc :: rest => setFrame { fr with scopes := ((x, v) :: sc) :: rest }
+  | [] => setFrame { fr with scopes := [[(x, v)]] }
+
+/-- The arena an allocation made now lands in. -/
+def arenaHere : M Nat := do
+  let s ← get
+  let idx := s.override.getD (s.stack.size - 1)
+  match s.stack[idx]? with
+  | some a => pure a
+  | none => throw .halt
+
+def newObj : M Val := do
+  let a ← arenaHere
+  let s ← get
+  set { s with heap := s.heap.push { hdr := a, buf := a, elems := #[] } }
+  pure (.obj s.heap.size)
+
+def modifyObj (i : Nat) (f : Obj → Obj) : M Unit :=
+  modify fun s => { s with heap := s.heap.modify i f }
+
+def annOf (s : St) (sid : Nat) : Option Nat :=
+  ((s.ann.lookup sid).bind id)
+
+/-- A store into `o` grows it: its buffer moves to where the annotation points, else to the top. -/
+def grow (sid : Nat) (o : Val) : M Unit := do
+  let s ← get
+  if !s.realloc then return
+  match o with
+  | .obj i =>
+    let saved := s.override
+    match annOf s sid with
+    | some k => set { s with override := some ((← frame).base + k) }
+    | none => pure ()
+    let a ← arenaHere
+    modifyObj i fun ob => { ob with buf := a }
+    modify fun s => { s with override := saved }
+  | _ => pure ()
+
+def append (o : Val) (v : Val) : M Unit := do
+  match o with
+  | .obj i => modifyObj i fun ob => { ob with elems := ob.elems.push v }
+  | _ => throw .halt
+
+def firstElem (o : Val) : M Val := do
+  match o with
+  | .obj i =>
+    match (← getObj i).elems[0]? with
+    | some v => pure v
+    | none => throw .halt
+  | _ => throw .halt
+
+def choose : M Bool := do
+  let s ← get
+  let bit := s.choices[s.pos]?.getD false
+  set { s with asked := s.asked + 1, pos := s.pos + 1 }
+  pure bit
+
+def pushArena : M Unit :=
+  modify fun s => { s with arenas := s.arenas.push {}, stack := s.stack.push s.arenas.size }
+
+def popFreed : M Unit :=
+  modify fun s =>
+    let a := s.stack.back!
+    { s with stack := s.stack.pop, arenas := s.arenas.modify a fun r => { r with freed := true } }
+
+def popMerged : M Unit :=
+  modify fun s =>
+    let a := s.stack.back!
+    let st := s.stack.pop
+    { s with stack := st, arenas := s.arenas.modify a fun r => { r with parent := some st.back! } }
+
+def pushScope : M Unit := do
+  let fr ← frame
+  setFrame { fr with scopes := [] :: fr.scopes }
+
+def popScope : M Unit := do
+  let fr ← frame
+  setFrame { fr with scopes := fr.scopes.drop 1 }
+
+def lookupFunc (f : String) : M Func := do
+  match (← get).funcs.find? (·.name == f) with
+  | some fn => pure fn
+  | none => throw .halt
+
+mutual
+  def evalE : Nat → Expr → M Val
+    | 0, _ => throw .halt
+    | _ + 1, .num => pure .num
+    | _ + 1, .var x => lookup x
+    | _ + 1, .new _ => newObj
+    | _ + 1, .item x => do
+      let o ← chk (← lookup x)
+      firstElem o
+    | g + 1, .call f args => do
+      let vs ← args.mapM lookup
+      callF g f vs
+
+  def callF : Nat → String → List Val → M Val
+    | 0, _, _ => throw .halt
+    | g + 1, f, vs => do
+      if (← get).frames.length > 40 then throw .halt
+      let fn ← lookupFunc f
+      let s ← get
+      let fr : Frame := { base := s.stack.size - 1, scopes := [fn.params.map (·.1) |>.zip vs] }
+      set { s with frames := fr :: s.frames }
+      let pop : M Unit := modify fun s => { s with frames := s.frames.drop 1 }
+      tryCatch (do runBlock g fn.body; pop; pure Val.none) fun
+        | .ret v => do pop; pure v
+        | e => throw e
+
+  def runBlock : Nat → List Stmt → M Unit
+    | 0, _ => throw .halt
+    | _ + 1, [] => pure ()
+    | g + 1, s :: rest => do
+      step g s
+      runBlock g rest
+
+  def step : Nat → Stmt → M Unit
+    | 0, _ => throw .halt
+    | g + 1, st => do
+      let s ← get
+      set { s with fuel := s.fuel - 1 }
+      if s.fuel - 1 < 0 then throw .halt
+      match st with
+      | .define _ x _ e => do
+        let v ← evalE g e
+        defineName x v
+      | .set _ x e => do
+        let v ← evalE g e
+        assign x v
+      | .ins sid x e => do
+        let v ← evalE g e
+        let o ← chk (← lookup x)
+        grow sid o
+        append o v
+      | .seti _ x e => do
+        let v ← evalE g e
+        let o ← chk (← lookup x)
+        let _ ← firstElem o
+        match o with
+        | .obj i => modifyObj i fun ob => { ob with elems := ob.elems.set! 0 v }
+        | _ => throw .halt
+      | .insitem sid x e => do
+        let v ← evalE g e
+        let outer ← chk (← lookup x)
+        let o ← chk (← firstElem outer)
+        grow sid o
+        append o v
+      | .rabbit _ body => do
+        pushArena
+        tryCatch (do pushScope; runBlock g body; popScope) fun
+          | .ret v => do popMerged; throw (.ret v)
+          | e => throw e
+        popFreed
+      | .ite _ yes no => do
+        let b ← choose
+        pushScope
+        runBlock g (if b then yes else no)
+        popScope
+      | .ret _ e => do
+        let v ← evalE g e
+        throw (.ret v)
+      | .use _ x => do
+        deep ((← get).heap.size + 1) (← lookup x)
+      | .calls _ f args => do
+        let vs ← args.mapM lookup
+        let _ ← callF g f vs
+      if (← get).strong then checkEverything
+end
+
+inductive Outcome where
+  | ok
+  | bad       -- reached a freed object
+  deriving DecidableEq, Repr
+
+def gas0 : Nat := 1000000
+
+def run (p : Prog) (ann : Ann) (choices : Array Bool) (realloc : Bool) : Outcome × Nat :=
+  let s0 : St := { funcs := p.funcs, ann := ann, realloc := realloc, strong := true,
+                   arenas := #[{}], stack := #[0], heap := #[], frames := [{ base := 0, scopes := [[]] }],
+                   override := none, fuel := 400, choices := choices, pos := 0, asked := 0 }
+  let prog : M Unit := do
+    runBlock gas0 p.main
+    if (← get).strong then checkEverything
+  match prog.run s0 with
+  | .ok _ s => (.ok, s.asked)
+  | .error .freed s => (.bad, s.asked)
+  | .error _ s => (.ok, s.asked)
+
+/-- Every bit string of length `n`. -/
+def tails : Nat → List (List Bool)
+  | 0 => [[]]
+  | n + 1 => (tails n).flatMap fun t => [false :: t, true :: t]
+
+/-- `regions.is_safe`: every run the choices can make, with and without reallocation on growth. -/
+def isSafe (p : Prog) (ann : Ann) : Bool := Id.run do
+  for realloc in [true, false] do
+    let mut pending : List (List Bool) := [[]]
+    let mut seen : List (List Bool) := []
+    for _ in [0:100000] do
+      match pending with
+      | [] => break
+      | ch :: rest =>
+        pending := rest
+        if seen.contains ch then continue
+        seen := ch :: seen
+        let (out, asked) := run p ann ch.toArray realloc
+        if out == .bad then return false
+        if asked > ch.length && ch.length < 10 then
+          for t in tails (min asked 10 - ch.length) do
+            pending := (ch ++ t) :: pending
+  return true
+
+end Cufet
