@@ -103,47 +103,58 @@ def setAnn (sid : Nat) (ov : Option Nat) : CM Unit := do
 def addMut (i : Nat) : CM Unit :=
   modify fun s => { s with stores := union s.stores [i] }
 
-def regionOf (env : Env) (x : String) : CM (Option Reg) := do
-  if (env.types.lookup x).isNone then reject
-  pure (env.region.lookup x)
+def regionOf (env : Env) (x : String) : CM (Option Reg) :=
+  if (env.types.lookup x).isNone then reject else pure (env.region.lookup x)
+
+/-- B8: each parameter `f` stores into must be given a series exactly here, or, at this function's
+top, one of its own parameters, which it then stores into too. -/
+def checkMut (env : Env) (args : List String) : List Nat → CM Unit
+  | [] => pure ()
+  | i :: is => do
+    let some a := args[i]? | reject
+    match env.region.lookup a with
+    | some (.E k) => if k = env.d then checkMut env args is else reject
+    | some (.A j) => if env.d = 0 then do addMut j; checkMut env args is else reject
+    | _ => reject
+
+/-- B9, for a function whose results are reached from parameters in `ps`: the join of those
+arguments' regions, weakened. -/
+def joinArgs (env : Env) (args : List String) : List Nat → Option (Option Reg)
+  | [] => some none
+  | i :: is => do
+    let a ← args[i]?
+    let rest ← joinArgs env args is
+    pure (join ((env.region.lookup a).map Reg.weaken) rest)
+
+/-- B9: the region of a call's result, by the callee's summary; none where the checker refuses. -/
+def callRes (env : Env) (args : List String) (fn : Func) (sm : Summary) : Option (Option Reg) :=
+  match fn.ret with
+  | none => some none
+  | some _ =>
+    match sm.ret with
+    | some .fresh => some (some (.E env.d))
+    | none | some .m0 => some (some (.M env.d))
+    | some (.reg (.A i)) => args[i]?.map (env.region.lookup ·)
+    | some (.reg (.B ps)) => joinArgs env args ps
+    | some (.reg _) => some (some (.M env.d))
 
 /-- B8 and B9: a call of `f` on `args`. -/
 def callB (env : Env) (f : String) (args : List String) : CM (Option Reg) := do
   let s ← get
   let some fn := s.funcs.find? (·.name == f) | reject
   let some sm := s.summaries.lookup f | reject
-  for i in sm.stores do
-    let some a := args[i]? | reject
-    let r := env.region.lookup a
-    if r = some (.E env.d) then continue
-    match r with
-    | some (.A j) => if env.d = 0 then addMut j else reject
-    | _ => reject
-  match fn.ret with
-  | none => pure none
-  | some _ =>
-    match sm.ret with
-    | some .fresh => pure (some (.E env.d))
-    | none | some .m0 => pure (some (.M env.d))
-    | some (.reg (.A i)) => match args[i]? with
-      | some a => pure (env.region.lookup a)
-      | none => reject
-    | some (.reg (.B ps)) => do
-      let mut out : Option Reg := none
-      for i in ps do
-        let some a := args[i]? | reject
-        out := join out ((env.region.lookup a).map Reg.weaken)
-      pure out
-    | some (.reg _) => pure (some (.M env.d))
+  checkMut env args sm.stores
+  match callRes env args fn sm with
+  | some r => pure r
+  | none => reject
 
 /-- B1, B2, B9: the region of a value. -/
 def regionE (env : Env) : Expr → CM (Option Reg)
   | .num => pure none
   | .var x => regionOf env x
   | .new _ => pure (some (.E env.d))
-  | .item x => do
-    if env.types.lookup x != some .SS then return none
-    pure ((env.region.lookup x).map Reg.weaken)
+  | .item x =>
+    if env.types.lookup x != some .SS then pure none else pure ((env.region.lookup x).map Reg.weaken)
   | .call f args => callB env f args
 
 /-- B5 to B7: a store of `e` into what has region `target`. -/
@@ -151,12 +162,11 @@ def storeInto (env : Env) (sid : Nat) (target : Option Reg) (e : Expr) : CM Unit
   let r ← regionE env e
   match target with
   | some (.E k) =>
-    if (r.map Reg.ub).getD 0 > k ∧ r.isSome then reject
-    setAnn sid (some k)
+    if (r.map Reg.ub).getD 0 > k ∧ r.isSome then reject else setAnn sid (some k)
   | some (.A i) =>
-    if (r.map Reg.ub).getD 0 > 0 ∧ r.isSome then reject
-    addMut i
-    setAnn sid (some 0)
+    if (r.map Reg.ub).getD 0 > 0 ∧ r.isSome then reject else do
+      addMut i
+      setAnn sid (some 0)
   | _ => reject
 
 def joinEnvs (env l r : Env) : Env :=
@@ -197,8 +207,7 @@ mutual
         match r with
         | some r =>
           let some sl := env.slot.lookup x | reject
-          if r.ub > sl then reject
-          pure { env with region := put env.region x r }
+          if r.ub > sl then reject else pure { env with region := put env.region x r }
         | none => pure env
       | .ins sid x e | .seti sid x e => do
         match env.region.lookup x with
@@ -239,21 +248,31 @@ def paramEnv (fn : Func) : Env :=
     region := (fn.params.zip (List.range fn.params.length)).map fun ((x, _), i) => (x, .A i),
     types := fn.params, d := 0 }
 
+/-- The checker's state for the certificate: summaries and annotations given, nothing found yet. -/
+def bst0 (p : Prog) (S : List (String × Summary)) (ann : Ann) : BSt :=
+  { funcs := p.funcs, summaries := S, ann := [], ret := none, stores := [], fixed := some ann }
+
+def emptyEnv : Env := { slot := [], region := [], types := [], d := 0 }
+
+/-- One function's body, checked once against its summary. -/
+def certifyFn (p : Prog) (S : List (String × Summary)) (ann : Ann) (fn : Func) : Bool :=
+  match S.lookup fn.name with
+  | none => false
+  | some sm =>
+    match checkBody gasB (paramEnv fn) fn.body (bst0 p S ann) with
+    | .ok (_, b) => joinRet sm.ret b.ret == sm.ret && union sm.stores b.stores == sm.stores
+    | .error _ => false
+
 /-- The certificate: with every function's summary `S` and every store's annotation `ann` given,
 one pass over each body agrees with them. The theorem is about this. -/
 def certify (p : Prog) (S : List (String × Summary)) (ann : Ann) : Bool :=
-  let go : CM Unit := do
-    for fn in p.funcs do
-      let some sm := S.lookup fn.name | reject
-      modify fun s => { s with ret := none, stores := [] }
-      let _ ← checkBody gasB (paramEnv fn) fn.body
-      let s ← get
-      if joinRet sm.ret s.ret != sm.ret || union sm.stores s.stores != sm.stores then reject
-    modify fun s => { s with ret := none, stores := [] }
-    let _ ← checkBody gasB { slot := [], region := [], types := [], d := 0 } p.main
-  match go.run { funcs := p.funcs, summaries := S, ann := [], ret := none, stores := [], fixed := some ann } with
-  | .ok _ => true
-  | .error () => false
+  -- a result no deeper than one of no parameters: the fixpoint never makes one (a parameter set
+  -- starts as one parameter and only grows), and B9 would give such a call no region
+  S.all (fun b => b.2.ret != some (.reg (.B []))) &&
+  p.funcs.all (certifyFn p S ann) &&
+  (match checkBody gasB emptyEnv p.main (bst0 p S ann) with
+   | .ok _ => true
+   | .error _ => false)
 
 /-- The fixed point of `check_B`: every function's summary and every store's annotation. -/
 def fixpoint (p : Prog) : Option (List (String × Summary) × Ann) :=

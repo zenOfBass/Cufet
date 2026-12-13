@@ -1,0 +1,159 @@
+import CufetSound.CheckerEnv
+/-
+Reading a successful check back: what `checkBody`, `checkStmts` and `checkStmt` must have done.
+-/
+namespace Cufet
+
+theorem checkBody_zero {env : Env} {body : List Stmt} {b : BSt} {r : Env × BSt}
+    (h : checkBody 0 env body b = .ok r) : False := by
+  unfold checkBody at h; exact reject_ok h
+
+theorem checkStmts_zero {env : Env} {body : List Stmt} {b : BSt} {r : Env × BSt}
+    (h : checkStmts 0 env body b = .ok r) : False := by
+  unfold checkStmts at h; exact reject_ok h
+
+theorem checkStmt_zero {env : Env} {st : Stmt} {b : BSt} {r : Env × BSt}
+    (h : checkStmt 0 env st b = .ok r) : False := by
+  unfold checkStmt at h; exact reject_ok h
+
+theorem checkBody_ok {g : Nat} {env env' : Env} {body : List Stmt} {b b' : BSt}
+    (h : checkBody (g + 1) env body b = .ok (env', b')) :
+    ∃ after, checkStmts g env body b = .ok (after, b') ∧ env' = dropNew env after := by
+  unfold checkBody at h
+  obtain ⟨after, b1, h1, h2⟩ := bind_ok h
+  rw [pure_run] at h2; cases h2
+  exact ⟨after, h1, rfl⟩
+
+theorem checkStmts_nil {g : Nat} {env env' : Env} {b b' : BSt}
+    (h : checkStmts (g + 1) env [] b = .ok (env', b')) : env' = env ∧ b' = b := by
+  unfold checkStmts at h
+  rw [pure_run] at h; cases h; exact ⟨rfl, rfl⟩
+
+theorem checkStmts_cons {g : Nat} {env env' : Env} {st : Stmt} {rest : List Stmt} {b b' : BSt}
+    (h : checkStmts (g + 1) env (st :: rest) b = .ok (env', b')) :
+    ∃ e1 b1, checkStmt g env st b = .ok (e1, b1) ∧ checkStmts g e1 rest b1 = .ok (env', b') := by
+  unfold checkStmts at h
+  obtain ⟨e1, b1, h1, h2⟩ := bind_ok h
+  exact ⟨e1, b1, h1, h2⟩
+
+theorem checkStmt_define {g : Nat} {env env' : Env} {sid : Nat} {x : String} {t : Ty} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.define sid x t e) b = .ok (env', b')) :
+    ∃ r, regionE env e b = .ok (r, b') ∧ env' = defEnv env x t r := by
+  simp only [checkStmt] at h
+  obtain ⟨r, b1, h1, h2⟩ := bind_ok h
+  rw [pure_run] at h2; cases h2
+  refine ⟨r, h1, ?_⟩
+  cases r <;> rfl
+
+theorem checkStmt_set {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.set sid x e) b = .ok (env', b')) :
+    ∃ r, regionE env e b = .ok (r, b') ∧ env' = setEnv env x r ∧
+      ∀ r', r = some r' → ∃ sl, env.slot.lookup x = some sl ∧ r'.ub ≤ sl := by
+  simp only [checkStmt] at h
+  obtain ⟨r, b1, h1, h2⟩ := bind_ok h
+  cases r with
+  | none =>
+    dsimp only at h2; rw [pure_run] at h2; cases h2
+    exact ⟨none, h1, rfl, fun _ h => by cases h⟩
+  | some r =>
+    dsimp only at h2
+    cases hs : env.slot.lookup x with
+    | none => rw [hs] at h2; exact (reject_ok h2).elim
+    | some sl =>
+      rw [hs] at h2; dsimp only at h2
+      by_cases hub : r.ub > sl
+      · simp only [hub, ↓reduceIte] at h2; exact (reject_ok h2).elim
+      · simp only [hub, ↓reduceIte] at h2
+        rw [pure_run] at h2; cases h2
+        exact ⟨some r, h1, rfl, fun r' e => by cases e; exact ⟨sl, rfl, by omega⟩⟩
+
+theorem checkStmt_store {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
+    (h : (match env.region.lookup x with
+      | some t => do storeInto env sid (some t) e; pure env
+      | none => pure env : CM Env) b = .ok (env', b')) :
+    env' = env ∧ (match env.region.lookup x with
+      | some t => storeInto env sid (some t) e b = .ok ((), b')
+      | none => b' = b) := by
+  cases hr : env.region.lookup x with
+  | none => rw [hr] at h; dsimp only at h; rw [pure_run] at h; cases h; exact ⟨rfl, rfl⟩
+  | some t =>
+    rw [hr] at h; dsimp only at h
+    obtain ⟨u, b1, h1, h2⟩ := bind_ok h
+    rw [pure_run] at h2; cases h2
+    exact ⟨rfl, h1⟩
+
+theorem checkStmt_ins {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.ins sid x e) b = .ok (env', b')) :
+    env' = env ∧ (match env.region.lookup x with
+      | some t => storeInto env sid (some t) e b = .ok ((), b')
+      | none => b' = b) :=
+  checkStmt_store h
+
+theorem checkStmt_seti {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.seti sid x e) b = .ok (env', b')) :
+    env' = env ∧ (match env.region.lookup x with
+      | some t => storeInto env sid (some t) e b = .ok ((), b')
+      | none => b' = b) :=
+  checkStmt_store h
+
+theorem checkStmt_insitem {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.insitem sid x e) b = .ok (env', b')) :
+    ∃ t b1, regionE env (.item x) b = .ok (t, b1) ∧ storeInto env sid t e b1 = .ok ((), b') ∧ env' = env := by
+  simp only [checkStmt] at h
+  obtain ⟨t, b1, h1, h2⟩ := bind_ok h
+  obtain ⟨u, b2, h3, h4⟩ := bind_ok h2
+  rw [pure_run] at h4; cases h4
+  exact ⟨t, b1, h1, h3, rfl⟩
+
+theorem checkStmt_rabbit {g : Nat} {env env' : Env} {sid : Nat} {body : List Stmt} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.rabbit sid body) b = .ok (env', b')) :
+    ∃ inner, checkBody g { env with d := env.d + 1 } body b = .ok (inner, b') ∧ env' = { inner with d := env.d } := by
+  simp only [checkStmt] at h
+  obtain ⟨inner, b1, h1, h2⟩ := bind_ok h
+  rw [pure_run] at h2; cases h2
+  exact ⟨inner, h1, rfl⟩
+
+theorem checkStmt_ite {g : Nat} {env env' : Env} {sid : Nat} {yes no : List Stmt} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.ite sid yes no) b = .ok (env', b')) :
+    ∃ l r b1, checkBody g env yes b = .ok (l, b1) ∧ checkBody g env no b1 = .ok (r, b') ∧
+      env' = joinEnvs env l r := by
+  simp only [checkStmt] at h
+  obtain ⟨l, b1, h1, h2⟩ := bind_ok h
+  obtain ⟨r, b2, h3, h4⟩ := bind_ok h2
+  rw [pure_run] at h4; cases h4
+  exact ⟨l, r, b1, h1, h3, rfl⟩
+
+theorem checkStmt_ret {g : Nat} {env env' : Env} {sid : Nat} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.ret sid e) b = .ok (env', b')) :
+    ∃ r b1, regionE env e b = .ok (r, b1) ∧ env' = env ∧
+      (r = none → b' = b1) ∧ (∀ r', r = some r' → b' = { b1 with ret := joinRet b1.ret (some (norm r')) }) := by
+  simp only [checkStmt] at h
+  obtain ⟨r, b1, h1, h2⟩ := bind_ok h
+  cases r with
+  | none =>
+    dsimp only at h2; rw [pure_run] at h2; cases h2
+    exact ⟨none, _, h1, rfl, fun _ => rfl, fun _ e => by cases e⟩
+  | some r =>
+    dsimp only at h2
+    obtain ⟨u, b2, h3, h4⟩ := bind_ok h2
+    rw [pure_run] at h4; cases h4
+    have e : ∀ (f : BSt → BSt), (modify f : CM Unit) b1 = .ok ((), f b1) := fun _ => rfl
+    rw [e] at h3; cases h3
+    refine ⟨some r, b1, h1, rfl, ?_, ?_⟩
+    · intro e; cases e
+    · intro r' e; cases e; cases r <;> rfl
+
+theorem checkStmt_use {g : Nat} {env env' : Env} {sid : Nat} {x : String} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.use sid x) b = .ok (env', b')) : env' = env ∧ b' = b := by
+  simp only [checkStmt] at h
+  rw [pure_run] at h; cases h; exact ⟨rfl, rfl⟩
+
+theorem checkStmt_calls {g : Nat} {env env' : Env} {sid : Nat} {f : String} {args : List String} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.calls sid f args) b = .ok (env', b')) :
+    ∃ r, callB env f args b = .ok (r, b') ∧ env' = env := by
+  simp only [checkStmt] at h
+  obtain ⟨r, b1, h1, h2⟩ := bind_ok h
+  rw [pure_run] at h2; cases h2
+  exact ⟨r, h1, rfl⟩
+
+end Cufet

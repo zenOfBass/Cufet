@@ -12,3 +12,8 @@ import CufetSound.Writes
 import CufetSound.Returns
 import CufetSound.Scopes
 import CufetSound.Frames
+import CufetSound.Checker
+import CufetSound.CheckerEnv
+import CufetSound.CheckInv
+import CufetSound.EnvPres
+import CufetSound.Ops
