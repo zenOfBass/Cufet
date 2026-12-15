@@ -19,6 +19,8 @@ inductive ETy where
   | B
   | SB
   | C
+  | F
+  | SF
   deriving DecidableEq, Repr
 
 def Ty.e : Ty → ETy
@@ -27,6 +29,8 @@ def Ty.e : Ty → ETy
   | .B => .B
   | .SB => .SB
   | .C => .C
+  | .F => .F
+  | .SF => .SF
 
 abbrev Ctx := List (String × Ty)
 
@@ -37,11 +41,12 @@ def argsTyped (Γ : Ctx) (ps : List (String × Ty)) (args : List String) : Bool 
 def typeE (fs : List Func) (Γ : Ctx) : Expr → Option ETy
   | .num => some .N
   | .var x => (Γ.lookup x).map Ty.e
-  | .new t => if t == .B || t == .C then none else some t.e
+  | .new t => if t == .B || t == .C || t == .F then none else some t.e
   | .item x => match Γ.lookup x with
     | some .SS => some .S
     | some .S => some .N
     | some .SB => some .B
+    | some .SF => some .F
     | _ => none
   | .call f args => do
     let fn ← fs.find? (·.name == f)
@@ -56,7 +61,18 @@ def elemOf : Ty → Option ETy
   | .S => some .N
   | .SS => some .S
   | .SB => some .B
+  | .SF => some .F
   | _ => none
+
+def distinctNames : List String → Bool
+  | [] => true
+  | x :: rest => !rest.contains x && distinctNames rest
+
+/-- What a function with no name captures: names in scope, none twice nor called `q`, of any type but
+a function's or a series of them. -/
+def capsOK (Γ : Ctx) (caps : List (String × Ty)) : Bool :=
+  distinctNames ("q" :: caps.map (·.1)) &&
+  caps.all fun (x, t) => Γ.lookup x == some t && t != .F && t != .SF
 
 mutual
   /-- `lp`: inside a loop of this function, where `Stop` and `Skip` may be; `tr`: inside the body
@@ -99,6 +115,7 @@ mutual
       let t := match Γ.lookup x with
         | some .SS => some Ty.S
         | some .SB => some Ty.B
+        | some .SF => some Ty.F
         | _ => none
       match t with
       | some t => if (Γ.lookup row).isNone && typedStmts fs R true tr ((row, t) :: Γ) body then some Γ else none
@@ -107,11 +124,16 @@ mutual
     | .fail _ => if tr then some Γ else none
     | .tryf _ body handler =>
       if typedStmts fs R lp true Γ body && typedStmts fs R lp tr Γ handler then some Γ else none
+    | .deflam _ x caps body =>
+      if (Γ.lookup x).isNone && capsOK Γ caps && typedStmts fs none false false (("q", .SS) :: caps) body
+      then some ((x, .F) :: Γ) else none
+    | .retlam _ caps body =>
+      if R == some .F && capsOK Γ caps && typedStmts fs none false false (("q", .SS) :: caps) body
+      then some Γ else none
+    | .callf _ f x => if Γ.lookup f == some .F && Γ.lookup x == some .SS then some Γ else none
+    | .usef _ f => if Γ.lookup f == some .F then some Γ else none
+    | .usefs _ x => if Γ.lookup x == some .SF then some Γ else none
 end
-
-def distinctNames : List String → Bool
-  | [] => true
-  | x :: rest => !rest.contains x && distinctNames rest
 
 /-- A method's first parameter is its receiver, `one`, a box. -/
 def receiverOK (fn : Func) : Bool :=

@@ -281,7 +281,7 @@ theorem pure_ok_inv {α : Type} {a a' : α} {b b' : BSt} (h : (pure a : CM α) b
 theorem expr_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecExpr p S A 0 := by
   intro s ty c cs fr frs e Γ et r b b' _ _ _ _ _ _
   show ErrE .halt s
-  exact ⟨by simp, by simp⟩
+  exact rfl
 
 /-- An object made around a value: it leads where the value does. -/
 theorem postE_wrap {s s1 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {r : Option Reg} {v : Val}
@@ -405,10 +405,10 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     | box v =>
       exact postE_same hi (fun fr' frs' e => by
         rw [hfr] at e; cases e; exact claim_mono (v := v) (w := .box v) (fun _ h => h) _ hcl) hval (live_of_bound hb)
-    | none => exact ⟨by simp, by simp⟩
-    | num => exact ⟨by simp, by simp⟩
-    | obj _ => exact ⟨by simp, by simp⟩
-    | crate _ => exact ⟨by simp, by simp⟩
+    | none => exact rfl
+    | num => exact rfl
+    | obj _ => exact rfl
+    | crate _ => exact rfl
   | inner x =>
     have ht' : Γ.lookup x = some .C ∧ et = .B := by
       simp only [typeE] at ht
@@ -432,9 +432,9 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     | crate v =>
       exact postE_same hi (fun fr' frs' e => by
         rw [hfr] at e; cases e; exact claim_mono (v := v) (w := .crate v) (fun _ h => h) _ hcl) hval (live_of_bound hb)
-    | none => exact ⟨by simp, by simp⟩
-    | num => exact ⟨by simp, by simp⟩
-    | obj _ => exact ⟨by simp, by simp⟩
-    | box _ => exact ⟨by simp, by simp⟩
+    | none => exact rfl
+    | num => exact rfl
+    | obj _ => exact rfl
+    | box _ => exact rfl
 
 end Cufet

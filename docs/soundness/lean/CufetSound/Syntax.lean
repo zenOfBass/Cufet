@@ -2,7 +2,8 @@
 The core language of docs/SOUNDNESS.md, section 3, as `docs/soundness/model/regions.py` writes it:
 series of number (`S`) and series of series of number (`SS`), rabbits, `If`, and first-order
 functions; and with the word `boxes`, its objects: a box with a series field, a crate holding a
-box, a series of boxes, and methods on box, whose `one` is the caller's box. Each statement carries
+box, a series of boxes, and methods on box, whose `one` is the caller's box; with `loops` and `tries`,
+While and For each with Stop and Skip, and a call that may fail into a Try. Each statement carries
 the model's statement id, which the checker's store annotations are keyed by.
 -/
 namespace Cufet
@@ -42,6 +43,12 @@ inductive Stmt where
   | insf (sid : Nat) (x : String) (e : Expr)              -- Insert e into x's items.
   | setin (sid : Nat) (x : String) (e : Expr)             -- x's inner becomes e.
   | callm (sid : Nat) (f : String) (args : List String)   -- Cast the method f on (x, a, ...).
+  | loop (sid : Nat) (body : List Stmt)                   -- While (the run decides): ... Done.
+  | each (sid : Nat) (row x : String) (body : List Stmt)  -- For each row in x: ... Done.
+  | stop (sid : Nat)                                      -- Stop.
+  | skip (sid : Nat)                                      -- Skip.
+  | tryf (sid : Nat) (body handler : List Stmt)           -- Try: ... In case of failure: ... Done.
+  | fail (sid : Nat)                                      -- a call that may fail (the run decides)
   deriving Repr, Inhabited
 
 structure Func where

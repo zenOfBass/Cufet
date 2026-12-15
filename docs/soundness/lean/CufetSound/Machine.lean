@@ -61,6 +61,8 @@ inductive Stop where
   | halt          -- the run stopped itself: an item of an empty series, fuel, too many frames
   | freed         -- a freed object was reached
   | ret (v : Val) -- a Return on its way out
+  | leave (stop : Bool) -- `Stop.` or `Skip.` on its way to its loop
+  | failed        -- a failure on its way to its Try
   deriving Repr, Inhabited
 
 abbrev M := EStateM Stop St
@@ -223,6 +225,17 @@ def popScope : M Unit := do
   let fr ← frame
   setFrame { fr with scopes := fr.scopes.drop 1 }
 
+/-- Back to the `n` outermost scopes: where a loop, a Try or a rabbit caught or let through what
+left the blocks inside it, each of which closes its scope as it is left. -/
+def trimScopes (n : Nat) : M Unit := do
+  let fr ← frame
+  setFrame { fr with scopes := fr.scopes.drop (fr.scopes.length - n) }
+
+/-- A scope holding one name, as `For each` opens for its row. -/
+def pushRow (x : String) (v : Val) : M Unit := do
+  let fr ← frame
+  setFrame { fr with scopes := [(x, v)] :: fr.scopes }
+
 /-- The values of a call's arguments, each name looked up. -/
 def lookupAll : List String → M (List Val)
   | [] => pure []
@@ -328,9 +341,10 @@ mutual
         append o v
       | .rabbit _ body => do
         pushArena
+        let n := (← frame).scopes.length
         tryCatch (do pushScope; runBlock g body; popScope) fun
           | .ret v => do popMerged; throw (.ret v)
-          | e => throw e
+          | e => do trimScopes n; popFreed; throw e
         popFreed
       | .ite _ yes no => do
         let b ← choose
@@ -368,9 +382,53 @@ mutual
         let r ← callF g f vs
         match args, r.2 with
         | a :: _, some v => assign a v
-        | _, _ => pure ())
+        | _, _ => pure ()
+      | .loop _ body => loopTurns g 3 body
+      | .each _ row x body => do
+        match (← chk (← lookup x)) with
+        | .obj i => do
+          let n := (← getObj i).elems.size
+          eachTurns g i 0 n row body
+        | _ => throw .halt
+      | .stop _ => throw (.leave true)
+      | .skip _ => throw (.leave false)
+      | .fail _ => do
+        if (← choose) then throw .failed else pure ()
+      | .tryf _ body handler => do
+        let n := (← frame).scopes.length
+        tryCatch (do pushScope; runBlock g body; popScope) fun
+          | .failed => do trimScopes n; pushScope; runBlock g handler; popScope
+          | e => throw e)
       let s' ← get
       if s'.strong then checkEverything else pure ()
+
+  /-- Up to `n` more turns of a While: the run decides whether each is taken. -/
+  def loopTurns : Nat → Nat → List Stmt → M Unit
+    | 0, _, _ => throw .halt
+    | _ + 1, 0, _ => pure ()
+    | g + 1, n + 1, body => do
+      if !(← choose) then pure () else do
+      let d := (← frame).scopes.length
+      let more ← tryCatch (do pushScope; runBlock g body; popScope; pure true) fun
+        | .leave stop => do trimScopes d; pure !stop
+        | e => throw e
+      if more then loopTurns g n body else pure ()
+
+  /-- The turns of a For each from the `k`-th item of the series `i`, of the `n` it had at the start. -/
+  def eachTurns : Nat → Nat → Nat → Nat → String → List Stmt → M Unit
+    | 0, _, _, _, _, _ => throw .halt
+    | g + 1, i, k, n, row, body =>
+      if k ≥ n then pure () else do
+      match (← getObj i).elems[k]? with
+      | none => pure ()
+      | some e => do
+        let v ← chk e
+        let d := (← frame).scopes.length
+        pushRow row v
+        let more ← tryCatch (do runBlock g body; trimScopes d; pure true) fun
+          | .leave stop => do trimScopes d; pure !stop
+          | e => throw e
+        if more then eachTurns g i (k + 1) n row body else pure ()
 end
 
 inductive Outcome where

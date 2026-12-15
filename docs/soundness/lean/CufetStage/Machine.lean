@@ -1,8 +1,9 @@
 import CufetStage.Syntax
 /-
-The machine of `regions.py` (class `Machine`), for the core, on the runtime of 0.29.0: arenas that
-a `Return` merges down and `Done.` frees, series with a header and a buffer, each in an arena, and
-growth that allocates in the arena on top, or where a store's annotation points it.
+The machine of `regions.py` (class `Machine`): arenas that a `Return` merges down and `Done.` frees,
+and series with a header and a buffer, each in an arena. It runs on either runtime. On that of 0.29.0
+growth allocates in the arena on top, or where a store's annotation points it; on the one since
+(`home`, `regions.HOME = 'forward'`) a series grows in the arena its header is in.
 
 Written as total functions. `gas` bounds the depth of the interpreter's own recursion and is never
 the reason a run of the model's programs stops: the model's limits are `fuel` (400 steps) and 41
@@ -13,6 +14,10 @@ copies an object wherever it is stored, so no two names share one, but for a met
 is the caller's box itself. Here a method's `one` is its own name, and when the method ends, by its
 end or a `Return`, its value is put back in the caller's name. While it runs, the caller's name may
 hold the box as it was; nothing reads it, and the callee's `one` holds what the caller's would.
+
+A function value is a value too: its code, its env, and a copy of what it captured. The env is an
+object of the heap with nothing in it, there for the arena it was made in; nothing writes into an env,
+so what it holds can be kept beside it.
 -/
 namespace Cufet
 
@@ -22,7 +27,19 @@ inductive Val where
   | obj (i : Nat)
   | box (items : Val)
   | crate (inner : Val)
-  deriving DecidableEq, Repr, Inhabited
+  /-- A function value: what it captures and its body, its env (`none` when it captured nothing), and
+  the values captured, a chain of `cap`. -/
+  | clo (caps : List (String × Ty)) (body : List Stmt) (env : Val) (vals : Val)
+  | cap (v rest : Val)
+  deriving Repr, Inhabited
+
+def mkCaps : List Val → Val
+  | [] => .none
+  | v :: vs => .cap v (mkCaps vs)
+
+def capsOf : Val → List Val
+  | .cap v rest => v :: capsOf rest
+  | _ => []
 
 /-- An arena. One merged down is marked freed as well: its blocks have moved to the arena below,
 and nothing names it any more. -/
@@ -46,6 +63,7 @@ structure St where
   ann : Ann
   realloc : Bool
   strong : Bool
+  home : Bool                                 -- a series grows in its header's arena
   arenas : Array Arena
   stack : Array Nat                           -- arena ids, bottom first
   heap : Array Obj
@@ -94,10 +112,13 @@ def deep : Nat → Val → M Unit
     o.elems.toList.forM (deep n)
   | n + 1, .box v => deep n v
   | n + 1, .crate v => deep n v
+  | n + 1, .clo _ _ env vals => do
+    deep n env
+    (capsOf vals).forM (deep n)
   | _ + 1, _ => pure ()
 
 /-- Enough for `deep` to reach everything: a chain from a value passes each object once, with at
-most a box between two, and a crate only first. -/
+most a box or a function value between two, and a crate only first. -/
 def deepFuel (s : St) : Nat := 2 * s.heap.size + 3
 
 def checkEverything : M Unit := do
@@ -163,12 +184,14 @@ def modifyObj (i : Nat) (f : Obj → Obj) : M Unit :=
 def annOf (s : St) (sid : Nat) : Option Nat :=
   ((s.ann.lookup sid).bind id)
 
-/-- A store into `o` grows it: its buffer moves to where the annotation points, else to the top. -/
+/-- A store into `o` grows it: its buffer moves to its header's arena, on the runtime that has it so;
+else to where the annotation points, or to the top. -/
 def grow (sid : Nat) (o : Val) : M Unit := do
   let s ← get
   if !s.realloc then return
   match o with
   | .obj i =>
+    if s.home then modifyObj i fun ob => { ob with buf := ob.hdr } else do
     let saved := s.override
     match annOf s sid with
     | some k => set { s with override := some ((← frame).base + k) }
@@ -251,6 +274,12 @@ def lookupFunc (f : String) : M Func := do
   | some fn => pure fn
   | none => throw .halt
 
+/-- A function with no name, made here: its env is allocated here, when it captures anything. -/
+def makeLam (caps : List (String × Ty)) (body : List Stmt) : M Val := do
+  let vs ← lookupAll (caps.map (fun q : String × Ty => q.1))
+  let env ← (if caps.isEmpty then pure .none else newObj : M Val)
+  pure (.clo caps body env (mkCaps vs))
+
 /-- What a method leaves in `one`, read as it ends; nothing for any other function. -/
 def recvOut (fn : Func) : M (Option Val) :=
   if isMethod fn.name then
@@ -291,15 +320,38 @@ mutual
   def callF : Nat → String → List Val → M (Val × Option Val)
     | 0, _, _ => throw .halt
     | g + 1, f, vs => do
+      let fn ← lookupFunc f
+      enterF g fn vs
+
+  /-- A function's body run on the values `vs`, in a frame of its own. -/
+  def enterF : Nat → Func → List Val → M (Val × Option Val)
+    | 0, _, _ => throw .halt
+    | g + 1, fn, vs => do
       let s ← get
-      if s.frames.length > 40 then throw .halt else
-      match s.funcs.find? (·.name == f) with
-      | none => throw .halt
-      | some fn =>
+      if s.frames.length > 40 then throw .halt else do
         set { s with frames := { base := s.stack.size - 1, scopes := [(fn.params.map (fun q : String × Ty => q.1)).zip vs] } :: s.frames }
         tryCatch (do runBlock g fn.body; let o ← recvOut fn; popFrame; pure (Val.none, o)) fun
           | .ret v => do let o ← recvOut fn; popFrame; pure (v, o)
           | e => throw e
+
+  /-- A function value cast on `a`: its env is read, and its body run on `a` and what it captured. -/
+  def castF : Nat → Val → Val → M Unit
+    | 0, _, _ => throw .halt
+    | g + 1, f, a => do
+      deep (deepFuel (← get)) f
+      match f with
+      | .clo caps body _ vals => do
+        let _ ← enterF g (lamFn caps body) (a :: capsOf vals)
+      | _ => throw .halt
+
+  /-- Each of `fs` cast on a new series. -/
+  def castAll : Nat → List Val → M Unit
+    | 0, _ => throw .halt
+    | _ + 1, [] => pure ()
+    | g + 1, f :: rest => do
+      let a ← newObj
+      castF g f a
+      castAll g rest
 
   def runBlock : Nat → List Stmt → M Unit
     | 0, _ => throw .halt
@@ -398,7 +450,25 @@ mutual
         let n := (← frame).scopes.length
         tryCatch (do pushScope; runBlock g body; popScope) fun
           | .failed => do trimScopes n; pushScope; runBlock g handler; popScope
-          | e => throw e)
+          | e => throw e
+      | .deflam _ x caps body => do
+        let v ← makeLam caps body
+        defineName x v
+      | .retlam _ caps body => do
+        let v ← makeLam caps body
+        throw (.ret v)
+      | .callf _ f x => do
+        let v ← lookup f
+        let a ← lookup x
+        castF g v a
+      | .usef _ f => do
+        let v ← lookup f
+        let a ← newObj
+        castF g v a
+      | .usefs _ x => do
+        match (← chk (← lookup x)) with
+        | .obj i => castAll g (← getObj i).elems.toList
+        | _ => throw .halt)
       let s' ← get
       if s'.strong then checkEverything else pure ()
 
@@ -438,8 +508,8 @@ inductive Outcome where
 
 def gas0 : Nat := 1000000
 
-def run (p : Prog) (ann : Ann) (choices : Array Bool) (realloc : Bool) : Outcome × Nat :=
-  let s0 : St := { funcs := p.funcs, ann := ann, realloc := realloc, strong := true,
+def run (home : Bool) (p : Prog) (ann : Ann) (choices : Array Bool) (realloc : Bool) : Outcome × Nat :=
+  let s0 : St := { funcs := p.funcs, ann := ann, realloc := realloc, strong := true, home := home,
                    arenas := #[{}], stack := #[0], heap := #[], frames := [{ base := 0, scopes := [[]] }],
                    override := none, fuel := 400, choices := choices, pos := 0, asked := 0 }
   let prog : M Unit := do
@@ -456,7 +526,7 @@ def tails : Nat → List (List Bool)
   | n + 1 => (tails n).flatMap fun t => [false :: t, true :: t]
 
 /-- `regions.is_safe`: every run the choices can make, with and without reallocation on growth. -/
-def isSafe (p : Prog) (ann : Ann) : Bool := Id.run do
+def isSafe (home : Bool) (p : Prog) (ann : Ann) : Bool := Id.run do
   for realloc in [true, false] do
     let mut pending : List (List Bool) := [[]]
     let mut seen : List (List Bool) := []
@@ -467,7 +537,7 @@ def isSafe (p : Prog) (ann : Ann) : Bool := Id.run do
         pending := rest
         if seen.contains ch then continue
         seen := ch :: seen
-        let (out, asked) := run p ann ch.toArray realloc
+        let (out, asked) := run home p ann ch.toArray realloc
         if out == .bad then return false
         if asked > ch.length && ch.length < 10 then
           for t in tails (min asked 10 - ch.length) do

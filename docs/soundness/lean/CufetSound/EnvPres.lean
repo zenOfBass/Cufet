@@ -1,4 +1,4 @@
-import CufetSound.CheckInv
+import CufetSound.Maps
 /-
 Through every checked statement of a typed program the checker's environment stays as `EnvOK`
 describes it, and a name it had before keeps its slot and its type.
@@ -26,19 +26,8 @@ theorem lookup_cons {β : Type} (x y : String) (t : β) (l : List (String × β)
   · have : (y == x) = false := by simp [e]
     simp [List.lookup, this, e]
 
-theorem lookup_map_pair {β : Type} (l : List (String × β)) (g : String → β → β) (y : String) :
-    (l.map (fun p => (p.1, g p.1 p.2))).lookup y = (l.lookup y).map (g y) := by
-  induction l with
-  | nil => simp [List.lookup]
-  | cons p l ih =>
-    obtain ⟨x, v⟩ := p
-    by_cases e : y = x
-    · subst e; simp [List.lookup]
-    · have : (y == x) = false := by simp [e]
-      simp [List.lookup, this, ih]
-
-theorem typedStmt_define {fs : List Func} {Rt : Option Ty} {Γ Γ' : Ctx} {sid : Nat} {x : String}
-    {t : Ty} {e : Expr} (h : typedStmt fs Rt Γ (.define sid x t e) = some Γ') :
+theorem typedStmt_define {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String}
+    {t : Ty} {e : Expr} (h : typedStmt fs Rt lp tr Γ (.define sid x t e) = some Γ') :
     Γ.lookup x = none ∧ typeE fs Γ e = some t.e ∧ Γ' = (x, t) :: Γ := by
   simp only [typedStmt] at h
   split at h
@@ -152,22 +141,27 @@ theorem envOK_rabbitExit {env inner : Env} {Γ : Ctx} (hE : EnvOK env Γ) (hI : 
   rw [e] at h
   exact hE.2.2.2 y sl h
 
+/-- The regions replaced by others of the same names. -/
+theorem envOK_region {env : Env} {Γ : Ctx} {X : RegMap} (hE : EnvOK env Γ) (hk : SameKeys env.region X) :
+    EnvOK { env with region := X } Γ ∧ Stable env { env with region := X } :=
+  ⟨⟨hE.1, hE.2.1, fun y hy => (hk y).mp (hE.2.2.1 y hy), hE.2.2.2⟩, ⟨rfl, fun _ _ => ⟨rfl, rfl⟩⟩⟩
+
 /-- Every checked statement of a typed body keeps the environment as `EnvOK` says. -/
-theorem env_checks (fs : List Func) (Rt : Option Ty) : ∀ cg : Nat,
+theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : Nat,
     (∀ env Γ body b env' b', EnvOK env Γ → NoEmptyB b.summaries → b.funcs = fs →
-      typedStmts fs Rt Γ body = true → checkBody cg env body b = .ok (env', b') →
+      typedStmts fs Rt lp tr Γ body = true → checkBody cg env body b = .ok (env', b') →
       EnvOK env' Γ ∧ Stable env env' ∧ ∀ y, (env'.slot.lookup y).isSome ↔ (env.slot.lookup y).isSome) ∧
     (∀ env Γ body b env' b', EnvOK env Γ → NoEmptyB b.summaries → b.funcs = fs →
-      typedStmts fs Rt Γ body = true → checkStmts cg env body b = .ok (env', b') →
+      typedStmts fs Rt lp tr Γ body = true → checkStmts cg env body b = .ok (env', b') →
       ∃ Γ', EnvOK env' Γ' ∧ Stable env env') ∧
     (∀ env Γ st Γ' b env' b', EnvOK env Γ → NoEmptyB b.summaries → b.funcs = fs →
-      typedStmt fs Rt Γ st = some Γ' → checkStmt cg env st b = .ok (env', b') →
+      typedStmt fs Rt lp tr Γ st = some Γ' → checkStmt cg env st b = .ok (env', b') →
       EnvOK env' Γ' ∧ Stable env env')
   | 0 => ⟨fun _ _ _ _ _ _ _ _ _ _ h => (checkBody_zero h).elim,
           fun _ _ _ _ _ _ _ _ _ _ h => (checkStmts_zero h).elim,
           fun _ _ _ _ _ _ _ _ _ _ _ h => (checkStmt_zero h).elim⟩
   | cg + 1 => by
-    obtain ⟨IB, IS, IT⟩ := env_checks fs Rt cg
+    obtain ⟨IB, IS, IT⟩ := env_checks fs Rt lp tr cg
     refine ⟨?_, ?_, ?_⟩
     · intro env Γ body b env' b' hE hS hf ht h
       obtain ⟨after, h1, e⟩ := checkBody_ok h
@@ -180,12 +174,12 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) : ∀ cg : Nat,
       | cons st rest =>
         obtain ⟨e1, b1, h1, h2⟩ := checkStmts_cons h
         simp only [typedStmts] at ht
-        cases hst : typedStmt fs Rt Γ st with
+        cases hst : typedStmt fs Rt lp tr Γ st with
         | none => rw [hst] at ht; cases ht
         | some Γ1 =>
           rw [hst] at ht
           obtain ⟨hE1, hs1⟩ := IT env Γ st Γ1 b e1 b1 hE hS hf hst h1
-          have hg := (g_checks cg).2.2 env st b e1 b1 h1
+          have hg := (g_checks cg).2.2.1 env st b e1 b1 h1
           obtain ⟨Γ', hE', hs'⟩ := IS e1 Γ1 rest b1 env' b' hE1 (by rw [hg.2.1]; exact hS)
             (by rw [hg.1]; exact hf) ht h2
           exact ⟨Γ', hE', hs1.trans hs'⟩
@@ -299,6 +293,39 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) : ∀ cg : Nat,
               subst e'
               exact envOK_set (r := some (.M env.d)) hE
           · cases ht
+        · cases ht
+      | stop sid | skip sid | fail sid =>
+        simp only [typedStmt] at ht
+        split at ht
+        · cases ht
+          obtain ⟨_, b1, _, h2⟩ := bind_ok h
+          rw [pure_run] at h2; cases h2; exact ⟨hE, Stable.refl _⟩
+        · cases ht
+      | loop sid body =>
+        simp only [typedStmt] at ht
+        split at ht
+        · cases ht
+          obtain ⟨_, hd, _, _, ctx, _, hk, _, _, _, _, _, _, _, _, e'⟩ := loopIter_ok _ _ _ _ _ _ _ _ _ (checkStmt_loop h)
+          subst e'; exact envOK_region hE (hk.trans (keys_foldl _ _))
+        · cases ht
+      | each sid row x body =>
+        have hΓ : Γ' = Γ := by
+          simp only [typedStmt] at ht
+          split at ht
+          · split at ht
+            · cases ht; rfl
+            · cases ht
+          · cases ht
+        subst hΓ
+        obtain ⟨t, _, hl⟩ := checkStmt_each h
+        obtain ⟨_, hd, _, _, ctx, _, hk, _, _, _, _, _, _, _, _, e'⟩ := loopIter_ok _ _ _ _ _ _ _ _ _ hl
+        subst e'; exact envOK_region hE (hk.trans (keys_foldl _ _))
+      | tryf sid body handler =>
+        simp only [typedStmt] at ht
+        split at ht
+        · cases ht
+          obtain ⟨be, he, _, _, _, _, _, _, _, _, _, e'⟩ := checkStmt_tryf h
+          subst e'; exact envOK_region hE (keys_tryEnd _ _ _)
         · cases ht
 
 end Cufet

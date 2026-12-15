@@ -150,7 +150,23 @@ WITNESSES['row-exact'] = ([], [
 # Function values, on the runtime that forwards. `g` stores a series made where it is cast into
 # `keep`, which it captured: cast anywhere deeper than `keep`, what it stores dangles at `Done.`.
 STORER = ('lam', next(n), ('keep',), [('ins', next(n), 'keep', ('new', S))])
-FORWARD = {'storer-kept', 'handover-deep-unchecked', 'handover-captures-unchecked'}
+# A function handed back by `pick` is `p` or one that stores into what it is given; that one captures
+# nothing, so it is nowhere and the result's region is `p`'s alone. Taken to be the argument, which
+# stores nothing, it is cast in a rabbit on a series from outside, and leaves one made there in it.
+WITNESSES['result-function-known'] = ([('pick', [('p', 'F')], 'F', [
+    ('def', next(n), 'g', 'F', ('var', 'p')),
+    ('def', next(n), 'h', 'F', ('lam', next(n), (), [('ins', next(n), 'q', ('new', S))])),
+    ('if', next(n), [('set', next(n), 'g', ('var', 'h'))], [('use', next(n), 'g')]),
+    ('ret', next(n), ('var', 'g')),
+])], [
+    ('def', next(n), 'outer', SS, ('new', SS)),
+    ('def', next(n), 'idle', 'F', ('lam', next(n), (), [('use', next(n), 'q')])),
+    ('def', next(n), 'r', 'F', ('call', 'pick', ['idle'])),
+    ('rabbit', next(n), [('callf', next(n), 'r', 'outer')]),
+    ('use', next(n), 'outer'),
+])
+
+FORWARD = {'result-function-known', 'storer-kept', 'handover-deep-unchecked', 'handover-captures-unchecked'}
 
 # A function that may fail, and passes the failure off before doing anything.
 FAILS = ('h0', [], None, [('failoff', next(n))])

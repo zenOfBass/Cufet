@@ -83,6 +83,12 @@ mutual
     | .list [.atom "insf", sid, x, e] => do pure (.insf (← num sid) (← name x) (← expr e))
     | .list [.atom "setin", sid, x, e] => do pure (.setin (← num sid) (← name x) (← expr e))
     | .list [.atom "callm", sid, f, args] => do pure (.callm (← num sid) (← name f) (← names args))
+    | .list [.atom "loop", sid, b] => do pure (.loop (← num sid) (← body b))
+    | .list [.atom "each", sid, row, x, b] => do pure (.each (← num sid) (← name row) (← name x) (← body b))
+    | .list [.atom "stop", sid] => do pure (.stop (← num sid))
+    | .list [.atom "skip", sid] => do pure (.skip (← num sid))
+    | .list [.atom "fail", sid] => do pure (.fail (← num sid))
+    | .list [.atom "try", sid, a, b] => do pure (.tryf (← num sid) (← body a) (← body b))
     | _ => none
 
   def body : SExp → Option (List Stmt)

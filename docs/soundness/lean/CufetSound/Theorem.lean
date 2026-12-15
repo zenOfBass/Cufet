@@ -1,4 +1,4 @@
-import CufetSound.Stmt
+import CufetSound.Nested
 /-
 The theorem of docs/SOUNDNESS.md, section 6, for the core: a typed program that checker B accepts,
 run with the annotations it gives, never reaches a freed object, whatever its choices and whether
@@ -9,15 +9,17 @@ namespace Cufet
 theorem call_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecCall p S A 0 := by
   intro s ty c cs fr frs f fn sm vs _ _ _ _ _
   show ErrE .halt s
-  exact ⟨by simp, by simp⟩
+  exact rfl
 
 /-- Lemmas 3, 4 and 5 at every budget, by induction on it. -/
 theorem specs {p : Prog} {S : List (String × Summary)} {A : Ann} (hW : World p S A) :
-    ∀ g, SpecExpr p S A g ∧ SpecCall p S A g ∧ SpecStmt p S A g ∧ SpecBlock p S A g
-  | 0 => ⟨expr_zero p S A, call_zero p S A, stmt_zero p S A, block_zero p S A⟩
+    ∀ g, SpecExpr p S A g ∧ SpecCall p S A g ∧ SpecStmt p S A g ∧ SpecBlock p S A g ∧
+      SpecLoop p S A g ∧ SpecEach p S A g
+  | 0 => ⟨expr_zero p S A, call_zero p S A, stmt_zero p S A, block_zero p S A, loop_zero, each_zero⟩
   | g + 1 => by
-    obtain ⟨hX, hC, hT, hB⟩ := specs hW g
-    exact ⟨expr_step hX hC, call_step hW hB, stmt_step hW hX hC hB, block_step hW hT hB⟩
+    obtain ⟨hX, hC, hT, hB, hL, hH⟩ := specs hW g
+    exact ⟨expr_step hX hC, call_step hW hB, stmt_step hW hX hC hB hL hH, block_step hW hT hB,
+      loop_step hW hB hL, each_step hW hB hH⟩
 
 theorem checkB_ok {p : Prog} {ann : Ann} (h : checkB p = (true, ann)) :
     ∃ S, certify p S ann = true := by
@@ -44,7 +46,7 @@ theorem mem_of_lookup {β : Type} : ∀ (l : List (String × β)) (x : String) (
 program checked. -/
 theorem world_of {p : Prog} {S : List (String × Summary)} {A : Ann} (hc : certify p S A = true)
     (ht : typed p = true) :
-    World p S A ∧ typedStmts p.funcs none [] p.main = true ∧
+    World p S A ∧ typedStmts p.funcs none false false [] p.main = true ∧
       ∃ e b, checkBody gasB emptyEnv p.main (bst0 p S A) = .ok (e, b) := by
   unfold certify at hc
   simp only [Bool.and_eq_true, List.all_eq_true] at hc
@@ -103,12 +105,13 @@ theorem sound (p : Prog) (ann : Ann) (choices : Array Bool) (realloc : Bool)
   have hgas : gasB = 99999 + 1 := rfl
   rw [hgas] at hmain
   obtain ⟨after, hcs, _⟩ := checkBody_ok hmain
-  obtain ⟨_, _, _, hBl⟩ := specs hW gas0
+  obtain ⟨_, _, _, hBl, _, _⟩ := specs hW gas0
   have hrun : Run p ann (initSt p ann choices realloc) (fun _ => .S)
       { env := emptyEnv, args := [], T := b0.stores, R := b0.ret, O := b0.setone } [] { base := 0, scopes := [[]] } [] :=
     ⟨inv_init p ann choices realloc _ rfl rfl, rfl, rfl, rfl⟩
-  have hres := hBl _ _ _ [] _ [] p.main [] none 99999 (bst0 p S ann) after b0 hrun (by simp) envOK_empty htm hcs
+  have hres := hBl _ _ _ [] _ [] p.main [] none false false 99999 (bst0 p S ann) after b0 hrun (by simp) envOK_empty htm hcs
     ⟨rfl, rfl, rfl⟩ (fun _ h => h) (RetLe.refl _) (fun h => by cases h) rfl (fun h => h)
+    (fun h => by cases h) (fun h => by cases h) (fun h => by cases h)
   rw [run_eq]
   cases h : runBlock gas0 p.main (initSt p ann choices realloc) with
   | ok u s1 =>
@@ -122,5 +125,7 @@ theorem sound (p : Prog) (ann : Ann) (choices : Array Bool) (realloc : Bool)
     | freed => exact absurd rfl hres.1
     | halt => rfl
     | ret v => rfl
+    | leave st => rfl
+    | failed => rfl
 
 end Cufet

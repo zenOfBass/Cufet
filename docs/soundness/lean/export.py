@@ -1,16 +1,17 @@
 """Writes the model's programs, and the model's verdicts on them, for the Lean checker to compare.
 
-    python export.py COUNT SEED [tight] [boxes] [recursion] [loops] [tries] > cases.txt
-    python export.py witnesses > cases.txt
+    python export.py COUNT SEED [tight] [boxes] [recursion] [loops] [tries] [closures] [forward] > cases.txt
+    python export.py witnesses [closures] [forward] > cases.txt
 
 One case per line: `(case PROG OK ANN SAFE PLAIN)`, where OK is whether checker B accepts PROG,
 ANN the store annotations it gives (`(sid ov)`, ov a depth or `n`), SAFE whether every run of PROG
 with those annotations reaches no freed object, and PLAIN the same with none. The core language,
-the search with no words: series of number and series of series, on the runtime of 0.29.0 (no
-`forward`); with `boxes`, its objects too, and with `recursion` functions that call themselves,
-for `difftest`; with `loops` and `tries`, While, For each, Stop, Skip and Try, for
-`diffteststage`. `witnesses` writes the directed programs of `witnesses.py` that these words can
-write, which reach the rules random programs do not.
+the search with no words: series of number and series of series; with `boxes`, its objects too,
+with `recursion` functions that call themselves, and with `loops` and `tries` While, For each, Stop,
+Skip and Try, for `difftest`; with `closures`, function values, for `diffteststage`. `witnesses`
+writes the directed programs of `witnesses.py` that these words can write, which reach the rules
+random programs do not. All run on the runtime of 0.29.0, or with `forward` on the one since, where a
+series grows in its own arena: then a case begins `(home` in place of `(case`, for `diffteststage`.
 """
 import os
 import random
@@ -44,13 +45,47 @@ def expr(e):
     raise ValueError(e)
 
 
-def body(b):
-    return '(' + ' '.join(stmt(s) for s in b) + ')'
+# The type of each name in scope: what a function with no name captures is written with its type.
+SCOPE = {}
+
+
+def body(b, given=()):
+    saved = dict(SCOPE)
+    SCOPE.update(given)
+    out = '(' + ' '.join(stmt(s) for s in b) + ')'
+    SCOPE.clear()
+    SCOPE.update(saved)
+    return out
+
+
+def lam(e):
+    """What a function with no name captures, with types, and its body."""
+    caps = [(c, SCOPE[c]) for c in e[2]]
+    if any(t in ('F', 'SF') for _, t in caps):
+        raise ValueError(e)                  # a captured function value: B42, a word of its own
+    if "('lam'" in repr(e[3]):
+        raise ValueError(e)                  # one inside another: not in this word either
+    saved = dict(SCOPE)
+    SCOPE.clear()
+    inner = body(e[3], [('q', 'SS')] + caps)
+    SCOPE.update(saved)
+    return '(%s) %s' % (' '.join('(%s %s)' % c for c in caps), inner)
 
 
 def stmt(s):
     k, sid = s[0], s[1]
+    if k == 'def' and s[4][0] == 'lam' and len(s[4]) == 4:
+        out = '(deflam %d %s %s)' % (sid, s[2], lam(s[4]))
+        SCOPE[s[2]] = 'F'
+        return out
+    if k == 'ret' and s[2][0] == 'lam' and len(s[2]) == 4:
+        return '(retlam %d %s)' % (sid, lam(s[2]))
+    if k == 'callf':
+        return '(callf %d %s %s)' % (sid, s[2], s[3])
+    if k in ('usef', 'usefs'):
+        return '(%s %d %s)' % (k, sid, s[2])
     if k == 'def':
+        SCOPE[s[2]] = s[3]
         return '(def %d %s %s %s)' % (sid, s[2], s[3], expr(s[4]))
     if k in ('set', 'ins', 'seti', 'insitem', 'setin') or k in ('setf', 'insf') and len(s) == 4:
         return '(%s %d %s %s)' % (k, sid, s[2], expr(s[3]))
@@ -67,7 +102,7 @@ def stmt(s):
     if k == 'loop':
         return '(loop %d %s)' % (sid, body(s[2]))
     if k == 'each':
-        return '(each %d %s %s %s)' % (sid, s[2], s[3], body(s[4]))
+        return '(each %d %s %s %s)' % (sid, s[2], s[3], body(s[4], [(s[2], regions.ELEM.get(SCOPE.get(s[3])))]))
     if k in ('stop', 'skip', 'fail'):
         return '(%s %d)' % (k, sid)
     if k == 'try':
@@ -79,7 +114,7 @@ def prog(p):
     funcs = []
     for name, params, ret, b in p[0]:
         funcs.append('(fn %s (%s) %s %s)' % (name, ' '.join('(%s %s)' % (x, t) for x, t in params),
-                                             ret if ret else 'none', body(b)))
+                                             ret if ret else 'none', body(b, params)))
     return '(prog (%s) %s)' % (' '.join(funcs), body(p[1]))
 
 
@@ -88,7 +123,7 @@ def ann_text(ann):
                           for sid, a in sorted(ann.items())) + ')'
 
 
-TYPES = ('S', 'SS', 'B', 'SB', 'C')
+TYPES = ('S', 'SS', 'B', 'SB', 'C')     # and with `closures`, F and SF
 
 
 def writable(x):
@@ -116,13 +151,14 @@ def directed():
             p = renamed(p)
             try:
                 prog(p)
-            except ValueError:
+            except (ValueError, KeyError):
                 continue                     # a statement or a value of some other word
             yield p
 
 
 def main():
-    words = ('tight', 'boxes', 'recursion', 'loops', 'tries', 'witnesses')
+    global TYPES
+    words = ('tight', 'boxes', 'recursion', 'loops', 'tries', 'closures', 'forward', 'witnesses')
     args = [a for a in sys.argv[1:] if a not in words]
     search.TIGHT = 'tight' in sys.argv
     search.BOXES = 'boxes' in sys.argv
@@ -131,14 +167,21 @@ def main():
     search.TRIES = 'tries' in sys.argv
     count = int(args[0]) if args else 1000
     seed = int(args[1]) if len(args) > 1 else 1
-    regions.HOME = None
+    regions.HOME = 'forward' if 'forward' in sys.argv else None
+    if 'closures' in sys.argv:
+        search.CLOSURES = True
+        TYPES += ('F', 'SF')
     rng = random.Random(seed)
     out = sys.stdout
     for p in directed() if 'witnesses' in sys.argv else (search.Gen(rng).program() for _ in range(count)):
+        try:
+            text = prog(p)
+        except ValueError:
+            continue
         ok, ann = regions.check_B(p)
         safe = regions.is_safe(p, ann) if ok else regions.is_safe(p, {})
         plain = regions.is_safe(p, {})
-        out.write('(case %s %s %s %s %s)\n' % (prog(p), 'true' if ok else 'false', ann_text(ann),
+        out.write('(%s %s %s %s %s %s)\n' % ('home' if regions.HOME else 'case', text, 'true' if ok else 'false', ann_text(ann),
                                                'true' if safe else 'false', 'true' if plain else 'false'))
 
 

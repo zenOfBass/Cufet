@@ -1,6 +1,7 @@
 import CufetStage.Syntax
 /-
-Reads the cases `export.py` writes: `(case PROG OK ANN SAFE PLAIN)`, one a line.
+Reads the cases `export.py` writes: `(case PROG OK ANN SAFE PLAIN)`, one a line, or
+with `home` for `case`, for the runtime where a series grows in its own arena.
 -/
 namespace Cufet
 
@@ -41,6 +42,8 @@ def ty : SExp → Option Ty
   | .atom "B" => some .B
   | .atom "SB" => some .SB
   | .atom "C" => some .C
+  | .atom "F" => some .F
+  | .atom "SF" => some .SF
   | _ => none
 
 def name : SExp → Option String
@@ -67,6 +70,14 @@ def expr : SExp → Option Expr
   | .list [.atom "inner", x] => (name x).map .inner
   | _ => none
 
+def param : SExp → Option (String × Ty)
+  | .list [x, t] => do pure ((← name x), (← ty t))
+  | _ => none
+
+def params' : SExp → Option (List (String × Ty))
+  | .list xs => xs.mapM param
+  | _ => none
+
 mutual
   def stmt : SExp → Option Stmt
     | .list [.atom "def", sid, x, t, e] => do pure (.define (← num sid) (← name x) (← ty t) (← expr e))
@@ -89,6 +100,11 @@ mutual
     | .list [.atom "skip", sid] => do pure (.skip (← num sid))
     | .list [.atom "fail", sid] => do pure (.fail (← num sid))
     | .list [.atom "try", sid, a, b] => do pure (.tryf (← num sid) (← body a) (← body b))
+    | .list [.atom "deflam", sid, x, caps, b] => do pure (.deflam (← num sid) (← name x) (← params' caps) (← body b))
+    | .list [.atom "retlam", sid, caps, b] => do pure (.retlam (← num sid) (← params' caps) (← body b))
+    | .list [.atom "callf", sid, f, x] => do pure (.callf (← num sid) (← name f) (← name x))
+    | .list [.atom "usef", sid, f] => do pure (.usef (← num sid) (← name f))
+    | .list [.atom "usefs", sid, x] => do pure (.usefs (← num sid) (← name x))
     | _ => none
 
   def body : SExp → Option (List Stmt)
@@ -99,10 +115,6 @@ mutual
     | [] => some []
     | x :: rest => do pure ((← stmt x) :: (← stmts rest))
 end
-
-def param : SExp → Option (String × Ty)
-  | .list [x, t] => do pure ((← name x), (← ty t))
-  | _ => none
 
 def func : SExp → Option Func
   | .list [.atom "fn", f, .list ps, r, b] => do
@@ -127,6 +139,7 @@ def annEntry : SExp → Option (Nat × Option Nat)
   | _ => none
 
 structure Case where
+  home : Bool
   prog : Prog
   ok : Bool
   ann : Ann
@@ -134,8 +147,9 @@ structure Case where
   plain : Bool
 
 def case : SExp → Option Case
-  | .list [.atom "case", p, ok, .list ann, safe, plain] => do
-    pure { prog := ← prog p, ok := ← bool ok, ann := ← ann.mapM annEntry, safe := ← bool safe, plain := ← bool plain }
+  | .list [.atom kind, p, ok, .list ann, safe, plain] => do
+    if kind != "case" && kind != "home" then none else
+    pure { home := kind == "home", prog := ← prog p, ok := ← bool ok, ann := ← ann.mapM annEntry, safe := ← bool safe, plain := ← bool plain }
   | _ => none
 
 end Cufet

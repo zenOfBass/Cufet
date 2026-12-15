@@ -1118,6 +1118,7 @@ MUTANTS = {
     'capture-store-unchecked': 'a cast does not judge what the function stores into what it captured',
     'lambda-arg-unchecked': 'a cast of a known function does not judge what it stores into its argument',
     'unknown-arg-unchecked': 'a cast of a function not known does not judge its argument',
+    'result-function-known': 'a function handed back by a call that gives back its argument is taken to be the argument (B27)',
     'storer-kept':          'a function that stores into what it captured may be kept in a series or returned',
     'handover-deep-unchecked': 'such a function may be handed to one that casts it deeper or keeps it',
     'handover-captures-unchecked': 'a function handed over is not judged as though cast where it is handed',
@@ -1317,6 +1318,10 @@ def _B_body(body, env, funcs, summaries, ann, st):
         out = _call_result(f, args, ret, mut, setone)
         if funcs[f][2] == 'F' and (out is None or out[0] != 'L'):
             out = unknown_fn(out if out is not None else ('M', env.d))
+        elif funcs[f][2] == 'F' and MUTANT != 'result-function-known':
+            # B27: not known here, even where `f` gives back its parameter: that region says where the
+            # function is, and one that captures nothing joins into it without a trace.
+            out = unknown_fn(out[2])
         return out
 
     def _call_result(f, args, ret, mut, setone):

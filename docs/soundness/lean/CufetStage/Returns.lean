@@ -7,6 +7,8 @@ is merged, the top is its base again, and B9 reads the claim from there.
 -/
 namespace Cufet
 
+variable [Cert]
+
 def retClaim (s : St) (base : Nat) (args : List Val) : Option RetSum → Val → Prop
   | none, v => refs v = []
   | some .fresh, v => ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ base ≤ l
@@ -17,18 +19,39 @@ def retClaim (s : St) (base : Nat) (args : List Val) : Option RetSum → Val →
   | some (.reg _), v => ∀ j, j ∈ refs v → ∃ l, objLev s j = some l
 
 /-- B12: a value returned, by the region the checker gave it. -/
-def norm : Reg → RetSum
+def normP : Reg → RetSum
   | .E _ => .fresh
   | .M _ => .m0
   | r => .reg r
 
-theorem retClaim_of_claim {s : St} {base : Nat} {args : List Val} (_ha : ArgsOK s base args) {v : Val} :
-    ∀ (r : Reg), claim s base args (some r) v → retClaim s base args (some (norm r)) v
-  | .E k, h => by intro j hj; exact ⟨base + k, h j hj, by omega⟩
-  | .M k, h => by intro j hj; obtain ⟨l, hl, _⟩ := h j hj; exact ⟨l, hl⟩
-  | .A i, h => h
-  | .B ps, h => h
+/-- The same of any value: for a function value, where it is. -/
+def norm (r : Reg) : RetSum := normP r.place
 
+theorem retClaim_of_claim {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val} :
+    ∀ (r : Reg), claim s base args (some r) v → retClaim s base args (some (norm r)) v := by
+  have flat : ∀ (r : Reg), place s base args r v → retClaim s base args (some (normP r)) v := by
+    intro r h
+    cases r with
+    | E k => intro j hj; exact ⟨base + k, h j hj, by omega⟩
+    | M k => intro j hj; obtain ⟨l, hl, _⟩ := h j hj; exact ⟨l, hl⟩
+    | A i => exact h
+    | B ps => exact h
+    | F a sp ps b => intro j hj; obtain ⟨l, hl, _⟩ := place_le ha (.F a sp ps b) h j hj; exact ⟨l, hl⟩
+  intro r h
+  cases r with
+  | F a sp ps b =>
+    show retClaim s base args (some (normP (if b = .B [] then .M 0 else b))) v
+    by_cases e : b = .B []
+    · simp only [e, ↓reduceIte]
+      have h1 : refs v = [] := place_nil (base := base) (args := args) (by have := h.1; rw [e] at this; exact this)
+      exact flat (.M 0) (place_noObj h1 _)
+    · simp only [e, ↓reduceIte]; exact flat b h.1
+  | E k => exact flat _ h.1
+  | M k => exact flat _ h.1
+  | A i => exact flat _ h.1
+  | B ps => exact flat _ h.1
+
+omit [Cert] in
 theorem retClaim_live {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val} :
     ∀ (r : Option RetSum), retClaim s base args r v → ∀ j, j ∈ refs v → ∃ l, objLev s j = some l
   | none, h, j, hj => by simp only [retClaim] at h; rw [h] at hj; cases hj
@@ -40,11 +63,14 @@ theorem retClaim_live {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s bas
   | some (.reg (.B ps)), h, j, hj => by obtain ⟨_, _, _, _, _, _, l, _, hl, _⟩ := h j hj; exact ⟨l, hl⟩
   | some (.reg (.E _)), h, j, hj => h j hj
   | some (.reg (.M _)), h, j, hj => h j hj
+  | some (.reg (.F _ _ _ _)), h, j, hj => h j hj
 
+omit [Cert] in
 theorem retClaim_m0 {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val}
     (r : Option RetSum) (h : retClaim s base args r v) : retClaim s base args (some .m0) v :=
   retClaim_live ha r h
 
+omit [Cert] in
 theorem retClaim_noObj {s : St} {base : Nat} {args : List Val} {v : Val} (h : refs v = []) :
     ∀ r, retClaim s base args r v
   | none => h
@@ -54,16 +80,20 @@ theorem retClaim_noObj {s : St} {base : Nat} {args : List Val} {v : Val} (h : re
   | some (.reg (.B _)) => by intro j hj; rw [h] at hj; cases hj
   | some (.reg (.E _)) => by intro j hj; rw [h] at hj; cases hj
   | some (.reg (.M _)) => by intro j hj; rw [h] at hj; cases hj
+  | some (.reg (.F _ _ _ _)) => by intro j hj; rw [h] at hj; cases hj
 
+omit [Cert] in
 /-- A parameter claim, read as `reg`, is a region's claim. -/
 theorem retClaim_reg {s : St} {base : Nat} {args : List Val} {v : Val} {x : Reg}
-    (hx : params x ≠ none) (h : retClaim s base args (some (.reg x)) v) : claim s base args (some x) v := by
+    (hx : params x ≠ none) (h : retClaim s base args (some (.reg x)) v) : place s base args x v := by
   cases x with
   | A i => exact h
   | B ps => exact h
   | E k => simp [params] at hx
   | M k => simp [params] at hx
+  | F _ _ _ _ => simp [params] at hx
 
+omit [Cert] in
 theorem retClaim_joinRet {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val}
     (a b : Option RetSum) (h : retClaim s base args a v ∨ retClaim s base args b v) :
     retClaim s base args (joinRet a b) v := by
@@ -93,26 +123,22 @@ theorem retClaim_joinRet {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s 
           cases b with
           | reg y =>
             have exy : x ≠ y := fun h' => e (by rw [h'])
-            have hl : claim s base args (some x) v → claim s base args (some (joinR x y)) v :=
-              claim_joinR_left ha x y
-            have hr : claim s base args (some y) v → claim s base args (some (joinR x y)) v :=
-              claim_joinR_right ha x y
             cases hp : params x with
             | none =>
-              show retClaim s base args (some (.reg (joinR x y))) v
-              unfold joinR; simp only [exy, ↓reduceIte, hp]; exact toM
+              show retClaim s base args (some (.reg (joinP x y))) v
+              unfold joinP; simp only [exy, ↓reduceIte, hp]; exact toM
             | some p =>
               cases hq : params y with
               | none =>
-                show retClaim s base args (some (.reg (joinR x y))) v
-                unfold joinR; simp only [exy, ↓reduceIte, hp, hq]; exact toM
+                show retClaim s base args (some (.reg (joinP x y))) v
+                unfold joinP; simp only [exy, ↓reduceIte, hp, hq]; exact toM
               | some q =>
-                have hc : claim s base args (some (joinR x y)) v := by
+                have hc : place s base args (joinP x y) v := place_joinP ha x y (by
                   rcases h with h | h
-                  · exact hl (retClaim_reg (by rw [hp]; simp) h)
-                  · exact hr (retClaim_reg (by rw [hq]; simp) h)
-                show retClaim s base args (some (.reg (joinR x y))) v
-                unfold joinR at hc ⊢
+                  · exact Or.inl (retClaim_reg (by rw [hp]; simp) h)
+                  · exact Or.inr (retClaim_reg (by rw [hq]; simp) h))
+                show retClaim s base args (some (.reg (joinP x y))) v
+                unfold joinP at hc ⊢
                 simp only [exy, ↓reduceIte, hp, hq] at hc ⊢
                 exact hc
           | fresh => exact toM
@@ -120,6 +146,7 @@ theorem retClaim_joinRet {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s 
         | fresh => cases b <;> exact toM
         | m0 => cases b <;> exact toM
 
+omit [Cert] in
 theorem retClaim_merged {s : St} {base : Nat} {args : List Val} {L : List Nat} {p a : Nat}
     (hs : s.stack.toList = L ++ [p, a]) (hnd : (L ++ [p, a]).Nodup) (hb : base ≤ L.length)
     (ha : ArgsOK s base args) {v : Val} :
@@ -155,7 +182,12 @@ theorem retClaim_merged {s : St} {base : Nat} {args : List Val} {L : List Nat} {
     intro j hj
     obtain ⟨l, hl⟩ := h j hj
     exact ⟨fold L.length l, by rw [objLev_merged hs hnd, hl]; rfl⟩
+  | some (.reg (.F _ _ _ _)), h => by
+    intro j hj
+    obtain ⟨l, hl⟩ := h j hj
+    exact ⟨fold L.length l, by rw [objLev_merged hs hnd, hl]; rfl⟩
 
+omit [Cert] in
 /-- At the call, every rabbit merged: a value made in the function is at its base exactly, and any
 other value no deeper (B9). -/
 theorem retClaim_arrived_fresh {s : St} {base : Nat} {args : List Val} {v : Val}
@@ -168,6 +200,7 @@ theorem retClaim_arrived_fresh {s : St} {base : Nat} {args : List Val} {v : Val}
   have : l = base := by omega
   subst this; exact hl
 
+omit [Cert] in
 theorem retClaim_arrived_le {s : St} {base : Nat} {v : Val}
     (htop : s.stack.size - 1 = base) (hlive : ∀ j, j ∈ refs v → ∃ l, objLev s j = some l) :
     ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ base := by

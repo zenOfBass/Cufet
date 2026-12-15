@@ -30,9 +30,9 @@ def main (args : List String) : IO UInt32 := do
     if !typed c.prog then
       untyped := untyped + 1
       if untyped ≤ 3 then IO.println s!"case {n} is not typed: {line.take 400}"
-    let (ok, ann) := checkB c.prog
-    let safe := isSafe c.prog (if ok then ann else [])
-    let plain := isSafe c.prog []
+    let (ok, ann) := checkB c.home c.prog
+    let safe := isSafe c.home c.prog (if ok then ann else [])
+    let plain := isSafe c.home c.prog []
     if ok then accepted := accepted + 1
     if ok && !safe then unsafeAccepted := unsafeAccepted + 1
     let why :=

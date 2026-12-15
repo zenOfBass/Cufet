@@ -7,10 +7,13 @@ did.
 -/
 namespace Cufet
 
+variable [Cert]
+
 def OneOK (meth O : Bool) (env : Env) : Prop :=
   meth = true → env.types.lookup "one" = some .B ∧ env.slot.lookup "one" = some 0 ∧
     (O = false → env.region.lookup "one" = some (.A 0))
 
+omit [Cert] in
 theorem markOne_one {b b' : BSt} (h : markOne "one" b = .ok ((), b')) (hm : b.method = true) :
     b'.setone = true := by
   rcases markOne_ok h with e | ⟨_, _, e⟩
@@ -22,6 +25,7 @@ theorem markOne_one {b b' : BSt} (h : markOne "one" b = .ok ((), b')) (hm : b.me
     rw [e2] at h2; cases h2; rfl
   · subst e; rfl
 
+omit [Cert] in
 theorem checkRecv_one {env : Env} {b b' : BSt} (h : checkRecv env "one" b = .ok ((), b'))
     (hm : b.method = true) (hs : env.slot.lookup "one" = some 0) : b'.setone = true := by
   rcases checkRecv_ok h with ⟨_, _, _, e⟩ | ⟨hs', _⟩
@@ -35,6 +39,7 @@ theorem checkRecv_one {env : Env} {b b' : BSt} (h : checkRecv env "one" b = .ok 
     have e2 : (modify fun s : BSt => { s with setone := true } : CM Unit) b = .ok ((), { b with setone := true }) := rfl
     rw [e2] at h2; cases h2; rfl
 
+omit [Cert] in
 theorem oneOK_same {meth O : Bool} {env env' : Env}
     (ht : env'.types.lookup "one" = env.types.lookup "one") (hs : env'.slot.lookup "one" = env.slot.lookup "one")
     (hr : env'.region.lookup "one" = env.region.lookup "one") (h : OneOK meth O env) : OneOK meth O env' := by
@@ -42,6 +47,7 @@ theorem oneOK_same {meth O : Bool} {env env' : Env}
   obtain ⟨a, b, c⟩ := h hm
   exact ⟨by rw [ht]; exact a, by rw [hs]; exact b, fun hO => by rw [hr]; exact c hO⟩
 
+omit [Cert] in
 /-- A name other than `one` given a region: `one` is as it was. -/
 theorem oneOK_setEnv {meth O : Bool} {env : Env} {x : String} {r : Option Reg} (hx : x ≠ "one")
     (h : OneOK meth O env) : OneOK meth O (setEnv env x r) := by
@@ -51,6 +57,7 @@ theorem oneOK_setEnv {meth O : Bool} {env : Env} {x : String} {r : Option Reg} (
   · cases r <;> rfl
   · exact region_setEnv env x "one" r hne
 
+omit [Cert] in
 /-- `one` set, once the method has set its receiver: only its type and slot matter any more. -/
 theorem oneOK_setone {meth O : Bool} {env : Env} {x : String} {r : Option Reg} (hO : O = true)
     (h : OneOK meth O env) : OneOK meth O (setEnv env x r) := by
@@ -58,11 +65,26 @@ theorem oneOK_setone {meth O : Bool} {env : Env} {x : String} {r : Option Reg} (
   obtain ⟨a, b, _⟩ := h hm
   refine ⟨by cases r <;> exact a, by cases r <;> exact b, fun h' => by rw [hO] at h'; cases h'⟩
 
+omit [Cert] in
+theorem oneOK_define {m O : Bool} {env : Env} {Γ : Ctx} {x : String} {t : Ty} {r : Option Reg}
+    (hE : EnvOK env Γ) (hx : Γ.lookup x = none) (hO : OneOK m O env) : OneOK m O (defEnv env x t r) := by
+  have hxt : env.types.lookup x = none := by rw [← hE.1 x]; exact hx
+  intro hm
+  obtain ⟨a, b2, c⟩ := hO hm
+  have hne : "one" ≠ x := by intro e; rw [← e, a] at hxt; cases hxt
+  refine ⟨?_, ?_, fun hO' => ?_⟩
+  · have : (defEnv env x t r).types = put env.types x t := by cases r <;> rfl
+    rw [this, lookup_put]; simp only [hne, ↓reduceIte]; exact a
+  · have : (defEnv env x t r).slot = put env.slot x env.d := by cases r <;> rfl
+    rw [this, lookup_put]; simp only [hne, ↓reduceIte]; exact b2
+  · rw [region_defEnv env x "one" t r hne]; exact c hO'
+
 /-- The statements with no statements in them that record nothing. -/
 def plain : Stmt → Bool
   | .rabbit .. | .ite .. | .loop .. | .each .. | .tryf .. | .stop _ | .skip _ | .fail _ => false
   | _ => true
 
+omit [Cert] in
 theorem q_plain (g : Nat) (env : Env) : ∀ st, plain st = true → QuietM (checkStmt (g + 1) env st) := by
   intro st hp
   unfold checkStmt
@@ -101,7 +123,7 @@ theorem q_plain (g : Nat) (env : Env) : ∀ st, plain st = true → QuietM (chec
     apply QuietM.bind (q_regionE env e)
     intro r
     split
-    · exact QuietM.bind (q_ret _) (fun _ => QuietM.pure _)
+    · exact QuietM.bind (q_letGo _) (fun _ => QuietM.bind (q_ret _) (fun _ => QuietM.pure _))
     · exact QuietM.pure _
   | use sid x => exact QuietM.pure _
   | calls sid f args =>
@@ -116,6 +138,17 @@ theorem q_plain (g : Nat) (env : Env) : ∀ st, plain st = true → QuietM (chec
     · exact QuietM.bind (q_storeInto _ _ _ _) (fun _ => QuietM.pure _)
     · exact QuietM.pure _
   | callm sid f args => exact q_callMB env f args
+  | deflam sid x caps body => exact QuietM.bind (q_checkLam g caps body) (fun _ => QuietM.pure _)
+  | retlam sid caps body =>
+    exact QuietM.bind (q_checkLam g caps body) (fun _ => QuietM.bind (q_letGo _) (fun _ =>
+      QuietM.bind (q_ret _) (fun _ => QuietM.pure _)))
+  | callf sid f x => exact QuietM.bind (q_castB env _ _) (fun _ => QuietM.pure _)
+  | usef sid f => exact QuietM.bind (q_castB env _ _) (fun _ => QuietM.pure _)
+  | usefs sid x =>
+    refine QuietM.bind QuietM.get (fun _ => ?_)
+    split
+    · exact QuietM.reject
+    · exact QuietM.pure _
   | rabbit sid body => cases hp
   | ite sid yes no => cases hp
   | loop sid body => cases hp
@@ -125,6 +158,7 @@ theorem q_plain (g : Nat) (env : Env) : ∀ st, plain st = true → QuietM (chec
   | skip sid => cases hp
   | fail sid => cases hp
 
+omit [Cert] in
 theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {cg : Nat} {env env' : Env}
     {Γ Γ' : Ctx} {st : Stmt} {b b' : BSt} (hp : plain st = true) (hO : OneOK b.method O env) (hE : EnvOK env Γ)
     (ht : typedStmt fs Rt lp tr Γ st = some Γ') (hset : b'.setone = true → O = true)
@@ -159,7 +193,7 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
     · subst hx
       by_cases hm : b.method = true
       · have g1 := g_regionE env e b r b1 hr
-        have := markOne_one hmk (by rw [g1.2.2.2.2.2.1]; exact hm)
+        have := markOne_one hmk (by rw [g1.2.2.2.2.2.1.1]; exact hm)
         exact oneOK_setone (hset this) hO
       · intro hm'; exact absurd hm' hm
     · exact oneOK_setEnv hx hO
@@ -170,12 +204,12 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
     · subst hx
       by_cases hm : b.method = true
       · have g1 := g_regionE env e b r b1 hr
-        have := markOne_one hmk (by rw [g1.2.2.2.2.2.1]; exact hm)
+        have := markOne_one hmk (by rw [g1.2.2.2.2.2.1.1]; exact hm)
         exact oneOK_setone (hset this) hO
       · intro hm'; exact absurd hm' hm
     · exact oneOK_setEnv hx hO
   | callm sid f args =>
-    obtain ⟨fn, sm, _, _, b1, h1, h2⟩ := callMB_ok (checkStmt_callm h)
+    obtain ⟨fn, sm, _, _, bh, b1, h0, h1, h2⟩ := callMB_ok (checkStmt_callm h)
     have g2 := g_checkMut env' args _ b1 () b' h2
     cases hs : sm.setone with
     | false =>
@@ -188,8 +222,8 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
       by_cases hx : recv = "one"
       · subst hx
         by_cases hm : b.method = true
-        · have := checkRecv_one hcr hm (hO hm).2.1
-          exact oneOK_setone (r := some (.M env.d)) (hset (g2.2.2.2.2.2.2 this)) hO
+        · have := checkRecv_one hcr ((g_handOver _ _ _ _ _ _ _ _ h0).2.2.2.2.2.1.1.trans hm) (hO hm).2.1
+          exact oneOK_setone (r := some (.M env.d)) (hset (g2.2.2.2.2.2.1.2 this)) hO
         · intro hm'; exact absurd hm' hm
       · exact oneOK_setEnv (r := some (.M env.d)) hx hO
   | ins sid x e => obtain ⟨e', _⟩ := checkStmt_ins h; subst e'; exact hO
@@ -199,6 +233,15 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
   | ret sid e => obtain ⟨_, _, _, e', _⟩ := checkStmt_ret h; subst e'; exact hO
   | use sid x => obtain ⟨e', _⟩ := checkStmt_use h; subst e'; exact hO
   | calls sid f args => obtain ⟨_, _, e'⟩ := checkStmt_calls h; subst e'; exact hO
+  | deflam sid x caps body =>
+    obtain ⟨hx, _, _, _⟩ := typedStmt_deflam ht
+    obtain ⟨T, _, e'⟩ := checkStmt_deflam h
+    subst e'
+    exact oneOK_define hE hx hO
+  | retlam sid caps body => obtain ⟨_, _, _, _, e', _⟩ := checkStmt_retlam h; subst e'; exact hO
+  | callf sid f x => obtain ⟨_, e'⟩ := checkStmt_callf h; subst e'; exact hO
+  | usef sid f => obtain ⟨_, e'⟩ := checkStmt_usef h; subst e'; exact hO
+  | usefs sid x => obtain ⟨e', _⟩ := checkStmt_usefs h; subst e'; exact hO
   | rabbit sid body => cases hp
   | ite sid yes no => cases hp
   | loop sid body => cases hp
@@ -214,19 +257,38 @@ def RecOK (m O : Bool) (b : BSt) : Prop :=
     (∀ p, p ∈ b.loops → ∀ R, R ∈ p.1 ∨ R ∈ p.2 → R.lookup "one" = some (.A 0)) ∧
     (∀ pts, pts ∈ b.tries → ∀ R, R ∈ pts → R.lookup "one" = some (.A 0))
 
+omit [Cert] in
 theorem RecOK.quiet {m O : Bool} {b b' : BSt} (hq : Quiet b b') (h : RecOK m O b) : RecOK m O b' := by
   intro hm hO; rw [hq.1, hq.2]; exact h hm hO
 
+omit [Cert] in
 theorem joined_one {a b : RegMap} (ha : a.lookup "one" = some (.A 0)) (hb : b.lookup "one" = some (.A 0)) :
     (joined a b).lookup "one" = some (.A 0) := by
   rw [joined_lookup, ha, hb]; simp [joinR]
 
+omit [Cert] in
 theorem foldl_one : ∀ (l : List RegMap) (a : RegMap), a.lookup "one" = some (.A 0) →
     (∀ R, R ∈ l → R.lookup "one" = some (.A 0)) → (l.foldl joined a).lookup "one" = some (.A 0)
   | [], _, ha, _ => ha
   | R :: l, _, ha, hl => foldl_one l _ (joined_one ha (hl R List.mem_cons_self))
       (fun R' h => hl R' (List.mem_cons_of_mem _ h))
 
+omit [Cert] in
+theorem joinR_A {a b : Reg} {i : Nat} (h : joinR a b = .A i) : a = .A i := by
+  unfold joinR at h
+  split at h
+  · exact h
+  · rename_i e
+    have flat : joinP a b ≠ .A i := by
+      unfold joinP; rw [ite_eq_right e]
+      split <;> intro h' <;> cases h'
+    split at h
+    · cases h
+    · cases h
+    · cases h
+    · exact absurd h flat
+
+omit [Cert] in
 /-- A join is `param(0)` only where both sides were. -/
 theorem joined_one_inv {a b : RegMap} (h : (joined a b).lookup "one" = some (.A 0)) :
     a.lookup "one" = some (.A 0) := by
@@ -236,16 +298,15 @@ theorem joined_one_inv {a b : RegMap} (h : (joined a b).lookup "one" = some (.A 
   | some r =>
     rw [ha] at h
     simp only [Option.map_some, Option.some.injEq] at h
-    unfold joinR at h
-    split at h
-    · rw [h]
-    · split at h <;> cases h
+    rw [joinR_A h]
 
+omit [Cert] in
 theorem foldl_one_inv : ∀ (l : List RegMap) (a : RegMap), (l.foldl joined a).lookup "one" = some (.A 0) →
     a.lookup "one" = some (.A 0)
   | [], _, h => h
   | _ :: l, _, h => joined_one_inv (foldl_one_inv l _ h)
 
+omit [Cert] in
 theorem oneOK_region {m O : Bool} {env : Env} {X : RegMap} (h : OneOK m O env)
     (hX : m = true → O = false → X.lookup "one" = some (.A 0)) : OneOK m O { env with region := X } := by
   intro hm; obtain ⟨a, b, _⟩ := h hm; exact ⟨a, b, hX hm⟩
@@ -255,22 +316,11 @@ def RowOK (Γ Γb : Ctx) : Option (String × Ty × Option Reg) → Prop
   | none => Γb = Γ
   | some (x, t, r) => Γb = (x, t) :: Γ ∧ Γ.lookup x = none ∧ r.isSome
 
+omit [Cert] in
 theorem withRow_some (env : Env) (x : String) (t : Ty) (r : Option Reg) :
     withRow env (some (x, t, r)) = defEnv env x t r := by cases r <;> rfl
 
-theorem oneOK_define {m O : Bool} {env : Env} {Γ : Ctx} {x : String} {t : Ty} {r : Option Reg}
-    (hE : EnvOK env Γ) (hx : Γ.lookup x = none) (hO : OneOK m O env) : OneOK m O (defEnv env x t r) := by
-  have hxt : env.types.lookup x = none := by rw [← hE.1 x]; exact hx
-  intro hm
-  obtain ⟨a, b2, c⟩ := hO hm
-  have hne : "one" ≠ x := by intro e; rw [← e, a] at hxt; cases hxt
-  refine ⟨?_, ?_, fun hO' => ?_⟩
-  · have : (defEnv env x t r).types = put env.types x t := by cases r <;> rfl
-    rw [this, lookup_put]; simp only [hne, ↓reduceIte]; exact a
-  · have : (defEnv env x t r).slot = put env.slot x env.d := by cases r <;> rfl
-    rw [this, lookup_put]; simp only [hne, ↓reduceIte]; exact b2
-  · rw [region_defEnv env x "one" t r hne]; exact c hO'
-
+omit [Cert] in
 theorem withRow_ok {m O : Bool} {env : Env} {Γ Γb : Ctx} {row : Option (String × Ty × Option Reg)}
     (hE : EnvOK env Γ) (hO : OneOK m O env) (hr : RowOK Γ Γb row) :
     EnvOK (withRow env row) Γb ∧ OneOK m O (withRow env row) ∧ Stable env (withRow env row) := by
@@ -330,9 +380,9 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
           rw [hst] at ht
           have hg := (g_checks cg).2.2.1 env st b e1 b1 h1
           have hg2 := (g_checks cg).2.1 e1 rest b1 env' b' h2
-          obtain ⟨hO1, hR1⟩ := IT lp tr env Γ st Γ1 b e1 b1 hme hO hRc hE hS hf hst (fun h => hset (hg2.2.2.2.2.2.2 h)) h1
+          obtain ⟨hO1, hR1⟩ := IT lp tr env Γ st Γ1 b e1 b1 hme hO hRc hE hS hf hst (fun h => hset (hg2.2.2.2.2.2.1.2 h)) h1
           have hE1 := ((env_checks fs Rt lp tr cg).2.2 env Γ st Γ1 b e1 b1 hE hS hf hst h1).1
-          exact IS lp tr e1 Γ1 rest b1 env' b' (hg.2.2.2.2.2.1.trans hme) hO1 hR1 hE1 (by rw [hg.2.1]; exact hS)
+          exact IS lp tr e1 Γ1 rest b1 env' b' (hg.2.2.2.2.2.1.1.trans hme) hO1 hR1 hE1 (by rw [hg.2.1]; exact hS)
             (by rw [hg.1]; exact hf) ht hset h2
     · intro lp tr env Γ st Γ' b env' b' hme hO hRc hE hS hf ht hset h
       by_cases hp : plain st = true
@@ -356,8 +406,8 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
         subst e'
         have g1 := (g_checks cg).1 env yes b l b1 h1
         have g2 := (g_checks cg).1 env no b1 r b' h2
-        obtain ⟨hl, hR1⟩ := IB lp tr env Γ yes b l b1 hme hO hRc hE hS hf hty.1 (fun h => hset (g2.2.2.2.2.2.2 h)) h1
-        obtain ⟨hr, hR2⟩ := IB lp tr env Γ no b1 r b' (g1.2.2.2.2.2.1.trans hme) hO hR1 hE (by rw [g1.2.1]; exact hS)
+        obtain ⟨hl, hR1⟩ := IB lp tr env Γ yes b l b1 hme hO hRc hE hS hf hty.1 (fun h => hset (g2.2.2.2.2.2.1.2 h)) h1
+        obtain ⟨hr, hR2⟩ := IB lp tr env Γ no b1 r b' (g1.2.2.2.2.2.1.1.trans hme) hO hR1 hE (by rw [g1.2.1]; exact hS)
           (by rw [g1.1]; exact hf) hty.2 hset h2
         refine ⟨?_, hR2⟩
         intro hm
@@ -419,15 +469,15 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
       | each sid row x body =>
         obtain ⟨t, hx, hl⟩ := checkStmt_each h
         have htb : Γ.lookup row = none ∧ typedStmts fs Rt true tr ((row, t) :: Γ) body = true := by
-          rcases hx with ⟨hx, e⟩ | ⟨hx, e⟩ <;> subst e <;> rw [← hE.1 x] at hx <;>
+          rcases hx with ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ <;> subst e <;> rw [← hE.1 x] at hx <;>
             · simp only [typedStmt, hx] at ht
               split at ht
               · rename_i hc; simpa using hc
               · cases ht
-        have hr : ((env.region.lookup x).map Reg.weaken).isSome := by
-          have := hE.2.2.1 x (by rcases hx with ⟨hx, _⟩ | ⟨hx, _⟩ <;> rw [hx] <;> rfl)
+        have hr : ((env.region.lookup x).map (rowReg t)).isSome := by
+          have := hE.2.2.1 x (by rcases hx with ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ <;> rw [hx] <;> rfl)
           simpa using this
-        exact IL 30 true tr env env.region body (some (row, t, (env.region.lookup x).map Reg.weaken)) Γ ((row, t) :: Γ) b env' b' hme hO hRc hE ⟨rfl, htb.1, hr⟩ hS hf htb.2 hset hl
+        exact IL 30 true tr env env.region body (some (row, t, (env.region.lookup x).map (rowReg t))) Γ ((row, t) :: Γ) b env' b' hme hO hRc hE ⟨rfl, htb.1, hr⟩ hS hf htb.2 hset hl
       | tryf sid body handler =>
         have hty : typedStmts fs Rt lp true Γ body = true ∧ typedStmts fs Rt lp tr Γ handler = true := by
           simp only [typedStmt] at ht; split at ht
@@ -443,14 +493,14 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
             · subst e; cases hR
             · exact (hRc hm hO').2 p e R hR⟩
         obtain ⟨hb, hR2⟩ := IB lp true env Γ body { b with tries := [] :: b.tries } be b2 hme hO hR1 hE hS hf hty.1
-          (fun h => hset (g2.2.2.2.2.2.2 (by rw [e3]; exact h))) h1
+          (fun h => hset (g2.2.2.2.2.2.1.2 (by rw [e3]; exact h))) h1
         have hR3 : RecOK m O b3 := fun hm hO' => by
           rw [e3]
           exact ⟨(hR2 hm hO').1, fun p hp R hR => (hR2 hm hO').2 p (by rw [e2]; exact List.mem_cons_of_mem _ hp) R hR⟩
         have hpts : m = true → O = false → (pts.foldl joined env.region).lookup "one" = some (.A 0) := fun hm hO' =>
           foldl_one _ _ ((hO hm).2.2 hO') (fun R hR => (hR2 hm hO').2 pts (by rw [e2]; exact List.mem_cons_self) R hR)
         obtain ⟨hh, hR4⟩ := IB lp tr { env with region := pts.foldl joined env.region } Γ handler b3 he b'
-          (by rw [e3]; exact g1.2.2.2.2.2.1.trans hme) (oneOK_region hO hpts) hR3 (envOK_region hE (keys_foldl _ _)).1
+          (by rw [e3]; exact g1.2.2.2.2.2.1.1.trans hme) (oneOK_region hO hpts) hR3 (envOK_region hE (keys_foldl _ _)).1
           (by rw [e3]; show NoEmptyB b2.summaries; rw [g1.2.1]; exact hS)
           (by rw [e3]; exact g1.1.trans hf) hty.2 hset h2
         refine ⟨?_, hR4⟩
@@ -484,9 +534,9 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
           dsimp only at h
           split at h
           · rw [pure_run] at h; cases h; exact hset h'
-          · exact hset (((g_checks cg).2.2.2 _ _ _ _ _ _ _ _ h).2.2.2.2.2.2 h')
-        obtain ⟨hi, hR2⟩ := IB lp tr _ Γb body b1 inner b2 (g1.2.2.2.2.2.1.trans hme) hOr hR1 hEr
-          (by rw [g1.2.1]; exact hS) (g1.1.trans hf) ht (fun h => hset3 (g3.2.2.2.2.2.2 h)) h2
+          · exact hset (((g_checks cg).2.2.2 _ _ _ _ _ _ _ _ h).2.2.2.2.2.1.2 h')
+        obtain ⟨hi, hR2⟩ := IB lp tr _ Γb body b1 inner b2 (g1.2.2.2.2.2.1.1.trans hme) hOr hR1 hEr
+          (by rw [g1.2.1]; exact hS) (g1.1.trans hf) ht (fun h => hset3 (g3.2.2.2.2.2.1.2 h)) h2
         have hR3 : RecOK m O b3 := fun hm hO' => by
           rw [e3]
           exact ⟨fun p hp R hR => (hR2 hm hO').1 p (by rw [e2]; exact List.mem_cons_of_mem _ hp) R hR, (hR2 hm hO').2⟩
@@ -497,7 +547,7 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
         · rw [pure_run] at h; cases h
           exact ⟨oneOK_region (env := { env with region := head }) hO (fun hm hO' => foldl_one _ _ ((hO hm).2.2 hO') (fun R hR => hctx hm hO' R (Or.inl hR))), hR3⟩
         · have g13 := g1.trans (g2.trans g3)
-          exact IL n lp tr env _ body row Γ Γb b3 env' b' (g13.2.2.2.2.2.1.trans hme)
+          exact IL n lp tr env _ body row Γ Γb b3 env' b' (g13.2.2.2.2.2.1.1.trans hme)
             (oneOK_region (env := { env with region := head }) hO (fun hm hO' => foldl_one _ _ (joined_one ((hO hm).2.2 hO') ((hi hm).2.2 hO'))
               (fun R hR => hctx hm hO' R (Or.inr hR)))) hR3
             (envOK_region hE ((keys_joined _ _).trans (keys_foldl _ _))).1 hrow (by rw [g13.2.1]; exact hS)

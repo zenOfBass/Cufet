@@ -207,16 +207,48 @@ theorem g_ret (r : RetSum) : GrowsM (modify fun s : BSt => { s with ret := joinR
   intro b
   exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.joinRet_left _ _, rfl, fun h => h⟩
 
+theorem g_recordLeave (stop : Bool) (r : List (String × Reg)) : GrowsM (recordLeave stop r) := by
+  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, rfl, fun h => h⟩
+
+theorem g_recordFail (r : List (String × Reg)) : GrowsM (recordFail r) := by
+  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, rfl, fun h => h⟩
+
+theorem g_pushLoop : GrowsM pushLoop := by
+  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, rfl, fun h => h⟩
+
+theorem g_pushTry : GrowsM pushTry := by
+  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, rfl, fun h => h⟩
+
+theorem popLoop_run (b : BSt) : popLoop b = .ok (b.loops.headD ([], []), { b with loops := b.loops.tail }) := rfl
+
+theorem popTry_run (b : BSt) : popTry b = .ok (b.tries.headD [], { b with tries := b.tries.tail }) := rfl
+
+theorem g_popLoop : GrowsM popLoop := by
+  intro b a b' h; rw [popLoop_run] at h; cases h
+  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, rfl, fun h => h⟩
+
+theorem g_popTry : GrowsM popTry := by
+  intro b a b' h; rw [popTry_run] at h; cases h
+  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, rfl, fun h => h⟩
+
+theorem g_rowTy (env : Env) (x : String) : GrowsM (rowTy env x) := by
+  unfold rowTy; split
+  · exact GrowsM.pure _
+  · exact GrowsM.pure _
+  · exact GrowsM.reject
+
 theorem g_checks : ∀ g : Nat,
     (∀ env body, GrowsM (checkBody g env body)) ∧
     (∀ env body, GrowsM (checkStmts g env body)) ∧
-    (∀ env st, GrowsM (checkStmt g env st))
+    (∀ env st, GrowsM (checkStmt g env st)) ∧
+    (∀ n env head body row, GrowsM (loopIter g n env head body row))
   | 0 => ⟨fun _ _ => by unfold checkBody; exact GrowsM.reject,
           fun _ _ => by unfold checkStmts; exact GrowsM.reject,
-          fun _ _ => by unfold checkStmt; exact GrowsM.reject⟩
+          fun _ _ => by unfold checkStmt; exact GrowsM.reject,
+          fun _ _ _ _ _ => by unfold loopIter; exact GrowsM.reject⟩
   | g + 1 => by
-    obtain ⟨hB, hS, hT⟩ := g_checks g
-    refine ⟨fun env body => ?_, fun env body => ?_, fun env st => ?_⟩
+    obtain ⟨hB, hS, hT, hL⟩ := g_checks g
+    refine ⟨fun env body => ?_, fun env body => ?_, fun env st => ?_, fun n env head body row => ?_⟩
     · unfold checkBody
       exact GrowsM.bind (hS env body) (fun _ => GrowsM.pure _)
     · cases body with
@@ -279,5 +311,416 @@ theorem g_checks : ∀ g : Nat,
         · exact GrowsM.bind (g_storeInto _ _ _ _) (fun _ => GrowsM.pure _)
         · exact GrowsM.pure _
       | callm sid f args => exact g_callMB env f args
+      | stop sid => exact GrowsM.bind (g_recordLeave _ _) (fun _ => GrowsM.pure _)
+      | skip sid => exact GrowsM.bind (g_recordLeave _ _) (fun _ => GrowsM.pure _)
+      | fail sid => exact GrowsM.bind (g_recordFail _) (fun _ => GrowsM.pure _)
+      | loop sid body => exact hL _ _ _ _ _
+      | each sid row x body => exact GrowsM.bind (g_rowTy _ _) (fun _ => hL _ _ _ _ _)
+      | tryf sid body handler =>
+        exact GrowsM.bind g_pushTry (fun _ => GrowsM.bind (hB _ _) (fun _ => GrowsM.bind g_popTry (fun _ =>
+          GrowsM.bind (hB _ _) (fun _ => GrowsM.pure _))))
+    · cases n with
+      | zero => unfold loopIter; exact GrowsM.reject
+      | succ n =>
+        unfold loopIter
+        refine GrowsM.bind g_pushLoop (fun _ => GrowsM.bind (hB _ _) (fun _ => GrowsM.bind g_popLoop (fun _ => ?_)))
+        dsimp only
+        split
+        · exact GrowsM.pure _
+        · exact hL _ _ _ _ _
+
+/-- A step that leaves the records of the loops and the Tries being checked alone. -/
+def Quiet (b b' : BSt) : Prop := b'.loops = b.loops ∧ b'.tries = b.tries
+
+theorem Quiet.refl (b : BSt) : Quiet b b := ⟨rfl, rfl⟩
+
+theorem Quiet.trans {a b c : BSt} (h1 : Quiet a b) (h2 : Quiet b c) : Quiet a c :=
+  ⟨h2.1.trans h1.1, h2.2.trans h1.2⟩
+
+def QuietM {α : Type} (m : CM α) : Prop := ∀ b a b', m b = .ok (a, b') → Quiet b b'
+
+theorem QuietM.bind {α β : Type} {m : CM α} {f : α → CM β} (hm : QuietM m) (hf : ∀ a, QuietM (f a)) :
+    QuietM (m >>= f) := by
+  intro b c b' h
+  obtain ⟨a, b1, h1, h2⟩ := bind_ok h
+  exact (hm b a b1 h1).trans (hf a b1 c b' h2)
+
+theorem QuietM.pure {α : Type} (a : α) : QuietM (pure a : CM α) := by
+  intro b c b' h
+  simp only [Pure.pure, StateT.pure, Except.pure] at h
+  cases h; exact Quiet.refl _
+
+theorem QuietM.get : QuietM (get : CM BSt) := by
+  intro b c b' h
+  simp only [MonadState.get, StateT.get, getThe, MonadStateOf.get, Pure.pure, Except.pure] at h
+  cases h; exact Quiet.refl _
+
+theorem QuietM.reject {α : Type} : QuietM (reject : CM α) := by
+  intro b c b' h
+  have e : (Cufet.reject : CM α) b = Except.error () := rfl
+  rw [e] at h; cases h
+
+theorem q_modify {f : BSt → BSt} (h : ∀ b, Quiet b (f b)) : QuietM (modify f : CM Unit) := by
+  intro b c b' hm
+  have e : (modify f : CM Unit) b = Except.ok ((), f b) := rfl
+  rw [e] at hm; cases hm; exact h b
+
+theorem q_addMut (i : Nat) : QuietM (addMut i) := by
+  apply q_modify
+  intro b
+  exact ⟨rfl, rfl⟩
+
+theorem q_setAnn (sid : Nat) (ov : Option Nat) : QuietM (setAnn sid ov) := by
+  unfold setAnn
+  apply QuietM.bind QuietM.get
+  intro b
+  split
+  · split
+    · exact QuietM.pure _
+    · exact QuietM.reject
+  · apply q_modify
+    intro b; exact ⟨rfl, rfl⟩
+
+theorem q_checkMut (env : Env) (args : List String) : ∀ is, QuietM (checkMut env args is)
+  | [] => QuietM.pure _
+  | i :: is => by
+    unfold checkMut
+    split
+    · split
+      · split
+        · exact q_checkMut env args is
+        · exact QuietM.reject
+      · split
+        · exact QuietM.bind (q_addMut _) (fun _ => q_checkMut env args is)
+        · exact QuietM.reject
+      · exact QuietM.reject
+    · exact QuietM.reject
+
+theorem q_callB (env : Env) (f : String) (args : List String) : QuietM (callB env f args) := by
+  unfold callB
+  apply QuietM.bind QuietM.get
+  intro b
+  split
+  · split
+    · apply QuietM.bind (q_checkMut env args _)
+      intro _
+      split
+      · exact QuietM.pure _
+      · exact QuietM.reject
+    · exact QuietM.reject
+  · exact QuietM.reject
+
+theorem q_regionOf (env : Env) (x : String) : QuietM (regionOf env x) := by
+  unfold regionOf
+  split
+  · exact QuietM.reject
+  · exact QuietM.pure _
+
+theorem q_regionE (env : Env) : ∀ e : Expr, QuietM (regionE env e)
+  | .num => QuietM.pure _
+  | .var x => q_regionOf env x
+  | .new t => QuietM.pure _
+  | .item x => by
+    show QuietM (if env.types.lookup x != some .SS && env.types.lookup x != some .SB then pure none
+      else pure ((env.region.lookup x).map Reg.weaken))
+    split <;> exact QuietM.pure _
+  | .call f args => q_callB env f args
+  | .newbox e => q_regionE env e
+  | .field x => QuietM.pure _
+  | .newcrate e => q_regionE env e
+  | .inner x => QuietM.pure _
+
+theorem q_setone_mark : QuietM (modify fun s : BSt => { s with setone := true } : CM Unit) := by
+  apply q_modify; intro b; exact ⟨rfl, rfl⟩
+
+theorem q_checkRecv (env : Env) (recv : String) : QuietM (checkRecv env recv) := by
+  unfold checkRecv
+  apply QuietM.bind QuietM.get
+  intro b
+  split
+  · exact q_setone_mark
+  · split
+    · split
+      · exact QuietM.reject
+      · exact QuietM.pure _
+    · exact QuietM.reject
+
+theorem q_setOne (env : Env) (args : List String) : QuietM (setOne env args) := by
+  unfold setOne
+  split
+  · exact QuietM.bind (q_checkRecv env _) (fun _ => QuietM.pure _)
+  · exact QuietM.reject
+
+theorem q_callMB (env : Env) (f : String) (args : List String) : QuietM (callMB env f args) := by
+  unfold callMB
+  apply QuietM.bind QuietM.get
+  intro b
+  split
+  · split
+    · refine QuietM.bind ?_ (fun env' => QuietM.bind (q_checkMut env' args _) (fun _ => QuietM.pure _))
+      split
+      · exact q_setOne env args
+      · exact QuietM.pure _
+    · exact QuietM.reject
+  · exact QuietM.reject
+
+theorem q_setField (env : Env) (x : String) (e : Expr) : QuietM (setField env x e) := by
+  unfold setField
+  apply QuietM.bind (q_regionE env e)
+  intro r
+  split
+  · split
+    · split
+      · exact QuietM.reject
+      · exact QuietM.pure _
+    · exact QuietM.reject
+  · exact QuietM.pure _
+
+theorem q_markOne (x : String) : QuietM (markOne x) := by
+  unfold markOne
+  apply QuietM.bind QuietM.get
+  intro b
+  split
+  · exact q_setone_mark
+  · exact QuietM.pure _
+
+theorem q_storeInto (env : Env) (sid : Nat) (t : Option Reg) (e : Expr) :
+    QuietM (storeInto env sid t e) := by
+  unfold storeInto
+  apply QuietM.bind (q_regionE env e)
+  intro r
+  split
+  · split
+    · exact QuietM.reject
+    · exact q_setAnn _ _
+  · split
+    · exact QuietM.reject
+    · exact QuietM.bind (q_addMut _) (fun _ => q_setAnn _ _)
+  · exact QuietM.reject
+
+theorem q_ret (r : RetSum) : QuietM (modify fun s : BSt => { s with ret := joinRet s.ret (some r) } : CM Unit) := by
+  apply q_modify
+  intro b
+  exact ⟨rfl, rfl⟩
+
+theorem q_rowTy (env : Env) (x : String) : QuietM (rowTy env x) := by
+  unfold rowTy; split
+  · exact QuietM.pure _
+  · exact QuietM.pure _
+  · exact QuietM.reject
+
+/-- A stack that only its innermost record changed, and that only by growing. -/
+def TopLe {α : Type} (sub : α → α → Prop) : List α → List α → Prop
+  | [], [] => True
+  | p :: r, p' :: r' => r' = r ∧ sub p p'
+  | _, _ => False
+
+abbrev RegMap := List (String × Reg)
+
+def SubL (a b : List RegMap) : Prop := ∀ R, R ∈ a → R ∈ b
+def SubP (a b : List RegMap × List RegMap) : Prop := SubL a.1 b.1 ∧ SubL a.2 b.2
+
+theorem TopLe.refl {α : Type} {sub : α → α → Prop} (h : ∀ a, sub a a) : ∀ l, TopLe sub l l
+  | [] => trivial
+  | _ :: _ => ⟨rfl, h _⟩
+
+theorem TopLe.trans {α : Type} {sub : α → α → Prop} (h : ∀ a b c, sub a b → sub b c → sub a c) :
+    ∀ {l1 l2 l3 : List α}, TopLe sub l1 l2 → TopLe sub l2 l3 → TopLe sub l1 l3
+  | [], [], [], _, _ => trivial
+  | _ :: _, _ :: _, _ :: _, h1, h2 => ⟨h2.1.trans h1.1, h _ _ _ h1.2 h2.2⟩
+  | [], [], _ :: _, _, h2 => h2.elim
+  | [], _ :: _, _, h1, _ => h1.elim
+  | _ :: _, [], _, h1, _ => h1.elim
+  | _ :: _, _ :: _, [], _, h2 => h2.elim
+
+/-- What every checker step does to the records. -/
+def Top (b b' : BSt) : Prop := TopLe SubP b.loops b'.loops ∧ TopLe SubL b.tries b'.tries
+
+theorem Top.refl (b : BSt) : Top b b :=
+  ⟨TopLe.refl (fun _ => ⟨fun _ h => h, fun _ h => h⟩) _, TopLe.refl (fun _ _ h => h) _⟩
+
+theorem Top.trans {a b c : BSt} (h1 : Top a b) (h2 : Top b c) : Top a c :=
+  ⟨TopLe.trans (fun _ _ _ x y => ⟨fun R h => y.1 R (x.1 R h), fun R h => y.2 R (x.2 R h)⟩) h1.1 h2.1,
+   TopLe.trans (fun _ _ _ x y R h => y R (x R h)) h1.2 h2.2⟩
+
+theorem Quiet.top {b b' : BSt} (h : Quiet b b') : Top b b' := by
+  obtain ⟨h1, h2⟩ := h
+  refine ⟨?_, ?_⟩
+  · rw [h1]; exact (Top.refl b).1
+  · rw [h2]; exact (Top.refl b).2
+
+def TopM {α : Type} (m : CM α) : Prop := ∀ b a b', m b = .ok (a, b') → Top b b'
+
+theorem QuietM.top {α : Type} {m : CM α} (h : QuietM m) : TopM m := fun b a b' e => (h b a b' e).top
+
+theorem TopM.bind {α β : Type} {m : CM α} {f : α → CM β} (hm : TopM m) (hf : ∀ a, TopM (f a)) :
+    TopM (m >>= f) := by
+  intro b c b' h
+  obtain ⟨a, b1, h1, h2⟩ := bind_ok h
+  exact (hm b a b1 h1).trans (hf a b1 c b' h2)
+
+theorem TopM.pure {α : Type} (a : α) : TopM (pure a : CM α) := (QuietM.pure a).top
+theorem TopM.reject {α : Type} : TopM (reject : CM α) := QuietM.reject.top
+
+theorem t_recordLeave (stop : Bool) (r : RegMap) : TopM (recordLeave stop r) := by
+  intro b a b' h
+  have e : recordLeave stop r b = .ok ((), { b with loops := match b.loops with
+    | (stops, skips) :: rest => (if stop then (stops ++ [r], skips) else (stops, skips ++ [r])) :: rest
+    | [] => [] }) := rfl
+  rw [e] at h; cases h
+  refine ⟨?_, (Top.refl b).2⟩
+  cases hl : b.loops with
+  | nil => trivial
+  | cons p rest =>
+    obtain ⟨a, c⟩ := p
+    cases stop
+    · exact ⟨rfl, fun _ h => h, fun _ h => List.mem_append_left _ h⟩
+    · exact ⟨rfl, fun _ h => List.mem_append_left _ h, fun _ h => h⟩
+
+theorem t_recordFail (r : RegMap) : TopM (recordFail r) := by
+  intro b a b' h
+  have e : recordFail r b = .ok ((), { b with tries := match b.tries with
+    | pts :: rest => (pts ++ [r]) :: rest
+    | [] => [] }) := rfl
+  rw [e] at h; cases h
+  refine ⟨(Top.refl b).1, ?_⟩
+  cases hl : b.tries with
+  | nil => trivial
+  | cons p rest => exact ⟨rfl, fun _ h => List.mem_append_left _ h⟩
+
+/-- A record opened, filled by `m`, and closed: those around it are as they were. -/
+theorem loop_bracket {α : Type} {m : CM α} (hm : TopM m) {b b1 b2 b3 : BSt} {a : α} {u : Unit}
+    {ctx : List RegMap × List RegMap} (h1 : pushLoop b = .ok (u, b1)) (h2 : m b1 = .ok (a, b2))
+    (h3 : popLoop b2 = .ok (ctx, b3)) :
+    b1 = { b with loops := ([], []) :: b.loops } ∧ b2.loops = ctx :: b.loops ∧ b3 = { b2 with loops := b.loops } ∧
+      Top b b3 := by
+  have e : pushLoop b = .ok ((), { b with loops := ([], []) :: b.loops }) := rfl
+  rw [e] at h1; cases h1
+  rw [popLoop_run] at h3; cases h3
+  have ht := hm _ _ _ h2
+  cases hl : b2.loops with
+  | nil => have := ht.1; rw [hl] at this; exact this.elim
+  | cons p r =>
+    have h := ht.1; rw [hl] at h
+    have hr : r = b.loops := h.1
+    subst hr
+    exact ⟨rfl, rfl, rfl, (Top.refl b).1, ht.2⟩
+
+theorem try_bracket {α : Type} {m : CM α} (hm : TopM m) {b b1 b2 b3 : BSt} {a : α} {u : Unit}
+    {pts : List RegMap} (h1 : pushTry b = .ok (u, b1)) (h2 : m b1 = .ok (a, b2))
+    (h3 : popTry b2 = .ok (pts, b3)) :
+    b1 = { b with tries := [] :: b.tries } ∧ b2.tries = pts :: b.tries ∧ b3 = { b2 with tries := b.tries } ∧
+      Top b b3 := by
+  have e : pushTry b = .ok ((), { b with tries := [] :: b.tries }) := rfl
+  rw [e] at h1; cases h1
+  rw [popTry_run] at h3; cases h3
+  have ht := hm _ _ _ h2
+  cases hl : b2.tries with
+  | nil => have := ht.2; rw [hl] at this; exact this.elim
+  | cons p r =>
+    have h := ht.2; rw [hl] at h
+    have hr : r = b.tries := h.1
+    subst hr
+    exact ⟨rfl, rfl, rfl, ht.1, (Top.refl b).2⟩
+
+theorem t_checks : ∀ g : Nat,
+    (∀ env body, TopM (checkBody g env body)) ∧
+    (∀ env body, TopM (checkStmts g env body)) ∧
+    (∀ env st, TopM (checkStmt g env st)) ∧
+    (∀ n env head body row, TopM (loopIter g n env head body row))
+  | 0 => ⟨fun _ _ => by unfold checkBody; exact TopM.reject,
+          fun _ _ => by unfold checkStmts; exact TopM.reject,
+          fun _ _ => by unfold checkStmt; exact TopM.reject,
+          fun _ _ _ _ _ => by unfold loopIter; exact TopM.reject⟩
+  | g + 1 => by
+    obtain ⟨hB, hS, hT, hL⟩ := t_checks g
+    refine ⟨fun env body => ?_, fun env body => ?_, fun env st => ?_, fun n env head body row => ?_⟩
+    · unfold checkBody
+      exact TopM.bind (hS env body) (fun _ => TopM.pure _)
+    · cases body with
+      | nil => unfold checkStmts; exact TopM.pure _
+      | cons st rest =>
+        unfold checkStmts
+        exact TopM.bind (hT env st) (fun env' => hS env' rest)
+    · unfold checkStmt
+      cases st with
+      | define sid x t e =>
+        exact TopM.bind (QuietM.top (q_regionE env e)) (fun _ => TopM.pure _)
+      | set sid x e =>
+        apply TopM.bind (QuietM.top (q_regionE env e))
+        intro r
+        split
+        · split
+          · split
+            · exact TopM.reject
+            · exact TopM.pure _
+          · exact TopM.reject
+        · exact TopM.pure _
+      | ins sid x e =>
+        show TopM (match env.region.lookup x with
+          | some t => do storeInto env sid (some t) e; pure env
+          | none => pure env)
+        split
+        · exact TopM.bind (QuietM.top (q_storeInto _ _ _ _)) (fun _ => TopM.pure _)
+        · exact TopM.pure _
+      | seti sid x e =>
+        show TopM (match env.region.lookup x with
+          | some t => do storeInto env sid (some t) e; pure env
+          | none => pure env)
+        split
+        · exact TopM.bind (QuietM.top (q_storeInto _ _ _ _)) (fun _ => TopM.pure _)
+        · exact TopM.pure _
+      | insitem sid x e =>
+        apply TopM.bind (QuietM.top (q_regionE env (.item x)))
+        intro t
+        exact TopM.bind (QuietM.top (q_storeInto _ _ _ _)) (fun _ => TopM.pure _)
+      | rabbit sid body =>
+        exact TopM.bind (hB _ body) (fun _ => TopM.pure _)
+      | ite sid yes no =>
+        exact TopM.bind (hB env yes) (fun _ => TopM.bind (hB env no) (fun _ => TopM.pure _))
+      | ret sid e =>
+        apply TopM.bind (QuietM.top (q_regionE env e))
+        intro r
+        split
+        · exact TopM.bind (QuietM.top (q_ret _)) (fun _ => TopM.pure _)
+        · exact TopM.pure _
+      | use sid x => exact TopM.pure _
+      | calls sid f args =>
+        exact TopM.bind (QuietM.top (q_callB env f args)) (fun _ => TopM.pure _)
+      | setf sid x e | setin sid x e =>
+        exact TopM.bind (QuietM.top (q_setField env x e)) (fun _ => TopM.bind (QuietM.top (q_markOne x)) (fun _ => TopM.pure _))
+      | insf sid x e =>
+        show TopM (match env.region.lookup x with
+          | some t => do storeInto env sid (some t) e; pure env
+          | none => pure env)
+        split
+        · exact TopM.bind (QuietM.top (q_storeInto _ _ _ _)) (fun _ => TopM.pure _)
+        · exact TopM.pure _
+      | callm sid f args => exact QuietM.top (q_callMB env f args)
+      | stop sid => exact TopM.bind (t_recordLeave _ _) (fun _ => TopM.pure _)
+      | skip sid => exact TopM.bind (t_recordLeave _ _) (fun _ => TopM.pure _)
+      | fail sid => exact TopM.bind (t_recordFail _) (fun _ => TopM.pure _)
+      | loop sid body => exact hL _ _ _ _ _
+      | each sid row x body => exact TopM.bind (QuietM.top (q_rowTy _ _)) (fun _ => hL _ _ _ _ _)
+      | tryf sid body handler =>
+        intro b a b' h
+        obtain ⟨u, b1, h1, h⟩ := bind_ok h
+        obtain ⟨be, b2, h2, h⟩ := bind_ok h
+        obtain ⟨pts, b3, h3, h⟩ := bind_ok h
+        obtain ⟨he, b4, h4, h⟩ := bind_ok h
+        exact (try_bracket (hB _ _) h1 h2 h3).2.2.2.trans ((hB _ _ _ _ _ h4).trans (TopM.pure _ _ _ _ h))
+    · cases n with
+      | zero => unfold loopIter; exact TopM.reject
+      | succ n =>
+        unfold loopIter
+        intro b a b' h
+        obtain ⟨u, b1, h1, h⟩ := bind_ok h
+        obtain ⟨be, b2, h2, h⟩ := bind_ok h
+        obtain ⟨ctx, b3, h3, h⟩ := bind_ok h
+        refine (loop_bracket (hB _ _) h1 h2 h3).2.2.2.trans ?_
+        dsimp only at h
+        split at h
+        · exact TopM.pure _ _ _ _ h
+        · exact hL _ _ _ _ _ _ _ _ h
 
 end Cufet

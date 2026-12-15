@@ -6,6 +6,9 @@ nothing.
 -/
 namespace Cufet
 
+variable [Cert]
+
+omit [Cert] in
 theorem idxIn_mem : ∀ (l : List Nat) (a k : Nat), idxIn l a = some k → a ∈ l
   | [], _, _, h => by simp [idxIn] at h
   | x :: xs, a, k, h => by
@@ -17,6 +20,7 @@ theorem idxIn_mem : ∀ (l : List Nat) (a k : Nat), idxIn l a = some k → a ∈
       | none => rw [h'] at h; simp at h
       | some k' => exact List.mem_cons_of_mem _ (idxIn_mem xs a k' h')
 
+omit [Cert] in
 theorem isFreed_false {s : St} (ha : ArenaOK s) {a : Nat} (hm : a ∈ s.stack.toList) :
     isFreed s a = false := by
   have hlt := ha.1 a hm
@@ -41,6 +45,7 @@ theorem chk_live {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty) 
       simp [alive, isFreed_false ha hm, hw1]
     simp [chk, getObj, hg, hal, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
 
+omit [Cert] in
 theorem forM_ok {α : Type} (f : α → M Unit) (s : St) :
     ∀ (xs : List α), (∀ x, x ∈ xs → f x s = .ok () s) → xs.forM f s = .ok () s
   | [], _ => by simp [List.forM, pure, EStateM.pure]
@@ -53,11 +58,25 @@ theorem forM_ok {α : Type} (f : α → M Unit) (s : St) :
 /-- A value that leads to no series, or only to alive ones. -/
 def Live (s : St) (v : Val) : Prop := ∀ j, j ∈ refs v → ∃ l, objLev s j = some l
 
+omit [Cert] in
 theorem objLev_lt {s : St} {j l : Nat} (h : objLev s j = some l) : j < s.heap.size := by
   unfold objLev at h
   cases hg : s.heap[j]? with
   | none => rw [hg] at h; simp at h
   | some o => rcases Array.getElem?_eq_some_iff.mp hg with ⟨h, _⟩; exact h
+
+omit [Cert] in
+theorem refs_capsOf : ∀ (v w : Val), w ∈ capsOf v → ∀ j, j ∈ refs w → j ∈ refs v
+  | .cap u rest, w, hw, j, hj => by
+    rcases List.mem_cons.mp hw with h | h
+    · subst h; exact List.mem_append_left _ hj
+    · exact List.mem_append_right _ (refs_capsOf rest w h j hj)
+  | .none, _, hw, _, _ => by simp [capsOf] at hw
+  | .num, _, hw, _, _ => by simp [capsOf] at hw
+  | .obj _, _, hw, _, _ => by simp [capsOf] at hw
+  | .box _, _, hw, _, _ => by simp [capsOf] at hw
+  | .crate _, _, hw, _, _ => by simp [capsOf] at hw
+  | .clo _ _ _ _, _, hw, _, _ => by simp [capsOf] at hw
 
 theorem deep_live {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty) :
     ∀ (n : Nat) (v : Val), Live s v → deep n v s = .ok () s
@@ -66,6 +85,16 @@ theorem deep_live {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty)
   | n + 1, .num, _ => by simp [deep, pure, EStateM.pure]
   | n + 1, .box v, hv => by simp only [deep]; exact deep_live ha hh n v hv
   | n + 1, .crate v, hv => by simp only [deep]; exact deep_live ha hh n v hv
+  | n + 1, .cap _ _, _ => by simp [deep, pure, EStateM.pure]
+  | n + 1, .clo _ _ env vals, hv => by
+    simp only [deep]
+    show EStateM.bind (deep n env) (fun _ => (capsOf vals).forM (deep n)) s = _
+    unfold EStateM.bind
+    rw [deep_live ha hh n env (fun j hj => hv j (List.mem_append_left _ hj))]
+    simp only
+    apply forM_ok
+    intro w hw
+    exact deep_live ha hh n w (fun j hj => hv j (List.mem_append_right _ (refs_capsOf vals w hw j hj)))
   | n + 1, .obj i, hv => by
     obtain ⟨l, hl⟩ := hv i (by simp [refs])
     have hi := objLev_lt hl
@@ -83,11 +112,12 @@ theorem deep_live {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty)
     intro e he
     apply deep_live ha hh n e
     intro j hj
-    obtain ⟨_, _, _, hW2⟩ := hh i hi
+    obtain ⟨_, _, _, hW2, _⟩ := hh i hi
     obtain ⟨_, _, hlev⟩ := hW2 _ he j hj
     obtain ⟨l', hl', _⟩ := hlev l hl
     exact ⟨l', hl'⟩
 
+omit [Cert] in
 theorem lookup_of_mem {x : String} {v : Val} :
     ∀ (sc : List (String × Val)), (keys sc).Nodup → (x, v) ∈ sc → sc.lookup x = some v
   | [], _, h => by simp at h
@@ -101,6 +131,7 @@ theorem lookup_of_mem {x : String} {v : Val} :
       simp only [List.lookup, this]
       exact lookup_of_mem rest hn.2 hh
 
+omit [Cert] in
 theorem lookup_none {x : String} : ∀ (sc : List (String × Val)), x ∉ keys sc → sc.lookup x = none
   | [], _ => by simp [List.lookup]
   | (y, w) :: rest, h => by
@@ -109,6 +140,7 @@ theorem lookup_none {x : String} : ∀ (sc : List (String × Val)), x ∉ keys s
     simp only [List.lookup, this]
     exact lookup_none rest h.2
 
+omit [Cert] in
 theorem lookupIn_of_mem {x : String} {v : Val} :
     ∀ (scs : List (List (String × Val))), (scs.map keys).flatten.Nodup →
       ∀ sc, sc ∈ scs → (x, v) ∈ sc → lookupIn scs x = some v

@@ -10,7 +10,7 @@ namespace Cufet
 structure World (p : Prog) (S : List (String × Summary)) (A : Ann) : Prop where
   cert : ∀ fn, fn ∈ p.funcs → certifyFn p S A fn = true
   params : ∀ fn, fn ∈ p.funcs → distinctNames (fn.params.map (·.1)) = true
-  typedF : ∀ fn, fn ∈ p.funcs → typedStmts p.funcs fn.ret fn.params fn.body = true
+  typedF : ∀ fn, fn ∈ p.funcs → typedStmts p.funcs fn.ret false false fn.params fn.body = true
   noEmpty : NoEmptyB S
   recv : ∀ fn, fn ∈ p.funcs → receiverOK fn = true
 
@@ -55,9 +55,31 @@ def PostS (s0 : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fr : Frame) (frs 
     fr'.scopes.length = fr.scopes.length ∧ s'.stack = s0.stack ∧ s'.funcs = s0.funcs ∧
     s'.ann = s0.ann ∧ Keeps s0 s' s0.stack.size
 
+/-- What the checker recorded of the innermost loop's `Stop`s (or `Skip`s), and of the points the
+innermost Try may fail from. -/
+def leaves (b : BSt) (st : Bool) (R : RegMap) : Prop :=
+  ∃ p rest, b.loops = p :: rest ∧ R ∈ (if st then p.1 else p.2)
+
+def fails (b : BSt) (R : RegMap) : Prop := ∃ pts rest, b.tries = pts :: rest ∧ R ∈ pts
+
+/-- The state with the running frame cut back to its `n` outermost scopes. -/
+def cut (s : St) (fr : Frame) (frs : List Frame) (n : Nat) : St :=
+  { s with frames := { fr with scopes := fr.scopes.drop (fr.scopes.length - n) } :: frs }
+
+/-- A `Stop`, a `Skip` or a failure on its way out: with the scopes opened since cut away, the frame
+is as a statement leaves it, at the regions `R` recorded where it began. With `sm`, the names are
+just those there were. -/
+def Left (s0 : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fr : Frame) (frs : List Frame)
+    (sm : Bool) (R : RegMap) (s' : St) : Prop :=
+  ∃ fr' E, s'.frames = fr' :: frs ∧ PostS s0 ty c cs fr frs E (cut s' fr' frs fr.scopes.length) ∧
+    Stable c.env E ∧ (∀ y, (E.types.lookup y).isSome → E.region.lookup y = R.lookup y) ∧
+    (sm = true → ∀ y, (E.slot.lookup y).isSome → (c.env.slot.lookup y).isSome)
+
 def ErrS (s0 : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fr : Frame) (frs : List Frame)
-    (Rt : Option Ty) (e : Stop) (s' : St) : Prop :=
-  e ≠ .freed ∧ ∀ v, e = .ret v → RetPost s0 ty c cs fr frs Rt v s'
+    (Rt : Option Ty) (sm : Bool) (b' : BSt) (e : Stop) (s' : St) : Prop :=
+  e ≠ .freed ∧ (∀ v, e = .ret v → RetPost s0 ty c cs fr frs Rt v s') ∧
+  (∀ st, e = .leave st → ∃ R, leaves b' st R ∧ Left s0 ty c cs fr frs sm R s') ∧
+  (e = .failed → ∃ R, fails b' R ∧ Left s0 ty c cs fr frs sm R s')
 
 variable (p : Prog) (S : List (String × Summary)) (A : Ann)
 
@@ -91,22 +113,24 @@ def SpecExpr (g : Nat) : Prop :=
 
 /-- Lemma 4: a statement the checker accepted. -/
 def SpecStmt (g : Nat) : Prop :=
-  ∀ s ty c cs fr frs st Γ Γ' Rt cg b env' b', Run p A s ty c cs fr frs → fr.scopes ≠ [] → EnvOK c.env Γ →
-    typedStmt p.funcs Rt Γ st = some Γ' → checkStmt cg c.env st b = .ok (env', b') → GoodB p S A b →
+  ∀ s ty c cs fr frs st Γ Γ' Rt lp tr cg b env' b', Run p A s ty c cs fr frs → fr.scopes ≠ [] → EnvOK c.env Γ →
+    typedStmt p.funcs Rt lp tr Γ st = some Γ' → checkStmt cg c.env st b = .ok (env', b') → GoodB p S A b →
     (∀ i, i ∈ b'.stores → i ∈ c.T) → RetLe b'.ret c.R →
     OneOK c.meth c.O c.env → b.method = c.meth → (b'.setone = true → c.O = true) →
+    (lp = true → b.loops ≠ []) → (tr = true → b.tries ≠ []) → RecOK c.meth c.O b →
     match step g st s with
     | .ok _ s' => PostS s ty c cs fr frs env' s'
-    | .error e s' => ErrS s ty c cs fr frs Rt e s'
+    | .error e s' => ErrS s ty c cs fr frs Rt false b' e s'
 
 /-- Lemma 4, for a sequence of statements. -/
 def SpecBlock (g : Nat) : Prop :=
-  ∀ s ty c cs fr frs body Γ Rt cg b env' b', Run p A s ty c cs fr frs → fr.scopes ≠ [] → EnvOK c.env Γ →
-    typedStmts p.funcs Rt Γ body = true → checkStmts cg c.env body b = .ok (env', b') → GoodB p S A b →
+  ∀ s ty c cs fr frs body Γ Rt lp tr cg b env' b', Run p A s ty c cs fr frs → fr.scopes ≠ [] → EnvOK c.env Γ →
+    typedStmts p.funcs Rt lp tr Γ body = true → checkStmts cg c.env body b = .ok (env', b') → GoodB p S A b →
     (∀ i, i ∈ b'.stores → i ∈ c.T) → RetLe b'.ret c.R →
     OneOK c.meth c.O c.env → b.method = c.meth → (b'.setone = true → c.O = true) →
+    (lp = true → b.loops ≠ []) → (tr = true → b.tries ≠ []) → RecOK c.meth c.O b →
     match runBlock g body s with
     | .ok _ s' => PostS s ty c cs fr frs env' s'
-    | .error e s' => ErrS s ty c cs fr frs Rt e s'
+    | .error e s' => ErrS s ty c cs fr frs Rt false b' e s'
 
 end Cufet

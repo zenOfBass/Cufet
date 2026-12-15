@@ -23,8 +23,9 @@ def PostE (s0 : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (r : Option Reg) (
     s'.funcs = s0.funcs ∧ s'.ann = s0.ann ∧ Keeps s0 s' s0.stack.size ∧
     (∀ fr frs, s0.frames = fr :: frs → claim s' fr.base c.args r v) ∧ ValE s' ty' et v ∧ Live s' v
 
-/-- An expression reaches nothing freed, and does not return from the function. -/
-def ErrE (e : Stop) (_ : St) : Prop := e ≠ .freed ∧ ∀ v, e ≠ .ret v
+/-- An expression reaches nothing freed and leaves nothing: if it does not give a value, the run has
+stopped itself. -/
+def ErrE (e : Stop) (_ : St) : Prop := e = .halt
 
 theorem Keeps_refl (s : St) (K : Nat) : Keeps s s K := ⟨Nat.le_refl _, fun _ _ h _ => h⟩
 
@@ -167,7 +168,7 @@ theorem evalE_item {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} 
       | box _ => rfl
       | crate _ => rfl
     rw [this]
-    exact ⟨by simp, by simp⟩
+    exact rfl
   cases v with
   | none => exact nonobj .none (fun _ h => by cases h)
   | num => exact nonobj .num (fun _ h => by cases h)
@@ -184,7 +185,7 @@ theorem evalE_item {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} 
         simp [firstElem, getObj, hi', hw, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get,
           pure, EStateM.pure, throw, throwThe, MonadExceptOf.throw, EStateM.throw]
       rw [this]
-      exact ⟨by simp, by simp⟩
+      exact rfl
     | some w =>
       rw [firstElem_run hi' hw]
       simp only

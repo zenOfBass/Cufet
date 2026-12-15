@@ -59,14 +59,16 @@ def elemOf : Ty → Option ETy
   | _ => none
 
 mutual
-  def typedStmts (fs : List Func) (R : Option Ty) : Ctx → List Stmt → Bool
+  /-- `lp`: inside a loop of this function, where `Stop` and `Skip` may be; `tr`: inside the body
+  of a Try of this function, where a call may fail. -/
+  def typedStmts (fs : List Func) (R : Option Ty) (lp tr : Bool) : Ctx → List Stmt → Bool
     | _, [] => true
-    | Γ, s :: rest => match typedStmt fs R Γ s with
-      | some Γ' => typedStmts fs R Γ' rest
+    | Γ, s :: rest => match typedStmt fs R lp tr Γ s with
+      | some Γ' => typedStmts fs R lp tr Γ' rest
       | none => false
 
   /-- The context after `s`, if it is typed. -/
-  def typedStmt (fs : List Func) (R : Option Ty) (Γ : Ctx) : Stmt → Option Ctx
+  def typedStmt (fs : List Func) (R : Option Ty) (lp tr : Bool) (Γ : Ctx) : Stmt → Option Ctx
     | .define _ x t e =>
       if (Γ.lookup x).isNone && typeE fs Γ e == some t.e then some ((x, t) :: Γ) else none
     | .set _ x e => if x == "one" then none else match Γ.lookup x with
@@ -77,8 +79,8 @@ mutual
       | none => none
     | .insitem _ x e =>
       if Γ.lookup x == some .SS && typeE fs Γ e == some .N then some Γ else none
-    | .rabbit _ body => if typedStmts fs R Γ body then some Γ else none
-    | .ite _ yes no => if typedStmts fs R Γ yes && typedStmts fs R Γ no then some Γ else none
+    | .rabbit _ body => if typedStmts fs R lp tr Γ body then some Γ else none
+    | .ite _ yes no => if typedStmts fs R lp tr Γ yes && typedStmts fs R lp tr Γ no then some Γ else none
     | .ret _ e => match R with
       | some t => if typeE fs Γ e == some t.e then some Γ else none
       | none => none
@@ -92,6 +94,19 @@ mutual
     | .setf _ x e => if Γ.lookup x == some .B && typeE fs Γ e == some .S then some Γ else none
     | .insf _ x e => if Γ.lookup x == some .B && typeE fs Γ e == some .N then some Γ else none
     | .setin _ x e => if Γ.lookup x == some .C && typeE fs Γ e == some .B then some Γ else none
+    | .loop _ body => if typedStmts fs R true tr Γ body then some Γ else none
+    | .each _ row x body =>
+      let t := match Γ.lookup x with
+        | some .SS => some Ty.S
+        | some .SB => some Ty.B
+        | _ => none
+      match t with
+      | some t => if (Γ.lookup row).isNone && typedStmts fs R true tr ((row, t) :: Γ) body then some Γ else none
+      | none => none
+    | .stop _ | .skip _ => if lp then some Γ else none
+    | .fail _ => if tr then some Γ else none
+    | .tryf _ body handler =>
+      if typedStmts fs R lp true Γ body && typedStmts fs R lp tr Γ handler then some Γ else none
 end
 
 def distinctNames : List String → Bool
@@ -104,7 +119,7 @@ def receiverOK (fn : Func) : Bool :=
 
 def typed (p : Prog) : Bool :=
   p.funcs.all (fun fn => distinctNames (fn.params.map (·.1)) && receiverOK fn &&
-    typedStmts p.funcs fn.ret fn.params fn.body)
-  && typedStmts p.funcs none [] p.main
+    typedStmts p.funcs fn.ret false false fn.params fn.body)
+  && typedStmts p.funcs none false false [] p.main
 
 end Cufet

@@ -241,7 +241,7 @@ theorem call_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} 
   · have : callF (g + 1) f vs s = .error .halt s := by
       simp [callF, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, hfl, throw, throwThe,
         MonadExceptOf.throw, EStateM.throw]
-    rw [this]; exact ⟨by simp, by simp⟩
+    rw [this]; exact rfl
   · have hfind' : s.funcs.find? (·.name == f) = some fn := by rw [hfu]; exact hfind
     have hmem : fn ∈ p.funcs := List.mem_of_find?_eq_some hfind
     have hname : fn.name = f := by
@@ -262,8 +262,9 @@ theorem call_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} 
     obtain ⟨after, hcs, _⟩ := checkBody_ok hcb
     have hO0 : OneOK (isMethod fn.name) sm.setone (paramEnv fn) := oneOK_param (hW.recv fn hmem)
     have hres := hB _ ty (calleeFC fn vs sm) (c :: cs) (calleeFrame (s.stack.size - 1) fn vs) s.frames fn.body
-      fn.params fn.ret 99999 { bst0 p S A with method := isMethod fn.name } after bb hrun1 (by simp [calleeFrame])
-      (envOK_param fn) (hW.typedF fn hmem) hcs ⟨rfl, rfl, rfl⟩ hst hret hO0 rfl hso
+      fn.params fn.ret false false 99999 { bst0 p S A with method := isMethod fn.name } after bb hrun1 (by simp [calleeFrame])
+      (envOK_param fn) (hW.typedF fn hmem) hcs ⟨rfl, rfl, rfl⟩ hst hret hO0 rfl hso (fun h => by cases h) (fun h => by cases h)
+      (fun _ _ => ⟨fun _ h => (by cases h), fun _ h => by cases h⟩)
     have hsz0 := hi.2.2.2.1
     cases hrb : runBlock g fn.body ({ s with frames := calleeFrame (s.stack.size - 1) fn vs :: s.frames } : St) with
     | ok u s2 =>
@@ -271,9 +272,10 @@ theorem call_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} 
       obtain ⟨ty', fr', hx, hi2, hf2, hb2, _, _, hst2, hfu2, han2, hk2⟩ := hres
       have hst2' : s2.stack = s.stack := hst2
       have hOend : OneOK (isMethod fn.name) sm.setone after :=
-        (one_checks p.funcs fn.ret sm.setone 99999).2.1 (paramEnv fn) fn.params fn.body
-          { bst0 p S A with method := isMethod fn.name } after bb hO0 (envOK_param fn) hW.noEmpty rfl
-          (hW.typedF fn hmem) hso hcs
+        ((one_checks p.funcs fn.ret sm.setone (isMethod fn.name) 99999).2.1 false false (paramEnv fn) fn.params fn.body
+          { bst0 p S A with method := isMethod fn.name } after bb rfl hO0
+          (fun _ _ => ⟨fun _ h => (by cases h), fun _ h => by cases h⟩) (envOK_param fn) hW.noEmpty rfl
+          (hW.typedF fn hmem) hso hcs).1
       obtain ⟨hfo2, _⟩ := frameOK_of_inv hi2 hf2
       have hrecv : ∃ o, recvOut fn s2 = .ok o s2 ∧ RecvRes fn sm vs s2 ty' (s.stack.size - 1) o := by
         cases hmeth : isMethod fn.name with
@@ -304,10 +306,18 @@ theorem call_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} 
       · exact retClaim_noObj rfl _
     | error e s2 =>
       rw [hrb] at hres
-      obtain ⟨hne, hretp⟩ := hres
+      obtain ⟨hne, hretp, hlv, hfl⟩ := hres
+      have htop := (t_checks 99999).2.1 _ _ _ _ _ hcs
       cases e with
       | freed => exact absurd rfl hne
-      | halt => rw [bind_err_run hrb]; exact ⟨by simp, by simp⟩
+      | halt => rw [bind_err_run hrb]; exact rfl
+      | leave st =>
+        -- nothing was being looped when the body began, so nothing is recorded, and none left it
+        obtain ⟨_, ⟨p1, r1, hp, _⟩, _⟩ := hlv st rfl
+        have := htop.1; rw [hp] at this; exact this.elim
+      | failed =>
+        obtain ⟨_, ⟨p1, r1, hp, _⟩, _⟩ := hfl rfl
+        have := htop.2; rw [hp] at this; exact this.elim
       | ret v =>
         rw [bind_err_run hrb]
         obtain ⟨ty', fr'', hx, a2, h2, o2, f2, fs2, t2, p2, tk2, ar2, rc2, vt2, fu2, an2, ke2, rv2⟩ := hretp v rfl

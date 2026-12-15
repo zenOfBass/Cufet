@@ -15,6 +15,7 @@ import CufetSound.Frames
 import CufetSound.Checker
 import CufetSound.CheckerEnv
 import CufetSound.CheckInv
+import CufetSound.Maps
 import CufetSound.EnvPres
 import CufetSound.OnePres
 import CufetSound.Ops
@@ -24,4 +25,7 @@ import CufetSound.Block
 import CufetSound.Call
 import CufetSound.ExprCall
 import CufetSound.Stmt
+import CufetSound.Exits
+import CufetSound.Loops
+import CufetSound.Nested
 import CufetSound.Theorem

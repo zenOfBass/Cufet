@@ -42,12 +42,53 @@ theorem RetPost_trans {s s1 s2 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List F
   exact Keeps_trans (Keeps_mono hk htop) ke2
 
 theorem errS_halt {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
-    {Rt : Option Ty} : ErrS s ty c cs fr frs Rt .halt s' := ⟨by simp, fun v h => by cases h⟩
+    {Rt : Option Ty} {sm : Bool} {b' : BSt} : ErrS s ty c cs fr frs Rt sm b' .halt s' :=
+  ⟨by simp, fun v h => (by cases h), fun _ h => (by cases h), fun h => by cases h⟩
 
-theorem block_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecBlock p S A 0 := by
-  intro s ty c cs fr frs body Γ Rt cg b env' b' _ _ _ _ _ _ _ _ _ _ _
-  show ErrS s ty c cs fr frs Rt .halt s
-  exact errS_halt
+theorem top_ne {α : Type} {sub : α → α → Prop} {l l' : List α} (h : TopLe sub l l') (hl : l ≠ []) : l' ≠ [] := by
+  intro e; subst e
+  cases l with
+  | nil => exact hl rfl
+  | cons _ _ => exact h.elim
+
+/-- What is recorded stays recorded. -/
+theorem leaves_mono {b b' : BSt} (h : Top b b') {st : Bool} {R : RegMap} (hl : leaves b st R) : leaves b' st R := by
+  obtain ⟨p, rest, hp, hR⟩ := hl
+  have h1 := h.1
+  rw [hp] at h1
+  cases hb : b'.loops with
+  | nil => rw [hb] at h1; exact h1.elim
+  | cons p' r' =>
+    rw [hb] at h1
+    refine ⟨p', r', hb, ?_⟩
+    cases st
+    · exact h1.2.2 R hR
+    · exact h1.2.1 R hR
+
+theorem fails_mono {b b' : BSt} (h : Top b b') {R : RegMap} (hl : fails b R) : fails b' R := by
+  obtain ⟨p, rest, hp, hR⟩ := hl
+  have h1 := h.2
+  rw [hp] at h1
+  cases hb : b'.tries with
+  | nil => rw [hb] at h1; exact h1.elim
+  | cons p' r' => rw [hb] at h1; exact ⟨p', r', hb, h1.2 R hR⟩
+
+theorem errS_mono {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
+    {Rt : Option Ty} {sm : Bool} {b1 b' : BSt} {e : Stop} (h : Top b1 b') (hx : ErrS s ty c cs fr frs Rt sm b1 e s') :
+    ErrS s ty c cs fr frs Rt sm b' e s' :=
+  ⟨hx.1, hx.2.1, fun st he => by obtain ⟨R, h1, h2⟩ := hx.2.2.1 st he; exact ⟨R, leaves_mono h h1, h2⟩,
+    fun he => by obtain ⟨R, h1, h2⟩ := hx.2.2.2 he; exact ⟨R, fails_mono h h1, h2⟩⟩
+
+theorem errS_weak {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
+    {Rt : Option Ty} {b' : BSt} {e : Stop} (hx : ErrS s ty c cs fr frs Rt true b' e s') :
+    ErrS s ty c cs fr frs Rt false b' e s' :=
+  ⟨hx.1, hx.2.1,
+    fun st he => by
+      obtain ⟨R, h1, fr', E, a, b, c, d, _⟩ := hx.2.2.1 st he
+      exact ⟨R, h1, fr', E, a, b, c, d, fun h => by cases h⟩,
+    fun he => by
+      obtain ⟨R, h1, fr', E, a, b, c, d, _⟩ := hx.2.2.2 he
+      exact ⟨R, h1, fr', E, a, b, c, d, fun h => by cases h⟩⟩
 
 theorem top_ge {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
     (hi : Inv s ty (c :: cs)) (hfr : s.frames = fr :: frs) : fr.base + 1 ≤ s.stack.size := by
@@ -55,9 +96,40 @@ theorem top_ge {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {
   have := hi.2.2.2.1
   omega
 
+theorem left_trans {s s1 s2 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List FC} {fr fr1 : Frame}
+    {frs : List Frame} {e1 : Env} {sm : Bool} {R : RegMap} (hx : Extends s ty ty1) (hk : Keeps s s1 s.stack.size)
+    (hst : s1.stack = s.stack) (hfa : s1.funcs = s.funcs ∧ s1.ann = s.ann) (hb : fr1.base = fr.base)
+    (hkeys : (fr1.scopes.drop 1).map keys = (fr.scopes.drop 1).map keys) (hlen : fr1.scopes.length = fr.scopes.length)
+    (hS : Stable c.env e1) (hsm : sm = true → ∀ y, (e1.slot.lookup y).isSome → (c.env.slot.lookup y).isSome)
+    (h : Left s1 ty1 { c with env := e1 } cs fr1 frs sm R s2) : Left s ty c cs fr frs sm R s2 := by
+  obtain ⟨fr', E, hf, hp, hs, hr, hn⟩ := h
+  rw [hlen] at hp
+  exact ⟨fr', E, hf, PostS_trans hx hk hst hfa hb hkeys hlen hp, hS.trans hs, hr, fun h y hy => hsm h y (hn h y hy)⟩
+
+theorem errS_trans {s s1 s2 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List FC} {fr fr1 : Frame}
+    {frs : List Frame} {e1 : Env} {Rt : Option Ty} {sm : Bool} {b' : BSt} {e : Stop} (hx : Extends s ty ty1)
+    (hk : Keeps s s1 s.stack.size)
+    (hst : s1.stack = s.stack) (hfa : s1.funcs = s.funcs ∧ s1.ann = s.ann) (hb : fr1.base = fr.base)
+    (hkeys : (fr1.scopes.drop 1).map keys = (fr.scopes.drop 1).map keys) (hlen : fr1.scopes.length = fr.scopes.length)
+    (hS : Stable c.env e1) (hsm : sm = true → ∀ y, (e1.slot.lookup y).isSome → (c.env.slot.lookup y).isSome)
+    (htop : fr.base + 1 ≤ s.stack.size)
+    (h : ErrS s1 ty1 { c with env := e1 } cs fr1 frs Rt sm b' e s2) : ErrS s ty c cs fr frs Rt sm b' e s2 :=
+  ⟨h.1, fun v hv => RetPost_trans hx hk hst hfa hb hS.1 htop (h.2.1 v hv),
+    fun st he => by
+      obtain ⟨R, h1, h2⟩ := h.2.2.1 st he
+      exact ⟨R, h1, left_trans hx hk hst hfa hb hkeys hlen hS hsm h2⟩,
+    fun he => by
+      obtain ⟨R, h1, h2⟩ := h.2.2.2 he
+      exact ⟨R, h1, left_trans hx hk hst hfa hb hkeys hlen hS hsm h2⟩⟩
+
+theorem block_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecBlock p S A 0 := by
+  intro s ty c cs fr frs body Γ Rt lp tr cg b env' b' _ _ _ _ _ _ _ _ _ _ _ _ _ _
+  show ErrS s ty c cs fr frs Rt false b' .halt s
+  exact errS_halt
+
 theorem block_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (hW : World p S A)
     (hT : SpecStmt p S A g) (hB : SpecBlock p S A g) : SpecBlock p S A (g + 1) := by
-  intro s ty c cs fr frs body Γ Rt cg b env' b' hrun hne hE ht hc hgb hT' hR hO hm hset
+  intro s ty c cs fr frs body Γ Rt lp tr cg b env' b' hrun hne hE ht hc hgb hT' hR hO hm hset hlp htr hrc
   cases cg with
   | zero => exact (checkStmts_zero hc).elim
   | succ cg =>
@@ -71,46 +143,45 @@ theorem block_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
   | cons st rest =>
     obtain ⟨e1, b1, h1, h2⟩ := checkStmts_cons hc
     simp only [typedStmts] at ht
-    cases hst : typedStmt p.funcs Rt Γ st with
+    cases hst : typedStmt p.funcs Rt lp tr Γ st with
     | none => rw [hst] at ht; cases ht
     | some Γ1 =>
       rw [hst] at ht
-      have hg1 := (g_checks cg).2.2 c.env st b e1 b1 h1
+      have hg1 := (g_checks cg).2.2.1 c.env st b e1 b1 h1
       have hg2 := (g_checks cg).2.1 e1 rest b1 env' b' h2
       have hgb1 : GoodB p S A b1 := ⟨hg1.1.trans hgb.1, hg1.2.1.trans hgb.2.1, hg1.2.2.1.trans hgb.2.2⟩
       have hT1 : ∀ i, i ∈ b1.stores → i ∈ c.T := fun i hi => hT' i (hg2.2.2.2.1 i hi)
       have hR1 : RetLe b1.ret c.R := hg2.2.2.2.2.1.trans hR
-      have hEnv := (env_checks p.funcs Rt cg).2.2 c.env Γ st Γ1 b e1 b1 hE
+      have hEnv := (env_checks p.funcs Rt lp tr cg).2.2 c.env Γ st Γ1 b e1 b1 hE
         (by rw [hgb.2.1]; exact hW.noEmpty) hgb.1 hst h1
       have hset1 : b1.setone = true → c.O = true := fun h => hset (hg2.2.2.2.2.2.2 h)
-      have hs1 := hT s ty c cs fr frs st Γ Γ1 Rt cg b e1 b1 hrun hne hE hst h1 hgb hT1 hR1 hO hm hset1
-      have hO1 : OneOK c.meth c.O e1 := by
-        have := (one_checks p.funcs Rt c.O cg).2.2 c.env Γ st Γ1 b e1 b1 (by rw [hm]; exact hO) hE
-          (by rw [hgb.2.1]; exact hW.noEmpty) hgb.1 hst hset1 h1
-        rw [hm] at this; exact this
+      have hs1 := hT s ty c cs fr frs st Γ Γ1 Rt lp tr cg b e1 b1 hrun hne hE hst h1 hgb hT1 hR1 hO hm hset1 hlp htr hrc
+      obtain ⟨hO1, hrc1⟩ := (one_checks p.funcs Rt c.O c.meth cg).2.2.1 lp tr c.env Γ st Γ1 b e1 b1 hm hO hrc hE
+        (by rw [hgb.2.1]; exact hW.noEmpty) hgb.1 hst hset1 h1
+      have ht1 := (t_checks cg).2.2.1 c.env st b e1 b1 h1
+      have ht2 := (t_checks cg).2.1 e1 rest b1 env' b' h2
       have hm1 : b1.method = c.meth := hg1.2.2.2.2.2.1.trans hm
       show (match EStateM.bind (step g st) (fun _ => runBlock g rest) s with
         | .ok _ s' => PostS s ty c cs fr frs env' s'
-        | .error e s' => ErrS s ty c cs fr frs Rt e s')
+        | .error e s' => ErrS s ty c cs fr frs Rt false b' e s')
       unfold EStateM.bind
       cases hstep : step g st s with
-      | error e s1 => rw [hstep] at hs1; exact hs1
+      | error e s1 => rw [hstep] at hs1; exact errS_mono ht2 hs1
       | ok u s1 =>
         rw [hstep] at hs1
         simp only
         obtain ⟨ty1, fr1, x1, i1, f1, b1', k1, l1, st1, fu1, an1, ke1⟩ := hs1
         have hrun1 : Run p A s1 ty1 { c with env := e1 } cs fr1 frs :=
           ⟨i1, f1, fu1.trans hrun.2.2.1, an1.trans hrun.2.2.2⟩
-        have hr := hB s1 ty1 { c with env := e1 } cs fr1 frs rest Γ1 Rt cg b1 env' b' hrun1
+        have hr := hB s1 ty1 { c with env := e1 } cs fr1 frs rest Γ1 Rt lp tr cg b1 env' b' hrun1
           (by intro e; rw [e] at l1; exact hne (List.eq_nil_of_length_eq_zero l1.symm)) hEnv.1 ht h2 hgb1
-          hT' hR hO1 hm1 hset
+          hT' hR hO1 hm1 hset (fun h => top_ne ht1.1 (hlp h)) (fun h => top_ne ht1.2 (htr h)) hrc1
         cases hrb : runBlock g rest s1 with
         | ok u2 s2 =>
           rw [hrb] at hr
           exact PostS_trans x1 ke1 st1 ⟨fu1, an1⟩ b1' k1 l1 hr
         | error e s2 =>
           rw [hrb] at hr
-          refine ⟨hr.1, fun v hv => ?_⟩
-          exact RetPost_trans x1 ke1 st1 ⟨fu1, an1⟩ b1' hEnv.2.1 (top_ge hrun.1 hrun.2.1) (hr.2 v hv)
+          exact errS_trans x1 ke1 st1 ⟨fu1, an1⟩ b1' k1 l1 hEnv.2 (fun h => by cases h) (top_ge hrun.1 hrun.2.1) hr
 
 end Cufet
