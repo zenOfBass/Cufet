@@ -35,17 +35,17 @@ theorem RetPost_trans {s s1 s2 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List F
     (hk : Keeps s s1 s.stack.size) (hst : s1.stack = s.stack) (hfa : s1.funcs = s.funcs ∧ s1.ann = s.ann)
     (hb : fr1.base = fr.base) (hd : e1.d = c.env.d) (htop : fr.base + 1 ≤ s.stack.size)
     (h : RetPost s1 ty1 { c with env := e1 } cs fr1 frs Rt v s2) : RetPost s ty c cs fr frs Rt v s2 := by
-  obtain ⟨ty2, fr2, x2, a2, h2, o2, f2, fs2, t2, p2, tk2, ar2, rc2, vt2, fu2, an2, ke2⟩ := h
-  rw [hb] at fs2 t2 tk2 ar2 rc2 ke2
+  obtain ⟨ty2, fr2, x2, a2, h2, o2, f2, fs2, t2, p2, tk2, ar2, rc2, vt2, fu2, an2, ke2, rv2⟩ := h
+  rw [hb] at fs2 t2 tk2 ar2 rc2 ke2 rv2
   refine ⟨ty2, fr2, Extends_trans hx x2 hk.1, a2, h2, o2, f2, fs2, by rw [t2]; simp [hd], p2,
-    by rw [tk2, hst], ar2, rc2, vt2, fu2.trans hfa.1, an2.trans hfa.2, ?_⟩
+    by rw [tk2, hst], ar2, rc2, vt2, fu2.trans hfa.1, an2.trans hfa.2, ?_, rv2⟩
   exact Keeps_trans (Keeps_mono hk htop) ke2
 
 theorem errS_halt {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
     {Rt : Option Ty} : ErrS s ty c cs fr frs Rt .halt s' := ⟨by simp, fun v h => by cases h⟩
 
 theorem block_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecBlock p S A 0 := by
-  intro s ty c cs fr frs body Γ Rt cg b env' b' _ _ _ _ _ _ _ _
+  intro s ty c cs fr frs body Γ Rt cg b env' b' _ _ _ _ _ _ _ _ _ _ _
   show ErrS s ty c cs fr frs Rt .halt s
   exact errS_halt
 
@@ -57,7 +57,7 @@ theorem top_ge {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {
 
 theorem block_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (hW : World p S A)
     (hT : SpecStmt p S A g) (hB : SpecBlock p S A g) : SpecBlock p S A (g + 1) := by
-  intro s ty c cs fr frs body Γ Rt cg b env' b' hrun hne hE ht hc hgb hT' hR
+  intro s ty c cs fr frs body Γ Rt cg b env' b' hrun hne hE ht hc hgb hT' hR hO hm hset
   cases cg with
   | zero => exact (checkStmts_zero hc).elim
   | succ cg =>
@@ -79,10 +79,16 @@ theorem block_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
       have hg2 := (g_checks cg).2.1 e1 rest b1 env' b' h2
       have hgb1 : GoodB p S A b1 := ⟨hg1.1.trans hgb.1, hg1.2.1.trans hgb.2.1, hg1.2.2.1.trans hgb.2.2⟩
       have hT1 : ∀ i, i ∈ b1.stores → i ∈ c.T := fun i hi => hT' i (hg2.2.2.2.1 i hi)
-      have hR1 : RetLe b1.ret c.R := hg2.2.2.2.2.trans hR
+      have hR1 : RetLe b1.ret c.R := hg2.2.2.2.2.1.trans hR
       have hEnv := (env_checks p.funcs Rt cg).2.2 c.env Γ st Γ1 b e1 b1 hE
         (by rw [hgb.2.1]; exact hW.noEmpty) hgb.1 hst h1
-      have hs1 := hT s ty c cs fr frs st Γ Γ1 Rt cg b e1 b1 hrun hne hE hst h1 hgb hT1 hR1
+      have hset1 : b1.setone = true → c.O = true := fun h => hset (hg2.2.2.2.2.2.2 h)
+      have hs1 := hT s ty c cs fr frs st Γ Γ1 Rt cg b e1 b1 hrun hne hE hst h1 hgb hT1 hR1 hO hm hset1
+      have hO1 : OneOK c.meth c.O e1 := by
+        have := (one_checks p.funcs Rt c.O cg).2.2 c.env Γ st Γ1 b e1 b1 (by rw [hm]; exact hO) hE
+          (by rw [hgb.2.1]; exact hW.noEmpty) hgb.1 hst hset1 h1
+        rw [hm] at this; exact this
+      have hm1 : b1.method = c.meth := hg1.2.2.2.2.2.1.trans hm
       show (match EStateM.bind (step g st) (fun _ => runBlock g rest) s with
         | .ok _ s' => PostS s ty c cs fr frs env' s'
         | .error e s' => ErrS s ty c cs fr frs Rt e s')
@@ -97,7 +103,7 @@ theorem block_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
           ⟨i1, f1, fu1.trans hrun.2.2.1, an1.trans hrun.2.2.2⟩
         have hr := hB s1 ty1 { c with env := e1 } cs fr1 frs rest Γ1 Rt cg b1 env' b' hrun1
           (by intro e; rw [e] at l1; exact hne (List.eq_nil_of_length_eq_zero l1.symm)) hEnv.1 ht h2 hgb1
-          hT' hR
+          hT' hR hO1 hm1 hset
         cases hrb : runBlock g rest s1 with
         | ok u2 s2 =>
           rw [hrb] at hr

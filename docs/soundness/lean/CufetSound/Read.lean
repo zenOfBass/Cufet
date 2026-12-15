@@ -38,6 +38,9 @@ def readLine (s : String) : Option SExp := do
 def ty : SExp → Option Ty
   | .atom "S" => some .S
   | .atom "SS" => some .SS
+  | .atom "B" => some .B
+  | .atom "SB" => some .SB
+  | .atom "C" => some .C
   | _ => none
 
 def name : SExp → Option String
@@ -58,6 +61,10 @@ def expr : SExp → Option Expr
   | .list [.atom "new", t] => (ty t).map .new
   | .list [.atom "item", x] => (name x).map .item
   | .list [.atom "call", f, args] => do pure (.call (← name f) (← names args))
+  | .list [.atom "newbox", e] => (expr e).map .newbox
+  | .list [.atom "field", x] => (name x).map .field
+  | .list [.atom "newcrate", e] => (expr e).map .newcrate
+  | .list [.atom "inner", x] => (name x).map .inner
   | _ => none
 
 mutual
@@ -72,6 +79,10 @@ mutual
     | .list [.atom "ret", sid, e] => do pure (.ret (← num sid) (← expr e))
     | .list [.atom "use", sid, x] => do pure (.use (← num sid) (← name x))
     | .list [.atom "calls", sid, f, args] => do pure (.calls (← num sid) (← name f) (← names args))
+    | .list [.atom "setf", sid, x, e] => do pure (.setf (← num sid) (← name x) (← expr e))
+    | .list [.atom "insf", sid, x, e] => do pure (.insf (← num sid) (← name x) (← expr e))
+    | .list [.atom "setin", sid, x, e] => do pure (.setin (← num sid) (← name x) (← expr e))
+    | .list [.atom "callm", sid, f, args] => do pure (.callm (← num sid) (← name f) (← names args))
     | _ => none
 
   def body : SExp → Option (List Stmt)

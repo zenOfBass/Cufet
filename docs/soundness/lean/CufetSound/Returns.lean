@@ -8,13 +8,13 @@ is merged, the top is its base again, and B9 reads the claim from there.
 namespace Cufet
 
 def retClaim (s : St) (base : Nat) (args : List Val) : Option RetSum → Val → Prop
-  | none, v => isObj v = false
-  | some .fresh, v => ∀ j, v = .obj j → ∃ l, objLev s j = some l ∧ base ≤ l
-  | some .m0, v => ∀ j, v = .obj j → ∃ l, objLev s j = some l
-  | some (.reg (.A i)), v => ∀ j, v = .obj j → args[i]? = some (.obj j)
-  | some (.reg (.B ps)), v => ∀ j, v = .obj j → ∃ i, i ∈ ps ∧ ∃ j', args[i]? = some (.obj j') ∧
+  | none, v => refs v = []
+  | some .fresh, v => ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ base ≤ l
+  | some .m0, v => ∀ j, j ∈ refs v → ∃ l, objLev s j = some l
+  | some (.reg (.A i)), v => ∀ j, j ∈ refs v → ∃ w, args[i]? = some w ∧ j ∈ refs w
+  | some (.reg (.B ps)), v => ∀ j, j ∈ refs v → ∃ i, i ∈ ps ∧ ∃ w j', args[i]? = some w ∧ j' ∈ refs w ∧
       ∃ l l', objLev s j = some l ∧ objLev s j' = some l' ∧ l ≤ l'
-  | some (.reg _), v => ∀ j, v = .obj j → ∃ l, objLev s j = some l
+  | some (.reg _), v => ∀ j, j ∈ refs v → ∃ l, objLev s j = some l
 
 /-- B12: a value returned, by the region the checker gave it. -/
 def norm : Reg → RetSum
@@ -30,12 +30,14 @@ theorem retClaim_of_claim {s : St} {base : Nat} {args : List Val} (_ha : ArgsOK 
   | .B ps, h => h
 
 theorem retClaim_live {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val} :
-    ∀ (r : Option RetSum), retClaim s base args r v → ∀ j, v = .obj j → ∃ l, objLev s j = some l
-  | none, h, j, hj => by subst hj; simp [retClaim, isObj] at h
+    ∀ (r : Option RetSum), retClaim s base args r v → ∀ j, j ∈ refs v → ∃ l, objLev s j = some l
+  | none, h, j, hj => by simp only [retClaim] at h; rw [h] at hj; cases hj
   | some .fresh, h, j, hj => by obtain ⟨l, hl, _⟩ := h j hj; exact ⟨l, hl⟩
   | some .m0, h, j, hj => h j hj
-  | some (.reg (.A i)), h, j, hj => by obtain ⟨l, hl, _⟩ := ha i _ (h j hj) j rfl; exact ⟨l, hl⟩
-  | some (.reg (.B ps)), h, j, hj => by obtain ⟨_, _, _, _, l, _, hl, _⟩ := h j hj; exact ⟨l, hl⟩
+  | some (.reg (.A i)), h, j, hj => by
+    obtain ⟨w, hw, hjw⟩ := h j hj
+    obtain ⟨l, hl, _⟩ := ha i w hw j hjw; exact ⟨l, hl⟩
+  | some (.reg (.B ps)), h, j, hj => by obtain ⟨_, _, _, _, _, _, l, _, hl, _⟩ := h j hj; exact ⟨l, hl⟩
   | some (.reg (.E _)), h, j, hj => h j hj
   | some (.reg (.M _)), h, j, hj => h j hj
 
@@ -43,15 +45,15 @@ theorem retClaim_m0 {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base 
     (r : Option RetSum) (h : retClaim s base args r v) : retClaim s base args (some .m0) v :=
   retClaim_live ha r h
 
-theorem retClaim_noObj {s : St} {base : Nat} {args : List Val} {v : Val} (h : isObj v = false) :
+theorem retClaim_noObj {s : St} {base : Nat} {args : List Val} {v : Val} (h : refs v = []) :
     ∀ r, retClaim s base args r v
   | none => h
-  | some .fresh => by intro j hj; subst hj; simp [isObj] at h
-  | some .m0 => by intro j hj; subst hj; simp [isObj] at h
-  | some (.reg (.A _)) => by intro j hj; subst hj; simp [isObj] at h
-  | some (.reg (.B _)) => by intro j hj; subst hj; simp [isObj] at h
-  | some (.reg (.E _)) => by intro j hj; subst hj; simp [isObj] at h
-  | some (.reg (.M _)) => by intro j hj; subst hj; simp [isObj] at h
+  | some .fresh => by intro j hj; rw [h] at hj; cases hj
+  | some .m0 => by intro j hj; rw [h] at hj; cases hj
+  | some (.reg (.A _)) => by intro j hj; rw [h] at hj; cases hj
+  | some (.reg (.B _)) => by intro j hj; rw [h] at hj; cases hj
+  | some (.reg (.E _)) => by intro j hj; rw [h] at hj; cases hj
+  | some (.reg (.M _)) => by intro j hj; rw [h] at hj; cases hj
 
 /-- A parameter claim, read as `reg`, is a region's claim. -/
 theorem retClaim_reg {s : St} {base : Nat} {args : List Val} {v : Val} {x : Reg}
@@ -135,12 +137,12 @@ theorem retClaim_merged {s : St} {base : Nat} {args : List Val} {L : List Nat} {
   | some (.reg (.A i)), h => h
   | some (.reg (.B ps)), h => by
     intro j hj
-    obtain ⟨i, hi, j', hj', l, l', hl, hl', hle⟩ := h j hj
-    obtain ⟨l0, hl0, hle0⟩ := ha i _ hj' j' rfl
+    obtain ⟨i, hi, w, j', hw, hj', l, l', hl, hl', hle⟩ := h j hj
+    obtain ⟨l0, hl0, hle0⟩ := ha i w hw j' hj'
     have e : l0 = l' := Option.some.inj (hl0.symm.trans hl')
     have hlt : objLev s j' = some l' := hl'
     have := objLev_le_top hs hlt
-    refine ⟨i, hi, j', hj', fold L.length l, fold L.length l', by rw [objLev_merged hs hnd, hl]; rfl,
+    refine ⟨i, hi, w, j', hw, hj', fold L.length l, fold L.length l', by rw [objLev_merged hs hnd, hl]; rfl,
       by rw [objLev_merged hs hnd, hl']; rfl, ?_⟩
     have := objLev_le_top hs hl
     simp at this
@@ -158,7 +160,7 @@ theorem retClaim_merged {s : St} {base : Nat} {args : List Val} {L : List Nat} {
 other value no deeper (B9). -/
 theorem retClaim_arrived_fresh {s : St} {base : Nat} {args : List Val} {v : Val}
     (htop : s.stack.size - 1 = base) (h : retClaim s base args (some .fresh) v) :
-    ∀ j, v = .obj j → objLev s j = some base := by
+    ∀ j, j ∈ refs v → objLev s j = some base := by
   intro j hj
   obtain ⟨l, hl, hle⟩ := h j hj
   have := objLev_le_top (L := s.stack.toList) rfl hl
@@ -167,8 +169,8 @@ theorem retClaim_arrived_fresh {s : St} {base : Nat} {args : List Val} {v : Val}
   subst this; exact hl
 
 theorem retClaim_arrived_le {s : St} {base : Nat} {v : Val}
-    (htop : s.stack.size - 1 = base) (hlive : ∀ j, v = .obj j → ∃ l, objLev s j = some l) :
-    ∀ j, v = .obj j → ∃ l, objLev s j = some l ∧ l ≤ base := by
+    (htop : s.stack.size - 1 = base) (hlive : ∀ j, j ∈ refs v → ∃ l, objLev s j = some l) :
+    ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ base := by
   intro j hj
   obtain ⟨l, hl⟩ := hlive j hj
   have := objLev_le_top (L := s.stack.toList) rfl hl

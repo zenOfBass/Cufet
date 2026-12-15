@@ -148,50 +148,64 @@ theorem args_have_regions {env : Env} {Γ : Ctx} (hE : EnvOK env Γ) {ps : List 
   apply hE.2.2.1
   rw [← hE.1 a, ht]; rfl
 
-/-- A typed value of series type always has a region. -/
+theorem regionE_item {env : Env} {x : String} {b : BSt} :
+    regionE env (.item x) b = .ok (if env.types.lookup x != some .SS && env.types.lookup x != some .SB then none
+      else (env.region.lookup x).map Reg.weaken, b) := by
+  show (if env.types.lookup x != some .SS && env.types.lookup x != some .SB then pure none
+    else pure ((env.region.lookup x).map Reg.weaken) : CM _) b = _
+  split <;> rfl
+
+theorem typed_name_region {env : Env} {Γ : Ctx} (hE : EnvOK env Γ) {x : String} {t : Ty}
+    (hx : Γ.lookup x = some t) : (env.region.lookup x).isSome :=
+  hE.2.2.1 x (by rw [← hE.1 x, hx]; rfl)
+
+/-- A typed value of a type a name may have always has a region. -/
 theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : List Func}
     (hE : EnvOK env Γ) (hS : NoEmptyB b.summaries) (hf : b.funcs = fs) {e : Expr} {t : Ty}
     (ht : typeE fs Γ e = some t.e) (h : regionE env e b = .ok (r, b')) : r.isSome := by
-  cases e with
+  induction e generalizing b b' r t with
   | num => simp [typeE] at ht; exact absurd ht.symm (Ty_e_ne_N t)
   | var x =>
     obtain ⟨hr, _⟩ := regionOf_ok h
     subst hr
     simp only [typeE, Option.map_eq_some_iff] at ht
     obtain ⟨t', ht', _⟩ := ht
-    apply hE.2.2.1
-    rw [← hE.1 x, ht']; rfl
+    exact typed_name_region hE ht'
   | new t' =>
     have : (regionE env (.new t') : CM (Option Reg)) b = .ok (some (.E env.d), b) := rfl
     rw [this] at h; cases h; rfl
   | item x =>
-    have hx : Γ.lookup x = some .SS := by
+    rw [regionE_item] at h
+    cases h
+    have hx : ∃ u, Γ.lookup x = some u ∧ (u = .SS ∨ u = .SB) := by
       change (match Γ.lookup x with
         | some .SS => some ETy.S
         | some .S => some ETy.N
-        | none => none) = some t.e at ht
+        | some .SB => some ETy.B
+        | _ => none) = some t.e at ht
       cases hg : Γ.lookup x with
       | none => rw [hg] at ht; cases ht
-      | some ty =>
-        cases ty with
-        | SS => rfl
-        | S => rw [hg] at ht; exact absurd (Option.some.inj ht).symm (Ty_e_ne_N t)
-    have hx' : env.types.lookup x = some .SS := by rw [← hE.1 x]; exact hx
-    have : (regionE env (.item x) : CM (Option Reg)) b =
-        .ok ((env.region.lookup x).map Reg.weaken, b) := by
-      show (if env.types.lookup x != some .SS then pure none else pure ((env.region.lookup x).map Reg.weaken) : CM _) b = _
-      simp [hx']; rfl
-    rw [this] at h; cases h
-    have := hE.2.2.1 x (by rw [hx']; rfl)
-    simpa using this
+      | some u =>
+        rw [hg] at ht
+        cases u with
+        | SS => exact ⟨_, rfl, Or.inl rfl⟩
+        | SB => exact ⟨_, rfl, Or.inr rfl⟩
+        | S => exact absurd (Option.some.inj ht).symm (Ty_e_ne_N t)
+        | B => cases ht
+        | C => cases ht
+    obtain ⟨u, hu, hu'⟩ := hx
+    have hu2 : env.types.lookup x = some u := by rw [← hE.1 x]; exact hu
+    have := typed_name_region hE hu
+    rcases hu' with e | e <;> subst e <;> simpa [hu2] using this
   | call f args =>
     obtain ⟨fn, sm, hfn, hsm, _, hres⟩ := callB_ok h
     simp only [typeE] at ht
     rw [← hf] at ht
     rw [hfn] at ht
     simp only [Option.bind_eq_bind, Option.bind_some] at ht
-    by_cases hat : argsTyped Γ fn.params args = true
+    by_cases hat : (!isMethod fn.name && argsTyped Γ fn.params args) = true
     · simp only [hat, ↓reduceIte] at ht
+      have hat' : argsTyped Γ fn.params args = true := by simp at hat; exact hat.2
       obtain ⟨t', hret, _⟩ := Option.map_eq_some_iff.mp ht
       unfold callRes at hres
       rw [hret] at hres
@@ -211,10 +225,38 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
           | A i =>
             obtain ⟨a, ha, e⟩ := Option.map_eq_some_iff.mp hres
             subst e
-            exact args_have_regions hE hat a (List.mem_of_getElem? ha)
+            exact args_have_regions hE hat' a (List.mem_of_getElem? ha)
           | B ps =>
             have hps : ps ≠ [] := by intro e; subst e; exact hne hR
-            exact joinArgs_some (args_have_regions hE hat) ps r hps hres
+            exact joinArgs_some (args_have_regions hE hat') ps r hps hres
     · simp only [hat, Bool.false_eq_true, ↓reduceIte] at ht; cases ht
+  | newbox e ih =>
+    have ht' : typeE fs Γ e = some Ty.S.e := by
+      simp only [typeE] at ht
+      split at ht
+      · rename_i h1; exact (by simpa using h1 : typeE fs Γ e = some ETy.S)
+      · cases ht
+    exact ih hS hf ht' h
+  | newcrate e ih =>
+    have ht' : typeE fs Γ e = some Ty.B.e := by
+      simp only [typeE] at ht
+      split at ht
+      · rename_i h1; exact (by simpa using h1 : typeE fs Γ e = some ETy.B)
+      · cases ht
+    exact ih hS hf ht' h
+  | field x =>
+    have e1 : (regionE env (.field x) : CM (Option Reg)) b = .ok (env.region.lookup x, b) := rfl
+    rw [e1] at h; cases h
+    simp only [typeE] at ht
+    split at ht
+    · rename_i h1; exact typed_name_region hE (by simpa using h1)
+    · cases ht
+  | inner x =>
+    have e1 : (regionE env (.inner x) : CM (Option Reg)) b = .ok (env.region.lookup x, b) := rfl
+    rw [e1] at h; cases h
+    simp only [typeE] at ht
+    split at ht
+    · rename_i h1; exact typed_name_region hE (by simpa using h1)
+    · cases ht
 
 end Cufet

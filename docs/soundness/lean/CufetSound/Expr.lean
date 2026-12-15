@@ -8,9 +8,12 @@ namespace Cufet
 
 /-- A value of the type a typed expression has. -/
 def ValE (s : St) (ty : Nat → Ty) : ETy → Val → Prop
-  | .N, v => isObj v = false
+  | .N, v => refs v = []
   | .S, v => valOK s ty .S v
   | .SS, v => valOK s ty .SS v
+  | .B, v => valOK s ty .B v
+  | .SB, v => valOK s ty .SB v
+  | .C, v => valOK s ty .C v
 
 /-- What an expression leaves: the state well formed with the same frames and stack, every level
 that was there kept, and a value of its type that its region is true of. -/
@@ -39,7 +42,7 @@ theorem lookupIn_of_key {scs : List (List (String × Val))} {x : String}
 theorem name_facts {s : St} {ty : Nat → Ty} {fr : Frame} {c : FC} {top : Nat} (hf : FrameOK s ty fr c top)
     {x : String} {t : Ty} (ht : c.env.types.lookup x = some t) :
     ∃ v, lookupIn fr.scopes x = some v ∧ valOK s ty t v ∧
-      (∀ j, v = .obj j → ∃ l, objLev s j = some l ∧ l ≤ top) ∧ claim s fr.base c.args (c.env.region.lookup x) v := by
+      (∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ top) ∧ claim s fr.base c.args (c.env.region.lookup x) v := by
   obtain ⟨h1, h2, h3, _, h5, _⟩ := hf
   obtain ⟨v, hv⟩ := lookupIn_of_key ((h3 x).mp (by rw [ht]; rfl)) h2
   obtain ⟨a, ⟨sl, _, hsd, hw⟩, hc⟩ := h5 x t v ht hv
@@ -56,9 +59,12 @@ theorem frameOK_of_inv {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} (hi : 
 theorem valE_of_valOK {s : St} {ty : Nat → Ty} {v : Val} : ∀ t, valOK s ty t v → ValE s ty t.e v
   | .S, h => h
   | .SS, h => h
+  | .B, h => h
+  | .SB, h => h
+  | .C, h => h
 
 theorem live_of_bound {s : St} {v : Val} {top : Nat}
-    (h : ∀ j, v = .obj j → ∃ l, objLev s j = some l ∧ l ≤ top) : Live s v := by
+    (h : ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ top) : Live s v := by
   intro j hj; obtain ⟨l, hl, _⟩ := h j hj; exact ⟨l, hl⟩
 
 theorem postE_same {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {r : Option Reg} {et : ETy} {v : Val}
@@ -68,7 +74,7 @@ theorem postE_same {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {r : Optio
 
 theorem evalE_num {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} (hi : Inv s ty (c :: cs)) :
     evalE (g + 1) .num s = .ok .num s ∧ PostE s ty c cs none .N .num s :=
-  ⟨rfl, postE_same hi (fun _ _ _ => rfl) rfl (fun j hj => by cases hj)⟩
+  ⟨rfl, postE_same hi (fun _ _ _ => rfl) (show refs Val.num = [] from rfl) (fun j hj => by simp [refs] at hj)⟩
 
 theorem evalE_var {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} (hi : Inv s ty (c :: cs))
     {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) {x : String} {t : Ty}
@@ -94,7 +100,7 @@ theorem stack_split {s : St} (ha : ArenaOK s) (hs : 0 < s.stack.size) :
   · simp [List.length_dropLast, hlen0]
 
 theorem evalE_new {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} (hi : Inv s ty (c :: cs))
-    {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) (t : Ty) :
+    {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) (t : Ty) (hlt : leadTy t = t) :
     evalE (g + 1) (.new t) s = .ok (.obj s.heap.size) (allocd s) ∧
       PostE s ty c cs (some (.E c.env.d)) t.e (.obj s.heap.size) (allocd s) := by
   obtain ⟨ha, hh, ho, hsz, hfs⟩ := hi
@@ -108,51 +114,67 @@ theorem evalE_new {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} (
     rw [e1, e2]
     exact FramesOK_keeps (Keeps_allocd s s.stack.size) (Extends_tyNew s ty t) _ _ _ (by omega) hfs
   · intro fr' frs' e j hj
-    rw [hfr] at e; cases e; cases hj
+    rw [hfr] at e; cases e; simp [refs] at hj; subst hj
     rw [objLev_allocd_new hs htL, hlen, ← hf.1]
-  · cases t <;> exact fun j hj => by cases hj; exact ⟨by simp [allocd], by simp [tyNew]⟩
-  · intro j hj; cases hj; exact ⟨_, objLev_allocd_new hs htL⟩
+  · apply valE_of_valOK t
+    intro j hj; simp [refs] at hj; subst hj
+    exact ⟨by simp [allocd], by simp [tyNew, hlt]⟩
+  · intro j hj; simp [refs] at hj; subst hj; exact ⟨_, objLev_allocd_new hs htL⟩
 
-/-- B2 as `regionE` gives it: a series of series' region, weakened; nothing for a series of number. -/
+/-- B2 as `regionE` gives it: a series of series' or of boxes' region, weakened; nothing for a
+series of number. -/
 def itemReg (t : Ty) (r : Option Reg) : Option Reg :=
   match t with
   | .SS => r.map Reg.weaken
-  | .S => none
+  | .SB => r.map Reg.weaken
+  | _ => none
 
 theorem mem_of_getElem0 {a : Array Val} {w : Val} (h : a[0]? = some w) : w ∈ a.toList := by
   have : a.toList[0]? = some w := by simpa using h
   exact List.mem_of_getElem? this
 
 theorem evalE_item {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} (hi : Inv s ty (c :: cs))
-    {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) {x : String} {t : Ty}
-    (ht : c.env.types.lookup x = some t) (hreg : (c.env.region.lookup x).isSome) :
+    {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) {x : String} {t : Ty} {et : ETy}
+    (ht : c.env.types.lookup x = some t) (het : elemOf t = some et) (hreg : (c.env.region.lookup x).isSome) :
     match evalE (g + 1) (.item x) s with
-    | .ok v s' => PostE s ty c cs (itemReg t (c.env.region.lookup x)) (elemOf t) v s'
+    | .ok v s' => PostE s ty c cs (itemReg t (c.env.region.lookup x)) et v s'
     | .error e s' => ErrE e s' := by
   obtain ⟨hf, _⟩ := frameOK_of_inv hi hfr
   obtain ⟨v, hv, hval, hb, hc⟩ := name_facts hf ht
   have ha := hi.1
   have hh := hi.2.1
-  have hargs : ArgsOK s fr.base c.args := by
-    intro i w hw j hj; obtain ⟨l, hl, hle, _⟩ := hf.2.2.2.2.2 i w hw j hj; exact ⟨l, hl, hle⟩
   show (EStateM.bind (lookup x) (fun a => EStateM.bind (chk a) (fun o => firstElem o)) s) |>
     (fun r => match r with
-      | .ok v s' => PostE s ty c cs (itemReg t (c.env.region.lookup x)) (elemOf t) v s'
+      | .ok v s' => PostE s ty c cs (itemReg t (c.env.region.lookup x)) et v s'
       | .error e s' => ErrE e s')
   unfold EStateM.bind
   rw [lookup_run hfr hv]
   simp only
+  have nonobj : ∀ w : Val, (∀ i, w ≠ .obj i) →
+      (match (match chk w s with
+        | .ok a s' => firstElem a s'
+        | .error e s' => .error e s') with
+      | .ok v s' => PostE s ty c cs (itemReg t (c.env.region.lookup x)) et v s'
+      | .error e s' => ErrE e s') := by
+    intro w hw
+    rw [chk_nonobj hw]
+    simp only
+    have : firstElem w s = .error .halt s := by
+      cases w with
+      | obj i => exact absurd rfl (hw i)
+      | none => rfl
+      | num => rfl
+      | box _ => rfl
+      | crate _ => rfl
+    rw [this]
+    exact ⟨by simp, by simp⟩
   cases v with
-  | none =>
-    rw [chk_nonobj rfl]
-    show ErrE .halt s
-    exact ⟨by simp, by simp⟩
-  | num =>
-    rw [chk_nonobj rfl]
-    show ErrE .halt s
-    exact ⟨by simp, by simp⟩
+  | none => exact nonobj .none (fun _ h => by cases h)
+  | num => exact nonobj .num (fun _ h => by cases h)
+  | box u => exact nonobj (.box u) (fun _ h => by cases h)
+  | crate u => exact nonobj (.crate u) (fun _ h => by cases h)
   | obj i =>
-    obtain ⟨l, hl, _⟩ := hb i rfl
+    obtain ⟨l, hl, _⟩ := hb i (by simp [refs])
     rw [chk_live ha hh hl]
     simp only
     have hi' : i < s.heap.size := objLev_lt hl
@@ -167,35 +189,35 @@ theorem evalE_item {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} 
       rw [firstElem_run hi' hw]
       simp only
       have hmem := mem_of_getElem0 hw
-      obtain ⟨_, _, hS, hSS⟩ := hh i hi'
-      obtain ⟨_, hty⟩ := hval i rfl
+      obtain ⟨_, _, hS, hW2⟩ := hh i hi'
+      obtain ⟨_, hty⟩ := hval i (by simp [refs])
+      have hbelow : ∀ j, j ∈ refs w → ∃ l', objLev s j = some l' ∧ l' ≤ l := by
+        intro j hj
+        obtain ⟨_, _, hlev⟩ := hW2 _ hmem j hj
+        exact hlev l hl
       refine postE_same hi ?_ ?_ ?_
       · intro fr' frs' e
         rw [hfr] at e; cases e
         cases t with
         | S => exact hS hty w hmem
-        | SS =>
+        | SS | SB =>
           obtain ⟨r0, hr0⟩ := Option.isSome_iff_exists.mp hreg
           rw [hr0] at hc ⊢
-          cases w with
-          | obj j =>
-            obtain ⟨_, _, hlev⟩ := hSS hty _ hmem j rfl
-            obtain ⟨l', hl', hle⟩ := hlev l hl
-            exact claim_below rfl hl hl' hle r0 hc
-          | none => exact claim_noObj rfl _
-          | num => exact claim_noObj rfl _
+          exact claim_below (by simp [refs]) hl hbelow r0 hc
+        | B => simp [elemOf] at het
+        | C => simp [elemOf] at het
       · cases t with
-        | S => exact hS hty w hmem
+        | S => simp [elemOf] at het; subst het; exact hS hty w hmem
         | SS =>
-          intro j hj; subst hj
-          obtain ⟨a, b, _⟩ := hSS hty _ hmem j rfl
-          exact ⟨a, b⟩
-      · cases t with
-        | S => intro j hj; subst hj; have := hS hty _ hmem; simp [isObj] at this
-        | SS =>
-          intro j hj; subst hj
-          obtain ⟨_, _, hlev⟩ := hSS hty _ hmem j rfl
-          obtain ⟨l', hl', _⟩ := hlev l hl
-          exact ⟨l', hl'⟩
+          simp [elemOf] at het; subst het
+          intro j hj; obtain ⟨a, b, _⟩ := hW2 _ hmem j hj; exact ⟨a, b⟩
+        | SB =>
+          simp [elemOf] at het; subst het
+          intro j hj; obtain ⟨a, b, _⟩ := hW2 _ hmem j hj; exact ⟨a, b⟩
+        | B => simp [elemOf] at het
+        | C => simp [elemOf] at het
+      · intro j hj
+        obtain ⟨l', hl', _⟩ := hbelow j hj
+        exact ⟨l', hl'⟩
 
 end Cufet

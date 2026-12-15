@@ -16,6 +16,7 @@ import CufetSound.Checker
 import CufetSound.CheckerEnv
 import CufetSound.CheckInv
 import CufetSound.EnvPres
+import CufetSound.OnePres
 import CufetSound.Ops
 import CufetSound.Expr
 import CufetSound.Spec

@@ -7,6 +7,12 @@ growth that allocates in the arena on top, or where a store's annotation points 
 Written as total functions. `gas` bounds the depth of the interpreter's own recursion and is never
 the reason a run of the model's programs stops: the model's limits are `fuel` (400 steps) and 41
 frames, as in `regions.py`.
+
+Objects are values: a box holds the series its field points at, a crate holds a box. `regions.py`
+copies an object wherever it is stored, so no two names share one, but for a method's `one`, which
+is the caller's box itself. Here a method's `one` is its own name, and when the method ends, by its
+end or a `Return`, its value is put back in the caller's name. While it runs, the caller's name may
+hold the box as it was; nothing reads it, and the callee's `one` holds what the caller's would.
 -/
 namespace Cufet
 
@@ -14,6 +20,8 @@ inductive Val where
   | none
   | num
   | obj (i : Nat)
+  | box (items : Val)
+  | crate (inner : Val)
   deriving DecidableEq, Repr, Inhabited
 
 /-- An arena. One merged down is marked freed as well: its blocks have moved to the arena below,
@@ -82,11 +90,17 @@ def deep : Nat → Val → M Unit
     let _ ← chk (.obj i)
     let o ← getObj i
     o.elems.toList.forM (deep n)
+  | n + 1, .box v => deep n v
+  | n + 1, .crate v => deep n v
   | _ + 1, _ => pure ()
+
+/-- Enough for `deep` to reach everything: a chain from a value passes each object once, with at
+most a box between two, and a crate only first. -/
+def deepFuel (s : St) : Nat := 2 * s.heap.size + 3
 
 def checkEverything : M Unit := do
   let s ← get
-  s.frames.forM fun fr => fr.scopes.forM fun sc => sc.forM fun b => deep (s.heap.size + 1) b.2
+  s.frames.forM fun fr => fr.scopes.forM fun sc => sc.forM fun b => deep (deepFuel s) b.2
 
 def frame : M Frame := do
   match (← get).frames with
@@ -224,6 +238,14 @@ def lookupFunc (f : String) : M Func := do
   | some fn => pure fn
   | none => throw .halt
 
+/-- What a method leaves in `one`, read as it ends; nothing for any other function. -/
+def recvOut (fn : Func) : M (Option Val) :=
+  if isMethod fn.name then
+    match fn.params with
+    | (x, _) :: _ => do pure (some (← lookup x))
+    | [] => pure none
+  else pure none
+
 mutual
   def evalE : Nat → Expr → M Val
     | 0, _ => throw .halt
@@ -235,9 +257,25 @@ mutual
       firstElem o
     | g + 1, .call f args => do
       let vs ← lookupAll args
-      callF g f vs
+      let r ← callF g f vs
+      pure r.1
+    | g + 1, .newbox e => do
+      let v ← evalE g e
+      pure (.box v)
+    | _ + 1, .field x => do
+      match (← lookup x) with
+      | .box v => pure v
+      | _ => throw .halt
+    | g + 1, .newcrate e => do
+      let v ← evalE g e
+      pure (.crate v)
+    | _ + 1, .inner x => do
+      match (← lookup x) with
+      | .crate v => pure v
+      | _ => throw .halt
 
-  def callF : Nat → String → List Val → M Val
+  /-- A call: its result, and for a method what it left in `one`. -/
+  def callF : Nat → String → List Val → M (Val × Option Val)
     | 0, _, _ => throw .halt
     | g + 1, f, vs => do
       let s ← get
@@ -246,8 +284,8 @@ mutual
       | none => throw .halt
       | some fn =>
         set { s with frames := { base := s.stack.size - 1, scopes := [(fn.params.map (fun q : String × Ty => q.1)).zip vs] } :: s.frames }
-        tryCatch (do runBlock g fn.body; popFrame; pure Val.none) fun
-          | .ret v => do popFrame; pure v
+        tryCatch (do runBlock g fn.body; let o ← recvOut fn; popFrame; pure (Val.none, o)) fun
+          | .ret v => do let o ← recvOut fn; popFrame; pure (v, o)
           | e => throw e
 
   def runBlock : Nat → List Stmt → M Unit
@@ -303,10 +341,34 @@ mutual
         let v ← evalE g e
         throw (.ret v)
       | .use _ x => do
-        deep ((← get).heap.size + 1) (← lookup x)
+        deep (deepFuel (← get)) (← lookup x)
       | .calls _ f args => do
         let vs ← lookupAll args
-        let _ ← callF g f vs)
+        let _ ← callF g f vs
+      | .setf _ x e => do
+        let v ← evalE g e
+        match (← lookup x) with
+        | .box _ => assign x (.box v)
+        | _ => throw .halt
+      | .insf sid x e => do
+        let v ← evalE g e
+        match (← lookup x) with
+        | .box o0 => do
+          let o ← chk o0
+          grow sid o
+          append o v
+        | _ => throw .halt
+      | .setin _ x e => do
+        let v ← evalE g e
+        match (← lookup x) with
+        | .crate _ => assign x (.crate v)
+        | _ => throw .halt
+      | .callm _ f args => do
+        let vs ← lookupAll args
+        let r ← callF g f vs
+        match args, r.2 with
+        | a :: _, some v => assign a v
+        | _, _ => pure ())
       let s' ← get
       if s'.strong then checkEverything else pure ()
 end

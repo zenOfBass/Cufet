@@ -6,6 +6,9 @@ The state invariant of docs/SOUNDNESS.md, section 6 (W1 to W5), for the Lean mac
 well formed relative to ghost information the machine does not keep: the type of each object
 (`ty`), and for each frame the checker's environment at the point it has reached, the values it
 was called with, and its function's summary.
+
+With objects a name **leads to** a series: the series it holds, or the one its box's field holds,
+or its crate's box's (`refs`). Every claim speaks of the series a value leads to.
 -/
 namespace Cufet
 
@@ -20,22 +23,31 @@ def objLev (s : St) (i : Nat) : Option Nat :=
   | some o => idxIn s.stack.toList o.hdr
   | none => none
 
-def isObj : Val → Bool
-  | .obj _ => true
-  | _ => false
+/-- The series a value leads to: itself, or what its field holds. -/
+def refs : Val → List Nat
+  | .obj i => [i]
+  | .box v => refs v
+  | .crate v => refs v
+  | _ => []
 
 /-- What a region claims of the value a name holds, in a frame with base `base` called on `args`. -/
 def claim (s : St) (base : Nat) (args : List Val) : Option Reg → Val → Prop
-  | none, v => isObj v = false
-  | some (.E k), v => ∀ j, v = .obj j → objLev s j = some (base + k)
-  | some (.M k), v => ∀ j, v = .obj j → ∃ l, objLev s j = some l ∧ l ≤ base + k
-  | some (.A i), v => ∀ j, v = .obj j → args[i]? = some (.obj j)
-  | some (.B ps), v => ∀ j, v = .obj j → ∃ i, i ∈ ps ∧ ∃ j', args[i]? = some (.obj j') ∧
+  | none, v => refs v = []
+  | some (.E k), v => ∀ j, j ∈ refs v → objLev s j = some (base + k)
+  | some (.M k), v => ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ base + k
+  | some (.A i), v => ∀ j, j ∈ refs v → ∃ w, args[i]? = some w ∧ j ∈ refs w
+  | some (.B ps), v => ∀ j, j ∈ refs v → ∃ i, i ∈ ps ∧ ∃ w j', args[i]? = some w ∧ j' ∈ refs w ∧
       ∃ l l', objLev s j = some l ∧ objLev s j' = some l' ∧ l ≤ l'
 
-/-- A value of type `t`: an object of that type, or no object. -/
+/-- The type of the series a value of type `t` leads to. -/
+def leadTy : Ty → Ty
+  | .B => .S
+  | .C => .S
+  | t => t
+
+/-- A value of type `t`: it leads to series of the type `t` leads to, or to none. -/
 def valOK (s : St) (ty : Nat → Ty) (t : Ty) (v : Val) : Prop :=
-  ∀ j, v = .obj j → j < s.heap.size ∧ ty j = t
+  ∀ j, j ∈ refs v → j < s.heap.size ∧ ty j = leadTy t
 
 def keys (sc : List (String × Val)) : List String := sc.map (·.1)
 
@@ -46,18 +58,21 @@ structure FC where
   args : List Val
   T : List Nat
   R : Option RetSum
+  /-- A method's frame, and whether its summary says it sets its receiver. -/
+  meth : Bool := false
+  O : Bool := false
 
 def ArenaOK (s : St) : Prop :=
   (∀ a, a ∈ s.stack.toList → a < s.arenas.size) ∧ s.stack.toList.Nodup ∧
   (∀ a (h : a < s.arenas.size), s.arenas[a].freed = false ↔ a ∈ s.stack.toList)
 
-/-- W1 (a buffer is in its header's arena) and W2 (a series of series holds series no deeper),
-with the heap's typing. -/
+/-- W1 (a buffer is in its header's arena), W2 and W2′ (what a series holds leads to series of
+number no deeper), with the heap's typing. -/
 def HeapOK (s : St) (ty : Nat → Ty) : Prop :=
   ∀ i (h : i < s.heap.size),
     s.heap[i].buf = s.heap[i].hdr ∧ s.heap[i].hdr < s.arenas.size ∧
-    (ty i = .S → ∀ e, e ∈ s.heap[i].elems.toList → isObj e = false) ∧
-    (ty i = .SS → ∀ e, e ∈ s.heap[i].elems.toList → ∀ j, e = .obj j →
+    (ty i = .S → ∀ e, e ∈ s.heap[i].elems.toList → refs e = []) ∧
+    (∀ e, e ∈ s.heap[i].elems.toList → ∀ j, j ∈ refs e →
       j < s.heap.size ∧ ty j = .S ∧ ∀ l, objLev s i = some l → ∃ l', objLev s j = some l' ∧ l' ≤ l)
 
 /-- One frame, whose depth ends at `top`: W3, W4, W5, and its names matching the checker's. -/
@@ -69,9 +84,9 @@ def FrameOK (s : St) (ty : Nat → Ty) (fr : Frame) (c : FC) (top : Nat) : Prop 
   (∀ x t v, c.env.types.lookup x = some t → lookupIn fr.scopes x = some v →
     valOK s ty t v ∧
     (∃ sl, c.env.slot.lookup x = some sl ∧ sl ≤ c.env.d ∧
-      ∀ j, v = .obj j → ∃ l, objLev s j = some l ∧ l ≤ fr.base + sl) ∧
+      ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ fr.base + sl) ∧
     claim s fr.base c.args (c.env.region.lookup x) v) ∧
-  (∀ i v, c.args[i]? = some v → ∀ j, v = .obj j →
+  (∀ i v, c.args[i]? = some v → ∀ j, j ∈ refs v →
     ∃ l, objLev s j = some l ∧ l ≤ fr.base ∧ (i ∈ c.T → l = fr.base))
 
 /-- Every frame, the running one first, each ending where the one above it starts. -/

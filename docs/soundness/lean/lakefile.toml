@@ -1,5 +1,5 @@
 name = "cufet-soundness"
-defaultTargets = ["CufetSound", "difftest", "CufetNext", "difftestnext", "CufetStage", "diffteststage"]
+defaultTargets = ["CufetSound", "difftest", "CufetStage", "diffteststage"]
 
 [[lean_lib]]
 name = "CufetSound"
@@ -7,14 +7,6 @@ name = "CufetSound"
 [[lean_exe]]
 name = "difftest"
 root = "Main"
-
-# The language as the proof is being extended to it, word by word: its spec and differential test.
-[[lean_lib]]
-name = "CufetNext"
-
-[[lean_exe]]
-name = "difftestnext"
-root = "MainNext"
 
 # The next word, staged: its spec and differential test, before the proof is extended to it.
 [[lean_lib]]

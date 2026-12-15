@@ -1,14 +1,18 @@
 /-
-The core language of docs/SOUNDNESS.md, section 3, as `docs/soundness/model/regions.py` writes it
-with no words: series of number (`S`) and series of series of number (`SS`), rabbits, `If`, and
-first-order functions. Each statement carries the model's statement id, which the checker's store
-annotations are keyed by.
+The core language of docs/SOUNDNESS.md, section 3, as `docs/soundness/model/regions.py` writes it:
+series of number (`S`) and series of series of number (`SS`), rabbits, `If`, and first-order
+functions; and with the word `boxes`, its objects: a box with a series field, a crate holding a
+box, a series of boxes, and methods on box, whose `one` is the caller's box. Each statement carries
+the model's statement id, which the checker's store annotations are keyed by.
 -/
 namespace Cufet
 
 inductive Ty where
   | S    -- series of number
   | SS   -- series of series of number
+  | B    -- box: an object whose field `items` is a series of number
+  | SB   -- series of box
+  | C    -- crate: an object whose field `inner` is a box, held by value
   deriving DecidableEq, Repr, Inhabited
 
 inductive Expr where
@@ -17,6 +21,10 @@ inductive Expr where
   | new (t : Ty)                          -- a series of T, new and empty
   | item (x : String)                     -- item 1 of x
   | call (f : String) (args : List String) -- cast f on (a, ...)
+  | newbox (e : Expr)                     -- a new box { the items e }
+  | field (x : String)                    -- x's items
+  | newcrate (e : Expr)                   -- a new crate { the inner e }
+  | inner (x : String)                    -- x's inner
   deriving Repr, Inhabited
 
 inductive Stmt where
@@ -30,6 +38,10 @@ inductive Stmt where
   | ret (sid : Nat) (e : Expr)                            -- Return e.
   | use (sid : Nat) (x : String)                          -- State x.
   | calls (sid : Nat) (f : String) (args : List String)   -- Cast f on (a, ...).
+  | setf (sid : Nat) (x : String) (e : Expr)              -- x's items becomes e.
+  | insf (sid : Nat) (x : String) (e : Expr)              -- Insert e into x's items.
+  | setin (sid : Nat) (x : String) (e : Expr)             -- x's inner becomes e.
+  | callm (sid : Nat) (f : String) (args : List String)   -- Cast the method f on (x, a, ...).
   deriving Repr, Inhabited
 
 structure Func where
@@ -43,6 +55,9 @@ structure Prog where
   funcs : List Func
   main : List Stmt
   deriving Repr, Inhabited
+
+/-- A method: its first parameter, `one`, is the caller's box. -/
+def isMethod (f : String) : Bool := f.startsWith "m"
 
 /-- A store's annotation: the depth, relative to the frame's base, its growth is pointed at. -/
 abbrev Ann := List (Nat × Option Nat)

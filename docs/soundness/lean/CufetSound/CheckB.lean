@@ -69,6 +69,8 @@ def joinRet : Option RetSum → Option RetSum → Option RetSum
 structure Summary where
   ret : Option RetSum := none
   stores : List Nat := []
+  /-- A method that sets its receiver's field: what it puts there lives only as long as the caller. -/
+  setone : Bool := false
   deriving DecidableEq, Repr, Inhabited
 
 structure Env where
@@ -86,6 +88,9 @@ structure BSt where
   stores : List Nat
   /-- In the certificate pass, the annotations are given, and each store must have its own. -/
   fixed : Option Ann := none
+  /-- The body checked is a method's, and whether it has set its receiver's field. -/
+  method : Bool := false
+  setone : Bool := false
   deriving Inhabited
 
 abbrev CM := StateT BSt (Except Unit)
@@ -138,6 +143,34 @@ def callRes (env : Env) (args : List String) (fn : Func) (sm : Summary) : Option
     | some (.reg (.B ps)) => joinArgs env args ps
     | some (.reg _) => some (some (.M env.d))
 
+/-- B16: a method that sets its receiver's field, called on `args`. The receiver must be held
+exactly here, or be this method's own `one` at its top, which then sets it too. After the call the
+receiver leads to what the method put there: no deeper than here. -/
+def checkRecv (env : Env) (recv : String) : CM Unit := do
+  let s ← get
+  if recv == "one" && s.method && env.d == 0 then
+    modify fun s => { s with setone := true }
+  else
+    match env.slot.lookup recv with
+    | some sl => if sl != env.d then reject else pure ()
+    | none => reject
+
+def setOne (env : Env) (args : List String) : CM Env :=
+  match args with
+  | recv :: _ => do
+    checkRecv env recv
+    pure { env with region := put env.region recv (.M env.d) }
+  | [] => reject
+
+/-- `Cast the method f on (x, a, ...)`: B16, then B8. -/
+def callMB (env : Env) (f : String) (args : List String) : CM Env := do
+  let s ← get
+  let some _ := s.funcs.find? (·.name == f) | reject
+  let some sm := s.summaries.lookup f | reject
+  let env ← (if sm.setone then setOne env args else pure env : CM Env)
+  checkMut env args sm.stores
+  pure env
+
 /-- B8 and B9: a call of `f` on `args`. -/
 def callB (env : Env) (f : String) (args : List String) : CM (Option Reg) := do
   let s ← get
@@ -154,8 +187,30 @@ def regionE (env : Env) : Expr → CM (Option Reg)
   | .var x => regionOf env x
   | .new _ => pure (some (.E env.d))
   | .item x =>
-    if env.types.lookup x != some .SS then pure none else pure ((env.region.lookup x).map Reg.weaken)
+    if env.types.lookup x != some .SS && env.types.lookup x != some .SB then pure none
+    else pure ((env.region.lookup x).map Reg.weaken)
   | .call f args => callB env f args
+  -- B13: an object leads to the very series its field was given, and a field read is what the
+  -- object carries
+  | .newbox e => regionE env e
+  | .field x => pure (env.region.lookup x)
+  | .newcrate e => regionE env e
+  | .inner x => pure (env.region.lookup x)
+
+/-- B14: a field of `x` given `e`, as `becomes`: no deeper than `x`'s slot. -/
+def setField (env : Env) (x : String) (e : Expr) : CM Env := do
+  let r ← regionE env e
+  match r with
+  | some r =>
+    match env.slot.lookup x with
+    | some sl => if r.ub > sl then reject else pure { env with region := put env.region x r }
+    | none => reject
+  | none => pure env
+
+/-- A method that sets a field of `one` sets its receiver. -/
+def markOne (x : String) : CM Unit := do
+  let s ← get
+  if x == "one" && s.method then modify fun s => { s with setone := true } else pure ()
 
 /-- B5 to B7: a store of `e` into what has region `target`. -/
 def storeInto (env : Env) (sid : Nat) (target : Option Reg) (e : Expr) : CM Unit := do
@@ -239,6 +294,17 @@ mutual
       | .calls _ f args => do
         let _ ← callB env f args
         pure env
+      -- B14: a field set, as `becomes`, bounded by the name's slot; on a method's `one`, recorded
+      | .setf _ x e | .setin _ x e => do
+        let env ← setField env x e
+        markOne x
+        pure env
+      -- B15: a store into the series a box leads to, judged by the box's region
+      | .insf sid x e => do
+        match env.region.lookup x with
+        | some t => do storeInto env sid (some t) e; pure env
+        | none => pure env
+      | .callm _ f args => callMB env f args
 end
 
 def gasB : Nat := 100000
@@ -262,8 +328,9 @@ def certifyFn (p : Prog) (S : List (String × Summary)) (ann : Ann) (fn : Func) 
   match S.lookup fn.name with
   | none => false
   | some sm =>
-    match checkBody gasB (paramEnv fn) fn.body (bst0 p S ann) with
-    | .ok (_, b) => joinRet sm.ret b.ret == sm.ret && union sm.stores b.stores == sm.stores
+    match checkBody gasB (paramEnv fn) fn.body { bst0 p S ann with method := isMethod fn.name } with
+    | .ok (_, b) => joinRet sm.ret b.ret == sm.ret && union sm.stores b.stores == sm.stores &&
+        (!b.setone || sm.setone)
     | .error _ => false
 
 /-- The certificate: with every function's summary `S` and every store's annotation `ann` given,
@@ -285,17 +352,18 @@ def fixpoint (p : Prog) : Option (List (String × Summary) × Ann) :=
       let mut done := false
       for _ in [0:30] do
         let env : Env := paramEnv fn
-        modify fun s => { s with ret := none, stores := [] }
+        modify fun s => { s with ret := none, stores := [], setone := false, method := isMethod fn.name }
         let _ ← checkBody gasB env fn.body
         let s ← get
         let some was := s.summaries.lookup fn.name | reject
-        let grown : Summary := { ret := joinRet was.ret s.ret, stores := union was.stores s.stores }
+        let grown : Summary := { ret := joinRet was.ret s.ret, stores := union was.stores s.stores,
+                                 setone := was.setone || s.setone }
         if grown = was then
           done := true
           break
         modify fun s => { s with summaries := put s.summaries fn.name grown }
       if !done then reject
-    modify fun s => { s with ret := none, stores := [] }
+    modify fun s => { s with ret := none, stores := [], setone := false, method := false }
     let _ ← checkBody gasB { slot := [], region := [], types := [], d := 0 } p.main
   match go.run { funcs := [], summaries := [], ann := [], ret := none, stores := [] } with
   | .ok ((), s) => some (s.summaries, s.ann)

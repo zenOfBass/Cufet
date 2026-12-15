@@ -8,7 +8,7 @@ ANN the store annotations it gives (`(sid ov)`, ov a depth or `n`), SAFE whether
 with those annotations reaches no freed object, and PLAIN the same with none. The core language,
 the search with no words: series of number and series of series, on the runtime of 0.29.0 (no
 `forward`); with `boxes`, its objects too, and with `recursion` functions that call themselves,
-for `difftestnext`; with `loops` and `tries`, While, For each, Stop, Skip and Try, for
+for `difftest`; with `loops` and `tries`, While, For each, Stop, Skip and Try, for
 `diffteststage`. `witnesses` writes the directed programs of `witnesses.py` that these words can
 write, which reach the rules random programs do not.
 """

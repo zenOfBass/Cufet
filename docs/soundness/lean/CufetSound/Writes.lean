@@ -56,8 +56,8 @@ theorem HeapOK_allocd {s : St} {ty : Nat → Ty} {L : List Nat} {t : Nat} (ha : 
     have hty : tyNew s ty T i = ty i := by simp [tyNew, Nat.ne_of_lt hlt]
     rw [hget, hty]
     refine ⟨h1, h2, h3, ?_⟩
-    intro hS e he j hj
-    obtain ⟨a, b, c⟩ := h4 hS e he j hj
+    intro e he j hj
+    obtain ⟨a, b, c⟩ := h4 e he j hj
     refine ⟨by omega, by simp [tyNew, Nat.ne_of_lt a, b], ?_⟩
     intro l hl
     rw [objLev_allocd_old hlt] at hl
@@ -70,7 +70,7 @@ theorem HeapOK_allocd {s : St} {ty : Nat → Ty} {L : List Nat} {t : Nat} (ha : 
     rw [hget]
     refine ⟨rfl, ha.1 t (by rw [hs]; simp), ?_, ?_⟩
     · intro _ e he; simp at he
-    · intro _ e he; simp at he
+    · intro e he; simp at he
 
 /-- `append`: `Insert v into` the series `i`. -/
 def appended (s : St) (i : Nat) (v : Val) : St :=
@@ -91,8 +91,8 @@ theorem SameLev_appended (s : St) (i : Nat) (v : Val) : SameLev s (appended s i 
 /-- What a value put into the series `i` must be: no object if `i` holds numbers; else a series of
 number no deeper than `i`. -/
 def Fits (s : St) (ty : Nat → Ty) (i : Nat) (v : Val) : Prop :=
-  (ty i = .S → isObj v = false) ∧
-  (ty i = .SS → ∀ j, v = .obj j → j < s.heap.size ∧ ty j = .S ∧
+  (ty i = .S → refs v = []) ∧
+  (∀ j, j ∈ refs v → j < s.heap.size ∧ ty j = .S ∧
     ∀ l, objLev s i = some l → ∃ l', objLev s j = some l' ∧ l' ≤ l)
 
 theorem HeapOK_appended {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) {i : Nat} {v : Val}
@@ -113,20 +113,20 @@ theorem HeapOK_appended {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) {i : Nat} 
       rcases hx with hx | hx
       · exact h3 hS x (by simpa using hx)
       · subst hx; exact hv.1 hS
-    · intro hS x hx j hj
+    · intro x hx j hj
       simp at hx
       rw [hsz]
       simp only [hlev]
       rcases hx with hx | hx
-      · exact h4 hS x (by simpa using hx) j hj
-      · subst hx; exact hv.2 hS j hj
+      · exact h4 x (by simpa using hx) j hj
+      · subst hx; exact hv.2 j hj
   · have hget : (appended s i v).heap[k] = s.heap[k] := by
       simp [appended, Array.getElem_modify, Ne.symm e]
     rw [hget]
     refine ⟨h1, by simpa [appended] using h2, h3, ?_⟩
-    intro hS x hx j hj
+    intro x hx j hj
     rw [hsz]; simp only [hlev]
-    exact h4 hS x hx j hj
+    exact h4 x hx j hj
 
 theorem modify_self {α : Type} [Inhabited α] (a : Array α) (i : Nat) (f : α → α) (h : ∀ hi : i < a.size, f a[i] = a[i]) :
     a.modify i f = a := by
@@ -194,17 +194,17 @@ theorem HeapOK_seted {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) {i : Nat} {v 
       rcases mem_set0 hx with hx | hx
       · exact h3 hS x hx
       · subst hx; exact hv.1 hS
-    · intro hS x hx j hj
+    · intro x hx j hj
       rw [hsz]; simp only [hlev]
       rcases mem_set0 hx with hx | hx
-      · exact h4 hS x hx j hj
-      · subst hx; exact hv.2 hS j hj
+      · exact h4 x hx j hj
+      · subst hx; exact hv.2 j hj
   · have hget : (seted s i v).heap[k] = s.heap[k] := by
       simp [seted, Array.getElem_modify, Ne.symm e]
     rw [hget]
     refine ⟨h1, by simpa [seted] using h2, h3, ?_⟩
-    intro hS x hx j hj
+    intro x hx j hj
     rw [hsz]; simp only [hlev]
-    exact h4 hS x hx j hj
+    exact h4 x hx j hj
 
 end Cufet

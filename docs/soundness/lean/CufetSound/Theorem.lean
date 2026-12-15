@@ -17,7 +17,7 @@ theorem specs {p : Prog} {S : List (String × Summary)} {A : Ann} (hW : World p 
   | 0 => ⟨expr_zero p S A, call_zero p S A, stmt_zero p S A, block_zero p S A⟩
   | g + 1 => by
     obtain ⟨hX, hC, hT, hB⟩ := specs hW g
-    exact ⟨expr_step hC, call_step hW hB, stmt_step hW hX hC hB, block_step hW hT hB⟩
+    exact ⟨expr_step hX hC, call_step hW hB, stmt_step hW hX hC hB, block_step hW hT hB⟩
 
 theorem checkB_ok {p : Prog} {ann : Ann} (h : checkB p = (true, ann)) :
     ∃ S, certify p S ann = true := by
@@ -52,7 +52,7 @@ theorem world_of {p : Prog} {S : List (String × Summary)} {A : Ann} (hc : certi
   unfold typed at ht
   simp only [Bool.and_eq_true, List.all_eq_true] at ht
   obtain ⟨hT, hTm⟩ := ht
-  refine ⟨⟨hF, fun fn h => (hT fn h).1, fun fn h => (hT fn h).2, ?_⟩, hTm, ?_⟩
+  refine ⟨⟨hF, fun fn h => (hT fn h).1.1, fun fn h => (hT fn h).2, ?_, fun fn h => (hT fn h).1.2⟩, hTm, ?_⟩
   · intro f sm hl e
     have := hS _ (mem_of_lookup S f sm hl)
     simp [e] at this
@@ -105,10 +105,10 @@ theorem sound (p : Prog) (ann : Ann) (choices : Array Bool) (realloc : Bool)
   obtain ⟨after, hcs, _⟩ := checkBody_ok hmain
   obtain ⟨_, _, _, hBl⟩ := specs hW gas0
   have hrun : Run p ann (initSt p ann choices realloc) (fun _ => .S)
-      { env := emptyEnv, args := [], T := b0.stores, R := b0.ret } [] { base := 0, scopes := [[]] } [] :=
+      { env := emptyEnv, args := [], T := b0.stores, R := b0.ret, O := b0.setone } [] { base := 0, scopes := [[]] } [] :=
     ⟨inv_init p ann choices realloc _ rfl rfl, rfl, rfl, rfl⟩
   have hres := hBl _ _ _ [] _ [] p.main [] none 99999 (bst0 p S ann) after b0 hrun (by simp) envOK_empty htm hcs
-    ⟨rfl, rfl, rfl⟩ (fun _ h => h) (RetLe.refl _)
+    ⟨rfl, rfl, rfl⟩ (fun _ h => h) (RetLe.refl _) (fun h => by cases h) rfl (fun h => h)
   rw [run_eq]
   cases h : runBlock gas0 p.main (initSt p ann choices realloc) with
   | ok u s1 =>

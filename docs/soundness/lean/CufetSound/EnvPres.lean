@@ -200,12 +200,14 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) : ∀ cg : Nat,
       | set sid x e =>
         simp only [typedStmt] at ht
         split at ht
-        · split at ht
-          · cases ht
-            obtain ⟨r, _, e', _⟩ := checkStmt_set h
-            subst e'; exact envOK_set hE
-          · cases ht
         · cases ht
+        · split at ht
+          · split at ht
+            · cases ht
+              obtain ⟨r, _, e', _⟩ := checkStmt_set h
+              subst e'; exact envOK_set hE
+            · cases ht
+          · cases ht
       | ins sid x e =>
         simp only [typedStmt] at ht
         split at ht
@@ -260,6 +262,42 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) : ∀ cg : Nat,
         split at ht
         · split at ht
           · cases ht; obtain ⟨_, _, e'⟩ := checkStmt_calls h; subst e'; exact ⟨hE, Stable.refl _⟩
+          · cases ht
+        · cases ht
+      | setf sid x e =>
+        simp only [typedStmt] at ht
+        split at ht
+        · cases ht
+          obtain ⟨r, _, _, e', _⟩ := checkStmt_setf h
+          subst e'; exact envOK_set hE
+        · cases ht
+      | setin sid x e =>
+        simp only [typedStmt] at ht
+        split at ht
+        · cases ht
+          obtain ⟨r, _, _, e', _⟩ := checkStmt_setin h
+          subst e'; exact envOK_set hE
+        · cases ht
+      | insf sid x e =>
+        simp only [typedStmt] at ht
+        split at ht
+        · cases ht; obtain ⟨e', _⟩ := checkStmt_insf h; subst e'; exact ⟨hE, Stable.refl _⟩
+        · cases ht
+      | callm sid f args =>
+        simp only [typedStmt] at ht
+        split at ht
+        · split at ht
+          · cases ht
+            obtain ⟨fn, sm, _, _, b1, h1, _⟩ := callMB_ok (checkStmt_callm h)
+            cases hs : sm.setone with
+            | false =>
+              rw [hs] at h1; simp only [Bool.false_eq_true, ↓reduceIte] at h1
+              rw [pure_run] at h1; cases h1; exact ⟨hE, Stable.refl _⟩
+            | true =>
+              rw [hs] at h1; simp only [↓reduceIte] at h1
+              obtain ⟨recv, _, _, e', _⟩ := setOne_ok h1
+              subst e'
+              exact envOK_set (r := some (.M env.d)) hE
           · cases ht
         · cases ht
 

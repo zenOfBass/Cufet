@@ -50,8 +50,8 @@ theorem forM_ok {α : Type} (f : α → M Unit) (s : St) :
     rw [h x List.mem_cons_self]
     exact forM_ok f s xs (fun y hy => h y (List.mem_cons_of_mem _ hy))
 
-/-- A value that is no object, or an alive object. -/
-def Live (s : St) (v : Val) : Prop := ∀ j, v = .obj j → ∃ l, objLev s j = some l
+/-- A value that leads to no series, or only to alive ones. -/
+def Live (s : St) (v : Val) : Prop := ∀ j, j ∈ refs v → ∃ l, objLev s j = some l
 
 theorem objLev_lt {s : St} {j l : Nat} (h : objLev s j = some l) : j < s.heap.size := by
   unfold objLev at h
@@ -64,8 +64,10 @@ theorem deep_live {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty)
   | 0, _, _ => by simp [deep, pure, EStateM.pure]
   | n + 1, .none, _ => by simp [deep, pure, EStateM.pure]
   | n + 1, .num, _ => by simp [deep, pure, EStateM.pure]
+  | n + 1, .box v, hv => by simp only [deep]; exact deep_live ha hh n v hv
+  | n + 1, .crate v, hv => by simp only [deep]; exact deep_live ha hh n v hv
   | n + 1, .obj i, hv => by
-    obtain ⟨l, hl⟩ := hv i rfl
+    obtain ⟨l, hl⟩ := hv i (by simp [refs])
     have hi := objLev_lt hl
     have hc := chk_live ha hh hl
     have hg : getObj i s = .ok s.heap[i] s := by
@@ -81,14 +83,10 @@ theorem deep_live {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty)
     intro e he
     apply deep_live ha hh n e
     intro j hj
-    subst hj
-    obtain ⟨_, _, hS, hSS⟩ := hh i hi
-    cases hty : ty i with
-    | S => have := hS hty _ he; simp [isObj] at this
-    | SS =>
-      obtain ⟨_, _, hlev⟩ := hSS hty _ he j rfl
-      obtain ⟨l', hl', _⟩ := hlev l hl
-      exact ⟨l', hl'⟩
+    obtain ⟨_, _, _, hW2⟩ := hh i hi
+    obtain ⟨_, _, hlev⟩ := hW2 _ he j hj
+    obtain ⟨l', hl', _⟩ := hlev l hl
+    exact ⟨l', hl'⟩
 
 theorem lookup_of_mem {x : String} {v : Val} :
     ∀ (sc : List (String × Val)), (keys sc).Nodup → (x, v) ∈ sc → sc.lookup x = some v
@@ -157,7 +155,7 @@ theorem checkEverything_ok {s : St} {ty : Nat → Ty} {cs : List FC} (hi : Inv s
   obtain ⟨ha, hh, _, _, hfs⟩ := hi
   have hl := frames_live s.frames cs _ hfs
   show EStateM.bind get (fun s' => s'.frames.forM fun fr => fr.scopes.forM fun sc =>
-    sc.forM fun b => deep (s'.heap.size + 1) b.2) s = _
+    sc.forM fun b => deep (deepFuel s') b.2) s = _
   unfold EStateM.bind
   simp only [get, getThe, MonadStateOf.get, EStateM.get]
   apply forM_ok

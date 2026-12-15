@@ -1,4 +1,4 @@
-import CufetNext.EnvPres
+import CufetSound.EnvPres
 /-
 A method's receiver, as the checker sees it: `one` is a box of slot 0 throughout the method's body,
 and while the method has not set its receiver (B16), its region stays `param(0)`. So when the

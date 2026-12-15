@@ -37,7 +37,7 @@ theorem FrameOK_define {s : St} {ty : Nat → Ty} {fr : Frame} {c : FC} {top : N
     (hf : FrameOK s ty fr c top) {sc : List (String × Val)} {rest : List (List (String × Val))}
     (hsc : fr.scopes = sc :: rest) {x : String} {t : Ty} {v : Val} {r : Option Reg}
     (hx : c.env.types.lookup x = none) (hv : valOK s ty t v)
-    (hw : ∀ j, v = .obj j → ∃ l, objLev s j = some l ∧ l ≤ top) (hc : claim s fr.base c.args r v) :
+    (hw : ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ top) (hc : claim s fr.base c.args r v) :
     FrameOK s ty { fr with scopes := ((x, v) :: sc) :: rest } { c with env := defEnv c.env x t r } top := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hf
   rw [hsc] at h2 h3 h5
@@ -80,7 +80,7 @@ theorem FrameOK_define {s : St} {ty : Nat → Ty} {fr : Frame} {c : FC} {top : N
 theorem FrameOK_assign {s : St} {ty : Nat → Ty} {fr : Frame} {c : FC} {top : Nat}
     (hf : FrameOK s ty fr c top) {x : String} {t : Ty} {sl : Nat} {v : Val} {r : Option Reg}
     (hx : c.env.types.lookup x = some t) (hsl : c.env.slot.lookup x = some sl) (hv : valOK s ty t v)
-    (hw : ∀ j, v = .obj j → ∃ l, objLev s j = some l ∧ l ≤ fr.base + sl) (hc : claim s fr.base c.args r v)
+    (hw : ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ fr.base + sl) (hc : claim s fr.base c.args r v)
     {scs' : List (List (String × Val))} (hk : scs'.map keys = fr.scopes.map keys)
     (hl : ∀ y, lookupIn scs' y = if y = x then some v else lookupIn fr.scopes y) :
     FrameOK s ty { fr with scopes := scs' } { c with env := setEnv c.env x r } top := by

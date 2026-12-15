@@ -5,30 +5,31 @@ uses this for B2 (an item's region, weakened), B9 (a call's result) and B10 (the
 -/
 namespace Cufet
 
-/-- What section 6's W5 gives every frame: each value it was called with is alive, no deeper than
-its base. -/
+/-- What section 6's W5 gives every frame: each value it was called with leads only to alive
+series, no deeper than its base. -/
 abbrev ArgsOK (s : St) (base : Nat) (args : List Val) : Prop :=
-  ∀ (i : Nat) (v : Val), args[i]? = some v → ∀ j, v = Val.obj j → ∃ l, objLev s j = some l ∧ l ≤ base
+  ∀ (i : Nat) (v : Val), args[i]? = some v → ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ base
 
-theorem claim_noObj {s : St} {base : Nat} {args : List Val} {v : Val} (h : isObj v = false) :
+theorem claim_noObj {s : St} {base : Nat} {args : List Val} {v : Val} (h : refs v = []) :
     ∀ r, claim s base args r v
   | none => h
-  | some (.E k) => by intro j hj; subst hj; simp [isObj] at h
-  | some (.M k) => by intro j hj; subst hj; simp [isObj] at h
-  | some (.A i) => by intro j hj; subst hj; simp [isObj] at h
-  | some (.B ps) => by intro j hj; subst hj; simp [isObj] at h
+  | some (.E k) => by intro j hj; rw [h] at hj; cases hj
+  | some (.M k) => by intro j hj; rw [h] at hj; cases hj
+  | some (.A i) => by intro j hj; rw [h] at hj; cases hj
+  | some (.B ps) => by intro j hj; rw [h] at hj; cases hj
 
 /-- A claim puts the value no deeper than `base` plus the region's bound. -/
 theorem claim_le {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val} :
-    ∀ (r : Reg), claim s base args (some r) v → ∀ j, v = .obj j → ∃ l, objLev s j = some l ∧ l ≤ base + r.ub
+    ∀ (r : Reg), claim s base args (some r) v → ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ base + r.ub
   | .E k, h, j, hj => ⟨base + k, h j hj, by simp [Reg.ub]⟩
   | .M k, h, j, hj => by obtain ⟨l, hl, hle⟩ := h j hj; exact ⟨l, hl, by simp [Reg.ub]; omega⟩
   | .A i, h, j, hj => by
-    obtain ⟨l, hl, hle⟩ := ha i _ (h j hj) j rfl
+    obtain ⟨w, hw, hjw⟩ := h j hj
+    obtain ⟨l, hl, hle⟩ := ha i w hw j hjw
     exact ⟨l, hl, by simp [Reg.ub]; omega⟩
   | .B ps, h, j, hj => by
-    obtain ⟨i, _, j', hj', l, l', hl, hl', hle⟩ := h j hj
-    obtain ⟨l0, hl0, hle0⟩ := ha i _ hj' j' rfl
+    obtain ⟨i, _, w, j', hw, hj', l, l', hl, hl', hle⟩ := h j hj
+    obtain ⟨l0, hl0, hle0⟩ := ha i w hw j' hj'
     have e : l0 = l' := Option.some.inj (hl0.symm.trans hl')
     exact ⟨l, hl, by simp [Reg.ub]; omega⟩
 
@@ -38,9 +39,9 @@ theorem claim_weaken {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base
   | .M k, h => h
   | .A i, h => by
     intro j hj
-    have hj' := h j hj
-    obtain ⟨l, hl, _⟩ := ha i _ hj' j rfl
-    exact ⟨i, by simp, j, hj', l, l, hl, hl, Nat.le_refl _⟩
+    obtain ⟨w, hw, hjw⟩ := h j hj
+    obtain ⟨l, hl, _⟩ := ha i w hw j hjw
+    exact ⟨i, by simp, w, j, hw, hjw, l, l, hl, hl, Nat.le_refl _⟩
   | .B ps, h => h
 
 theorem mem_union_left : ∀ (p q : List Nat) (x : Nat), x ∈ p → x ∈ union p q
@@ -84,7 +85,7 @@ theorem mem_union_right : ∀ (p q : List Nat) (x : Nat), x ∈ q → x ∈ unio
 /-- A parameter region's claim, as `under` the set of parameters it names. -/
 theorem claim_params {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val}
     {r : Reg} {ps : List Nat} (hp : params r = some ps) (h : claim s base args (some r) v) :
-    ∀ j, v = .obj j → ∃ i, i ∈ ps ∧ ∃ j', args[i]? = some (.obj j') ∧
+    ∀ j, j ∈ refs v → ∃ i, i ∈ ps ∧ ∃ w j', args[i]? = some w ∧ j' ∈ refs w ∧
       ∃ l l', objLev s j = some l ∧ objLev s j' = some l' ∧ l ≤ l' := by
   cases r with
   | A i =>

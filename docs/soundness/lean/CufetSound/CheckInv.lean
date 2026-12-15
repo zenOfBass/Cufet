@@ -156,4 +156,129 @@ theorem checkStmt_calls {g : Nat} {env env' : Env} {sid : Nat} {f : String} {arg
   rw [pure_run] at h2; cases h2
   exact ⟨r, h1, rfl⟩
 
+theorem setField_ok {env env' : Env} {x : String} {e : Expr} {b b' : BSt}
+    (h : setField env x e b = .ok (env', b')) :
+    ∃ r, regionE env e b = .ok (r, b') ∧ env' = setEnv env x r ∧
+      ∀ r', r = some r' → ∃ sl, env.slot.lookup x = some sl ∧ r'.ub ≤ sl := by
+  unfold setField at h
+  obtain ⟨r, b1, h1, h2⟩ := bind_ok h
+  cases r with
+  | none =>
+    dsimp only at h2; rw [pure_run] at h2; cases h2
+    exact ⟨none, h1, rfl, fun _ h => by cases h⟩
+  | some r =>
+    dsimp only at h2
+    cases hs : env.slot.lookup x with
+    | none => rw [hs] at h2; exact (reject_ok h2).elim
+    | some sl =>
+      rw [hs] at h2; dsimp only at h2
+      by_cases hub : r.ub > sl
+      · simp only [hub, ↓reduceIte] at h2; exact (reject_ok h2).elim
+      · simp only [hub, ↓reduceIte] at h2
+        rw [pure_run] at h2; cases h2
+        exact ⟨some r, h1, rfl, fun r' e => by cases e; exact ⟨sl, rfl, by omega⟩⟩
+
+theorem markOne_ok {x : String} {b b' : BSt} (h : markOne x b = .ok ((), b')) :
+    b' = b ∨ (x = "one" ∧ b.method = true ∧ b' = { b with setone := true }) := by
+  unfold markOne at h
+  obtain ⟨s, b1, h1, h2⟩ := bind_ok h
+  rw [get_run] at h1; cases h1
+  by_cases hc : (x == "one" && b.method) = true
+  · simp only [hc, ↓reduceIte] at h2
+    have e : (modify fun s : BSt => { s with setone := true } : CM Unit) b = .ok ((), { b with setone := true }) := rfl
+    rw [e] at h2; cases h2
+    simp at hc
+    exact Or.inr ⟨hc.1, hc.2, rfl⟩
+  · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h2
+    rw [pure_run] at h2; cases h2; exact Or.inl rfl
+
+theorem checkStmt_field {env env' : Env} {x : String} {e : Expr} {b b' : BSt}
+    (h : (do let env ← setField env x e; markOne x; pure env : CM Env) b = .ok (env', b')) :
+    ∃ r b1, regionE env e b = .ok (r, b1) ∧ env' = setEnv env x r ∧
+      (∀ r', r = some r' → ∃ sl, env.slot.lookup x = some sl ∧ r'.ub ≤ sl) ∧ markOne x b1 = .ok ((), b') := by
+  obtain ⟨e1, b1, h1, h2⟩ := bind_ok h
+  obtain ⟨u, b2, h3, h4⟩ := bind_ok h2
+  rw [pure_run] at h4; cases h4
+  obtain ⟨r, hr, he, hb⟩ := setField_ok h1
+  exact ⟨r, b1, hr, he, hb, h3⟩
+
+theorem checkStmt_setf {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.setf sid x e) b = .ok (env', b')) :
+    ∃ r b1, regionE env e b = .ok (r, b1) ∧ env' = setEnv env x r ∧
+      (∀ r', r = some r' → ∃ sl, env.slot.lookup x = some sl ∧ r'.ub ≤ sl) ∧ markOne x b1 = .ok ((), b') :=
+  checkStmt_field h
+
+theorem checkStmt_setin {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.setin sid x e) b = .ok (env', b')) :
+    ∃ r b1, regionE env e b = .ok (r, b1) ∧ env' = setEnv env x r ∧
+      (∀ r', r = some r' → ∃ sl, env.slot.lookup x = some sl ∧ r'.ub ≤ sl) ∧ markOne x b1 = .ok ((), b') :=
+  checkStmt_field h
+
+theorem checkStmt_insf {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.insf sid x e) b = .ok (env', b')) :
+    env' = env ∧ (match env.region.lookup x with
+      | some t => storeInto env sid (some t) e b = .ok ((), b')
+      | none => b' = b) :=
+  checkStmt_store h
+
+theorem checkRecv_ok {env : Env} {recv : String} {b b' : BSt} (h : checkRecv env recv b = .ok ((), b')) :
+    (recv = "one" ∧ b.method = true ∧ env.d = 0 ∧ b' = { b with setone := true }) ∨
+      (env.slot.lookup recv = some env.d ∧ b' = b) := by
+  unfold checkRecv at h
+  obtain ⟨s, b1, h1, h2⟩ := bind_ok h
+  rw [get_run] at h1; cases h1
+  by_cases hc : (recv == "one" && b.method && env.d == 0) = true
+  · simp only [hc, ↓reduceIte] at h2
+    have e : (modify fun s : BSt => { s with setone := true } : CM Unit) b = .ok ((), { b with setone := true }) := rfl
+    rw [e] at h2; cases h2
+    simp at hc
+    exact Or.inl ⟨hc.1.1, hc.1.2, hc.2, rfl⟩
+  · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h2
+    cases hs : env.slot.lookup recv with
+    | none => rw [hs] at h2; exact (reject_ok h2).elim
+    | some sl =>
+      rw [hs] at h2; dsimp only at h2
+      by_cases hd : (sl != env.d) = true
+      · simp only [hd, ↓reduceIte] at h2; exact (reject_ok h2).elim
+      · simp only [hd, Bool.false_eq_true, ↓reduceIte] at h2
+        rw [pure_run] at h2; cases h2
+        simp at hd
+        exact Or.inr ⟨by rw [hd], rfl⟩
+
+theorem setOne_ok {env env1 : Env} {args : List String} {b b1 : BSt} (h : setOne env args b = .ok (env1, b1)) :
+    ∃ recv rest, args = recv :: rest ∧ env1 = { env with region := put env.region recv (.M env.d) } ∧
+      checkRecv env recv b = .ok ((), b1) := by
+  unfold setOne at h
+  cases args with
+  | nil => exact (reject_ok h).elim
+  | cons recv rest =>
+    dsimp only at h
+    obtain ⟨u, b2, h1, h2⟩ := bind_ok h
+    rw [pure_run] at h2; cases h2
+    exact ⟨recv, rest, rfl, rfl, h1⟩
+
+theorem callMB_ok {env env' : Env} {f : String} {args : List String} {b b' : BSt}
+    (h : callMB env f args b = .ok (env', b')) :
+    ∃ fn sm, b.funcs.find? (·.name == f) = some fn ∧ b.summaries.lookup f = some sm ∧
+      ∃ b1, (if sm.setone then setOne env args else pure env : CM Env) b = .ok (env', b1) ∧
+        checkMut env' args sm.stores b1 = .ok ((), b') := by
+  unfold callMB at h
+  obtain ⟨s, b0, h0, h1⟩ := bind_ok h
+  rw [get_run] at h0; cases h0
+  cases hfn : b.funcs.find? (·.name == f) with
+  | none => rw [hfn] at h1; exact (reject_ok h1).elim
+  | some fn =>
+    rw [hfn] at h1; dsimp only at h1
+    cases hsm : b.summaries.lookup f with
+    | none => rw [hsm] at h1; exact (reject_ok h1).elim
+    | some sm =>
+      rw [hsm] at h1; dsimp only at h1
+      obtain ⟨env1, b1, h2, h3⟩ := bind_ok h1
+      obtain ⟨u, b2, h4, h5⟩ := bind_ok h3
+      rw [pure_run] at h5; cases h5
+      exact ⟨fn, sm, rfl, rfl, b1, h2, h4⟩
+
+theorem checkStmt_callm {g : Nat} {env env' : Env} {sid : Nat} {f : String} {args : List String} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.callm sid f args) b = .ok (env', b')) : callMB env f args b = .ok (env', b') := h
+
 end Cufet

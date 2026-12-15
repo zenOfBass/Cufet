@@ -164,8 +164,8 @@ theorem HeapOK_pushed {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) : HeapOK (pu
   refine ⟨h1, ?_, h3, ?_⟩
   · show s.heap[i].hdr < (s.arenas.push {}).size
     rw [Array.size_push]; omega
-  · intro hty e he j hj
-    obtain ⟨a, b, c⟩ := h4 hty e he j hj
+  · intro e he j hj
+    obtain ⟨a, b, c⟩ := h4 e he j hj
     refine ⟨a, b, ?_⟩
     intro l hl
     rw [hs.2] at hl
@@ -196,7 +196,7 @@ theorem FrameOK_keeps {s s' : St} {ty ty' : Nat → Ty} {K : Nat} (hk : Keeps s 
   refine ⟨h1, h2, h3, h4, ?_, ?_⟩
   · intro x t v ht hl
     obtain ⟨hv, ⟨sl, hs, hd, hw⟩, hc⟩ := h5 x t v ht hl
-    have below : ∀ j, v = .obj j → ∀ l, objLev s j = some l → objLev s' j = some l := by
+    have below : ∀ j, j ∈ refs v → ∀ l, objLev s j = some l → objLev s' j = some l := by
       intro j hj l hl'
       obtain ⟨l0, hl0, hle⟩ := hw j hj
       have e : l0 = l := Option.some.inj (hl0.symm.trans hl')
@@ -221,9 +221,9 @@ theorem FrameOK_keeps {s s' : St} {ty ty' : Nat → Ty} {K : Nat} (hk : Keeps s 
         | A i => exact hc
         | B ps =>
           intro j hj
-          obtain ⟨i, hi, j', ha, l, l', hl1, hl2, hle⟩ := hc j hj
-          refine ⟨i, hi, j', ha, l, l', below j hj l hl1, ?_, hle⟩
-          obtain ⟨l0, hl0, hb, _⟩ := h6 i _ ha j' rfl
+          obtain ⟨i, hi, w, j', ha, hj', l, l', hl1, hl2, hle⟩ := hc j hj
+          refine ⟨i, hi, w, j', ha, hj', l, l', below j hj l hl1, ?_, hle⟩
+          obtain ⟨l0, hl0, hb, _⟩ := h6 i _ ha j' hj'
           have e : l0 = l' := Option.some.inj (hl0.symm.trans hl2)
           exact hk.2 j' l' hl2 (by omega)
   · intro i v hv j hj
@@ -333,8 +333,8 @@ theorem HeapOK_popped {s : St} {ty : Nat → Ty} {L : List Nat} {t : Nat} (hs : 
   refine ⟨h1, ?_, h3, ?_⟩
   · show s.heap[i].hdr < (s.arenas.modify _ _).size
     rw [Array.size_modify]; exact h2
-  · intro hty e he j hj
-    obtain ⟨a, b, c⟩ := h4 hty e he j hj
+  · intro e he j hj
+    obtain ⟨a, b, c⟩ := h4 e he j hj
     refine ⟨a, b, ?_⟩
     intro l hl
     have hlt := objLev_popped_lt hs hl
@@ -438,8 +438,8 @@ theorem HeapOK_merged {s : St} {ty : Nat → Ty} {L : List Nat} {p a : Nat} (ha 
   · rw [hh1]
     show (if s.heap[i].hdr = a then p else s.heap[i].hdr) < (s.arenas.modify _ _).size
     rw [Array.size_modify]; split <;> omega
-  · intro hty e he j hj
-    obtain ⟨x, y, c⟩ := h4 hty e he j hj
+  · intro e he j hj
+    obtain ⟨x, y, c⟩ := h4 e he j hj
     refine ⟨by simpa [merged] using x, y, ?_⟩
     intro l hl
     rw [objLev_merged hs hnd] at hl ⊢
