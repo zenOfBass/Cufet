@@ -248,6 +248,34 @@ def recordFail (r : List (String × Reg)) : CM Unit :=
     | pts :: rest => (pts ++ [r]) :: rest
     | [] => [] }
 
+/-- A loop's record opened, and closed: what it holds. -/
+def pushLoop : CM Unit := modify fun s => { s with loops := ([], []) :: s.loops }
+
+def popLoop : CM (List (List (String × Reg)) × List (List (String × Reg))) := do
+  let s ← get
+  set { s with loops := s.loops.tail }
+  pure (s.loops.headD ([], []))
+
+/-- A Try's record opened, and closed: what it holds. -/
+def pushTry : CM Unit := modify fun s => { s with tries := [] :: s.tries }
+
+def popTry : CM (List (List (String × Reg))) := do
+  let s ← get
+  set { s with tries := s.tries.tail }
+  pure (s.tries.headD [])
+
+/-- What a loop over the series named `x` gives its row: its type, by the series'. -/
+def rowTy (env : Env) (x : String) : CM Ty :=
+  match env.types.lookup x with
+  | some .SS => pure .S
+  | some .SB => pure .B
+  | _ => reject
+
+/-- B21: after a Try, each name has the join of the body's end and the handler's. -/
+def tryEnd (env bodyEnv handlerEnv : Env) : Env :=
+  { env with region := env.region.map fun (x, v) =>
+      (x, joinR ((bodyEnv.region.lookup x).getD v) ((handlerEnv.region.lookup x).getD v)) }
+
 /-- A loop's row: its name, its type, and its region, if it has one. -/
 def withRow (env : Env) : Option (String × Ty × Option Reg) → Env
   | none => env
@@ -339,25 +367,16 @@ mutual
       | .fail _ => do recordFail env.region; pure env
       | .loop _ body => loopIter g 30 env env.region body none
       | .each _ row x body => do
-        let t ← match env.types.lookup x with
-          | some .SS => pure Ty.S
-          | some .SB => pure Ty.B
-          | _ => reject
-        let r := (env.region.lookup x).map Reg.weaken
-        loopIter g 30 env env.region body (some (row, t, r))
+        let t ← rowTy env x
+        loopIter g 30 env env.region body (some (row, t, (env.region.lookup x).map Reg.weaken))
       -- B21: the handler starts from the join of the regions before the Try and at every point its
       -- body may fail; after it, a name has the join of the body's end and the handler's
       | .tryf _ body handler => do
-        modify fun s => { s with tries := [] :: s.tries }
+        pushTry
         let bodyEnv ← checkBody g env body
-        let points ← do
-          let s ← get
-          modify fun s => { s with tries := s.tries.drop 1 }
-          pure (s.tries.head?.getD [])
-        let start := points.foldl joined env.region
-        let handlerEnv ← checkBody g { env with region := start } handler
-        pure { env with region := env.region.map fun (x, v) =>
-          (x, joinR ((bodyEnv.region.lookup x).getD v) ((handlerEnv.region.lookup x).getD v)) }
+        let points ← popTry
+        let handlerEnv ← checkBody g { env with region := points.foldl joined env.region } handler
+        pure (tryEnd env bodyEnv handlerEnv)
 
   /-- B18 to B20: a loop's body to a fixed point. The regions at its head are those before it, joined
   with those at the end of a turn and at every `Skip`, until a turn changes nothing; after it, those
@@ -366,12 +385,9 @@ mutual
     | 0, _, _, _, _, _ => reject
     | _ + 1, 0, _, _, _, _ => reject
     | g + 1, n + 1, env, head, body, row => do
-      modify fun s => { s with loops := ([], []) :: s.loops }
+      pushLoop
       let inner ← checkBody g (withRow { env with region := head } row) body
-      let ctx ← do
-        let s ← get
-        modify fun s => { s with loops := s.loops.drop 1 }
-        pure (s.loops.head?.getD ([], []))
+      let ctx ← popLoop
       let after := ctx.2.foldl joined (joined head inner.region)
       if after = head then
         pure { env with region := ctx.1.foldl joined head }
