@@ -45,7 +45,7 @@ theorem errS_halt {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Fr
     {Rt : Option Ty} : ErrS s ty c cs fr frs Rt .halt s' := ⟨by simp, fun v h => by cases h⟩
 
 theorem block_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecBlock p S A 0 := by
-  intro s ty c cs fr frs body Γ Rt cg b env' b' _ _ _ _ _ _ _
+  intro s ty c cs fr frs body Γ Rt cg b env' b' _ _ _ _ _ _ _ _
   show ErrS s ty c cs fr frs Rt .halt s
   exact errS_halt
 
@@ -57,7 +57,7 @@ theorem top_ge {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {
 
 theorem block_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (hW : World p S A)
     (hT : SpecStmt p S A g) (hB : SpecBlock p S A g) : SpecBlock p S A (g + 1) := by
-  intro s ty c cs fr frs body Γ Rt cg b env' b' hrun hE ht hc hgb hT' hR
+  intro s ty c cs fr frs body Γ Rt cg b env' b' hrun hne hE ht hc hgb hT' hR
   cases cg with
   | zero => exact (checkStmts_zero hc).elim
   | succ cg =>
@@ -82,7 +82,7 @@ theorem block_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
       have hR1 : RetLe b1.ret c.R := hg2.2.2.2.2.trans hR
       have hEnv := (env_checks p.funcs Rt cg).2.2 c.env Γ st Γ1 b e1 b1 hE
         (by rw [hgb.2.1]; exact hW.noEmpty) hgb.1 hst h1
-      have hs1 := hT s ty c cs fr frs st Γ Γ1 Rt cg b e1 b1 hrun hE hst h1 hgb hT1 hR1
+      have hs1 := hT s ty c cs fr frs st Γ Γ1 Rt cg b e1 b1 hrun hne hE hst h1 hgb hT1 hR1
       show (match EStateM.bind (step g st) (fun _ => runBlock g rest) s with
         | .ok _ s' => PostS s ty c cs fr frs env' s'
         | .error e s' => ErrS s ty c cs fr frs Rt e s')
@@ -95,7 +95,8 @@ theorem block_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
         obtain ⟨ty1, fr1, x1, i1, f1, b1', k1, l1, st1, fu1, an1, ke1⟩ := hs1
         have hrun1 : Run p A s1 ty1 { c with env := e1 } cs fr1 frs :=
           ⟨i1, f1, fu1.trans hrun.2.2.1, an1.trans hrun.2.2.2⟩
-        have hr := hB s1 ty1 { c with env := e1 } cs fr1 frs rest Γ1 Rt cg b1 env' b' hrun1 hEnv.1 ht h2 hgb1
+        have hr := hB s1 ty1 { c with env := e1 } cs fr1 frs rest Γ1 Rt cg b1 env' b' hrun1
+          (by intro e; rw [e] at l1; exact hne (List.eq_nil_of_length_eq_zero l1.symm)) hEnv.1 ht h2 hgb1
           hT' hR
         cases hrb : runBlock g rest s1 with
         | ok u2 s2 =>

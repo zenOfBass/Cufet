@@ -1101,6 +1101,7 @@ MUTANTS = {
     'field-replaces':       "with two series fields, a field set gives the object the value's region alone",
     'loop-one-pass':        'a loop body is checked once, from the regions before the loop',
     'stop-not-joined':      'what a name holds at a `Stop` is not joined into the regions after the loop',
+    'skip-not-joined':      'what a name holds at a `Skip` is not joined into the regions the next turn starts from',
     'row-exact':            "a For each name is taken to live exactly where its series does",
     'recursion-one-pass':   'a function that calls itself is checked once, against an empty summary of itself',
     'fail-not-joined':      'a failure handler is checked from the regions before the Try, not those where it may fail',
@@ -1586,7 +1587,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
                 head = joined(head, inner.region)
                 break
             after = joined(head, inner.region)
-            for skipped in ctx['skips']:
+            for skipped in ctx['skips'] if MUTANT != 'skip-not-joined' else ():
                 after = joined(after, skipped)
             if after == head:
                 break

@@ -212,7 +212,7 @@ theorem call_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} 
     rw [hgas] at hcb
     obtain ⟨after, hcs, _⟩ := checkBody_ok hcb
     have hres := hB _ ty (calleeFC fn vs sm) (c :: cs) (calleeFrame (s.stack.size - 1) fn vs) s.frames fn.body
-      fn.params fn.ret 99999 (bst0 p S A) after bb hrun1 (envOK_param fn) (hW.typedF fn hmem) hcs ⟨rfl, rfl, rfl⟩
+      fn.params fn.ret 99999 (bst0 p S A) after bb hrun1 (by simp [calleeFrame]) (envOK_param fn) (hW.typedF fn hmem) hcs ⟨rfl, rfl, rfl⟩
       hst hret
     cases hrb : runBlock g fn.body ({ s with frames := calleeFrame (s.stack.size - 1) fn vs :: s.frames } : St) with
     | ok u s2 =>

@@ -22,3 +22,5 @@ import CufetSound.Spec
 import CufetSound.Block
 import CufetSound.Call
 import CufetSound.ExprCall
+import CufetSound.Stmt
+import CufetSound.Theorem

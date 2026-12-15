@@ -92,6 +92,20 @@ WITNESSES['stop-not-joined'] = ([], [
     ]),
     ('use', next(n), 'keep'),
 ])
+# A `Skip` starts the next turn with what the name held at that moment, whatever the rest of the turn does.
+WITNESSES['skip-not-joined'] = ([], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'v', S, ('new', S)),
+    ('rabbit', next(n), [
+        ('def', next(n), 'w', S, ('var', 'v')),
+        ('loop', next(n), [
+            ('ins', next(n), 'keep', ('var', 'w')),
+            ('if', next(n), [('set', next(n), 'w', ('new', S)), ('skip', next(n))], [('use', next(n), 'w')]),
+            ('set', next(n), 'w', ('var', 'v')),
+        ]),
+    ]),
+    ('use', next(n), 'keep'),
+])
 # A failure reaches the handler with what the name held where it failed, not before the Try.
 WITNESSES['fail-not-joined'] = ([], [
     ('def', next(n), 'keep', SS, ('new', SS)),

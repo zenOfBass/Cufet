@@ -74,7 +74,7 @@ def SpecExpr (g : Nat) : Prop :=
 
 /-- Lemma 4: a statement the checker accepted. -/
 def SpecStmt (g : Nat) : Prop :=
-  ∀ s ty c cs fr frs st Γ Γ' Rt cg b env' b', Run p A s ty c cs fr frs → EnvOK c.env Γ →
+  ∀ s ty c cs fr frs st Γ Γ' Rt cg b env' b', Run p A s ty c cs fr frs → fr.scopes ≠ [] → EnvOK c.env Γ →
     typedStmt p.funcs Rt Γ st = some Γ' → checkStmt cg c.env st b = .ok (env', b') → GoodB p S A b →
     (∀ i, i ∈ b'.stores → i ∈ c.T) → RetLe b'.ret c.R →
     match step g st s with
@@ -83,7 +83,7 @@ def SpecStmt (g : Nat) : Prop :=
 
 /-- Lemma 4, for a sequence of statements. -/
 def SpecBlock (g : Nat) : Prop :=
-  ∀ s ty c cs fr frs body Γ Rt cg b env' b', Run p A s ty c cs fr frs → EnvOK c.env Γ →
+  ∀ s ty c cs fr frs body Γ Rt cg b env' b', Run p A s ty c cs fr frs → fr.scopes ≠ [] → EnvOK c.env Γ →
     typedStmts p.funcs Rt Γ body = true → checkStmts cg c.env body b = .ok (env', b') → GoodB p S A b →
     (∀ i, i ∈ b'.stores → i ∈ c.T) → RetLe b'.ret c.R →
     match runBlock g body s with
