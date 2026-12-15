@@ -54,7 +54,7 @@ theorem body_ite (hW : World p S A) (hB : SpecBlock p S A g) {s : St} {ty : Nat 
     have hrc1 := ((one_checks p.funcs Rt c.O c.meth cg).1 lp tr c.env Γ yes b l b1 hk.m hk.O hk.rc hE hNE hk.gb.1 hty
       (fun h => hk.set (g2.2.2.2.2.2.1.2 h)) hl).2
     have h := scoped_block hB hrunc hE htn hr ⟨hgb1, hk.T, hk.R, hk.O, g1.2.2.2.2.2.1.1.trans hk.m, hk.set,
-      fun h => top_ne t1.1 (hk.lp h), fun h => top_ne t1.2 (hk.tr h), hrc1⟩
+      fun h => top_ne t1.1 (hk.lp h), fun h => top_ne t1.2.1 (hk.tr h), hrc1⟩
     show SRes s ty c cs fr frs Rt false b' _
       ((pushScope >>= fun _ => runBlock g no >>= fun _ => popScope) { s with asked := s.asked + 1, pos := s.pos + 1 })
     exact res_mono (fun _ s' hp => postS_env (fun s1 ty1 fr1 top hf =>
@@ -225,7 +225,7 @@ theorem recordFail_ok {r : RegMap} {b b' : BSt} {u : Unit} (hl : b.tries ≠ [])
   rw [e] at h; cases h
   cases hb : b.tries with
   | nil => exact absurd hb hl
-  | cons p rest => exact ⟨p ++ [r], rest, rfl, by simp⟩
+  | cons p rest => exact Or.inl ⟨p ++ [r], rest, rfl, by simp⟩
 
 theorem body_stop {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {Γ Γ' : Ctx}
@@ -284,6 +284,20 @@ theorem body_fail {s : St} {ty : Nat → Ty} {c : FC}
       ⟨_, recordFail_ok (hk.tr hl) h1, left_here hrunc⟩⟩
   | false => exact postS_self hrunc
 
+theorem body_failoff {s : St} {ty : Nat → Ty} {c : FC}
+    {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat}
+    {Rt : Option Ty} {cg : Nat} {b b' : BSt} {env' : Env} (hrun : Run p A s ty c cs fr frs)
+    (hc : checkStmt (cg + 1) c.env (.failoff sid) b = .ok (env', b')) :
+    SRes s ty c cs fr frs Rt false b' env' (stBody g (.failoff sid) s) := by
+  obtain ⟨hb, h1, h2, henv⟩ := checkStmt_failoff hc
+  subst henv; subst hb
+  show SRes s ty c cs fr frs Rt false b' c.env ((choose >>= fun x => if x then throw .failed else pure ()) s)
+  rw [bind_ok_run (choose_run s)]
+  have hrunc := run_choose hrun
+  cases s.choices[s.pos]?.getD false with
+  | true => exact errS_failed (c := c) hrunc.2.1 (Or.inr ⟨h1, h2⟩) (Same.refl hrunc.1)
+  | false => exact postS_self hrunc
+
 theorem chk_final {c : FC} {lp tr : Bool} {b b' bk b2 : BSt} {H X : RegMap} {ctx : List RegMap × List RegMap}
     (hk : Chk p S A c lp tr b b') (hT2 : Top bk b2) (hg : Grows b bk) (hlo : bk.loops = ([], []) :: b.loops)
     (htr : TopLe SubL b.tries bk.tries) (hb' : b' = { b2 with loops := b.loops })
@@ -304,7 +318,7 @@ theorem chk_final {c : FC} {lp tr : Bool} {b b' bk b2 : BSt} {H X : RegMap} {ctx
       · subst e; rcases hR with hR | hR <;> cases hR
       · exact h1 q e R hR
     · -- what was recorded before the last pass is still recorded after it
-      have ht := hT2.2
+      have ht := hT2.2.1
       cases hbk : bk.tries with
       | nil => rw [hbk] at hp; cases hp
       | cons q r =>
@@ -496,7 +510,11 @@ theorem body_tryf (hW : World p S A) (hB : SpecBlock p S A g) {s : St} {ty : Nat
       have hR3 : leaves b3 st' R := by rw [e3]; exact hR
       exact ⟨R, leaves_mono t2 hR3, hl⟩
     | failed =>
-      obtain ⟨R, ⟨q, r, hq, hR⟩, hl⟩ := hblk.2.2.2 rfl
+      obtain ⟨R, hfR, hl⟩ := hblk.2.2.2 rfl
+      obtain ⟨q, r, hq, hR⟩ : ∃ q r, b2.tries = q :: r ∧ R ∈ q := by
+        rcases hfR with h | ⟨h, _⟩
+        · exact h
+        · rw [e2] at h; cases h
       rw [e2] at hq; cases hq
       obtain ⟨fr', hf', hp⟩ := left_into hE (keys_foldl pts c.env.region) (into_foldl_mem _ _ _ hR) hl
       show SRes s ty c cs fr frs Rt false b' _ ((trimScopes fr.scopes.length >>= fun _ => pushScope >>= fun _ =>
@@ -556,6 +574,8 @@ theorem stmt_step (hW : World p S A) (hX : SpecExpr p S A g) (hC : SpecCall p S 
     | retlam sid caps body => exact body_retlam hW hrun0 hE ht hc hgb hT hR hO
     | callf sid f x => exact body_callf hF hrun0 hE ht hc hT
     | usef sid f => exact body_usef hF hrun0 hE ht hc hT
+    | callsoff sid f args => exact body_callsoff hC hrun0 hE ht hc hgb hT
+    | failoff sid => exact body_failoff hrun0 hc
     | usefs sid x => exact body_usefs hFs hrun0 hE ht hc
   rw [step_run]
   by_cases hfu : s.fuel - 1 < 0

@@ -154,7 +154,7 @@ theorem certd_of {p : Prog} {S : List (String × Summary)} {A : Ann} {fn : Func}
   unfold certifyFn at hc
   rw [hs] at hc
   simp only at hc
-  cases hb : checkBody gasB (paramEnv fn) fn.body { bst0 Cert.home p S A with method := isMethod fn.name } with
+  cases hb : checkBody gasB (paramEnv fn) fn.body { bst0 Cert.home p S A with method := isMethod fn.name, pass := fallible fn.name } with
   | error e => rw [hb] at hc; simp at hc
   | ok r =>
     rw [hb] at hc
@@ -164,8 +164,9 @@ theorem certd_of {p : Prog} {S : List (String × Summary)} {A : Ann} {fn : Func}
     have hgas : gasB = 99999 + 1 := rfl
     rw [hgas] at hb
     obtain ⟨after, hcs, _⟩ := checkBody_ok hb
-    refine ⟨99999, _, after, bb, ?_, ?_, ?_, ?_, hcs, ?_, ?_, ?_, ?_⟩
+    refine ⟨99999, _, after, bb, ?_, ?_, ?_, ?_, ?_, hcs, ?_, ?_, ?_, ?_⟩
     · exact ⟨rfl, rfl, rfl, rfl⟩
+    · rfl
     · rfl
     · rfl
     · rfl
@@ -205,6 +206,7 @@ theorem enterF_run {g : Nat} {vs : List Val} {s : St} {fn : Func} (hfl : ¬ s.fr
       (tryCatch (do runBlock g fn.body; let o ← recvOut fn; popFrame; pure (Val.none, o))
         (fun (e : Stop) => match e with
           | Stop.ret v => (do let o ← recvOut fn; popFrame; pure (v, o) : M (Val × Option Val))
+          | Stop.failed => (do popFrame; throw Stop.failed : M (Val × Option Val))
           | e => throw e) : M (Val × Option Val))
         { s with frames := calleeFrame (s.stack.size - 1) fn vs :: s.frames } := by
   simp only [enterF, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, hfl, ↓reduceIte]
@@ -283,7 +285,7 @@ theorem fn_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (h
   · have : enterF (g + 1) fn vs s = .error .halt s := by
       simp [enterF, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, hfl, throw, throwThe,
         MonadExceptOf.throw, EStateM.throw]
-    rw [this]; exact rfl
+    rw [this]; exact Or.inl rfl
   · rw [enterF_run hfl, tryCatch_run]
     have hfc : FrameOK s ty (calleeFrame (s.stack.size - 1) fn vs) (calleeFC fn vs sm) (s.stack.size - 1) :=
       frameOK_callee hcd.params hlen hargs hfn
@@ -294,7 +296,7 @@ theorem fn_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (h
       refine ⟨⟨hi.1, hi.2.1, hi.2.2.1, hi.2.2.2.1, ⟨FrameOK_congr hsl1 hfc, ?_⟩⟩, rfl, hfu, han⟩
       have h := hi.2.2.2.2
       exact FramesOK_congr hsl1 _ _ _ h
-    obtain ⟨cg, b0, after, bb, hgb0, hmb, hlp0, htr0, hcs, hst, hret, hso, hdp⟩ := hcd.body
+    obtain ⟨cg, b0, after, bb, hgb0, hmb, hps0, hlp0, htr0, hcs, hst, hret, hso, hdp⟩ := hcd.body
     have hO0 : OneOK (isMethod fn.name) sm.setone (paramEnv fn) := oneOK_param hcd.recv
     have hrc0 : RecOK (isMethod fn.name) sm.setone b0 := fun _ _ =>
       ⟨fun _ h => (by rw [hlp0] at h; cases h), fun _ h => by rw [htr0] at h; cases h⟩
@@ -349,14 +351,32 @@ theorem fn_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (h
       have htop := (t_checks cg).2.1 _ _ _ _ _ hcs
       cases e with
       | freed => exact absurd rfl hne
-      | halt => rw [bind_err_run hrb]; exact rfl
+      | halt => rw [bind_err_run hrb]; exact Or.inl rfl
       | leave st =>
         -- nothing was being looped when the body began, so nothing is recorded, and none left it
         obtain ⟨_, ⟨p1, r1, hp, _⟩, _⟩ := hlv st rfl
         have := htop.1; rw [hp, hlp0] at this; exact this.elim
       | failed =>
-        obtain ⟨_, ⟨p1, r1, hp, _⟩, _⟩ := hfl rfl
-        have := htop.2; rw [hp, htr0] at this; exact this.elim
+        -- passed off (B29): there is no Try here to have recorded it, so the function may fail, and
+        -- every rabbit of its it left is gone
+        obtain ⟨_, hfails, fr', E, hf', ⟨ty', fr2, hx, hi2, hf2, hb2, _, _, hst2, hfu2, han2, hk2⟩, _, _⟩ := hfl rfl
+        have hmay : fallible fn.name = true := by
+          rcases hfails with ⟨p1, r1, hp, _⟩ | ⟨_, hp⟩
+          · have := htop.2.1; rw [hp, htr0] at this; exact this.elim
+          · rw [← hps0, ← htop.2.2]; exact hp
+        rw [bind_err_run hrb]
+        show ErrFn s ty c cs fn.name .failed { s2 with frames := s2.frames.drop 1 }
+        refine Or.inr ⟨rfl, hmay, ty', hx, ?_, by simp [hf'], hst2, hfu2, han2, hk2⟩
+        obtain ⟨a2, h2, o2, z2, fs2⟩ := hi2
+        rw [hf2] at fs2
+        have hst2' : s2.stack = s.stack := hst2
+        have hsl3 : SameLev s2 ({ s2 with frames := s2.frames.drop 1 } : St) := sameLev_of rfl rfl
+        have e3 : ({ s2 with frames := s2.frames.drop 1 } : St).frames = s.frames := by simp [hf']
+        refine ⟨a2, h2, o2, z2, ?_⟩
+        rw [e3]
+        have := FramesOK_congr (s := cut s2 fr' s.frames 1) (s' := { s2 with frames := s2.frames.drop 1 }) (sameLev_of rfl rfl) _ _ _ fs2.2
+        rw [hb2] at this
+        simpa [calleeFrame, hst2'] using this
       | ret v =>
         rw [bind_err_run hrb]
         obtain ⟨ty', fr'', hx, a2, h2, o2, f2, fs2, t2, p2, tk2, ar2, rc2, vt2, fu2, an2, ke2, rv2⟩ := hretp v rfl
@@ -487,7 +507,10 @@ theorem cast_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} 
       rw [he] at h
       show (match (enterF g (lamFn caps body) (a :: vs) >>= fun _ => pure () : M Unit) s with
         | .ok _ s' => _ | .error e s' => _)
-      rw [bind_err_run he]; exact h
+      rw [bind_err_run he]
+      rcases h with h | ⟨_, h, _⟩
+      · exact h
+      · simp [lamFn, fallible] at h
     | ok r s1 =>
       rw [he] at h
       show (match (enterF g (lamFn caps body) (a :: vs) >>= fun _ => pure () : M Unit) s with

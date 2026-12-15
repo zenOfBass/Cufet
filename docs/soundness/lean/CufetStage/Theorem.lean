@@ -1,9 +1,9 @@
 import CufetStage.Nested
 /-
-The theorem of docs/SOUNDNESS.md, section 6, with objects, recursion, loops, failures and function
-values: a typed program that checker B accepts, run with the annotations it gives, never reaches a
-freed object, whatever its choices and whether growth moves a buffer or not, on the runtime of 0.29.0
-and on the one where a series grows in its own arena alike.
+The theorem of docs/SOUNDNESS.md, section 6, with objects, recursion, loops, function values and
+failures, passed off to a caller too: a typed program that checker B accepts, run with the annotations
+it gives, never reaches a freed object, whatever its choices and whether growth moves a buffer or not,
+on the runtime of 0.29.0 and on the one where a series grows in its own arena alike.
 -/
 namespace Cufet
 
@@ -12,13 +12,11 @@ variable [Cert]
 
 theorem fn_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecFn p S A 0 := by
   intro s ty c cs fr frs fn sm vs _ _ _
-  show ErrE .halt s
-  exact rfl
+  exact Or.inl rfl
 
 theorem call_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecCall p S A 0 := by
   intro s ty c cs fr frs f fn sm vs _ _ _ _
-  show ErrE .halt s
-  exact rfl
+  exact Or.inl rfl
 
 theorem cast_zero (p : Prog) (A : Ann) : SpecCast p A 0 := by
   intro s ty c cs fr frs v a _ _ _ _ _ _

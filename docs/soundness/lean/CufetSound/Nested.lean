@@ -5,8 +5,11 @@ loop, a Try, a `Stop`, a `Skip` and a call that may fail. Then one statement of 
 -/
 namespace Cufet
 
+variable [Cert]
+
 variable {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
 
+omit [Cert] in
 theorem unbind {α β : Type} {m : M α} {f : α → M β} {s s2 : St} {r : β} (h : (m >>= f) s = .ok r s2) :
     ∃ a s1, f a s1 = .ok r s2 := by
   cases hm : m s with
@@ -27,7 +30,7 @@ theorem body_ite (hW : World p S A) (hB : SpecBlock p S A g) {s : St} {ty : Nat 
   have hNE : NoEmptyB b.summaries := by rw [hk.gb.2.1]; exact hW.noEmpty
   have g1 := (g_checks cg).1 c.env yes b l b1 hl
   have g2 := (g_checks cg).1 c.env no b1 r b' hr
-  have hgb1 : GoodB p S A b1 := ⟨g1.1.trans hk.gb.1, g1.2.1.trans hk.gb.2.1, g1.2.2.1.trans hk.gb.2.2⟩
+  have hgb1 : GoodB p S A b1 := hk.gb.grow g1
   obtain ⟨hEl, hsl', hnl⟩ := (env_checks p.funcs Rt lp tr cg).1 c.env Γ yes b l b1 hE hNE hk.gb.1 hty hl
   obtain ⟨hEr, hsr', hnr⟩ := (env_checks p.funcs Rt lp tr cg).1 c.env Γ no b1 r b' hE
     (by rw [g1.2.1]; exact hNE) hgb1.1 htn hr
@@ -40,8 +43,8 @@ theorem body_ite (hW : World p S A) (hB : SpecBlock p S A g) {s : St} {ty : Nat 
   rw [bind_ok_run (choose_run s)]
   cases hbit : (s.choices[s.pos]?.getD false) with
   | true =>
-    have h := scoped_block hB hrunc hE hty hl ⟨hk.gb, fun i hi => hk.T i (g2.2.2.2.1 i hi), g2.2.2.2.2.1.trans hk.R,
-      hk.O, hk.m, fun h => hk.set (g2.2.2.2.2.2.2 h), hk.lp, hk.tr, hk.rc⟩
+    have h := scoped_block hB hrunc hE hty hl ⟨hk.gb, (hk.T.back g2), g2.2.2.2.2.1.trans hk.R,
+      hk.O, hk.m, fun h => hk.set (g2.2.2.2.2.2.1.2 h), hk.lp, hk.tr, hk.rc⟩
     show SRes s ty c cs fr frs Rt false b' _
       ((pushScope >>= fun _ => runBlock g yes >>= fun _ => popScope) { s with asked := s.asked + 1, pos := s.pos + 1 })
     exact res_mono (fun _ s' hp => postS_env (fun s1 ty1 fr1 top hf =>
@@ -49,8 +52,8 @@ theorem body_ite (hW : World p S A) (hB : SpecBlock p S A g) {s : St} {ty : Nat 
   | false =>
     have t1 := (t_checks cg).1 c.env yes b l b1 hl
     have hrc1 := ((one_checks p.funcs Rt c.O c.meth cg).1 lp tr c.env Γ yes b l b1 hk.m hk.O hk.rc hE hNE hk.gb.1 hty
-      (fun h => hk.set (g2.2.2.2.2.2.2 h)) hl).2
-    have h := scoped_block hB hrunc hE htn hr ⟨hgb1, hk.T, hk.R, hk.O, g1.2.2.2.2.2.1.trans hk.m, hk.set,
+      (fun h => hk.set (g2.2.2.2.2.2.1.2 h)) hl).2
+    have h := scoped_block hB hrunc hE htn hr ⟨hgb1, hk.T, hk.R, hk.O, g1.2.2.2.2.2.1.1.trans hk.m, hk.set,
       fun h => top_ne t1.1 (hk.lp h), fun h => top_ne t1.2 (hk.tr h), hrc1⟩
     show SRes s ty c cs fr frs Rt false b' _
       ((pushScope >>= fun _ => runBlock g no >>= fun _ => popScope) { s with asked := s.asked + 1, pos := s.pos + 1 })
@@ -187,9 +190,9 @@ theorem body_rabbit (hW : World p S A) (hB : SpecBlock p S A g) {s : St} {ty : N
         · intro i w hw j hj
           obtain ⟨l, hl, hle⟩ := har3 i w hw j hj
           exact ⟨l, hKm.2 j l hl (by omega), hle⟩
-        · intro t htt j hj
-          obtain ⟨h1, h2⟩ := hvt3 t htt j hj
-          exact ⟨by simpa [merged] using h1, h2⟩
+        · intro t htt
+          obtain ⟨h1, h2⟩ := hvt3 t htt
+          exact ⟨valOK_move hKm.1 (fun _ _ => rfl) h1, h2⟩
         · exact Keeps_trans (Keeps_of_sameLev hslp _) (Keeps_trans hke3 (Keeps_mono hKm (by omega)))
 
 /-- The state where a `Stop`, a `Skip` or a failure begins: nothing to cut away yet, and the
@@ -199,6 +202,7 @@ theorem left_here {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame
   ⟨fr, c.env, hrun.2.1, by rw [cut_self hrun.2.1 rfl]; exact postS_self hrun, Stable.refl _, fun _ _ => rfl,
     fun h => by cases h⟩
 
+omit [Cert] in
 theorem recordLeave_ok {st : Bool} {r : RegMap} {b b' : BSt} {u : Unit} (hl : b.loops ≠ [])
     (h : recordLeave st r b = .ok (u, b')) : leaves b' st r := by
   have e : recordLeave st r b = .ok ((), { b with loops := match b.loops with
@@ -212,6 +216,7 @@ theorem recordLeave_ok {st : Bool} {r : RegMap} {b b' : BSt} {u : Unit} (hl : b.
     refine ⟨if st then (a ++ [r], c) else (a, c ++ [r]), rest, rfl, ?_⟩
     cases st <;> simp
 
+omit [Cert] in
 theorem recordFail_ok {r : RegMap} {b b' : BSt} {u : Unit} (hl : b.tries ≠ [])
     (h : recordFail r b = .ok (u, b')) : fails b' r := by
   have e : recordFail r b = .ok ((), { b with tries := match b.tries with
@@ -286,7 +291,7 @@ theorem chk_final {c : FC} {lp tr : Bool} {b b' bk b2 : BSt} {H X : RegMap} {ctx
     (hone : OneOK c.meth c.O { c.env with region := X } ∧ RecOK c.meth c.O b') :
     Chk p S A { c with env := { c.env with region := H } } true tr bk b2 := by
   subst hb'; subst hX
-  refine ⟨⟨hg.1.trans hk.gb.1, hg.2.1.trans hk.gb.2.1, hg.2.2.1.trans hk.gb.2.2⟩, hk.T, hk.R, ?_, hg.2.2.2.2.2.1.trans hk.m,
+  refine ⟨hk.gb.grow hg, hk.T, hk.R, ?_, hg.2.2.2.2.2.1.1.trans hk.m,
     hk.set, (fun _ => by rw [hlo]; simp), (fun h => top_ne htr (hk.tr h)), ?_⟩
   · intro hm
     obtain ⟨a, b1, c1⟩ := hone.1 hm
@@ -312,6 +317,7 @@ theorem chk_final {c : FC} {lp tr : Bool} {b b' bk b2 : BSt} {H X : RegMap} {ctx
           · subst e; exact h2 q' (by show q' ∈ b2.tries; rw [hb2]; exact List.mem_cons_self) R (ht.2 R hR)
           · exact h2 pts (by show pts ∈ b2.tries; rw [hb2, ht.1]; exact List.mem_cons_of_mem _ e) R hR
 
+omit [Cert] in
 theorem leaves_of {b : BSt} {ctx : List RegMap × List RegMap} {rest : List (List RegMap × List RegMap)}
     (h : b.loops = ctx :: rest) {st : Bool} {R : RegMap} (hl : leaves b st R) : R ∈ (if st then ctx.1 else ctx.2) := by
   obtain ⟨p, r, hp, hR⟩ := hl
@@ -372,12 +378,12 @@ theorem body_each (hW : World p S A) (hL : SpecEach p S A g) {s : St} {ty : Nat 
     (by rw [hk.gb.2.1]; exact hW.noEmpty) hk.gb.1 ht hk.set hc
   obtain ⟨t, hxt, hl⟩ := checkStmt_each hc
   have htb : Γ.lookup row = none ∧ typedStmts p.funcs Rt true tr ((row, t) :: Γ) body = true := by
-    rcases hxt with ⟨hx, e⟩ | ⟨hx, e⟩ <;> subst e <;> rw [← hE.1 x] at hx <;>
+    rcases hxt with ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ <;> subst e <;> rw [← hE.1 x] at hx <;>
       · simp only [typedStmt, hx] at ht
         split at ht
         · rename_i hc; simpa using hc
         · cases ht
-  obtain ⟨tx, htx⟩ : ∃ tx, c.env.types.lookup x = some tx := by rcases hxt with ⟨h, _⟩ | ⟨h, _⟩ <;> exact ⟨_, h⟩
+  obtain ⟨tx, htx⟩ : ∃ tx, c.env.types.lookup x = some tx := by rcases hxt with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> exact ⟨_, h⟩
   obtain ⟨rx, hrx⟩ := Option.isSome_iff_exists.mp (hE.2.2.1 x (by rw [htx]; rfl))
   obtain ⟨cg', hd, inner, bk, ctx, b2, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ := loopIter_ok _ _ _ _ _ _ _ _ _ hl
   subst a10
@@ -390,7 +396,7 @@ theorem body_each (hW : World p S A) (hL : SpecEach p S A g) {s : St} {ty : Nat 
     | .obj i => getObj i >>= fun ob => eachTurns g i 0 ob.elems.size row body
     | _ => throw .halt) s)
   obtain ⟨hf, _⟩ := frameOK_of_inv hrun.1 hrun.2.1
-  obtain ⟨w, hw, _, hb, hcl⟩ := name_facts hf htx
+  obtain ⟨w, hw, hval, hb, hcl⟩ := name_facts hf htx
   rw [bind_ok_run (lookup_run hrun.2.1 hw),
     bind_ok_run (chk_alive hrun.1.1 hrun.1.2.1 (live_of_bound hb))]
   rw [hrx] at hcl
@@ -399,9 +405,12 @@ theorem body_each (hW : World p S A) (hL : SpecEach p S A g) {s : St} {ty : Nat 
     obtain ⟨l, hl1, hle⟩ := hb i (by simp [refs])
     show SRes s ty c cs fr frs Rt false b' _ ((getObj i >>= fun ob => eachTurns g i 0 ob.elems.size row body) s)
     rw [bind_ok_run (getObj_run (objLev_lt hl1))]
+    have hrowt : ((t = .S ∨ t = .B) ∧ ty i ≠ .SF) ∨ (t = .F ∧ ty i = .SF) := by
+      rcases hxt with ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩ <;> rw [h] at htx <;> cases htx <;>
+        have hi := (hval.2 i (by simp [refs])).2 <;> simp [e, hi, leadTy]
     have h := hL i 0 s.heap[i]!.elems.size s ty { c with env := { c.env with region := hd } } cs fr frs row t rx body Γ Rt tr
       cg' bk inner b2 (ctx.1.foldl joined hd) b' (run_head hrun hE a1 a2) (envOK_region hE a1).1 htb.1
-      (by rcases hxt with ⟨_, e⟩ | ⟨_, e⟩ <;> simp [e]) hcl ⟨l, hl1, hle⟩ htb.2 a6 hchk
+      hrowt hcl ⟨l, hl1, hle⟩ htb.2 a6 hchk
       (by
         have h1 := (into_joined_right hd inner.region).trans (keys_foldl ctx.2 _) (into_foldl ctx.2 _)
         rw [← a9] at h1; exact h1)
@@ -416,6 +425,8 @@ theorem body_each (hW : World p S A) (hL : SpecEach p S A g) {s : St} {ty : Nat 
   | num => exact errS_halt
   | box _ => exact errS_halt
   | crate _ => exact errS_halt
+  | clo _ _ _ _ => exact errS_halt
+  | cap _ _ => exact errS_halt
 
 /-- B21: a Try. Its handler starts from regions every point the body may fail was joined into. -/
 theorem body_tryf (hW : World p S A) (hB : SpecBlock p S A g) {s : St} {ty : Nat → Ty} {c : FC}
@@ -439,7 +450,7 @@ theorem body_tryf (hW : World p S A) (hB : SpecBlock p S A g) {s : St} {ty : Nat
   have t2 := (t_checks cg).1 _ _ _ _ _ h2
   have g3 : Grows b b3 := by rw [e3]; exact g1
   have hEs := envOK_region hE (keys_foldl pts c.env.region)
-  have hset2 : b2.setone = true → c.O = true := fun h => hk.set (g2.2.2.2.2.2.2 (by rw [e3]; exact h))
+  have hset2 : b2.setone = true → c.O = true := fun h => hk.set (g2.2.2.2.2.2.1.2 (by rw [e3]; exact h))
   have hrc1 : RecOK c.meth c.O { b with tries := [] :: b.tries } := fun hm hO =>
     ⟨(hk.rc hm hO).1, fun q hq R hR => by
       rcases List.mem_cons.mp hq with e | e
@@ -451,14 +462,14 @@ theorem body_tryf (hW : World p S A) (hB : SpecBlock p S A g) {s : St} {ty : Nat
   have envH := (env_checks p.funcs Rt lp tr cg).1 _ Γ handler b3 he b' hEs.1 (by rw [g3.2.1]; exact hNE)
     (g3.1.trans hk.gb.1) hty.2 h2
   have hchk1 : Chk p S A c lp true { b with tries := [] :: b.tries } b2 :=
-    ⟨hk.gb, fun i hi => hk.T i (g2.2.2.2.1 i (by rw [e3]; exact hi)),
+    ⟨hk.gb, (hk.T.back g2 : Within b3 c) |> fun h => by rw [e3] at h; exact h,
       (by have := g2.2.2.2.2.1; rw [e3] at this; exact this.trans hk.R), hk.O, hk.m, hset2, hk.lp,
       (fun _ => by simp), hrc1⟩
   have hstart : c.meth = true → c.O = false → (pts.foldl joined c.env.region).lookup "one" = some (.A 0) := fun hm hO =>
     foldl_one _ _ ((hk.O hm).2.2 hO) (fun R hR => (hrc2 hm hO).2 pts (by rw [e2]; exact List.mem_cons_self) R hR)
   have hchk2 : Chk p S A { c with env := { c.env with region := pts.foldl joined c.env.region } } lp tr b3 b' :=
-    ⟨⟨g3.1.trans hk.gb.1, g3.2.1.trans hk.gb.2.1, g3.2.2.1.trans hk.gb.2.2⟩, hk.T, hk.R, oneOK_region hk.O hstart,
-      g3.2.2.2.2.2.1.trans hk.m, hk.set, (fun h => by rw [e3]; exact top_ne t1.1 (hk.lp h)),
+    ⟨hk.gb.grow g3, hk.T, hk.R, oneOK_region hk.O hstart,
+      g3.2.2.2.2.2.1.1.trans hk.m, hk.set, (fun h => by rw [e3]; exact top_ne t1.1 (hk.lp h)),
       (fun h => by rw [e3]; exact hk.tr h), (fun hm hO => by
         rw [e3]
         exact ⟨(hrc2 hm hO).1, fun q hq R hR => (hrc2 hm hO).2 q (by rw [e2]; exact List.mem_cons_of_mem _ hq) R hR⟩)⟩
@@ -507,7 +518,7 @@ theorem stmt_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecStmt
 
 /-- Lemma 4 for one statement, at budget `g + 1`, from Lemmas 3, 4 and 5 at `g`. -/
 theorem stmt_step (hW : World p S A) (hX : SpecExpr p S A g) (hC : SpecCall p S A g) (hB : SpecBlock p S A g)
-    (hL : SpecLoop p S A g) (hH : SpecEach p S A g) :
+    (hL : SpecLoop p S A g) (hH : SpecEach p S A g) (hF : SpecCast p A g) (hFs : SpecCastAll p A g) :
     SpecStmt p S A (g + 1) := by
   intro s ty c cs fr frs st Γ Γ' Rt lp tr cg b env' b' hrun hne hE ht hc hgb hT hR hO hm hset hlp htr hrc
   cases cg with
@@ -525,7 +536,7 @@ theorem stmt_step (hW : World p S A) (hX : SpecExpr p S A g) (hC : SpecCall p S 
     | set sid x e => exact body_set hW hX hrun0 hE ht hc hgb hT
     | ins sid x e => exact body_ins hX hrun0 hE ht hc hgb hT
     | seti sid x e => exact body_seti hX hrun0 hE ht hc hgb hT
-    | insitem sid x e => exact body_insitem hc
+    | insitem sid x e => exact body_insitem hX hrun0 hE ht hc hgb hT
     | rabbit sid body => exact body_rabbit hW hB hrun0 hE ht hc hk
     | ite sid yes no => exact body_ite hW hB hrun0 hE ht hc hk
     | ret sid e => exact body_ret hW hX hrun0 hE ht hc hgb hT hR hO
@@ -541,6 +552,11 @@ theorem stmt_step (hW : World p S A) (hX : SpecExpr p S A g) (hC : SpecCall p S 
     | skip sid => exact body_skip hrun0 ht hc hk
     | fail sid => exact body_fail hrun0 ht hc hk
     | tryf sid body handler => exact body_tryf hW hB hrun0 hE ht hc hk
+    | deflam sid x caps body => exact body_deflam hW hrun0 hne hE ht hc hgb
+    | retlam sid caps body => exact body_retlam hW hrun0 hE ht hc hgb hT hR hO
+    | callf sid f x => exact body_callf hF hrun0 hE ht hc hT
+    | usef sid f => exact body_usef hF hrun0 hE ht hc hT
+    | usefs sid x => exact body_usefs hFs hrun0 hE ht hc
   rw [step_run]
   by_cases hfu : s.fuel - 1 < 0
   · simp only [hfu, ↓reduceIte]; exact errS_halt

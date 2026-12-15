@@ -5,6 +5,9 @@ environment. The names a block's scope holds when it closes are exactly those th
 -/
 namespace Cufet
 
+variable [Cert]
+
+omit [Cert] in
 theorem lookup_put {β : Type} [BEq β] (l : List (String × β)) (x y : String) (v : β) :
     (put l x v).lookup y = if y = x then some v else l.lookup y := by
   unfold put
@@ -24,6 +27,7 @@ theorem lookup_put {β : Type} [BEq β] (l : List (String × β)) (x y : String)
         simp only [List.filter_cons, hb', ↓reduceIte, List.lookup]
         split <;> simp_all
 
+omit [Cert] in
 theorem lookup_filter {β : Type} (l : List (String × β)) (keep : String → Bool) (y : String) :
     (l.filter (fun b => keep b.1)).lookup y = if keep y then l.lookup y else none := by
   induction l with
@@ -42,6 +46,7 @@ theorem lookup_filter {β : Type} (l : List (String × β)) (keep : String → B
       · have : (y == b.1) = false := by simp [e]
         simp only [this]
 
+omit [Cert] in
 theorem lookupIn_cons_define (x : String) (v : Val) (sc : List (String × Val))
     (rest : List (List (String × Val))) (y : String) :
     lookupIn (((x, v) :: sc) :: rest) y = if y = x then some v else lookupIn (sc :: rest) y := by
@@ -50,14 +55,17 @@ theorem lookupIn_cons_define (x : String) (v : Val) (sc : List (String × Val))
   · have : (y == x) = false := by simp [e]
     simp [lookupIn, List.lookup, this, e]
 
+omit [Cert] in
 theorem lookupIn_push (scs : List (List (String × Val))) (y : String) :
     lookupIn ([] :: scs) y = lookupIn scs y := by
   simp [lookupIn, List.lookup]
 
+omit [Cert] in
 theorem lookupIn_not_top {top : List (String × Val)} {rest : List (List (String × Val))} {y : String}
     (h : y ∉ keys top) : lookupIn (top :: rest) y = lookupIn rest y := by
   simp [lookupIn, lookup_none top h]
 
+omit [Cert] in
 theorem lookup_isSome_of_mem : ∀ (sc : List (String × Val)) (x : String), x ∈ keys sc → (sc.lookup x).isSome
   | [], _, h => by simp [keys] at h
   | (y, w) :: rest, x, h => by
@@ -68,15 +76,18 @@ theorem lookup_isSome_of_mem : ∀ (sc : List (String × Val)) (x : String), x �
       simp only [keys, List.map_cons, List.mem_cons, e, false_or] at h
       exact lookup_isSome_of_mem rest x h
 
+omit [Cert] in
 theorem lk_ne {b : String × Val} {l : List (String × Val)} {y : String} (h : y ≠ b.1) :
     (b :: l).lookup y = l.lookup y := by
   have : (y == b.1) = false := by simp [h]
   simp [List.lookup, this]
 
+omit [Cert] in
 theorem lk_eq {b : String × Val} {l : List (String × Val)} {y : String} (h : y = b.1) :
     (b :: l).lookup y = some b.2 := by
   subst h; simp [List.lookup]
 
+omit [Cert] in
 /-- One scope with `x` given `v`: what each name looks up to. -/
 theorem lookup_mapSet (x y : String) (v : Val) : ∀ (l : List (String × Val)),
     (l.map (fun b => if b.1 == x then (b.1, v) else b)).lookup y =
@@ -105,6 +116,7 @@ theorem lookup_mapSet (x y : String) (v : Val) : ∀ (l : List (String × Val)),
       · simp only [e, ↓reduceIte]
         rw [lk_ne hyb]
 
+omit [Cert] in
 theorem keys_mapSet (x : String) (v : Val) (l : List (String × Val)) :
     keys (l.map (fun b => if b.1 == x then (b.1, v) else b)) = keys l := by
   simp only [keys, List.map_map]
@@ -113,6 +125,7 @@ theorem keys_mapSet (x : String) (v : Val) (l : List (String × Val)) :
   simp only [Function.comp]
   split <;> rfl
 
+omit [Cert] in
 /-- `assignIn` changes the value of one name in the scope that has it, and nothing else. -/
 theorem assignIn_spec : ∀ (scs : List (List (String × Val))) (x : String) (v : Val),
     x ∈ (scs.map keys).flatten →

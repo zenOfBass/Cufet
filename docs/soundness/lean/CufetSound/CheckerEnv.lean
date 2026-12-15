@@ -38,7 +38,7 @@ theorem joinArgs_some {env : Env} {args : List String}
       | none => rw [hr] at h; cases h
       | some rest =>
         rw [hr] at h
-        have h2 : some (join ((env.region.lookup a).map Reg.weaken) rest) = some out := h
+        have h2 : some (join ((env.region.lookup a).map fun r => r.place.weaken) rest) = some out := h
         cases h2
         have hm : a ∈ args := List.mem_of_getElem? ha
         obtain ⟨r, hr'⟩ := Option.isSome_iff_exists.mp (hreg a hm)
@@ -53,10 +53,131 @@ theorem reject_ok {α : Type} {b : BSt} {r : α × BSt} (h : (reject : CM α) b 
   have e : (reject : CM α) b = Except.error () := rfl
   rw [e] at h; cases h
 
+/-- A store the checker let a call or a cast make into what has region `r`: exactly here, or, at
+this function's top, one of its own parameters, now recorded as stored into. -/
+def Here (env : Env) (r : Option Reg) (b' : BSt) : Prop :=
+  r = some (.E env.d) ∨ ∃ j, r = some (.A j) ∧ env.d = 0 ∧ j ∈ b'.stores
+
+theorem Here.grow {env : Env} {r : Option Reg} {b b' : BSt} (h : Here env r b) (hg : Grows b b') : Here env r b' := by
+  rcases h with h | ⟨j, h1, h2, h3⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨j, h1, h2, hg.2.2.2.1 j h3⟩
+
+theorem addMut_run (j : Nat) (b : BSt) : (addMut j : CM Unit) b = .ok ((), { b with stores := union b.stores [j] }) := rfl
+theorem addDeep_run (ps : List Nat) (b : BSt) : (addDeep ps : CM Unit) b = .ok ((), { b with deep := union b.deep ps }) := rfl
+
+theorem exactlyHere_ok {env : Env} {r : Option Reg} {b b' : BSt} {u : Unit} (h : exactlyHere env r b = .ok (u, b')) :
+    Here env r b' := by
+  unfold exactlyHere at h
+  split at h
+  · split at h
+    · rename_i k hk; subst hk; exact Or.inl rfl
+    · cases h
+  · split at h
+    · rename_i j hd
+      rw [addMut_run] at h; cases h
+      exact Or.inr ⟨j, rfl, hd, mem_union_right _ _ _ (by simp)⟩
+    · cases h
+  · cases h
+
+theorem judgeSpots_ok {env : Env} : ∀ (sp : List Spot) {b b' : BSt} {u : Unit}, judgeSpots env sp b = .ok (u, b') →
+    ∀ p, p ∈ sp → Here env p.reg b'
+  | [], _, _, _, _, _, hp => by cases hp
+  | q :: sp, b, b', u, h, p, hp => by
+    unfold judgeSpots at h
+    obtain ⟨_, b1, h1, h2⟩ := bind_ok h
+    rcases List.mem_cons.mp hp with e | e
+    · subst e; exact (exactlyHere_ok h1).grow (g_judgeSpots env sp _ _ _ h2)
+    · exact judgeSpots_ok sp h2 p e
+
+theorem deepHere_ok {env : Env} {ps : List Nat} {b b' : BSt} {u : Unit} (h : deepHere env ps b = .ok (u, b')) :
+    0 < env.d → ∀ i, i ∈ ps → i ∈ b'.deep := by
+  intro hd i hi
+  unfold deepHere at h
+  rw [ite_eq_left hd, addDeep_run] at h; cases h
+  exact mem_union_right _ _ _ hi
+
+/-- B24, as it held. -/
+theorem castB_ok {env : Env} {f arg : Option Reg} {b b' : BSt} {u : Unit} (h : castB env f arg b = .ok (u, b')) :
+    ∃ a sp ps base, f = some (.F a sp ps base) ∧ (a = true → Here env arg b') ∧ (∀ p, p ∈ sp → Here env p.reg b') ∧
+      (0 < env.d → ∀ i, i ∈ ps → i ∈ b'.deep) := by
+  unfold castB at h
+  obtain ⟨s, b0, h0, h⟩ := bind_ok h
+  cases h0
+  split at h
+  · cases h
+  · split at h
+    · rename_i a sp ps base _
+      obtain ⟨_, b1, h1, h⟩ := bind_ok h
+      obtain ⟨_, b2, h2, h3⟩ := bind_ok h
+      refine ⟨a, sp, ps, base, rfl, ?_, ?_, deepHere_ok h3⟩
+      · intro ha; subst ha
+        have h1 : exactlyHere env arg b = .ok (_, b1) := h1
+        exact ((exactlyHere_ok h1).grow (g_judgeSpots env _ _ _ _ h2)).grow (g_deepHere env _ _ _ _ h3)
+      · intro p hp; exact (judgeSpots_ok sp h2 p hp).grow (g_deepHere env _ _ _ _ h3)
+    · cases h
+
+theorem letGo_ok {a : Bool} {sp : List Spot} {ps : List Nat} {base : Reg} {b b' : BSt} {u : Unit}
+    (h : letGo (.F a sp ps base) b = .ok (u, b')) : sp = [] ∧ ∀ i, i ∈ ps → i ∈ b'.deep := by
+  unfold letGo at h
+  dsimp only at h
+  split at h
+  · rename_i e; rw [addDeep_run] at h; cases h
+    exact ⟨e, fun i hi => mem_union_right _ _ _ hi⟩
+  · cases h
+
+/-- B26, as it held of one argument. -/
+theorem handOne_ok {env : Env} {deep : Bool} {f : Option Reg} {b b' : BSt} {u : Unit}
+    (h : handOne env deep f b = .ok (u, b')) :
+    ∃ a sp ps base, f = some (.F a sp ps base) ∧ (deep = true → sp = [] ∧ ∀ i, i ∈ ps → i ∈ b'.deep) ∧
+      (∀ p, p ∈ sp → Here env p.reg b') ∧ (0 < env.d → ∀ i, i ∈ ps → i ∈ b'.deep) := by
+  unfold handOne at h
+  split at h
+  · rename_i a sp ps base
+    obtain ⟨_, b1, h1, h⟩ := bind_ok h
+    obtain ⟨_, b2, h2, h3⟩ := bind_ok h
+    have g2 := g_deepHere env _ _ _ _ h2
+    have g3 := g_judgeSpots env _ _ _ _ h3
+    refine ⟨a, sp, ps, base, rfl, ?_, judgeSpots_ok sp h3, ?_⟩
+    · intro hd; subst hd
+      have h1 : letGo (.F a sp ps base) b = .ok (_, b1) := h1
+      obtain ⟨e, hp⟩ := letGo_ok h1
+      exact ⟨e, fun i hi => (g2.trans g3).2.2.2.2.2.2.1 i (hp i hi)⟩
+    · intro hd i hi; exact g3.2.2.2.2.2.2.1 i (deepHere_ok h2 hd i hi)
+  · cases h
+
+/-- B26, as it held of each argument that is a function value. -/
+theorem handOver_ok {env : Env} {deep : List Nat} : ∀ (ps : List (String × Ty)) (j : Nat) (args : List String)
+    {b b' : BSt} {u : Unit}, handOver env deep j ps args b = .ok (u, b') →
+    ∀ (i : Nat) (p : String × Ty) (a : String), ps[i]? = some p → p.2 = .F → args[i]? = some a →
+      ∃ ar sp pars base, env.region.lookup a = some (.F ar sp pars base) ∧
+        (j + i ∈ deep → sp = [] ∧ ∀ k, k ∈ pars → k ∈ b'.deep) ∧
+        (∀ p, p ∈ sp → Here env p.reg b') ∧ (0 < env.d → ∀ k, k ∈ pars → k ∈ b'.deep)
+  | [], _, _, _, _, _, _, i, p, a, hp, _, _ => by simp at hp
+  | _ :: _, _, [], _, _, _, _, i, p, a, _, _, ha => by simp at ha
+  | q :: ps, j, c :: args, b, b', u, h, i, p, a, hp, ht, ha => by
+    unfold handOver at h
+    obtain ⟨_, b1, h1, h2⟩ := bind_ok h
+    have g2 := g_handOver env deep ps (j + 1) args _ _ _ h2
+    cases i with
+    | zero =>
+      simp at hp ha; subst hp; subst ha
+      rw [ite_eq_left ht] at h1
+      obtain ⟨ar, sp, pars, base, e, h3, h4, h5⟩ := handOne_ok h1
+      refine ⟨ar, sp, pars, base, e, ?_, fun p hp => (h4 p hp).grow g2, fun hd k hk => g2.2.2.2.2.2.2.1 k (h5 hd k hk)⟩
+      intro hd
+      obtain ⟨e1, h6⟩ := h3 (by simpa using hd)
+      exact ⟨e1, fun k hk => g2.2.2.2.2.2.2.1 k (h6 k hk)⟩
+    | succ i =>
+      simp at hp ha
+      obtain ⟨ar, sp, pars, base, e, h3, h4⟩ := handOver_ok ps (j + 1) args h2 i p a hp ht ha
+      exact ⟨ar, sp, pars, base, e, fun hd => h3 (by rw [show j + 1 + i = j + (i + 1) by omega]; exact hd), h4⟩
+
 theorem callB_ok {env : Env} {f : String} {args : List String} {b b' : BSt} {r : Option Reg}
     (h : callB env f args b = .ok (r, b')) :
     ∃ fn sm, b.funcs.find? (·.name == f) = some fn ∧ b.summaries.lookup f = some sm ∧
-      checkMut env args sm.stores b = .ok ((), b') ∧ callRes env args fn sm = some r := by
+      ∃ bh, handOver env sm.deep 0 fn.params args b = .ok ((), bh) ∧
+        checkMut env args sm.stores bh = .ok ((), b') ∧ callRes env args fn sm = some r := by
   unfold callB at h
   obtain ⟨s, b1, h1, h2⟩ := bind_ok h
   rw [get_run] at h1; cases h1
@@ -68,13 +189,14 @@ theorem callB_ok {env : Env} {f : String} {args : List String} {b b' : BSt} {r :
     | none => rw [hsm] at h2; exact (reject_ok h2).elim
     | some sm =>
       rw [hsm] at h2; dsimp only at h2
+      obtain ⟨_, bh, h0, h2⟩ := bind_ok h2
       obtain ⟨u, b2, h3, h4⟩ := bind_ok h2
       cases hr : callRes env args fn sm with
       | none => rw [hr] at h4; exact (reject_ok h4).elim
       | some r' =>
         rw [hr] at h4; dsimp only at h4
         rw [pure_run] at h4; cases h4
-        exact ⟨fn, sm, rfl, rfl, h3, hr⟩
+        exact ⟨fn, sm, rfl, rfl, bh, h0, h3, hr⟩
 
 /-- B8, as it held: each parameter the callee stores into was given a series exactly here, or, at
 this function's top, one of its own parameters, now recorded as stored into. -/
@@ -120,6 +242,7 @@ theorem checkMut_ok {env : Env} {args : List String} :
           · simp only [hd, ↓reduceIte] at h; exact (reject_ok h).elim
         | M _ => (try dsimp only at h); exact (reject_ok h).elim
         | B _ => (try dsimp only at h); exact (reject_ok h).elim
+        | F _ _ _ _ => (try dsimp only at h); exact (reject_ok h).elim
 
 theorem argsTyped_mem {Γ : Ctx} {ps : List (String × Ty)} {args : List String}
     (h : argsTyped Γ ps args = true) : ∀ (i : Nat) (a : String), args[i]? = some a →
@@ -149,11 +272,15 @@ theorem args_have_regions {env : Env} {Γ : Ctx} (hE : EnvOK env Γ) {ps : List 
   rw [← hE.1 a, ht]; rfl
 
 theorem regionE_item {env : Env} {x : String} {b : BSt} :
-    regionE env (.item x) b = .ok (if env.types.lookup x != some .SS && env.types.lookup x != some .SB then none
+    regionE env (.item x) b = .ok (if env.types.lookup x = some .SF then (env.region.lookup x).map fun r => unknownF r.weaken
+      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB then none
       else (env.region.lookup x).map Reg.weaken, b) := by
-  show (if env.types.lookup x != some .SS && env.types.lookup x != some .SB then pure none
+  show (if env.types.lookup x = some .SF then pure ((env.region.lookup x).map fun r => unknownF r.weaken)
+    else if env.types.lookup x != some .SS && env.types.lookup x != some .SB then pure none
     else pure ((env.region.lookup x).map Reg.weaken) : CM _) b = _
-  split <;> rfl
+  split
+  · rfl
+  · split <;> rfl
 
 theorem typed_name_region {env : Env} {Γ : Ctx} (hE : EnvOK env Γ) {x : String} {t : Ty}
     (hx : Γ.lookup x = some t) : (env.region.lookup x).isSome :=
@@ -177,11 +304,12 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
   | item x =>
     rw [regionE_item] at h
     cases h
-    have hx : ∃ u, Γ.lookup x = some u ∧ (u = .SS ∨ u = .SB) := by
+    have hx : ∃ u, Γ.lookup x = some u ∧ (u = .SS ∨ u = .SB ∨ u = .SF) := by
       change (match Γ.lookup x with
         | some .SS => some ETy.S
         | some .S => some ETy.N
         | some .SB => some ETy.B
+        | some .SF => some ETy.F
         | _ => none) = some t.e at ht
       cases hg : Γ.lookup x with
       | none => rw [hg] at ht; cases ht
@@ -189,16 +317,18 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
         rw [hg] at ht
         cases u with
         | SS => exact ⟨_, rfl, Or.inl rfl⟩
-        | SB => exact ⟨_, rfl, Or.inr rfl⟩
+        | SB => exact ⟨_, rfl, Or.inr (Or.inl rfl)⟩
+        | SF => exact ⟨_, rfl, Or.inr (Or.inr rfl)⟩
         | S => exact absurd (Option.some.inj ht).symm (Ty_e_ne_N t)
         | B => cases ht
         | C => cases ht
+        | F => cases ht
     obtain ⟨u, hu, hu'⟩ := hx
     have hu2 : env.types.lookup x = some u := by rw [← hE.1 x]; exact hu
     have := typed_name_region hE hu
-    rcases hu' with e | e <;> subst e <;> simpa [hu2] using this
+    rcases hu' with e | e | e <;> subst e <;> simpa [hu2] using this
   | call f args =>
-    obtain ⟨fn, sm, hfn, hsm, _, hres⟩ := callB_ok h
+    obtain ⟨fn, sm, hfn, hsm, _, _, _, hres⟩ := callB_ok h
     simp only [typeE] at ht
     rw [← hf] at ht
     rw [hfn] at ht
@@ -208,6 +338,13 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
       have hat' : argsTyped Γ fn.params args = true := by simp at hat; exact hat.2
       obtain ⟨t', hret, _⟩ := Option.map_eq_some_iff.mp ht
       unfold callRes at hres
+      by_cases hF : fn.ret = some .F
+      · rw [ite_eq_left hF] at hres
+        obtain ⟨p, _, e⟩ := Option.map_eq_some_iff.mp hres
+        subst e
+        unfold asFn; split <;> rfl
+      rw [ite_eq_right hF] at hres
+      unfold placeRes at hres
       rw [hret] at hres
       dsimp only at hres
       have hne := hS f sm hsm
@@ -226,6 +363,7 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
             obtain ⟨a, ha, e⟩ := Option.map_eq_some_iff.mp hres
             subst e
             exact args_have_regions hE hat' a (List.mem_of_getElem? ha)
+          | F _ _ _ _ => cases hres; rfl
           | B ps =>
             have hps : ps ≠ [] := by intro e; subst e; exact hne hR
             exact joinArgs_some (args_have_regions hE hat') ps r hps hres

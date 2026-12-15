@@ -1,6 +1,6 @@
 import CufetStage.Syntax
 /-
-Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B27: `check_B` and `_B_body` of
+Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B29: `check_B` and `_B_body` of
 `regions.py` on the programs the search writes with the words `Syntax.lean` names, giving the same
 verdict and the same store annotations, on either runtime (`home`).
 -/
@@ -138,6 +138,8 @@ structure BSt where
   deep : List Nat := []
   /-- The body checked is a function's with no name, which may not cast or make one. -/
   inLam : Bool := false
+  /-- The body checked is a function's that may fail: outside any Try, a failure may be passed off. -/
+  pass : Bool := false
   /-- The runtime is the one where a series grows in its own arena. -/
   home : Bool := false
   deriving Inhabited
@@ -310,6 +312,24 @@ def callB (env : Env) (f : String) (args : List String) : CM (Option Reg) := do
   | some r => pure r
   | none => reject
 
+/-- A point the innermost Try may fail from: the regions here. -/
+def recordFail (r : List (String × Reg)) : CM Unit :=
+  modify fun s => { s with tries := match s.tries with
+    | pts :: rest => (pts ++ [r]) :: rest
+    | [] => [] }
+
+/-- B21: a call of `f` written bare. One that may fail is in a Try, which it may fail into from here,
+after the call's own effects. (The language allows it nowhere else.) -/
+def mayFail (env : Env) (f : String) : CM Unit := do
+  let s ← get
+  if fallible f then (if s.tries = [] then reject else recordFail env.region) else pure ()
+
+/-- B29: a failure passed off leaves this function, so nothing is recorded. (The language allows it
+only in a function that may fail, outside any Try.) -/
+def mayPass : CM Unit := do
+  let s ← get
+  if s.tries = [] ∧ s.pass = true then pure () else reject
+
 /-- B1, B2, B9: the region of a value. -/
 def regionE (env : Env) : Expr → CM (Option Reg)
   | .num => pure none
@@ -319,13 +339,25 @@ def regionE (env : Env) : Expr → CM (Option Reg)
     if env.types.lookup x = some .SF then pure ((env.region.lookup x).map fun r => unknownF r.weaken)
     else if env.types.lookup x != some .SS && env.types.lookup x != some .SB then pure none
     else pure ((env.region.lookup x).map Reg.weaken)
-  | .call f args => callB env f args
+  | .call f args => do
+    let r ← callB env f args
+    mayFail env f
+    pure r
   -- B13: an object leads to the very series its field was given, and a field read is what the
   -- object carries
   | .newbox e => regionE env e
   | .field x => pure (env.region.lookup x)
   | .newcrate e => regionE env e
   | .inner x => pure (env.region.lookup x)
+  | .off f args => do
+    let r ← callB env f args
+    mayPass
+    pure r
+  -- B28: what the call gives, or the default, worked out after it
+  | .orelse f args e => do
+    let r ← callB env f args
+    let r' ← regionE env e
+    pure (join r r')
 
 /-- B14: a field of `x` given `e`, as `becomes`: no deeper than `x`'s slot. -/
 def setField (env : Env) (x : String) (e : Expr) : CM Env := do
@@ -371,12 +403,6 @@ def joined (a b : List (String × Reg)) : List (String × Reg) :=
 def recordLeave (stop : Bool) (r : List (String × Reg)) : CM Unit :=
   modify fun s => { s with loops := match s.loops with
     | (stops, skips) :: rest => (if stop then (stops ++ [r], skips) else (stops, skips ++ [r])) :: rest
-    | [] => [] }
-
-/-- A point the innermost Try may fail from: the regions here. -/
-def recordFail (r : List (String × Reg)) : CM Unit :=
-  modify fun s => { s with tries := match s.tries with
-    | pts :: rest => (pts ++ [r]) :: rest
     | [] => [] }
 
 /-- A loop's record opened, and closed: what it holds. -/
@@ -515,6 +541,7 @@ mutual
       | .use _ _ => pure env
       | .calls _ f args => do
         let _ ← callB env f args
+        mayFail env f
         pure env
       -- B14: a field set, as `becomes`, bounded by the name's slot; on a method's `one`, recorded
       | .setf _ x e | .setin _ x e => do
@@ -564,6 +591,13 @@ mutual
         pure env
       | .usefs _ _ => do
         if (← get).inLam then reject else pure env
+      | .callsoff _ f args => do
+        let _ ← callB env f args
+        mayPass
+        pure env
+      | .failoff _ => do
+        mayPass
+        pure env
 
   /-- B23: the body of a function with no name, checked as a function given its argument and what it
   captures: which of them it stores into. -/
@@ -607,7 +641,7 @@ def certifyFn (home : Bool) (p : Prog) (S : List (String × Summary)) (ann : Ann
   match S.lookup fn.name with
   | none => false
   | some sm =>
-    match checkBody gasB (paramEnv fn) fn.body { bst0 home p S ann with method := isMethod fn.name } with
+    match checkBody gasB (paramEnv fn) fn.body { bst0 home p S ann with method := isMethod fn.name, pass := fallible fn.name } with
     | .ok (_, b) => joinRet sm.ret b.ret == sm.ret && union sm.stores b.stores == sm.stores &&
         (!b.setone || sm.setone) && union sm.deep b.deep == sm.deep
     | .error _ => false
@@ -631,7 +665,7 @@ def fixpoint (home : Bool) (p : Prog) : Option (List (String × Summary) × Ann)
       let mut done := false
       for _ in [0:30] do
         let env : Env := paramEnv fn
-        modify fun s => { s with ret := none, stores := [], setone := false, deep := [], method := isMethod fn.name }
+        modify fun s => { s with ret := none, stores := [], setone := false, deep := [], method := isMethod fn.name, pass := fallible fn.name }
         let _ ← checkBody gasB env fn.body
         let s ← get
         let some was := s.summaries.lookup fn.name | reject
@@ -642,7 +676,7 @@ def fixpoint (home : Bool) (p : Prog) : Option (List (String × Summary) × Ann)
           break
         modify fun s => { s with summaries := put s.summaries fn.name grown }
       if !done then reject
-    modify fun s => { s with ret := none, stores := [], setone := false, deep := [], method := false }
+    modify fun s => { s with ret := none, stores := [], setone := false, deep := [], method := false, pass := false }
     let _ ← checkBody gasB { slot := [], region := [], types := [], d := 0 } p.main
   match go.run { funcs := [], summaries := [], ann := [], ret := none, stores := [], home := home } with
   | .ok ((), s) => some (s.summaries, s.ann)

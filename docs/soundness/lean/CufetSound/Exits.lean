@@ -6,10 +6,12 @@ that way frees its arena as `Done.` does.
 -/
 namespace Cufet
 
+variable [Cert]
+
 /-- What the checker's run of a statement or a block gives the lemmas, all at once. -/
 structure Chk (p : Prog) (S : List (String × Summary)) (A : Ann) (c : FC) (lp tr : Bool) (b b' : BSt) : Prop where
   gb : GoodB p S A b
-  T : ∀ i, i ∈ b'.stores → i ∈ c.T
+  T : Within b' c
   R : RetLe b'.ret c.R
   O : OneOK c.meth c.O c.env
   m : b.method = c.meth
@@ -18,6 +20,7 @@ structure Chk (p : Prog) (S : List (String × Summary)) (A : Ann) (c : FC) (lp t
   tr : tr = true → b.tries ≠ []
   rc : RecOK c.meth c.O b
 
+omit [Cert] in
 theorem trimScopes_run {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) (n : Nat) :
     trimScopes n s = .ok () (cut s fr frs n) := by
   show EStateM.bind frame (fun fr => setFrame { fr with scopes := fr.scopes.drop (fr.scopes.length - n) }) s = _
@@ -28,6 +31,7 @@ theorem trimScopes_run {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames 
     | [] => _ } = _
   rw [hfr]; rfl
 
+omit [Cert] in
 theorem cut_self {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) {n : Nat}
     (hn : fr.scopes.length = n) : cut s fr frs n = s := by
   subst hn
@@ -35,6 +39,7 @@ theorem cut_self {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :
   simp only [Nat.sub_self, List.drop_zero]
   rw [← hfr]
 
+omit [Cert] in
 theorem pushRow_run {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) (x : String) (v : Val) :
     pushRow x v s = .ok () { s with frames := { fr with scopes := [(x, v)] :: fr.scopes } :: frs } := by
   show EStateM.bind frame (fun fr => setFrame { fr with scopes := [(x, v)] :: fr.scopes }) s = _
@@ -64,7 +69,7 @@ theorem postS_self {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Fram
 checked from `W`, to the frame it began in. -/
 theorem postS_pop {s sq s3 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr fr3 : Frame} {frs : List Frame}
     {W after : Env} {top0 : List (String × Val)} {top : Nat}
-    (hsl : SameLev s sq) (hst : sq.stack = s.stack) (hfa : sq.funcs = s.funcs ∧ sq.ann = s.ann)
+    (hsl : SameLev s sq) (hst : sq.stack = s.stack) (hfa : sq.funcs = s.funcs ∧ sq.fix = s.fix)
     (hf : FrameOK s ty fr c top)
     (h : PostS sq ty { c with env := W } cs { fr with scopes := top0 :: fr.scopes } frs after s3)
     (hf3 : s3.frames = fr3 :: frs) :
@@ -86,18 +91,22 @@ theorem postS_pop {s sq s3 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr f
   refine ⟨⟨ty3, { fr3 with scopes := fr3.scopes.drop 1 }, fun j hj => hx3 j (by rw [hsl.1]; exact hj),
     ⟨hi3.1, hi3.2.1, hi3.2.2.1, hi3.2.2.2.1, ?_, ?_⟩, rfl, hb3, ?_, ?_, hst3.trans hst, hfu3.trans hfa.1,
     han3.trans hfa.2, ?_⟩, by simpa using hl3⟩
-  · rw [e4]; exact FrameOK_congr hsl4 hex
+  · rw [e4]
+    have h5 : SameLev s3 { s3 with frames := { fr3 with scopes := rest3 } :: frs } := sameLev_of rfl rfl
+    exact FrameOK_congr h5 hex
   · exact FramesOK_congr hsl4 _ _ _ hfs3
   · rw [e4]; simp only [List.map_drop, hrest]
   · rw [e4]; exact hlen
   · rw [hst] at hke3; exact Keeps_trans (Keeps_of_sameLev hsl _) hke3
 
+omit [Cert] in
 theorem stable_dropNew {env W E : Env} (h1 : Stable env W) (h2 : Stable W E) : Stable env (dropNew env E) := by
   have h := h1.trans h2
   refine ⟨h.1, fun y hy => ?_⟩
   simp only [dropNew, lookup_keep, hy, ↓reduceIte]
   exact h.2 y hy
 
+omit [Cert] in
 theorem dropNew_sub (env E : Env) (y : String) (h : ((dropNew env E).slot.lookup y).isSome) :
     (env.slot.lookup y).isSome := by
   simp only [dropNew, lookup_keep] at h
@@ -108,7 +117,7 @@ theorem dropNew_sub (env E : Env) (y : String) (h : ((dropNew env E).slot.lookup
 /-- A block left by a `Stop`, a `Skip` or a failure: seen from outside, its scope is cut away. -/
 theorem left_pop {s sq s3 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
     {W : Env} {top0 : List (String × Val)} {top : Nat} {R : RegMap} {sm : Bool}
-    (hsl : SameLev s sq) (hst : sq.stack = s.stack) (hfa : sq.funcs = s.funcs ∧ sq.ann = s.ann)
+    (hsl : SameLev s sq) (hst : sq.stack = s.stack) (hfa : sq.funcs = s.funcs ∧ sq.fix = s.fix)
     (hf : FrameOK s ty fr c top) (hW : Stable c.env W)
     (h : Left sq ty { c with env := W } cs { fr with scopes := top0 :: fr.scopes } frs sm R s3) :
     Left s ty c cs fr frs true R s3 := by
@@ -132,7 +141,7 @@ theorem left_pop {s sq s3 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : 
 /-- An error out of a block, seen from outside its scope. -/
 theorem errS_pop {s sq s3 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
     {W : Env} {top0 : List (String × Val)} {top : Nat} {sm : Bool} {Rt : Option Ty} {b' : BSt} {e : Stop}
-    (hsl : SameLev s sq) (hst : sq.stack = s.stack) (hfa : sq.funcs = s.funcs ∧ sq.ann = s.ann)
+    (hsl : SameLev s sq) (hst : sq.stack = s.stack) (hfa : sq.funcs = s.funcs ∧ sq.fix = s.fix)
     (hf : FrameOK s ty fr c top) (hW : Stable c.env W) (htop : fr.base + 1 ≤ s.stack.size)
     (h : ErrS sq ty { c with env := W } cs { fr with scopes := top0 :: fr.scopes } frs Rt sm b' e s3) :
     ErrS s ty c cs fr frs Rt true b' e s3 :=

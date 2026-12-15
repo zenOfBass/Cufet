@@ -5,13 +5,17 @@ describes it, and a name it had before keeps its slot and its type.
 -/
 namespace Cufet
 
+variable [Cert]
+
 /-- `env'` keeps every name of `env` as it was, at the same depth. -/
 def Stable (env env' : Env) : Prop :=
   env'.d = env.d ∧ ∀ y, (env.slot.lookup y).isSome →
     env'.slot.lookup y = env.slot.lookup y ∧ env'.types.lookup y = env.types.lookup y
 
+omit [Cert] in
 theorem Stable.refl (env : Env) : Stable env env := ⟨rfl, fun _ _ => ⟨rfl, rfl⟩⟩
 
+omit [Cert] in
 theorem Stable.trans {a b c : Env} (h1 : Stable a b) (h2 : Stable b c) : Stable a c := by
   refine ⟨h2.1.trans h1.1, fun y hy => ?_⟩
   obtain ⟨e1, e2⟩ := h1.2 y hy
@@ -19,6 +23,7 @@ theorem Stable.trans {a b c : Env} (h1 : Stable a b) (h2 : Stable b c) : Stable 
   obtain ⟨e3, e4⟩ := h2.2 y hy'
   exact ⟨e3.trans e1, e4.trans e2⟩
 
+omit [Cert] in
 theorem lookup_cons {β : Type} (x y : String) (t : β) (l : List (String × β)) :
     ((x, t) :: l).lookup y = if y = x then some t else l.lookup y := by
   by_cases e : y = x
@@ -26,6 +31,7 @@ theorem lookup_cons {β : Type} (x y : String) (t : β) (l : List (String × β)
   · have : (y == x) = false := by simp [e]
     simp [List.lookup, this, e]
 
+omit [Cert] in
 theorem typedStmt_define {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String}
     {t : Ty} {e : Expr} (h : typedStmt fs Rt lp tr Γ (.define sid x t e) = some Γ') :
     Γ.lookup x = none ∧ typeE fs Γ e = some t.e ∧ Γ' = (x, t) :: Γ := by
@@ -36,6 +42,7 @@ theorem typedStmt_define {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ
     cases h; exact ⟨hc.1, hc.2, rfl⟩
   · cases h
 
+omit [Cert] in
 theorem envOK_define {env : Env} {Γ : Ctx} {x : String} {t : Ty} {r : Option Reg}
     (hE : EnvOK env Γ) (hx : Γ.lookup x = none) (hr : r.isSome) :
     EnvOK (defEnv env x t r) ((x, t) :: Γ) ∧ Stable env (defEnv env x t r) := by
@@ -62,6 +69,7 @@ theorem envOK_define {env : Env} {Γ : Ctx} {x : String} {t : Ty} {r : Option Re
     have e : y ≠ x := by intro e; subst e; rw [hxs] at hy; cases hy
     simp [defEnv, lookup_put, e]
 
+omit [Cert] in
 theorem envOK_set {env : Env} {Γ : Ctx} {x : String} {r : Option Reg} (hE : EnvOK env Γ) :
     EnvOK (setEnv env x r) Γ ∧ Stable env (setEnv env x r) := by
   obtain ⟨h1, h2, h3, h4⟩ := hE
@@ -74,6 +82,7 @@ theorem envOK_set {env : Env} {Γ : Ctx} {x : String} {r : Option Reg} (hE : Env
     · simp [e]
     · simp only [e, ↓reduceIte]; exact h3 y hy
 
+omit [Cert] in
 theorem envOK_join {env : Env} {Γ : Ctx} (l r : Env) (hE : EnvOK env Γ) :
     EnvOK (joinEnvs env l r) Γ ∧ Stable env (joinEnvs env l r) := by
   obtain ⟨h1, h2, h3, h4⟩ := hE
@@ -84,6 +93,7 @@ theorem envOK_join {env : Env} {Γ : Ctx} (l r : Env) (hE : EnvOK env Γ) :
   rw [lookup_map_pair env.region (fun x v => (join (l.region.lookup x) (r.region.lookup x)).getD v) y]
   simpa using this
 
+omit [Cert] in
 theorem envOK_dropNew {env after : Env} {Γ Γ'' : Ctx} (hE : EnvOK env Γ) (hA : EnvOK after Γ'')
     (hs : Stable env after) :
     EnvOK (dropNew env after) Γ ∧ Stable env (dropNew env after) ∧
@@ -127,9 +137,11 @@ theorem envOK_dropNew {env after : Env} {Γ Γ'' : Ctx} (hE : EnvOK env Γ) (hA 
     · simp only [hk, ↓reduceIte]; rw [(hs.2 y hk).1]; simp [hk]
     · simp only [hk, Bool.false_eq_true, ↓reduceIte]; simp
 
+omit [Cert] in
 theorem envOK_deeper {env : Env} {Γ : Ctx} (hE : EnvOK env Γ) : EnvOK { env with d := env.d + 1 } Γ :=
   ⟨hE.1, hE.2.1, hE.2.2.1, fun y sl h => by have := hE.2.2.2 y sl h; show sl ≤ env.d + 1; omega⟩
 
+omit [Cert] in
 theorem envOK_rabbitExit {env inner : Env} {Γ : Ctx} (hE : EnvOK env Γ) (hI : EnvOK inner Γ)
     (hs : Stable { env with d := env.d + 1 } inner)
     (hn : ∀ y, (inner.slot.lookup y).isSome ↔ (env.slot.lookup y).isSome) :
@@ -141,10 +153,62 @@ theorem envOK_rabbitExit {env inner : Env} {Γ : Ctx} (hE : EnvOK env Γ) (hI : 
   rw [e] at h
   exact hE.2.2.2 y sl h
 
+omit [Cert] in
 /-- The regions replaced by others of the same names. -/
 theorem envOK_region {env : Env} {Γ : Ctx} {X : RegMap} (hE : EnvOK env Γ) (hk : SameKeys env.region X) :
     EnvOK { env with region := X } Γ ∧ Stable env { env with region := X } :=
   ⟨⟨hE.1, hE.2.1, fun y hy => (hk y).mp (hE.2.2.1 y hy), hE.2.2.2⟩, ⟨rfl, fun _ _ => ⟨rfl, rfl⟩⟩⟩
+
+omit [Cert] in
+theorem typedStmt_deflam {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String}
+    {caps : List (String × Ty)} {body : List Stmt} (h : typedStmt fs R lp tr Γ (.deflam sid x caps body) = some Γ') :
+    Γ.lookup x = none ∧ capsOK Γ caps = true ∧ typedStmts fs none false false (("q", .SS) :: caps) body = true ∧
+      Γ' = (x, .F) :: Γ := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc
+    simp only [Bool.and_eq_true] at hc
+    cases h
+    exact ⟨by simpa using hc.1.1, hc.1.2, hc.2, rfl⟩
+  · cases h
+
+omit [Cert] in
+theorem typedStmt_retlam {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat}
+    {caps : List (String × Ty)} {body : List Stmt} (h : typedStmt fs R lp tr Γ (.retlam sid caps body) = some Γ') :
+    R = some .F ∧ capsOK Γ caps = true ∧ typedStmts fs none false false (("q", .SS) :: caps) body = true ∧ Γ' = Γ := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc
+    simp only [Bool.and_eq_true] at hc
+    cases h
+    exact ⟨by simpa using hc.1.1, hc.1.2, hc.2, rfl⟩
+  · cases h
+
+omit [Cert] in
+theorem typedStmt_callf {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {f x : String}
+    (h : typedStmt fs R lp tr Γ (.callf sid f x) = some Γ') :
+    Γ.lookup f = some .F ∧ Γ.lookup x = some .SS ∧ Γ' = Γ := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc; simp only [Bool.and_eq_true] at hc; cases h
+    exact ⟨by simpa using hc.1, by simpa using hc.2, rfl⟩
+  · cases h
+
+omit [Cert] in
+theorem typedStmt_usef {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {f : String}
+    (h : typedStmt fs R lp tr Γ (.usef sid f) = some Γ') : Γ.lookup f = some .F ∧ Γ' = Γ := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc; cases h; exact ⟨by simpa using hc, rfl⟩
+  · cases h
+
+omit [Cert] in
+theorem typedStmt_usefs {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String}
+    (h : typedStmt fs R lp tr Γ (.usefs sid x) = some Γ') : Γ.lookup x = some .SF ∧ Γ' = Γ := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc; cases h; exact ⟨by simpa using hc, rfl⟩
+  · cases h
 
 /-- Every checked statement of a typed body keeps the environment as `EnvOK` says. -/
 theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : Nat,
@@ -282,7 +346,7 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
         split at ht
         · split at ht
           · cases ht
-            obtain ⟨fn, sm, _, _, b1, h1, _⟩ := callMB_ok (checkStmt_callm h)
+            obtain ⟨fn, sm, _, _, bh, b1, _, h1, _⟩ := callMB_ok (checkStmt_callm h)
             cases hs : sm.setone with
             | false =>
               rw [hs] at h1; simp only [Bool.false_eq_true, ↓reduceIte] at h1
@@ -327,5 +391,25 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
           obtain ⟨be, he, _, _, _, _, _, _, _, _, _, e'⟩ := checkStmt_tryf h
           subst e'; exact envOK_region hE (keys_tryEnd _ _ _)
         · cases ht
+      | deflam sid x caps body =>
+        obtain ⟨hx, _, _, hΓ⟩ := typedStmt_deflam ht
+        subst hΓ
+        obtain ⟨T, _, e'⟩ := checkStmt_deflam h
+        subst e'
+        exact envOK_define hE hx rfl
+      | retlam sid caps body =>
+        obtain ⟨_, _, _, hΓ⟩ := typedStmt_retlam ht
+        subst hΓ
+        obtain ⟨_, _, _, _, e', _⟩ := checkStmt_retlam h
+        subst e'; exact ⟨hE, Stable.refl _⟩
+      | callf sid f x =>
+        obtain ⟨_, _, hΓ⟩ := typedStmt_callf ht
+        subst hΓ; obtain ⟨_, e'⟩ := checkStmt_callf h; subst e'; exact ⟨hE, Stable.refl _⟩
+      | usef sid f =>
+        obtain ⟨_, hΓ⟩ := typedStmt_usef ht
+        subst hΓ; obtain ⟨_, e'⟩ := checkStmt_usef h; subst e'; exact ⟨hE, Stable.refl _⟩
+      | usefs sid x =>
+        obtain ⟨_, hΓ⟩ := typedStmt_usefs ht
+        subst hΓ; obtain ⟨e', _⟩ := checkStmt_usefs h; subst e'; exact ⟨hE, Stable.refl _⟩
 
 end Cufet

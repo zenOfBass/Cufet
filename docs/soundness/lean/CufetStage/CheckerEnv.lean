@@ -286,6 +286,137 @@ theorem typed_name_region {env : Env} {Γ : Ctx} (hE : EnvOK env Γ) {x : String
     (hx : Γ.lookup x = some t) : (env.region.lookup x).isSome :=
   hE.2.2.1 x (by rw [← hE.1 x, hx]; rfl)
 
+theorem mayPass_ok {b b' : BSt} {u : Unit} (h : mayPass b = .ok (u, b')) : b' = b ∧ b.tries = [] ∧ b.pass = true := by
+  unfold mayPass at h
+  obtain ⟨s, b1, h1, h2⟩ := bind_ok h
+  cases h1
+  split at h2
+  · rename_i hc; cases h2; exact ⟨rfl, hc⟩
+  · cases h2
+
+/-- B21, as it held: a call that may fail is in a Try, and the regions here were recorded for it. -/
+theorem mayFail_ok {env : Env} {f : String} {b b' : BSt} {u : Unit} (h : mayFail env f b = .ok (u, b')) :
+    (fallible f = false ∧ b' = b) ∨
+      ∃ pts rest, b.tries = pts :: rest ∧ b' = { b with tries := (pts ++ [env.region]) :: rest } := by
+  unfold mayFail at h
+  obtain ⟨s, b1, h1, h2⟩ := bind_ok h
+  cases h1
+  split at h2
+  · split at h2
+    · cases h2
+    · have e : recordFail env.region b = .ok ((), { b with tries := match b.tries with
+        | pts :: rest => (pts ++ [env.region]) :: rest
+        | [] => [] }) := rfl
+      rw [e] at h2; cases h2
+      rename_i hne
+      cases ht : b.tries with
+      | nil => exact absurd ht hne
+      | cons pts rest => exact Or.inr ⟨pts, rest, rfl, rfl⟩
+  · rename_i hf; cases h2; exact Or.inl ⟨by simpa using hf, rfl⟩
+
+theorem regionE_call {env : Env} {f : String} {args : List String} {b b' : BSt} {r : Option Reg}
+    (h : regionE env (.call f args) b = .ok (r, b')) :
+    ∃ b1, callB env f args b = .ok (r, b1) ∧ mayFail env f b1 = .ok ((), b') := by
+  simp only [regionE] at h
+  obtain ⟨r1, b1, h1, h⟩ := bind_ok h
+  obtain ⟨_, b2, h2, h⟩ := bind_ok h
+  cases h; exact ⟨b1, h1, h2⟩
+
+theorem regionE_off {env : Env} {f : String} {args : List String} {b b' : BSt} {r : Option Reg}
+    (h : regionE env (.off f args) b = .ok (r, b')) :
+    callB env f args b = .ok (r, b') ∧ b'.tries = [] ∧ b'.pass = true := by
+  simp only [regionE] at h
+  obtain ⟨r1, b1, h1, h⟩ := bind_ok h
+  obtain ⟨_, b2, h2, h⟩ := bind_ok h
+  cases h
+  obtain ⟨e, h3⟩ := mayPass_ok h2
+  subst e; exact ⟨h1, h3⟩
+
+theorem regionE_orelse {env : Env} {f : String} {args : List String} {e : Expr} {b b' : BSt} {r : Option Reg}
+    (h : regionE env (.orelse f args e) b = .ok (r, b')) :
+    ∃ r1 r2 b1, callB env f args b = .ok (r1, b1) ∧ regionE env e b1 = .ok (r2, b') ∧ r = join r1 r2 := by
+  simp only [regionE] at h
+  obtain ⟨r1, b1, h1, h⟩ := bind_ok h
+  obtain ⟨r2, b2, h2, h⟩ := bind_ok h
+  cases h; exact ⟨r1, r2, b1, h1, h2, rfl⟩
+
+theorem typeE_call {fs : List Func} {Γ : Ctx} {f : String} {args : List String} {et : ETy}
+    (h : typeE fs Γ (.call f args) = some et) : ∃ fn t, fs.find? (·.name == f) = some fn ∧ isMethod fn.name = false ∧
+      argsTyped Γ fn.params args = true ∧ fn.ret = some t ∧ et = t.e := by
+  simp only [typeE] at h
+  cases hfn : fs.find? (·.name == f) with
+  | none => rw [hfn] at h; cases h
+  | some fn =>
+    rw [hfn] at h
+    simp only [Option.bind_eq_bind, Option.bind_some] at h
+    split at h
+    · rename_i hc
+      obtain ⟨t, h1, h2⟩ := Option.map_eq_some_iff.mp h
+      simp at hc; exact ⟨fn, t, rfl, hc.1, hc.2, h1, h2.symm⟩
+    · cases h
+
+theorem typeE_off {fs : List Func} {Γ : Ctx} {f : String} {args : List String} {et : ETy}
+    (h : typeE fs Γ (.off f args) = some et) : typeE fs Γ (.call f args) = some et := h
+
+theorem typeE_orelse {fs : List Func} {Γ : Ctx} {f : String} {args : List String} {e : Expr} {et : ETy}
+    (h : typeE fs Γ (.orelse f args e) = some et) :
+    typeE fs Γ (.call f args) = some et ∧ typeE fs Γ e = some et := by
+  simp only [typeE] at h ⊢
+  cases hfn : fs.find? (·.name == f) with
+  | none => rw [hfn] at h; cases h
+  | some fn =>
+    rw [hfn] at h
+    simp only [Option.bind_eq_bind, Option.bind_some] at h ⊢
+    split at h
+    · rename_i hc
+      simp only [Bool.and_eq_true, beq_iff_eq] at hc
+      refine ⟨?_, hc.2.trans h⟩
+      simp only [Bool.and_eq_true, hc.1, and_self, ↓reduceIte]; exact h
+    · cases h
+
+/-- The result of a typed call has a region. -/
+theorem callB_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : List Func} {f : String} {args : List String}
+    {et : ETy} (hE : EnvOK env Γ) (hS : NoEmptyB b.summaries) (hf : b.funcs = fs)
+    (ht : typeE fs Γ (.call f args) = some et) (h : callB env f args b = .ok (r, b')) : r.isSome := by
+  obtain ⟨fn, sm, hfn, hsm, _, _, _, hres⟩ := callB_ok h
+  obtain ⟨fn', t', hfn', _, hat', hret, _⟩ := typeE_call ht
+  rw [← hf, hfn] at hfn'; cases hfn'
+  unfold callRes at hres
+  by_cases hF : fn.ret = some .F
+  · rw [ite_eq_left hF] at hres
+    obtain ⟨p, _, e⟩ := Option.map_eq_some_iff.mp hres
+    subst e
+    unfold asFn; split <;> rfl
+  rw [ite_eq_right hF] at hres
+  unfold placeRes at hres
+  rw [hret] at hres
+  dsimp only at hres
+  have hne := hS f sm hsm
+  cases hR : sm.ret with
+  | none => rw [hR] at hres; cases hres; rfl
+  | some R =>
+    rw [hR] at hres
+    cases R with
+    | fresh => cases hres; rfl
+    | m0 => cases hres; rfl
+    | reg x =>
+      cases x with
+      | E k => cases hres; rfl
+      | M k => cases hres; rfl
+      | A i =>
+        obtain ⟨a, ha, e⟩ := Option.map_eq_some_iff.mp hres
+        subst e
+        exact args_have_regions hE hat' a (List.mem_of_getElem? ha)
+      | F _ _ _ _ => cases hres; rfl
+      | B ps =>
+        have hps : ps ≠ [] := by intro e; subst e; exact hne hR
+        exact joinArgs_some (args_have_regions hE hat') ps r hps hres
+
+theorem join_some {a b : Option Reg} (h : a.isSome) : (join a b).isSome := by
+  cases a with
+  | none => cases h
+  | some a => cases b <;> rfl
+
 /-- A typed value of a type a name may have always has a region. -/
 theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : List Func}
     (hE : EnvOK env Γ) (hS : NoEmptyB b.summaries) (hf : b.funcs = fs) {e : Expr} {t : Ty}
@@ -327,47 +458,11 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
     have hu2 : env.types.lookup x = some u := by rw [← hE.1 x]; exact hu
     have := typed_name_region hE hu
     rcases hu' with e | e | e <;> subst e <;> simpa [hu2] using this
-  | call f args =>
-    obtain ⟨fn, sm, hfn, hsm, _, _, _, hres⟩ := callB_ok h
-    simp only [typeE] at ht
-    rw [← hf] at ht
-    rw [hfn] at ht
-    simp only [Option.bind_eq_bind, Option.bind_some] at ht
-    by_cases hat : (!isMethod fn.name && argsTyped Γ fn.params args) = true
-    · simp only [hat, ↓reduceIte] at ht
-      have hat' : argsTyped Γ fn.params args = true := by simp at hat; exact hat.2
-      obtain ⟨t', hret, _⟩ := Option.map_eq_some_iff.mp ht
-      unfold callRes at hres
-      by_cases hF : fn.ret = some .F
-      · rw [ite_eq_left hF] at hres
-        obtain ⟨p, _, e⟩ := Option.map_eq_some_iff.mp hres
-        subst e
-        unfold asFn; split <;> rfl
-      rw [ite_eq_right hF] at hres
-      unfold placeRes at hres
-      rw [hret] at hres
-      dsimp only at hres
-      have hne := hS f sm hsm
-      cases hR : sm.ret with
-      | none => rw [hR] at hres; cases hres; rfl
-      | some R =>
-        rw [hR] at hres
-        cases R with
-        | fresh => cases hres; rfl
-        | m0 => cases hres; rfl
-        | reg x =>
-          cases x with
-          | E k => cases hres; rfl
-          | M k => cases hres; rfl
-          | A i =>
-            obtain ⟨a, ha, e⟩ := Option.map_eq_some_iff.mp hres
-            subst e
-            exact args_have_regions hE hat' a (List.mem_of_getElem? ha)
-          | F _ _ _ _ => cases hres; rfl
-          | B ps =>
-            have hps : ps ≠ [] := by intro e; subst e; exact hne hR
-            exact joinArgs_some (args_have_regions hE hat') ps r hps hres
-    · simp only [hat, Bool.false_eq_true, ↓reduceIte] at ht; cases ht
+  | call f args => obtain ⟨_, h1, _⟩ := regionE_call h; exact callB_some hE hS hf ht h1
+  | off f args => exact callB_some hE hS hf (typeE_off ht) (regionE_off h).1
+  | orelse f args e _ =>
+    obtain ⟨r1, r2, b1, h1, _, e⟩ := regionE_orelse h
+    subst e; exact join_some (callB_some hE hS hf (typeE_orelse ht).1 h1)
   | newbox e ih =>
     have ht' : typeE fs Γ e = some Ty.S.e := by
       simp only [typeE] at ht

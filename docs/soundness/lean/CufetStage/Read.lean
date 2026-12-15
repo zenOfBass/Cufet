@@ -68,6 +68,8 @@ def expr : SExp → Option Expr
   | .list [.atom "field", x] => (name x).map .field
   | .list [.atom "newcrate", e] => (expr e).map .newcrate
   | .list [.atom "inner", x] => (name x).map .inner
+  | .list [.atom "off", f, args] => do pure (.off (← name f) (← names args))
+  | .list [.atom "orelse", f, args, e] => do pure (.orelse (← name f) (← names args) (← expr e))
   | _ => none
 
 def param : SExp → Option (String × Ty)
@@ -104,6 +106,8 @@ mutual
     | .list [.atom "retlam", sid, caps, b] => do pure (.retlam (← num sid) (← params' caps) (← body b))
     | .list [.atom "callf", sid, f, x] => do pure (.callf (← num sid) (← name f) (← name x))
     | .list [.atom "usef", sid, f] => do pure (.usef (← num sid) (← name f))
+    | .list [.atom "callsoff", sid, f, args] => do pure (.callsoff (← num sid) (← name f) (← names args))
+    | .list [.atom "failoff", sid] => do pure (.failoff (← num sid))
     | .list [.atom "usefs", sid, x] => do pure (.usefs (← num sid) (← name x))
     | _ => none
 

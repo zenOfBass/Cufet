@@ -6,18 +6,43 @@ of section 6, for calls, values, statements and blocks.
 -/
 namespace Cufet
 
-/-- What the theorem assumes of the program: it is typed, and the certificate holds. -/
-structure World (p : Prog) (S : List (String × Summary)) (A : Ann) : Prop where
-  cert : ∀ fn, fn ∈ p.funcs → certifyFn p S A fn = true
-  params : ∀ fn, fn ∈ p.funcs → distinctNames (fn.params.map (·.1)) = true
-  typedF : ∀ fn, fn ∈ p.funcs → typedStmts p.funcs fn.ret false false fn.params fn.body = true
-  noEmpty : NoEmptyB S
-  recv : ∀ fn, fn ∈ p.funcs → receiverOK fn = true
+variable [Cert]
 
 /-- The checker's state in the certificate: the program's functions, the summaries, the fixed
-annotations. -/
+annotations, and the runtime. -/
 def GoodB (p : Prog) (S : List (String × Summary)) (A : Ann) (b : BSt) : Prop :=
-  b.funcs = p.funcs ∧ b.summaries = S ∧ b.fixed = some A
+  b.funcs = p.funcs ∧ b.summaries = S ∧ b.fixed = some A ∧ b.home = Cert.home
+
+theorem GoodB.grow {p : Prog} {S : List (String × Summary)} {A : Ann} {b b' : BSt} (h : GoodB p S A b)
+    (hg : Grows b b') : GoodB p S A b' :=
+  ⟨hg.1.trans h.1, hg.2.1.trans h.2.1, hg.2.2.1.trans h.2.2.1, hg.2.2.2.2.2.2.2.1.trans h.2.2.2⟩
+
+/-- A function and a summary of it: typed, and its body, checked from its parameters, keeps to the
+summary. -/
+structure Certd (p : Prog) (S : List (String × Summary)) (A : Ann) (fn : Func) (sm : Summary) : Prop where
+  params : distinctNames (fn.params.map (·.1)) = true
+  typedF : typedStmts p.funcs fn.ret false false fn.params fn.body = true
+  recv : receiverOK fn = true
+  body : ∃ cg b0 envE bb, GoodB p S A b0 ∧ b0.method = isMethod fn.name ∧ b0.loops = [] ∧ b0.tries = [] ∧
+    checkStmts cg (paramEnv fn) fn.body b0 = .ok (envE, bb) ∧
+    (∀ i, i ∈ bb.stores → i ∈ sm.stores) ∧ RetLe bb.ret sm.ret ∧ (bb.setone = true → sm.setone = true) ∧
+    (∀ i, i ∈ bb.deep → i ∈ sm.deep)
+
+/-- What the theorem assumes of the program: every function keeps to its summary, and what the
+certificate says of a function with no name is that it does too, storing into `T` alone. -/
+structure World (p : Prog) (S : List (String × Summary)) (A : Ann) : Prop where
+  cert : ∀ fn sm, fn ∈ p.funcs → S.lookup fn.name = some sm → Certd p S A fn sm
+  noEmpty : NoEmptyB S
+  lam : ∀ caps body T, Cert.ok caps body T ↔ ((∀ c, c ∈ caps → c.2 ≠ .F) ∧
+    ∃ sm, sm.stores = T ∧ Certd p S A (lamFn caps body) sm)
+
+/-- The parameters the checker has recorded as stored into, and as cast below the top, are in the
+function's summary. -/
+def Within (b : BSt) (c : FC) : Prop := (∀ i, i ∈ b.stores → i ∈ c.T) ∧ (∀ i, i ∈ b.deep → i ∈ c.D)
+
+omit [Cert] in
+theorem Within.back {b b' : BSt} {c : FC} (h : Within b' c) (hg : Grows b b') : Within b c :=
+  ⟨fun i hi => h.1 i (hg.2.2.2.1 i hi), fun i hi => h.2 i (hg.2.2.2.2.2.2.1 i hi)⟩
 
 /-- A method's receiver as the method leaves it: `one` holds a box no deeper than the frame's base,
 and, if the summary says the method never sets it, leading only where the caller's box did. -/
@@ -43,7 +68,7 @@ def RetPost (s0 : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fr : Frame) (fr
     s'.stack.size - 1 = fr.base + c.env.d ∧ 0 < s'.stack.size ∧
     s'.stack.toList.take (fr.base + 1) = s0.stack.toList.take (fr.base + 1) ∧
     ArgsOK s' fr.base c.args ∧ retClaim s' fr.base c.args c.R v ∧
-    (∀ t, Rt = some t → valOK s' ty' t v) ∧ s'.funcs = s0.funcs ∧ s'.ann = s0.ann ∧
+    (∀ t, Rt = some t → valOK s' ty' t v ∧ Kept v) ∧ s'.funcs = s0.funcs ∧ s'.fix = s0.fix ∧
     Keeps s0 s' (fr.base + 1) ∧ RecvOK c fr'.scopes s' ty' fr.base
 
 /-- What a statement or a block leaves when it ends normally: the frame still well formed, with
@@ -53,7 +78,7 @@ def PostS (s0 : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fr : Frame) (frs 
   ∃ ty' fr', Extends s0 ty ty' ∧ Inv s' ty' ({ c with env := env' } :: cs) ∧ s'.frames = fr' :: frs ∧
     fr'.base = fr.base ∧ (fr'.scopes.drop 1).map keys = (fr.scopes.drop 1).map keys ∧
     fr'.scopes.length = fr.scopes.length ∧ s'.stack = s0.stack ∧ s'.funcs = s0.funcs ∧
-    s'.ann = s0.ann ∧ Keeps s0 s' s0.stack.size
+    s'.fix = s0.fix ∧ Keeps s0 s' s0.stack.size
 
 /-- What the checker recorded of the innermost loop's `Stop`s (or `Skip`s), and of the points the
 innermost Try may fail from. -/
@@ -86,27 +111,71 @@ variable (p : Prog) (S : List (String × Summary)) (A : Ann)
 /-- The common precondition of a frame running: well formed, the program's functions, the
 annotations. -/
 def Run (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fr : Frame) (frs : List Frame) : Prop :=
-  Inv s ty (c :: cs) ∧ s.frames = fr :: frs ∧ s.funcs = p.funcs ∧ s.ann = A
+  Inv s ty (c :: cs) ∧ s.frames = fr :: frs ∧ s.funcs = p.funcs ∧ s.fix = (A, Cert.home)
 
-/-- Lemma 5: a call of `fn`, summarised by `sm`, on values `vs` that B8 allowed. -/
+/-- B8 and B26 for the values a function is called on: each typed as its parameter, alive no deeper
+than the top, and at it where the function stores into it; a function value with what it stores into
+at the top, and storing into nothing it captured where the function casts it deeper. -/
+def ArgsFit (s : St) (ty : Nat → Ty) (fn : Func) (sm : Summary) (vs : List Val) : Prop :=
+  vs.length = fn.params.length ∧
+  (∀ i v, vs[i]? = some v → (∃ q, fn.params[i]? = some q ∧ valOK s ty q.2 v) ∧
+      ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ s.stack.size - 1 ∧
+        (i ∈ sm.stores → l = s.stack.size - 1)) ∧
+  FnArgs s (s.stack.size - 1) sm.deep vs
+
+/-- What a call of `fn` on `vs` leaves. -/
+def CallPost (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fn : Func) (sm : Summary) (vs : List Val)
+    (r : Val × Option Val) (s' : St) : Prop :=
+  ∃ ty', Extends s ty ty' ∧ Inv s' ty' (c :: cs) ∧ s'.frames = s.frames ∧
+    s'.stack = s.stack ∧ s'.funcs = s.funcs ∧ s'.fix = s.fix ∧ Keeps s s' s.stack.size ∧
+    (∀ t, fn.ret = some t → valOK s' ty' t r.1 ∧ Kept r.1) ∧ retClaim s' (s.stack.size - 1) vs sm.ret r.1 ∧
+    RecvRes fn sm vs s' ty' (s.stack.size - 1) r.2
+
+/-- Lemma 5: a function's body run on values `vs` that the checker allowed. -/
+def SpecFn (g : Nat) : Prop :=
+  ∀ s ty c cs fr frs fn sm vs, Run p A s ty c cs fr frs → Certd p S A fn sm → ArgsFit s ty fn sm vs →
+    match enterF g fn vs s with
+    | .ok r s' => CallPost s ty c cs fn sm vs r s'
+    | .error e s' => ErrE e s'
+
+/-- The same for a function of the program, called by its name. -/
 def SpecCall (g : Nat) : Prop :=
   ∀ s ty c cs fr frs f fn sm vs, Run p A s ty c cs fr frs →
-    p.funcs.find? (·.name == f) = some fn → S.lookup f = some sm → vs.length = fn.params.length →
-    (∀ i v, vs[i]? = some v → (∃ q, fn.params[i]? = some q ∧ valOK s ty q.2 v) ∧
-      ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ s.stack.size - 1 ∧
-        (i ∈ sm.stores → l = s.stack.size - 1)) →
+    p.funcs.find? (·.name == f) = some fn → S.lookup f = some sm → ArgsFit s ty fn sm vs →
     match callF g f vs s with
-    | .ok r s' => ∃ ty', Extends s ty ty' ∧ Inv s' ty' (c :: cs) ∧ s'.frames = s.frames ∧
-        s'.stack = s.stack ∧ s'.funcs = s.funcs ∧ s'.ann = s.ann ∧ Keeps s s' s.stack.size ∧
-        (∀ t, fn.ret = some t → valOK s' ty' t r.1) ∧ retClaim s' (s.stack.size - 1) vs sm.ret r.1 ∧
-        RecvRes fn sm vs s' ty' (s.stack.size - 1) r.2
+    | .ok r s' => CallPost s ty c cs fn sm vs r s'
+    | .error e s' => ErrE e s'
+
+/-- What a statement that gives no name anything leaves. -/
+def Same (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (s' : St) : Prop :=
+  ∃ ty', Extends s ty ty' ∧ Inv s' ty' (c :: cs) ∧ s'.frames = s.frames ∧
+    s'.stack = s.stack ∧ s'.funcs = s.funcs ∧ s'.fix = s.fix ∧ Keeps s s' s.stack.size
+
+/-- Each thing the function value `v`, cast on `a`, stores into is on top. -/
+def CastFit (s : St) (v a : Val) : Prop :=
+  ∀ caps body env vs, v = .clo caps body env (mkCaps vs) → ∃ T, Cert.ok caps body T ∧
+    ∀ k w, k ∈ T → (a :: vs)[k]? = some w → ∀ j, j ∈ refs w → objLev s j = some (s.stack.size - 1)
+
+/-- B24: a function value cast. -/
+def SpecCast (g : Nat) : Prop :=
+  ∀ s ty c cs fr frs v a, Run p A s ty c cs fr frs → valOK s ty .F v → Live s v → valOK s ty .SS a → Live s a →
+    CastFit s v a →
+    match castF g v a s with
+    | .ok _ s' => Same s ty c cs s'
+    | .error e s' => ErrE e s'
+
+/-- Functions that store into nothing they captured, each cast on a new series. -/
+def SpecCastAll (g : Nat) : Prop :=
+  ∀ s ty c cs fr frs vs, Run p A s ty c cs fr frs → (∀ v, v ∈ vs → valOK s ty .F v ∧ Live s v ∧ Kept v) →
+    match castAll g vs s with
+    | .ok _ s' => Same s ty c cs s'
     | .error e s' => ErrE e s'
 
 /-- Lemma 3: a value the checker accepted. -/
 def SpecExpr (g : Nat) : Prop :=
   ∀ s ty c cs fr frs e Γ et r b b', Run p A s ty c cs fr frs → EnvOK c.env Γ →
     typeE p.funcs Γ e = some et → regionE c.env e b = .ok (r, b') → GoodB p S A b →
-    (∀ i, i ∈ b'.stores → i ∈ c.T) →
+    Within b' c →
     match evalE g e s with
     | .ok v s' => PostE s ty c cs r et v s'
     | .error e s' => ErrE e s'
@@ -115,7 +184,7 @@ def SpecExpr (g : Nat) : Prop :=
 def SpecStmt (g : Nat) : Prop :=
   ∀ s ty c cs fr frs st Γ Γ' Rt lp tr cg b env' b', Run p A s ty c cs fr frs → fr.scopes ≠ [] → EnvOK c.env Γ →
     typedStmt p.funcs Rt lp tr Γ st = some Γ' → checkStmt cg c.env st b = .ok (env', b') → GoodB p S A b →
-    (∀ i, i ∈ b'.stores → i ∈ c.T) → RetLe b'.ret c.R →
+    Within b' c → RetLe b'.ret c.R →
     OneOK c.meth c.O c.env → b.method = c.meth → (b'.setone = true → c.O = true) →
     (lp = true → b.loops ≠ []) → (tr = true → b.tries ≠ []) → RecOK c.meth c.O b →
     match step g st s with
@@ -126,7 +195,7 @@ def SpecStmt (g : Nat) : Prop :=
 def SpecBlock (g : Nat) : Prop :=
   ∀ s ty c cs fr frs body Γ Rt lp tr cg b env' b', Run p A s ty c cs fr frs → fr.scopes ≠ [] → EnvOK c.env Γ →
     typedStmts p.funcs Rt lp tr Γ body = true → checkStmts cg c.env body b = .ok (env', b') → GoodB p S A b →
-    (∀ i, i ∈ b'.stores → i ∈ c.T) → RetLe b'.ret c.R →
+    Within b' c → RetLe b'.ret c.R →
     OneOK c.meth c.O c.env → b.method = c.meth → (b'.setone = true → c.O = true) →
     (lp = true → b.loops ≠ []) → (tr = true → b.tries ≠ []) → RecOK c.meth c.O b →
     match runBlock g body s with

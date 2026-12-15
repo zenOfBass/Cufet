@@ -5,6 +5,8 @@ scope closing (the names the checker drops, `dropNew`), and the end of a rabbit 
 -/
 namespace Cufet
 
+variable [Cert]
+
 /-- The environment after `Define x as v.`, as `checkStmt` builds it. -/
 def defEnv (env : Env) (x : String) (t : Ty) (r : Option Reg) : Env :=
   let env' := { env with slot := put env.slot x env.d, types := put env.types x t }
@@ -18,10 +20,12 @@ def setEnv (env : Env) (x : String) (r : Option Reg) : Env :=
   | some r => { env with region := put env.region x r }
   | none => env
 
+omit [Cert] in
 theorem region_defEnv (env : Env) (x y : String) (t : Ty) (r : Option Reg) (h : y ≠ x) :
     (defEnv env x t r).region.lookup y = env.region.lookup y := by
   cases r <;> simp [defEnv, lookup_put, h]
 
+omit [Cert] in
 theorem region_setEnv (env : Env) (x y : String) (r : Option Reg) (h : y ≠ x) :
     (setEnv env x r).region.lookup y = env.region.lookup y := by
   cases r <;> simp [setEnv, lookup_put, h]
@@ -124,6 +128,7 @@ theorem FrameOK_push {s : St} {ty : Nat → Ty} {fr : Frame} {c : FC} {top : Nat
   rw [lookupIn_push] at hl
   exact h5 y t v ht hl
 
+omit [Cert] in
 theorem lookup_keep {β : Type} (before : Env) (l : List (String × β)) (y : String) :
     (l.filter (fun x => (List.lookup x.fst before.slot).isSome)).lookup y =
       if (before.slot.lookup y).isSome then l.lookup y else none :=

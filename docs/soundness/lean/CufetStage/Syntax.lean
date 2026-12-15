@@ -4,7 +4,7 @@ series of number (`S`) and series of series of number (`SS`), rabbits, `If`, and
 functions; and with the word `boxes`, its objects: a box with a series field, a crate holding a
 box, a series of boxes, and methods on box, whose `one` is the caller's box; with `loops` and `tries`,
 While and For each with Stop and Skip, and a call that may fail into a Try; with `closures`, function
-values. Each statement carries the model's statement id, which the checker's store annotations are
+values; with `passing`, failures that leave a function. Each statement carries the model's statement id, which the checker's store annotations are
 keyed by.
 -/
 namespace Cufet
@@ -29,6 +29,8 @@ inductive Expr where
   | field (x : String)                    -- x's items
   | newcrate (e : Expr)                   -- a new crate { the inner e }
   | inner (x : String)                    -- x's inner
+  | off (f : String) (args : List String)           -- cast f on (a, ...) or pass the failure off
+  | orelse (f : String) (args : List String) (e : Expr) -- cast f on (a, ...) but on failure e
   deriving Repr, Inhabited
 
 inductive Stmt where
@@ -58,6 +60,8 @@ inductive Stmt where
   | callf (sid : Nat) (g x : String)                      -- Cast g on (x).
   | usef (sid : Nat) (g : String)                         -- Cast g on (a series of series of number).
   | usefs (sid : Nat) (x : String)                        -- each function in x, cast on a new series
+  | callsoff (sid : Nat) (f : String) (args : List String) -- Cast f on (a, ...) or pass the failure off.
+  | failoff (sid : Nat)                                   -- a call that may fail, its failure passed off
   deriving Repr, Inhabited
 
 structure Func where
@@ -78,6 +82,9 @@ def lamFn (caps : List (String × Ty)) (body : List Stmt) : Func :=
 
 /-- A method: its first parameter, `one`, is the caller's box. -/
 def isMethod (f : String) : Bool := f.startsWith "m"
+
+/-- A function that may fail, `Bind T or failure to h`. -/
+def fallible (f : String) : Bool := f.startsWith "h"
 
 /-- A store's annotation: the depth, relative to the frame's base, its growth is pointed at. -/
 abbrev Ann := List (Nat × Option Nat)

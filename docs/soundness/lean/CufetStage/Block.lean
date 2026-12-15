@@ -76,12 +76,19 @@ theorem leaves_mono {b b' : BSt} (h : Top b b') {st : Bool} {R : RegMap} (hl : l
 
 omit [Cert] in
 theorem fails_mono {b b' : BSt} (h : Top b b') {R : RegMap} (hl : fails b R) : fails b' R := by
-  obtain ⟨p, rest, hp, hR⟩ := hl
-  have h1 := h.2
+  rcases hl with ⟨p, rest, hp, hR⟩ | ⟨h0, hp⟩
+  rotate_left
+  · have h1 := h.2.1
+    rw [h0] at h1
+    refine Or.inr ⟨?_, by rw [h.2.2]; exact hp⟩
+    cases hb : b'.tries with
+    | nil => rfl
+    | cons _ _ => rw [hb] at h1; exact h1.elim
+  have h1 := h.2.1
   rw [hp] at h1
   cases hb : b'.tries with
   | nil => rw [hb] at h1; exact h1.elim
-  | cons p' r' => rw [hb] at h1; exact ⟨p', r', hb, h1.2 R hR⟩
+  | cons p' r' => rw [hb] at h1; exact Or.inl ⟨p', r', hb, h1.2 R hR⟩
 
 theorem errS_mono {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
     {Rt : Option Ty} {sm : Bool} {b1 b' : BSt} {e : Stop} (h : Top b1 b') (hx : ErrS s ty c cs fr frs Rt sm b1 e s') :
@@ -185,7 +192,7 @@ theorem block_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
           ⟨i1, f1, fu1.trans hrun.2.2.1, an1.trans hrun.2.2.2⟩
         have hr := hB s1 ty1 { c with env := e1 } cs fr1 frs rest Γ1 Rt lp tr cg b1 env' b' hrun1
           (by intro e; rw [e] at l1; exact hne (List.eq_nil_of_length_eq_zero l1.symm)) hEnv.1 ht h2 hgb1
-          hT' hR hO1 hm1 hset (fun h => top_ne ht1.1 (hlp h)) (fun h => top_ne ht1.2 (htr h)) hrc1
+          hT' hR hO1 hm1 hset (fun h => top_ne ht1.1 (hlp h)) (fun h => top_ne ht1.2.1 (htr h)) hrc1
         cases hrb : runBlock g rest s1 with
         | ok u2 s2 =>
           rw [hrb] at hr

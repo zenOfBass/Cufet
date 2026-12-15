@@ -319,9 +319,19 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
         simp only [typedStmt] at ht
         split at ht
         · split at ht
-          · cases ht; obtain ⟨_, _, e'⟩ := checkStmt_calls h; subst e'; exact ⟨hE, Stable.refl _⟩
+          · cases ht; obtain ⟨_, _, _, _, e'⟩ := checkStmt_calls h; subst e'; exact ⟨hE, Stable.refl _⟩
           · cases ht
         · cases ht
+      | callsoff sid f args =>
+        simp only [typedStmt] at ht
+        split at ht
+        · split at ht
+          · cases ht; obtain ⟨_, _, _, _, e'⟩ := checkStmt_callsoff h; subst e'; exact ⟨hE, Stable.refl _⟩
+          · cases ht
+        · cases ht
+      | failoff sid =>
+        simp only [typedStmt] at ht
+        cases ht; obtain ⟨_, _, _, e'⟩ := checkStmt_failoff h; subst e'; exact ⟨hE, Stable.refl _⟩
       | setf sid x e =>
         simp only [typedStmt] at ht
         split at ht

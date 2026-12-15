@@ -3,8 +3,9 @@ The core language of docs/SOUNDNESS.md, section 3, as `docs/soundness/model/regi
 series of number (`S`) and series of series of number (`SS`), rabbits, `If`, and first-order
 functions; and with the word `boxes`, its objects: a box with a series field, a crate holding a
 box, a series of boxes, and methods on box, whose `one` is the caller's box; with `loops` and `tries`,
-While and For each with Stop and Skip, and a call that may fail into a Try. Each statement carries
-the model's statement id, which the checker's store annotations are keyed by.
+While and For each with Stop and Skip, and a call that may fail into a Try; with `closures`, function
+values. Each statement carries the model's statement id, which the checker's store annotations are
+keyed by.
 -/
 namespace Cufet
 
@@ -14,6 +15,8 @@ inductive Ty where
   | B    -- box: an object whose field `items` is a series of number
   | SB   -- series of box
   | C    -- crate: an object whose field `inner` is a box, held by value
+  | F    -- void function given (the series of series of number)
+  | SF   -- series of those
   deriving DecidableEq, Repr, Inhabited
 
 inductive Expr where
@@ -49,6 +52,12 @@ inductive Stmt where
   | skip (sid : Nat)                                      -- Skip.
   | tryf (sid : Nat) (body handler : List Stmt)           -- Try: ... In case of failure: ... Done.
   | fail (sid : Nat)                                      -- a call that may fail (the run decides)
+  -- a function with no name, given `q`, capturing `caps`, written as a Define's value or a Return's
+  | deflam (sid : Nat) (x : String) (caps : List (String × Ty)) (body : List Stmt)
+  | retlam (sid : Nat) (caps : List (String × Ty)) (body : List Stmt)
+  | callf (sid : Nat) (g x : String)                      -- Cast g on (x).
+  | usef (sid : Nat) (g : String)                         -- Cast g on (a series of series of number).
+  | usefs (sid : Nat) (x : String)                        -- each function in x, cast on a new series
   deriving Repr, Inhabited
 
 structure Func where
@@ -62,6 +71,10 @@ structure Prog where
   funcs : List Func
   main : List Stmt
   deriving Repr, Inhabited
+
+/-- A function with no name, as the function it runs as: given `q`, then what it captured. -/
+def lamFn (caps : List (String × Ty)) (body : List Stmt) : Func :=
+  { name := "", params := ("q", .SS) :: caps, ret := none, body := body }
 
 /-- A method: its first parameter, `one`, is the caller's box. -/
 def isMethod (f : String) : Bool := f.startsWith "m"

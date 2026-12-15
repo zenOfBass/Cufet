@@ -4,6 +4,9 @@ Lemma 3 for a call written as a value: B8 lets it be made, B9 says what its resu
 -/
 namespace Cufet
 
+variable [Cert]
+
+omit [Cert] in
 theorem mapM_lookup {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) :
     ∀ (args : List String), (∀ a, a ∈ args → ∃ v, lookupIn fr.scopes a = some v) →
       ∃ vs, lookupAll args s = .ok vs s ∧ vs.length = args.length ∧
@@ -24,13 +27,95 @@ theorem mapM_lookup {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = f
       | zero => simp at hb; subst hb; exact ⟨v, rfl, hv⟩
       | succ i => simpa using hi i b (by simpa using hb)
 
+/-- Where a value is, by a region it may not have. -/
+def placeO (s : St) (base : Nat) (args : List Val) : Option Reg → Val → Prop
+  | none, v => refs v = []
+  | some r, v => place s base args r v
+
+theorem placeO_of_claim {s : St} {base : Nat} {args : List Val} {v : Val} :
+    ∀ r, claim s base args r v → placeO s base args r v
+  | none, h => h.2
+  | some _, h => h.1
+
+omit [Cert] in
+theorem place_noObjO {s : St} {base : Nat} {args : List Val} {v : Val} (h : refs v = []) : ∀ r, placeO s base args r v
+  | none => h
+  | some r => place_noObj h r
+
+omit [Cert] in
+theorem place_mono {s : St} {base : Nat} {args : List Val} {v w : Val} (h : ∀ j, j ∈ refs v → j ∈ refs w) :
+    ∀ r, place s base args r w → place s base args r v
+  | .E _, hc => fun j hj => hc j (h j hj)
+  | .M _, hc => fun j hj => hc j (h j hj)
+  | .A _, hc => fun j hj => hc j (h j hj)
+  | .B _, hc => fun j hj => hc j (h j hj)
+  | .F _ _ _ b, hc => place_mono h b hc
+
+omit [Cert] in
+theorem refs_nil_mono {v w : Val} (h : ∀ j, j ∈ refs v → j ∈ refs w) (hw : refs w = []) : refs v = [] := by
+  cases hv : refs v with
+  | nil => rfl
+  | cons j _ => have := h j (by rw [hv]; simp); rw [hw] at this; cases this
+
+omit [Cert] in
+theorem placeO_mono {s : St} {base : Nat} {args : List Val} {v w : Val} (h : ∀ j, j ∈ refs v → j ∈ refs w) :
+    ∀ r, placeO s base args r w → placeO s base args r v
+  | none, hc => refs_nil_mono h hc
+  | some r, hc => place_mono h r hc
+
+omit [Cert] in
+theorem place_joinR {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val}
+    (a b : Reg) (h : place s base args a v ∨ place s base args b v) : place s base args (joinR a b) v := by
+  unfold joinR
+  by_cases e : a = b
+  · subst e; simp only [↓reduceIte]; rcases h with h | h <;> exact h
+  · simp only [e, ↓reduceIte]
+    split
+    · exact place_joinB ha _ _ h
+    · exact place_joinP ha _ _ h
+    · exact place_joinP ha _ _ h
+    · exact place_joinP ha _ _ h
+
+omit [Cert] in
+theorem placeO_join {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val}
+    (a b : Option Reg) (h : placeO s base args a v ∨ placeO s base args b v) : placeO s base args (join a b) v := by
+  cases a with
+  | none =>
+    cases b with
+    | none => rcases h with h | h <;> exact h
+    | some b => rcases h with h | h
+                · exact place_noObj h b
+                · exact h
+  | some a =>
+    cases b with
+    | none => rcases h with h | h
+              · exact h
+              · exact place_noObj h a
+    | some b => exact place_joinR ha a b h
+
+omit [Cert] in
+theorem place_place {s : St} {base : Nat} {args : List Val} {v : Val} (r : Reg) (h : place s base args r v) :
+    place s base args r.place v := by
+  cases r with
+  | F a sp ps b =>
+    show place s base args (if b = .B [] then .M 0 else b) v
+    by_cases e : b = .B []
+    · simp only [e, ↓reduceIte]
+      exact place_noObj (place_nil (base := base) (args := args) (by have h' : place s base args b v := h; rw [e] at h'; exact h')) _
+    · simp only [e, ↓reduceIte]; exact h
+  | E _ => exact h
+  | M _ => exact h
+  | A _ => exact h
+  | B _ => exact h
+
+omit [Cert] in
 /-- B9 for a result no deeper than one of the parameters in `ps`: the join of their regions,
-weakened, is true of it. -/
+weakened, is true of where it is. -/
 theorem joinArgs_claim {s : St} {base : Nat} {args0 : List Val} (ha : ArgsOK s base args0) {env : Env}
     {args : List String} {v : Val} :
     ∀ (ps : List Nat) (out : Option Reg), joinArgs env args ps = some out →
-      (∃ i, i ∈ ps ∧ ∃ a, args[i]? = some a ∧ claim s base args0 ((env.region.lookup a).map Reg.weaken) v) →
-      claim s base args0 out v
+      (∃ i, i ∈ ps ∧ ∃ a, args[i]? = some a ∧ placeO s base args0 ((env.region.lookup a).map fun r => r.place.weaken) v) →
+      placeO s base args0 out v
   | [], _, _, ⟨i, hi, _⟩ => by simp at hi
   | i0 :: is, out, h, ⟨i, hi, a, ha', hc⟩ => by
     simp only [joinArgs] at h
@@ -42,41 +127,83 @@ theorem joinArgs_claim {s : St} {base : Nat} {args0 : List Val} (ha : ArgsOK s b
       | none => rw [hr] at h; cases h
       | some rest =>
         rw [hr] at h
-        have h2 : some (join ((env.region.lookup a0).map Reg.weaken) rest) = some out := h
+        have h2 : some (join ((env.region.lookup a0).map fun r => r.place.weaken) rest) = some out := h
         cases h2
         rcases List.mem_cons.mp hi with e | e
         · subst e
           rw [ha0] at ha'; cases ha'
-          exact claim_join ha _ _ (Or.inl hc)
-        · exact claim_join ha _ _ (Or.inr (joinArgs_claim ha is rest hr ⟨i, e, a, ha', hc⟩))
+          exact placeO_join ha _ _ (Or.inl hc)
+        · exact placeO_join ha _ _ (Or.inr (joinArgs_claim ha is rest hr ⟨i, e, a, ha', hc⟩))
 
+omit [Cert] in
 theorem argsTyped_len {Γ : Ctx} {ps : List (String × Ty)} {args : List String}
     (h : argsTyped Γ ps args = true) : ps.length = args.length := by
   unfold argsTyped at h; simp only [Bool.and_eq_true, beq_iff_eq] at h; exact h.1
 
 theorem argsOK_of_frameOK {s : St} {ty : Nat → Ty} {fr : Frame} {c : FC} {top : Nat}
     (hf : FrameOK s ty fr c top) : ArgsOK s fr.base c.args := by
-  intro i w hw j hj; obtain ⟨l, hl, hle, _⟩ := hf.2.2.2.2.2 i w hw j hj; exact ⟨l, hl, hle⟩
+  intro i w hw j hj; obtain ⟨l, hl, hle, _⟩ := hf.2.2.2.2.2.1 i w hw j hj; exact ⟨l, hl, hle⟩
 
-theorem claim_mono {s : St} {base : Nat} {args : List Val} {v w : Val} (h : ∀ j, j ∈ refs v → j ∈ refs w) :
-    ∀ r, claim s base args r w → claim s base args r v
-  | none, hc => by
-    simp only [claim] at hc ⊢
-    cases hv : refs v with
-    | nil => rfl
-    | cons j _ => have := h j (by rw [hv]; simp); rw [hc] at this; cases this
-  | some (.E k), hc => fun j hj => hc j (h j hj)
-  | some (.M k), hc => fun j hj => hc j (h j hj)
-  | some (.A i), hc => fun j hj => hc j (h j hj)
-  | some (.B ps), hc => fun j hj => hc j (h j hj)
+theorem claim_mono {s : St} {base : Nat} {args : List Val} {v w : Val} (hp : plainV v)
+    (h : ∀ j, j ∈ refs v → j ∈ refs w) : ∀ r, claim s base args r w → claim s base args r v
+  | none, hc => ⟨hp, refs_nil_mono h hc.2⟩
+  | some r, hc => ⟨place_mono h r hc.1, kind_plain hp r⟩
 
-theorem claim_pointwise {s : St} {base : Nat} {args : List Val} {v : Val} {r : Reg}
-    (h : ∀ j, j ∈ refs v → claim s base args (some r) (.obj j)) : claim s base args (some r) v := by
-  cases r with
+omit [Cert] in
+theorem placeO_pointwise {s : St} {base : Nat} {args : List Val} {v : Val} {r : Reg}
+    (h : ∀ j, j ∈ refs v → place s base args r (.obj j)) : place s base args r v := by
+  induction r with
   | E k => intro j hj; exact h j hj j (by simp [refs])
   | M k => intro j hj; exact h j hj j (by simp [refs])
   | A i => intro j hj; exact h j hj j (by simp [refs])
   | B ps => intro j hj; exact h j hj j (by simp [refs])
+  | F _ _ _ b ih => exact ih h
+
+/-- What the checker let a call or a cast store into is on top. -/
+theorem here_top {s : St} {ty : Nat → Ty} {fr : Frame} {c : FC} {top : Nat} (hf : FrameOK s ty fr c top)
+    {r : Reg} {b : BSt} (hh : Here c.env (some r) b) (hT : Within b c) {v : Val} (hc : place s fr.base c.args r v) :
+    ∀ j, j ∈ refs v → objLev s j = some top := by
+  intro j hj
+  have hd := hf.1
+  rcases hh with e | ⟨i, e, hd0, hi⟩
+  · cases e; rw [← hd]; exact hc j hj
+  · cases e
+    obtain ⟨w, hw, hjw⟩ := hc j hj
+    obtain ⟨l, hl, _, hT2⟩ := hf.2.2.2.2.2.1 i w hw j hjw
+    rw [hl, hT2 (hT.1 i hi)]; congr 1; omega
+
+/-- W8 and W9 where a function value is cast or handed on, its stores judged there (B24, B26). -/
+theorem fn_judged {s : St} {ty : Nat → Ty} {fr : Frame} {c : FC} {top : Nat} (hf : FrameOK s ty fr c top)
+    {ar : Bool} {sp : List Spot} {ps : List Nat} {base : Reg} {caps : List (String × Ty)} {body : List Stmt}
+    {env : Val} {vs : List Val}
+    (hc : claim s fr.base c.args (some (.F ar sp ps base)) (.clo caps body env (mkCaps vs)))
+    {b : BSt} (hsp : ∀ p, p ∈ sp → Here c.env p.reg b) (hps : 0 < c.env.d → ∀ i, i ∈ ps → i ∈ b.deep)
+    (hW : Within b c) :
+    ∃ T, Cert.ok caps body T ∧ (0 ∈ T → ar = true) ∧
+      (∀ k w, k + 1 ∈ T → vs[k]? = some w → ∀ j, j ∈ refs w → objLev s j = some top) ∧
+      ((sp = [] ∧ ∀ i, i ∈ ps → i ∈ b.deep) → ∀ (k : Nat) w, k + 1 ∈ T → vs[k]? = some w → False) := by
+  have hd := hf.1
+  rcases hc.2 with h | ⟨caps', body', env', vs', T, e, hT, hk⟩
+  · exact h.elim
+  · injection e with e1 e2 e3 e4
+    subst e1; subst e2; subst e3
+    have e5 : vs' = vs := by rw [← capsOf_mkCaps vs', ← e4, capsOf_mkCaps]
+    subst e5
+    rcases hk with ⟨har, i, hi, hv⟩ | ⟨h0, hs⟩
+    · obtain ⟨T', hT', h1, h2⟩ := hf.2.2.2.2.2.2 i _ hv _ _ _ _ rfl
+      refine ⟨T', hT', fun _ => har, fun k w hk hw j hj => ?_, fun h => h2 (hW.2 i (h.2 i hi))⟩
+      by_cases hd0 : 0 < c.env.d
+      · exact (h2 (hW.2 i (hps hd0 i hi)) k w hk hw).elim
+      · rw [h1 k w hk hw j hj]; congr 1; omega
+    · refine ⟨T, hT, h0, fun k w hk hw => ?_, fun h k w hk hw => ?_⟩
+      · obtain ⟨p, hp, hq⟩ := hs k w hk hw
+        have hh := hsp p hp
+        cases p with
+        | here n => exact here_top hf hh hW hq
+        | par n => exact here_top hf hh hW hq
+        | lost => rcases hh with h | ⟨_, h, _⟩ <;> cases h
+      · obtain ⟨p, hp, _⟩ := hs k w hk hw
+        rw [h.1] at hp; cases hp
 
 /-- B8 for a call's arguments: each name's value, typed by its parameter, alive no deeper than the
 top, and on top where the callee stores into it. -/
@@ -85,12 +212,11 @@ theorem call_args {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame
     {fn : Func} {sm : Summary} {args : List String} (hat : argsTyped Γ fn.params args = true)
     {env1 : Env} (henv1 : env1.d = c.env.d ∧ ∀ a r, env1.region.lookup a = some r → (∀ k, r ≠ .M k) →
       c.env.region.lookup a = some r)
-    {b b' : BSt} (hcm : checkMut env1 args sm.stores b = .ok ((), b')) (hT : ∀ i, i ∈ b'.stores → i ∈ c.T) :
-    ∃ vs, lookupAll args s = .ok vs s ∧ vs.length = fn.params.length ∧
+    {bs bh b b' : BSt} (hho : handOver c.env sm.deep 0 fn.params args bs = .ok ((), bh)) (hgh : Grows bh b')
+    (hcm : checkMut env1 args sm.stores b = .ok ((), b')) (hT : Within b' c) :
+    ∃ vs, lookupAll args s = .ok vs s ∧
       (∀ (i : Nat) (a : String), args[i]? = some a → ∃ v, vs[i]? = some v ∧ lookupIn fr.scopes a = some v) ∧
-      ∀ i v, vs[i]? = some v → (∃ q, fn.params[i]? = some q ∧ valOK s ty q.2 v) ∧
-        ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ s.stack.size - 1 ∧
-          (i ∈ sm.stores → l = s.stack.size - 1) := by
+      ArgsFit s ty fn sm vs := by
   have hf := (frameOK_of_inv hi hfr).1
   have hd := hf.1
   have hnames : ∀ a, a ∈ args → ∃ q : Ty, c.env.types.lookup a = some q := by
@@ -102,7 +228,28 @@ theorem call_args {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame
     obtain ⟨q, hq⟩ := hnames a ha
     obtain ⟨v, hv, _⟩ := name_facts hf hq
     exact ⟨v, hv⟩)
-  refine ⟨vs, hvs, by rw [hlen, argsTyped_len hat], hvi, ?_⟩
+  refine ⟨vs, hvs, hvi, by rw [hlen, argsTyped_len hat], ?_, ?_⟩
+  rotate_left
+  · intro i v hv caps body env ws ev
+    have hia : i < args.length := by
+      have := (List.getElem?_eq_some_iff.mp hv).1; omega
+    obtain ⟨a, ha⟩ : ∃ a, args[i]? = some a := ⟨args[i], by simp [hia]⟩
+    obtain ⟨v', hv', hl'⟩ := hvi i a ha
+    rw [hv] at hv'; cases hv'
+    obtain ⟨q, hq, hΓ⟩ := argsTyped_mem hat i a ha
+    have hty : c.env.types.lookup a = some q.2 := by rw [← hE.1 a]; exact hΓ
+    obtain ⟨v2, hv2, hval, hb, hcl⟩ := name_facts hf hty
+    rw [hl'] at hv2; cases hv2
+    have hF : q.2 = .F := by
+      cases hq2 : q.2 with
+      | F => rfl
+      | _ =>
+        have := (valOK_out (by rw [hq2]; simp) hval).1
+        rw [ev] at this; exact this.elim
+    obtain ⟨ar, sp, pars, base, hr, h1, h2, h3⟩ := handOver_ok fn.params 0 args hho i q a hq hF ha
+    rw [hr, ev] at hcl
+    obtain ⟨T, hTok, _, h5, h6⟩ := fn_judged hf hcl h2 h3 (hT.back hgh)
+    exact ⟨T, hTok, h5, fun hi => h6 (h1 (by rw [Nat.zero_add]; exact hi))⟩
   intro i v hv
   have hia : i < args.length := by
     have := (List.getElem?_eq_some_iff.mp hv).1; omega
@@ -120,14 +267,14 @@ theorem call_args {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame
   rw [ha] at ha'; cases ha'
   rcases hcase with he | ⟨jj, hA, hd0, hjj⟩
   · rw [henv1.2 a _ he (fun k h => by cases h), henv1.1] at hcl
-    have := hcl j hj; rw [hl] at this
+    have := hcl.1 j hj; rw [hl] at this
     have := Option.some.inj this; omega
   · rw [henv1.2 a _ hA (fun k h => by cases h)] at hcl
     rw [henv1.1] at hd0
-    obtain ⟨w, hw, hjw⟩ := hcl j hj
-    obtain ⟨l2, hl2, _, hT2⟩ := hf.2.2.2.2.2 jj w hw j hjw
+    obtain ⟨w, hw, hjw⟩ := hcl.1 j hj
+    obtain ⟨l2, hl2, _, hT2⟩ := hf.2.2.2.2.2.1 jj w hw j hjw
     have e2 : l2 = l := Option.some.inj (hl2.symm.trans hl)
-    have := hT2 (hT jj hjj)
+    have := hT2 (hT.1 jj hjj)
     omega
 
 theorem evalE_call {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
@@ -135,12 +282,12 @@ theorem evalE_call {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     {frs : List Frame} {f : String} {args : List String} {Γ : Ctx} {et : ETy} {b b' : BSt} {r : Option Reg}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ) (ht : typeE p.funcs Γ (.call f args) = some et)
     (hr : regionE c.env (.call f args) b = .ok (r, b')) (hgb : GoodB p S A b)
-    (hT : ∀ i, i ∈ b'.stores → i ∈ c.T) :
+    (hT : Within b' c) :
     match evalE (g + 1) (.call f args) s with
     | .ok v s' => PostE s ty c cs r et v s'
     | .error e s' => ErrE e s' := by
   obtain ⟨hi, hfr, hfu, han⟩ := hrun
-  obtain ⟨fn, sm, hfn, hsm, hcm, hres⟩ := callB_ok hr
+  obtain ⟨fn, sm, hfn, hsm, bh, hho, hcm, hres⟩ := callB_ok hr
   rw [hgb.1] at hfn
   rw [hgb.2.1] at hsm
   -- the typing of the call
@@ -155,12 +302,13 @@ theorem evalE_call {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
   subst het
   have hf := (frameOK_of_inv hi hfr).1
   have hd := hf.1
-  obtain ⟨vs, hvs, hlen', hvi, hargs⟩ := call_args hi hfr hE hat ⟨rfl, fun _ _ h _ => h⟩ hcm hT
+  obtain ⟨vs, hvs, hvi, hfit⟩ := call_args hi hfr hE hat ⟨rfl, fun _ _ h _ => h⟩ hho (g_checkMut _ _ _ _ _ _ hcm) hcm hT
+  have hlen' := hfit.1
   have hrun' : evalE (g + 1) (.call f args) s = (callF g f vs >>= fun r => pure r.1) s := by
     show (lookupAll args >>= fun vs => callF g f vs >>= fun r => pure r.1) s = _
     rw [bind_ok_run hvs]
   rw [hrun']
-  have hcall := hC s ty c cs fr frs f fn sm vs ⟨hi, hfr, hfu, han⟩ hfn hsm hlen' hargs
+  have hcall := hC s ty c cs fr frs f fn sm vs ⟨hi, hfr, hfu, han⟩ hfn hsm hfit
   cases hcf : callF g f vs s with
   | error e s' => rw [bind_err_run hcf]; rw [hcf] at hcall; exact hcall
   | ok rv s' =>
@@ -198,83 +346,103 @@ theorem evalE_call {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
       exact ⟨l, hl, by omega⟩
     have hlive : Live s' rv.1 := by
       intro j hj; exact retClaim_live hvsArgs sm.ret hrc j hj
-    refine ⟨ty', hx, hi', hf', hst', hfu', han', hk', ?_, valE_of_valOK t (hval' t hret), hlive⟩
+    refine ⟨ty', hx, hi', hf', hst', hfu', han', hk', ?_, valE_of_valOK t (hval' t hret).1, hlive⟩
     intro fr0 frs0 e0
     rw [hfr] at e0; cases e0
-    unfold callRes at hres
-    rw [hret] at hres
-    dsimp only at hres
-    cases hR : sm.ret with
-    | none =>
-      rw [hR] at hres hrc; cases hres
-      exact claim_noObj hrc _
-    | some R =>
-      rw [hR] at hres hrc
-      cases R with
-      | fresh =>
-        cases hres
+    -- where the result is, and then what it is
+    have hplace : ∀ r0, placeRes c.env args fn sm = some r0 → placeO s' fr.base c.args r0 rv.1 := by
+      intro r0 hres
+      unfold placeRes at hres
+      rw [hret] at hres
+      dsimp only at hres
+      have flat : placeO s' fr.base c.args (some (.M c.env.d)) rv.1 := by
         intro j hj
-        rw [retClaim_arrived_fresh htop hrc j hj, ← hd]
-      | m0 =>
-        cases hres
-        intro j hj
-        obtain ⟨l, hl, hle⟩ := retClaim_arrived_le htop hrc j hj
+        obtain ⟨l, hl, hle⟩ := retClaim_arrived_le htop hlive j hj
         exact ⟨l, hl, by omega⟩
-      | reg x =>
-        cases x with
-        | E k =>
+      cases hR : sm.ret with
+      | none => rw [hR] at hres; cases hres; exact flat
+      | some R =>
+        rw [hR] at hres hrc
+        cases R with
+        | fresh =>
           cases hres
           intro j hj
-          obtain ⟨l, hl, hle⟩ := retClaim_arrived_le htop hrc j hj
-          exact ⟨l, hl, by omega⟩
-        | M k =>
-          cases hres
-          intro j hj
-          obtain ⟨l, hl, hle⟩ := retClaim_arrived_le htop hrc j hj
-          exact ⟨l, hl, by omega⟩
-        | A i =>
-          obtain ⟨a, ha, e⟩ := Option.map_eq_some_iff.mp hres
-          subst e
-          cases hvsi : vs[i]? with
-          | none =>
-            apply claim_noObj
-            cases hv : refs rv.1 with
-            | nil => rfl
-            | cons j _ =>
-              obtain ⟨w, hw, _⟩ := hrc j (by rw [hv]; simp)
-              rw [hvsi] at hw; cases hw
-          | some w =>
-            obtain ⟨_, _, _, hc2, _⟩ := hnow i a w ha hvsi
-            apply claim_mono _ _ hc2
-            intro j hj
-            obtain ⟨w', hw', hjw⟩ := hrc j hj
-            rw [hvsi] at hw'; cases hw'; exact hjw
-        | B ps =>
-          -- each series the result leads to is no deeper than one an argument in `ps` leads to
-          have hpt : ∀ j, j ∈ refs rv.1 → claim s' fr.base c.args r (.obj j) := by
-            intro j hj
-            obtain ⟨i, hi2, w, j', hw, hj', l, l', hl, hl', hle⟩ := hrc j hj
-            obtain ⟨a, ha⟩ := hargOf i w hw
-            obtain ⟨_, _, _, hc2, _⟩ := hnow i a w ha hw
-            apply joinArgs_claim hargs' ps r hres
-            refine ⟨i, hi2, a, ha, ?_⟩
-            cases hra : c.env.region.lookup a with
-            | none => rw [hra] at hc2; simp only [claim] at hc2; rw [hc2] at hj'; cases hj'
-            | some ra =>
-              rw [hra] at hc2
-              exact claim_below hj' hl' (fun jj hjj => by simp [refs] at hjj; subst hjj; exact ⟨l, hl, hle⟩) ra hc2
-          cases hrr : r with
-          | none =>
-            apply claim_noObj
-            cases hv : refs rv.1 with
-            | nil => rfl
-            | cons j _ =>
-              have := hpt j (by rw [hv]; simp)
-              rw [hrr] at this; simp [claim, refs] at this
-          | some r0 =>
-            apply claim_pointwise
-            intro j hj; have := hpt j hj; rw [hrr] at this; exact this
+          rw [retClaim_arrived_fresh htop hrc j hj, ← hd]
+        | m0 => cases hres; exact flat
+        | reg x =>
+          cases x with
+          | E k => cases hres; exact flat
+          | M k => cases hres; exact flat
+          | F _ _ _ _ => cases hres; exact flat
+          | A i =>
+            obtain ⟨a, ha, e⟩ := Option.map_eq_some_iff.mp hres
+            subst e
+            cases hvsi : vs[i]? with
+            | none =>
+              apply place_noObjO
+              cases hv : refs rv.1 with
+              | nil => rfl
+              | cons j _ =>
+                obtain ⟨w, hw, _⟩ := hrc j (by rw [hv]; simp)
+                rw [hvsi] at hw; cases hw
+            | some w =>
+              obtain ⟨_, _, _, hc2, _⟩ := hnow i a w ha hvsi
+              apply placeO_mono _ _ (placeO_of_claim _ hc2)
+              intro j hj
+              obtain ⟨w', hw', hjw⟩ := hrc j hj
+              rw [hvsi] at hw'; cases hw'; exact hjw
+          | B ps =>
+            -- each series the result leads to is no deeper than one an argument in `ps` leads to
+            have hpt : ∀ j, j ∈ refs rv.1 → placeO s' fr.base c.args r0 (.obj j) := by
+              intro j hj
+              obtain ⟨i, hi2, w, j', hw, hj', l, l', hl, hl', hle⟩ := hrc j hj
+              obtain ⟨a, ha⟩ := hargOf i w hw
+              obtain ⟨_, _, _, hc2, _⟩ := hnow i a w ha hw
+              apply joinArgs_claim hargs' ps r0 hres
+              refine ⟨i, hi2, a, ha, ?_⟩
+              cases hra : c.env.region.lookup a with
+              | none => rw [hra] at hc2; rw [hc2.2] at hj'; cases hj'
+              | some ra =>
+                rw [hra] at hc2
+                exact place_below hj' hl' (fun jj hjj => by simp [refs] at hjj; subst hjj; exact ⟨l, hl, hle⟩) _
+                  (place_place ra hc2.1)
+            cases hrr : r0 with
+            | none =>
+              apply place_noObjO
+              cases hv : refs rv.1 with
+              | nil => rfl
+              | cons j _ =>
+                have := hpt j (by rw [hv]; simp)
+                rw [hrr] at this; simp [placeO, refs] at this
+            | some r1 =>
+              apply placeO_pointwise
+              intro j hj; have := hpt j hj; rw [hrr] at this; exact this
+    unfold callRes at hres
+    by_cases hF : t = .F
+    · subst hF
+      simp only [hret, ↓reduceIte] at hres
+      obtain ⟨r0, hr0, e⟩ := Option.map_eq_some_iff.mp hres
+      subst e
+      have hp := hplace r0 hr0
+      have hk := fnOK_kept (s := s') (base := fr.base) (args := c.args) (hval' .F hret).1 (hval' .F hret).2
+      cases r0 with
+      | none => exact ⟨place_noObj (base := fr.base) (args := c.args) hp (.M c.env.d), hk⟩
+      | some r1 =>
+        cases r1 with
+        | F a sp ps b => exact ⟨hp, hk⟩
+        | E _ => exact ⟨hp, hk⟩
+        | M _ => exact ⟨hp, hk⟩
+        | A _ => exact ⟨hp, hk⟩
+        | B _ => exact ⟨hp, hk⟩
+    · have hne : ¬ fn.ret = some .F := by rw [hret]; simpa using hF
+      simp only [hne, ↓reduceIte] at hres
+      have hp := hplace r hres
+      have hpl := (valOK_out hF (hval' t hret).1).1
+      cases r with
+      | none => exact ⟨hpl, hp⟩
+      | some r1 => exact ⟨hp, kind_plain hpl r1⟩
 
+omit [Cert] in
 theorem pure_ok_inv {α : Type} {a a' : α} {b b' : BSt} (h : (pure a : CM α) b = .ok (a', b')) : a' = a ∧ b' = b := by
   rw [pure_run] at h; cases h; exact ⟨rfl, rfl⟩
 
@@ -285,18 +453,20 @@ theorem expr_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecExpr
 
 /-- An object made around a value: it leads where the value does. -/
 theorem postE_wrap {s s1 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {r : Option Reg} {v : Val}
-    {et et' : ETy} (hty : ∀ ty' (s' : St), ValE s' ty' et v → ValE s' ty' et' (.box v))
+    {et et' : ETy} (hp : ∀ ty' (s' : St), ValE s' ty' et v → plainV v)
+    (hty : ∀ ty' (s' : St), ValE s' ty' et v → ValE s' ty' et' (.box v))
     (h : PostE s ty c cs r et v s1) : PostE s ty c cs r et' (.box v) s1 := by
   obtain ⟨ty1, hx, hi, hf, hs, hfu, han, hk, hcl, hve, hl⟩ := h
   exact ⟨ty1, hx, hi, hf, hs, hfu, han, hk,
-    fun fr frs e => claim_mono (v := .box v) (w := v) (fun _ h => h) r (hcl fr frs e), hty _ _ hve, hl⟩
+    fun fr frs e => claim_mono (v := .box v) (w := v) (hp _ _ hve) (fun _ h => h) r (hcl fr frs e), hty _ _ hve, hl⟩
 
 theorem postE_wrapC {s s1 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {r : Option Reg} {v : Val}
-    {et et' : ETy} (hty : ∀ ty' (s' : St), ValE s' ty' et v → ValE s' ty' et' (.crate v))
+    {et et' : ETy} (hp : ∀ ty' (s' : St), ValE s' ty' et v → plainV v)
+    (hty : ∀ ty' (s' : St), ValE s' ty' et v → ValE s' ty' et' (.crate v))
     (h : PostE s ty c cs r et v s1) : PostE s ty c cs r et' (.crate v) s1 := by
   obtain ⟨ty1, hx, hi, hf, hs, hfu, han, hk, hcl, hve, hl⟩ := h
   exact ⟨ty1, hx, hi, hf, hs, hfu, han, hk,
-    fun fr frs e => claim_mono (v := .crate v) (w := v) (fun _ h => h) r (hcl fr frs e), hty _ _ hve, hl⟩
+    fun fr frs e => claim_mono (v := .crate v) (w := v) (hp _ _ hve) (fun _ h => h) r (hcl fr frs e), hty _ _ hve, hl⟩
 
 theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     (hX : SpecExpr p S A g) (hC : SpecCall p S A g) : SpecExpr p S A (g + 1) := by
@@ -322,19 +492,20 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
   | new t =>
     obtain ⟨e1, _⟩ := pure_ok_inv (a := (some (Reg.E c.env.d) : Option Reg)) hr
     subst e1
-    have hlt : leadTy t = t ∧ et = t.e := by
+    have hlt : leadTy t = t ∧ t ≠ .F ∧ et = t.e := by
       simp only [typeE] at ht
-      cases t <;> simp at ht <;> (try subst ht) <;> exact ⟨rfl, rfl⟩
-    obtain ⟨hlt, het⟩ := hlt
+      cases t <;> simp at ht <;> (try subst ht) <;> exact ⟨rfl, by simp, rfl⟩
+    obtain ⟨hlt, hF, het⟩ := hlt
     subst het
-    rw [(evalE_new (g := g) hi hfr t hlt).1]
-    exact (evalE_new (g := g) hi hfr t hlt).2
+    rw [(evalE_new (g := g) hi hfr t hlt hF).1]
+    exact (evalE_new (g := g) hi hfr t hlt hF).2
   | item x =>
     have hΓ : ∃ t, Γ.lookup x = some t ∧ elemOf t = some et := by
       change (match Γ.lookup x with
         | some .SS => some ETy.S
         | some .S => some ETy.N
         | some .SB => some ETy.B
+        | some .SF => some ETy.F
         | _ => none) = some et at ht
       cases hg : Γ.lookup x with
       | none => rw [hg] at ht; cases ht
@@ -363,7 +534,7 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     cases hv : evalE g e s with
     | ok v s1 =>
       rw [bind_ok_run hv]; rw [hv] at hspec
-      exact postE_wrap (fun _ _ h => h) hspec
+      exact postE_wrap (et := .S) (fun _ _ h => h.1) (fun _ _ h => h) hspec
     | error e1 s1 => rw [bind_err_run hv]; rw [hv] at hspec; exact hspec
   | newcrate e =>
     have ht' : typeE p.funcs Γ e = some .B ∧ et = .C := by
@@ -380,7 +551,7 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     cases hv : evalE g e s with
     | ok v s1 =>
       rw [bind_ok_run hv]; rw [hv] at hspec
-      exact postE_wrapC (fun _ _ h => h) hspec
+      exact postE_wrapC (et := .B) (fun _ _ h => h.1) (fun _ _ h => h) hspec
     | error e1 s1 => rw [bind_err_run hv]; rw [hv] at hspec; exact hspec
   | field x =>
     have ht' : Γ.lookup x = some .B ∧ et = .S := by
@@ -404,11 +575,13 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     cases w with
     | box v =>
       exact postE_same hi (fun fr' frs' e => by
-        rw [hfr] at e; cases e; exact claim_mono (v := v) (w := .box v) (fun _ h => h) _ hcl) hval (live_of_bound hb)
+        rw [hfr] at e; cases e; exact claim_mono (v := v) (w := .box v) hval.1 (fun _ h => h) _ hcl) hval (live_of_bound hb)
     | none => exact rfl
     | num => exact rfl
     | obj _ => exact rfl
     | crate _ => exact rfl
+    | clo _ _ _ _ => exact rfl
+    | cap _ _ => exact rfl
   | inner x =>
     have ht' : Γ.lookup x = some .C ∧ et = .B := by
       simp only [typeE] at ht
@@ -431,10 +604,12 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     cases w with
     | crate v =>
       exact postE_same hi (fun fr' frs' e => by
-        rw [hfr] at e; cases e; exact claim_mono (v := v) (w := .crate v) (fun _ h => h) _ hcl) hval (live_of_bound hb)
+        rw [hfr] at e; cases e; exact claim_mono (v := v) (w := .crate v) hval.1 (fun _ h => h) _ hcl) hval (live_of_bound hb)
     | none => exact rfl
     | num => exact rfl
     | obj _ => exact rfl
     | box _ => exact rfl
+    | clo _ _ _ _ => exact rfl
+    | cap _ _ => exact rfl
 
 end Cufet

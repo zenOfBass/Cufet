@@ -55,6 +55,12 @@ def typeE (fs : List Func) (Γ : Ctx) : Expr → Option ETy
   | .field x => if Γ.lookup x == some .B then some .S else none
   | .newcrate e => if typeE fs Γ e == some .B then some .C else none
   | .inner x => if Γ.lookup x == some .C then some .B else none
+  | .off f args => do
+    let fn ← fs.find? (·.name == f)
+    if !isMethod fn.name && argsTyped Γ fn.params args then (fn.ret.map Ty.e) else none
+  | .orelse f args e => do
+    let fn ← fs.find? (·.name == f)
+    if !isMethod fn.name && argsTyped Γ fn.params args && typeE fs Γ e == fn.ret.map Ty.e then (fn.ret.map Ty.e) else none
 
 /-- The element type of a series name: what `Insert` puts into it; none for an object. -/
 def elemOf : Ty → Option ETy
@@ -105,7 +111,7 @@ mutual
       | some fn => if !isMethod fn.name && argsTyped Γ fn.params args then some Γ else none
       | none => none
     | .callm _ f args => match fs.find? (·.name == f) with
-      | some fn => if isMethod fn.name && argsTyped Γ fn.params args then some Γ else none
+      | some fn => if isMethod fn.name && !fallible fn.name && argsTyped Γ fn.params args then some Γ else none
       | none => none
     | .setf _ x e => if Γ.lookup x == some .B && typeE fs Γ e == some .S then some Γ else none
     | .insf _ x e => if Γ.lookup x == some .B && typeE fs Γ e == some .N then some Γ else none
@@ -132,6 +138,10 @@ mutual
       then some Γ else none
     | .callf _ f x => if Γ.lookup f == some .F && Γ.lookup x == some .SS then some Γ else none
     | .usef _ f => if Γ.lookup f == some .F then some Γ else none
+    | .callsoff _ f args => match fs.find? (·.name == f) with
+      | some fn => if !isMethod fn.name && argsTyped Γ fn.params args then some Γ else none
+      | none => none
+    | .failoff _ => some Γ
     | .usefs _ x => if Γ.lookup x == some .SF then some Γ else none
 end
 
