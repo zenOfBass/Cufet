@@ -144,36 +144,79 @@ theorem text_ready {s s1 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List FC} {fr
     exact copied (copyTo_home (by rw [hfx.1]; exact hann A hgb.2.2.1) hi)
       (fun s2 _ _ hho hi2 hw1 _ _ _ => grow_home (by rw [hho]; exact hh1) hi2 hw1)
 
-/-- A text with no series to go into: whatever its store says, the run stops itself at worst. -/
-theorem copyTo_halts {s s2 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat}
-    {v o : Val} {e : Stop} (hi : Inv s ty (c :: cs)) (hfr : s.frames = fr :: frs) (ho : ∀ i, o ≠ .obj i)
-    (hv : valOK s ty .X v) (hl : Live s v) (h : copyTo sid v o s = .error e s2) : e = .halt := by
-  cases hcp : (s.ann.cp.lookup sid).bind id with
+/-- A text's store, wherever it says the text is to go: it is there after, or the run stopped itself. -/
+theorem copyTo_any {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat}
+    {v o : Val} (hi : Inv s ty (c :: cs)) (hfr : s.frames = fr :: frs) (ho : ∀ i, o = .obj i → ∃ l, objLev s i = some l)
+    (hv : valOK s ty .X v) (hl : Live s v) :
+    match copyTo sid v o s with
+    | .ok v' s2 => ∃ ty2, Grown s s2 ∧ Placed s ty c cs fr frs v' s2 ty2 ∧ Live s2 v' ∧
+        (s.ann.cp.lookup sid = some none → v' = v ∧ s2 = s) ∧
+        (∀ k, s.ann.cp.lookup sid = some (some (.depth k)) → ∀ j, j ∈ refs v' → objLev s2 j = some (fr.base + k)) ∧
+        (s.ann.cp.lookup sid = some (some .home) → ∀ i l, o = .obj i → objLev s i = some l →
+          ∀ j, j ∈ refs v' → objLev s2 j = some l)
+    | .error e _ => e = .halt := by
+  -- a copy into an arena of the stack, whichever store asked for it
+  have copied : ∀ a la, idxIn s.stack.toList a = some la → copyTo sid v o s = copyV (deepFuel s) a [] v s →
+      (∀ k, s.ann.cp.lookup sid = some (some (.depth k)) → la = fr.base + k) →
+      (s.ann.cp.lookup sid = some (some .home) → ∀ i l, o = .obj i → objLev s i = some l → la = l) →
+      s.ann.cp.lookup sid ≠ some none →
+      match copyTo sid v o s with
+      | .ok v' s2 => ∃ ty2, Grown s s2 ∧ Placed s ty c cs fr frs v' s2 ty2 ∧ Live s2 v' ∧
+          (s.ann.cp.lookup sid = some none → v' = v ∧ s2 = s) ∧
+          (∀ k, s.ann.cp.lookup sid = some (some (.depth k)) → ∀ j, j ∈ refs v' → objLev s2 j = some (fr.base + k)) ∧
+          (s.ann.cp.lookup sid = some (some .home) → ∀ i l, o = .obj i → objLev s i = some l →
+            ∀ j, j ∈ refs v' → objLev s2 j = some l)
+      | .error e _ => e = .halt := by
+    intro a la hla e hd hh hn
+    have h := text_copied (gas := deepFuel s) hi hfr hv hl hla
+    rw [e]
+    cases hc : copyV (deepFuel s) a [] v s with
+    | error e s2 => rw [hc] at h; exact h
+    | ok v' s2 =>
+      rw [hc] at h
+      obtain ⟨ty2, hg, hp, hlev⟩ := h
+      exact ⟨ty2, hg, hp, fun j hj => ⟨la, hlev j hj⟩, fun h => absurd h hn, fun k hk j hj => by rw [← hd k hk]; exact hlev j hj,
+        fun hk i l e1 e2 j hj => by rw [← hh hk i l e1 e2]; exact hlev j hj⟩
+  have halts : copyTo sid v o s = .error .halt s → ∀ {Q : Val → St → Prop}, (match copyTo sid v o s with
+      | .ok v' s2 => Q v' s2
+      | .error e _ => e = .halt) := by
+    intro e Q; rw [e]
+  cases hcp : s.ann.cp.lookup sid with
   | none =>
     have : copyTo sid v o s = .ok v s := by
       simp [copyTo, hcp, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
-    rw [this] at h; cases h
+    rw [this]
+    exact ⟨ty, Grown.refl s, ⟨Extends_refl s ty, hi, hfr, rfl, rfl, rfl, Keeps_refl s _, hv⟩, hl, fun h => (by cases h), fun k h => (by cases h),
+      fun h => by cases h⟩
   | some to =>
     cases to with
-    | depth k =>
-      cases ha : s.stack[fr.base + k]? with
-      | none =>
-        have : copyTo sid v o s = .error .halt s := by
-          simp [copyTo, hcp, frame, hfr, ha, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure,
-            throw, throwThe, MonadExceptOf.throw, EStateM.throw]
-        rw [this] at h; cases h; rfl
-      | some a =>
-        have e1 : copyTo sid v o s = copyV (deepFuel s) a [] v s := by
-          simp [copyTo, hcp, frame, hfr, ha, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
-        have h2 := text_copied (gas := deepFuel s) hi hfr hv hl (idx_of_stack hi.1 ha)
-        rw [← e1, h] at h2; exact h2
-    | home =>
-      have : copyTo sid v o s = .error .halt s := by
+    | none =>
+      rw [copyTo_none hcp]
+      exact ⟨ty, Grown.refl s, ⟨Extends_refl s ty, hi, hfr, rfl, rfl, rfl, Keeps_refl s _, hv⟩, hl, fun _ => ⟨rfl, rfl⟩,
+        fun k h => (by cases h), fun h => by cases h⟩
+    | some to =>
+      rw [hcp] at copied
+      cases to with
+      | depth k =>
+        cases ha : s.stack[fr.base + k]? with
+        | none =>
+          exact halts (by
+            simp [copyTo, hcp, frame, hfr, ha, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure,
+              throw, throwThe, MonadExceptOf.throw, EStateM.throw])
+        | some a =>
+          exact copied a _ (idx_of_stack hi.1 ha) (copyTo_depth hfr hcp ha) (fun k' e => by cases e; rfl) (fun h => by cases h) (by simp)
+      | home =>
         cases o with
-        | obj i => exact absurd rfl (ho i)
-        | _ => simp [copyTo, hcp, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get,
-            throw, throwThe, MonadExceptOf.throw, EStateM.throw]
-      rw [this] at h; cases h; rfl
+        | obj i =>
+          obtain ⟨l, hl'⟩ := ho i rfl
+          have hi' := objLev_lt hl'
+          have hhdr : idxIn s.stack.toList s.heap[i].hdr = some l := by
+            unfold objLev at hl'; simpa [hi'] using hl'
+          exact copied _ l hhdr (copyTo_home hcp hi') (fun k e => by cases e)
+            (fun _ i' l' e1 e2 => by cases e1; rw [hl'] at e2; exact Option.some.inj e2) (by simp)
+        | _ =>
+          exact halts (by simp [copyTo, hcp, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get,
+            throw, throwThe, MonadExceptOf.throw, EStateM.throw])
 
 theorem body_insx (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {x : String} {e : Expr} {Γ Γ' : Ctx}
@@ -209,7 +252,9 @@ theorem body_insx (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
       · intro v' s2 _
         rw [bind_ok_run (grow_nonobj hw), append_nonobj hw]; exact errS_halt
       · intro e1 s2 h2
-        have hh : e1 = .halt := copyTo_halts hi1 hfr1 hw hve hlive h2
+        have hh : e1 = .halt := by
+          have h := copyTo_any (sid := sid) hi1 hfr1 (o := w) (fun i h => absurd h (hw i)) hve hlive
+          rw [h2] at h; exact h
         subst hh; exact errS_halt
     cases w with
     | obj i =>
@@ -368,5 +413,284 @@ theorem body_setx (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
       obtain ⟨l, hl, hle⟩ := claim_le (argsOK_of_frameOK hf) r hcl1 j hj
       exact ⟨l, hl, by omega⟩
   · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 htop hspec
+
+omit [Cert] in
+theorem typedStmt_putt {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String} {key e : Expr}
+    (h : typedStmt fs Rt lp tr Γ (.putt sid x key e) = some Γ') :
+    Γ.lookup x = some .MT ∧ typeE fs Γ key = some .X ∧ typeE fs Γ e = some .S := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc; exact ⟨hc.1.1, hc.1.2, hc.2⟩
+  · cases h
+
+omit [Cert] in
+theorem typedStmt_remt {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String} {key : Expr}
+    (h : typedStmt fs Rt lp tr Γ (.remt sid x key) = some Γ') : Γ.lookup x = some .MT ∧ typeE fs Γ key = some .X := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc; exact hc
+  · cases h
+
+omit [Cert] in
+theorem typedStmt_remk {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid k : Nat} {x : String}
+    (h : typedStmt fs Rt lp tr Γ (.remk sid x k) = some Γ') : (Γ.lookup x).isSome := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc; cases hl : Γ.lookup x with
+    | none => rw [hl] at hc; cases hc
+    | some _ => rfl
+  · cases h
+
+/-- B41: a store into a map keyed by text. The key is copied to the map's level first when it may be
+deeper, so it is no deeper than the map, and the value is judged as a series' item is. -/
+theorem body_putt (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
+    {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {x : String} {key e : Expr} {Γ Γ' : Ctx}
+    {Rt : Option Ty} {lp tr : Bool} {cg : Nat} {b b' : BSt} {env' : Env}
+    (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
+    (ht : typedStmt p.funcs Rt lp tr Γ (.putt sid x key e) = some Γ')
+    (hc : checkStmt (cg + 1) c.env (.putt sid x key e) b = .ok (env', b')) (hgb : GoodB p S A b)
+    (hT : Within b' c) :
+    SRes s ty c cs fr frs Rt false b' env' (stBody g (.putt sid x key e) s) := by
+  obtain ⟨hΓx, htk, hte⟩ := typedStmt_putt ht
+  obtain ⟨kr, b1, t, b2, hkr, hreg, hst, hcp, henv⟩ := checkStmt_putt hc
+  subst henv
+  have htx : c.env.types.lookup x = some .MT := by rw [← hE.1 x]; exact hΓx
+  obtain ⟨r, be, hr, hsub, hlet, hstore⟩ := storeInto_ok hst
+  have g1 := g_regionE _ _ _ _ _ hkr
+  have ge := g_regionE _ _ _ _ _ hr
+  have g3 := g_setCopy _ _ _ _ _ hcp
+  have t3 := (q_setCopy _ _ _ _ _ hcp).top
+  have te := (n_regionE _ _ _ _ _ hr).top
+  have hT2 := hT.back g3
+  have hgb1 := hgb.grow g1
+  have hann := setCopy_fixed (((hgb1.grow ge).grow hsub.1).2.2.1) hcp
+  have hlet' : ∀ r', r = some r' → ∃ b1 b3, letGo r' b1 = .ok ((), b3) ∧ Grows b3 b2 := fun r' e => ⟨be, hlet r' e⟩
+  have hspec := hX s ty c cs fr frs key Γ .X kr b b1 hrun hE htk hkr hgb ((hT2.back hsub.1).back ge)
+  show SRes s ty c cs fr frs Rt false b' c.env
+    ((evalE g key >>= fun k => evalE g e >>= fun v => lookup x >>= fun w => chk w >>= fun o => copyTo sid k o >>= fun k' =>
+      textOf k' >>= fun want => match o with
+        | .obj i => getObj i >>= fun ob => findText want ob.tkeys.toList 0 >>= fun at' => match at' with
+          | some j => modifyObj i fun ob => { ob with elems := ob.elems.set! j v }
+          | none => grow sid o >>= fun _ => pushKeyT o k' >>= fun _ => append o v
+        | _ => throw .halt) s)
+  apply res_bind
+  rotate_left
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 ((te.trans hsub.2).trans t3) hspec
+  intro k s1 hv
+  rw [hv] at hspec
+  obtain ⟨ty1, hx1, hi1, hf1, hs1, hfu1, han1, hk1, hclk, hvk, hlk⟩ := hspec
+  have hspec := hX s1 ty1 c cs fr frs e Γ .S r b1 be
+    ⟨hi1, hf1.trans hrun.2.1, hfu1.trans hrun.2.2.1, han1.trans hrun.2.2.2⟩ hE hte hr hgb1 (hT2.back hsub.1)
+  apply res_bind
+  rotate_left
+  · intro e1 s2 hv; rw [hv] at hspec
+    exact errS_of_errX hrun.2.1 (hsub.2.trans t3) (errX_trans hx1 hs1 hf1 hfu1 han1 hk1 hspec)
+  intro v s2 hv
+  rw [hv] at hspec
+  obtain ⟨ty2, hx2, hi2, hf2, hs2, hfu2, han2, hk2, hclv, hve, _⟩ := hspec
+  have hfr1 : s1.frames = fr :: frs := hf1.trans hrun.2.1
+  have hfr2 : s2.frames = fr :: frs := hf2.trans hfr1
+  obtain ⟨hfa, _⟩ := frameOK_of_inv hi1 hfr1
+  obtain ⟨hf, _⟩ := frameOK_of_inv hi2 hfr2
+  -- the key as the value left it: what it was, where it was
+  rw [hs1] at hk2
+  have hlk2 : Live s2 k := fun j hj => by
+    obtain ⟨l, h⟩ := hlk j hj
+    have := objLev_le_top (L := s1.stack.toList) rfl h
+    rw [hs1] at this
+    exact ⟨l, hk2.2 j l h (by simpa using this)⟩
+  have hst2 : ∀ v, Stays s1 s2 v := fun v j _ l h => by
+    have := objLev_le_top (L := s1.stack.toList) rfl h
+    rw [hs1] at this
+    exact hk2.2 j l h (by simpa using this)
+  have hclk2 := claim_move (hst2 k) (fun _ _ _ => hst2 _) kr (hclk fr frs hrun.2.1)
+  have hvk2 : valOK s2 ty2 .X k := valOK_move (t := .X) hk2.1 hx2 hvk
+  obtain ⟨w, hw, _, hwb, hclx⟩ := name_facts hf htx
+  rw [bind_ok_run (lookup_run hfr2 hw), bind_ok_run (chk_alive hi2.1 hi2.2.1 (live_of_bound hwb))]
+  have hany := copyTo_any (sid := sid) (o := w) hi2 hfr2 (fun i h => by subst h; exact live_of_bound hwb i (by simp [refs])) hvk2 hlk2
+  apply res_bind
+  rotate_left
+  · intro e1 s3 h3; rw [h3] at hany
+    have hh : e1 = .halt := hany
+    subst hh; exact errS_halt
+  intro k' s3 h3
+  rw [h3] at hany
+  obtain ⟨ty3, hg, hp, hlk', hno, hdep, hhome⟩ := hany
+  have hp' := placed_trans hx1 hs1 hfu1 han1 hk1 (placed_trans hx2 hs2 hfu2 han2 (by rw [hs1]; exact hk2) hp)
+  obtain ⟨x3, i3, f3, st3, fu3, fi3, k3, hvk'⟩ := hp'
+  rcases textOf_ok i3.1 i3.2.1 hlk' with ⟨want, h⟩ | h
+  rotate_left
+  · rw [bind_err_run h]; exact errS_halt
+  rw [bind_ok_run h]
+  cases w with
+  | obj i =>
+    obtain ⟨l, hl, _⟩ := hwb i (by simp [refs])
+    have hi := objLev_lt hl
+    have hl3 : objLev s3 i = some l := by rw [hg.lev hi]; exact hl
+    have hi3 := objLev_lt hl3
+    have hann2 : s2.ann = A := congrArg Prod.fst ((han2.trans han1).trans hrun.2.2.2)
+    rw [hann2] at hno hdep hhome
+    rw [hreg] at hclx
+    -- B41: the key is no deeper than the map
+    have hkey : ∀ j, j ∈ refs k' → ∃ l', objLev s3 j = some l' ∧ l' ≤ l := by
+      intro j hj
+      cases t with
+      | E n =>
+        have hln : l = fr.base + n := by
+          have := hclx.1 i (by simp [refs]); rw [hl] at this; exact Option.some.inj this
+        dsimp only at hann
+        split at hann
+        · exact ⟨_, hdep n hann j hj, by omega⟩
+        · rename_i hub
+          obtain ⟨e1, e2⟩ := hno hann
+          subst e1; subst e2
+          cases kr with
+          | none => rw [show refs k' = [] from hclk2.2] at hj; cases hj
+          | some r1 =>
+            obtain ⟨l', h1, h2⟩ := claim_le (argsOK_of_frameOK hf) r1 hclk2 j hj
+            simp at hub
+            exact ⟨l', h1, by omega⟩
+      | _ => exact ⟨l, hhome hann i l rfl hl j hj, Nat.le_refl _⟩
+    show SRes s ty c cs fr frs Rt false b' c.env
+      ((getObj i >>= fun ob => findText want ob.tkeys.toList 0 >>= fun at' => match at' with
+          | some j => modifyObj i fun ob => { ob with elems := ob.elems.set! j v }
+          | none => grow sid (.obj i) >>= fun _ => pushKeyT (.obj i) k' >>= fun _ => append (.obj i) v) s3)
+    rw [bind_ok_run (getObj_at hi3)]
+    rcases lookText i3 hl3 hi3 want with ⟨o, h⟩ | h
+    rotate_left
+    · rw [bind_err_run h]; exact errS_halt
+    rw [bind_ok_run h]
+    have hst3 : ∀ v, Stays s2 s3 v := fun v j _ l h => by rw [hg.lev (objLev_lt h)]; exact h
+    have hve3 : valOK s3 ty3 .S v := valOK_move (t := .S) hg.size hp.1 hve
+    have hel : ElemOK s3 ty3 (leadTy .MT) v :=
+      ⟨fun h => (by cases h), fun j hj => ⟨(hve3.2 j hj).1, fun _ => (hve3.2 j hj).2⟩, fun _ => hve3.1, fun h => by cases h⟩
+    obtain ⟨hfits, hgrow⟩ := store_fits (sid := sid) hgb1 hrun.2.2.2 fi3 i3 f3 htx (by simp) hw (by simp [refs])
+      hreg hT2 hlet' hstore (claim_move (hst3 v) (fun _ _ _ => hst3 _) r (hclv fr frs hfr1)) hel hi3
+    cases o with
+    | some j =>
+      exact postS_write x3 i3 f3 st3 fu3 fi3 k3 (SameLev_seted s3 i v j) (HeapOK_seted i3.2.1 hfits)
+        rfl rfl rfl rfl ⟨rfl, rfl⟩
+    | none =>
+      show SRes s ty c cs fr frs Rt false b' c.env
+        ((grow sid (.obj i) >>= fun _ => pushKeyT (.obj i) k' >>= fun _ => append (.obj i) v) s3)
+      rw [bind_ok_run hgrow, bind_ok_run (rfl : pushKeyT (.obj i) k' s3 = .ok ()
+        (upd s3 i fun ob => { ob with tkeys := ob.tkeys.push k' })), append_run]
+      have hl1 := SameLev_upd s3 i (f := fun ob => { ob with tkeys := ob.tkeys.push k' }) (fun _ => rfl)
+      have hks : KeysAt s3 ty3 i [k'] := fun e he => by
+        simp at he; subst he
+        refine ⟨hvk'.1, fun j hj => ⟨(hvk'.2 j hj).1, (hvk'.2 j hj).2, fun l2 hl2 => ?_⟩⟩
+        rw [hl3] at hl2; cases hl2; exact hkey j hj
+      exact postS_write x3 i3 f3 st3 fu3 fi3 k3 (hl1.trans (SameLev_appended _ i v))
+        (HeapOK_appended (HeapOK_keyedT i3.2.1 hks) (Fits_congr hl1 hfits)) rfl rfl rfl rfl ⟨rfl, rfl⟩
+  | none => exact errS_halt
+  | num => exact errS_halt
+  | box _ => exact errS_halt
+  | crate _ => exact errS_halt
+  | clo _ _ _ _ => exact errS_halt
+  | cap _ _ => exact errS_halt
+
+/-- An entry taken away: the map holds less, and nothing is freed or moved. -/
+theorem dropped_post {s s1 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
+    (hx1 : Extends s ty ty1) (hi1 : Inv s1 ty1 (c :: cs)) (hfr1 : s1.frames = fr :: frs) (hs1 : s1.stack = s.stack)
+    (hfu1 : s1.funcs = s.funcs) (han1 : s1.fix = s.fix) (hk1 : Keeps s s1 s.stack.size) (i j : Nat) :
+    PostS s ty c cs fr frs c.env (upd s1 i fun ob => ob.without j) :=
+  postS_write hx1 hi1 hfr1 hs1 hfu1 han1 hk1 (SameLev_upd s1 i (fun _ => rfl)) (HeapOK_dropped hi1.2.1 i j)
+    rfl rfl rfl rfl ⟨rfl, rfl⟩
+
+theorem body_remk {s : St} {ty : Nat → Ty} {c : FC}
+    {cs : List FC} {fr : Frame} {frs : List Frame} {sid k : Nat} {x : String} {Γ Γ' : Ctx}
+    {Rt : Option Ty} {lp tr : Bool} {cg : Nat} {b b' : BSt} {env' : Env}
+    (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
+    (ht : typedStmt p.funcs Rt lp tr Γ (.remk sid x k) = some Γ')
+    (hc : checkStmt (cg + 1) c.env (.remk sid x k) b = .ok (env', b')) :
+    SRes s ty c cs fr frs Rt false b' env' (stBody g (.remk sid x k) s) := by
+  obtain ⟨t, hΓx⟩ := Option.isSome_iff_exists.mp (typedStmt_remk ht)
+  obtain ⟨henv, _⟩ := checkStmt_remk hc
+  subst henv
+  obtain ⟨hf, _⟩ := frameOK_of_inv hrun.1 hrun.2.1
+  obtain ⟨w, hw, _, hb, _⟩ := name_facts hf (by rw [← hE.1 x]; exact hΓx)
+  show SRes s ty c cs fr frs Rt false b' c.env ((lookup x >>= fun w => chk w >>= fun o => match o with
+    | .obj i => getObj i >>= fun ob => match ob.at k with
+      | some j => dropEntry o j
+      | none => pure ()
+    | _ => throw .halt) s)
+  rw [bind_ok_run (lookup_run hrun.2.1 hw), bind_ok_run (chk_alive hrun.1.1 hrun.1.2.1 (live_of_bound hb))]
+  cases w with
+  | obj i =>
+    obtain ⟨l, hl, _⟩ := hb i (by simp [refs])
+    have hi := objLev_lt hl
+    show SRes s ty c cs fr frs Rt false b' c.env ((getObj i >>= fun ob => match ob.at k with
+      | some j => dropEntry (.obj i) j
+      | none => pure ()) s)
+    rw [bind_ok_run (getObj_at hi)]
+    cases hk : s.heap[i].at k with
+    | some j => exact dropped_post (Extends_refl s ty) hrun.1 hrun.2.1 rfl rfl rfl (Keeps_refl s _) i j
+    | none =>
+      exact postS_write (Extends_refl s ty) hrun.1 hrun.2.1 rfl rfl rfl (Keeps_refl s _) ⟨rfl, fun _ => rfl⟩ hrun.1.2.1
+        rfl rfl rfl rfl ⟨rfl, rfl⟩
+  | none => exact errS_halt
+  | num => exact errS_halt
+  | box _ => exact errS_halt
+  | crate _ => exact errS_halt
+  | clo _ _ _ _ => exact errS_halt
+  | cap _ _ => exact errS_halt
+
+theorem body_remt (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
+    {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {x : String} {key : Expr} {Γ Γ' : Ctx}
+    {Rt : Option Ty} {lp tr : Bool} {cg : Nat} {b b' : BSt} {env' : Env}
+    (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
+    (ht : typedStmt p.funcs Rt lp tr Γ (.remt sid x key) = some Γ')
+    (hc : checkStmt (cg + 1) c.env (.remt sid x key) b = .ok (env', b')) (hgb : GoodB p S A b)
+    (hT : Within b' c) :
+    SRes s ty c cs fr frs Rt false b' env' (stBody g (.remt sid x key) s) := by
+  obtain ⟨hΓx, htk⟩ := typedStmt_remt ht
+  obtain ⟨kr, hkr, henv⟩ := checkStmt_remt hc
+  subst henv
+  have htx : c.env.types.lookup x = some .MT := by rw [← hE.1 x]; exact hΓx
+  obtain ⟨hf, _⟩ := frameOK_of_inv hrun.1 hrun.2.1
+  obtain ⟨w, hw, _, hb, _⟩ := name_facts hf htx
+  have hspec := hX s ty c cs fr frs key Γ .X kr b b' hrun hE htk hkr hgb hT
+  show SRes s ty c cs fr frs Rt false b' c.env ((lookup x >>= fun w => chk w >>= fun o => evalE g key >>= fun k =>
+    textOf k >>= fun want => match o with
+      | .obj i => getObj i >>= fun ob => findText want ob.tkeys.toList 0 >>= fun at' => match at' with
+        | some j => dropEntry o j
+        | none => pure ()
+      | _ => throw .halt) s)
+  rw [bind_ok_run (lookup_run hrun.2.1 hw), bind_ok_run (chk_alive hrun.1.1 hrun.1.2.1 (live_of_bound hb))]
+  apply res_bind
+  rotate_left
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 (Top.refl _) hspec
+  intro k s1 hv
+  rw [hv] at hspec
+  obtain ⟨ty1, hx1, hi1, hf1, hs1, hfu1, han1, hk1, _, _, hlive⟩ := hspec
+  have hfr1 : s1.frames = fr :: frs := hf1.trans hrun.2.1
+  rcases textOf_ok hi1.1 hi1.2.1 hlive with ⟨want, h⟩ | h
+  rotate_left
+  · rw [bind_err_run h]; exact errS_halt
+  rw [bind_ok_run h]
+  cases w with
+  | obj i =>
+    obtain ⟨w', hw', _, hb', _⟩ := name_facts (frameOK_of_inv hi1 hfr1).1 htx
+    rw [hw] at hw'; cases hw'
+    obtain ⟨l, hl, _⟩ := hb' i (by simp [refs])
+    have hi := objLev_lt hl
+    show SRes s ty c cs fr frs Rt false b' c.env ((getObj i >>= fun ob => findText want ob.tkeys.toList 0 >>= fun at' => match at' with
+      | some j => dropEntry (.obj i) j
+      | none => pure ()) s1)
+    rw [bind_ok_run (getObj_at hi)]
+    rcases lookText hi1 hl hi want with ⟨o, h⟩ | h
+    rotate_left
+    · rw [bind_err_run h]; exact errS_halt
+    rw [bind_ok_run h]
+    cases o with
+    | some j => exact dropped_post hx1 hi1 hfr1 hs1 hfu1 han1 hk1 i j
+    | none =>
+      exact postS_write hx1 hi1 hfr1 hs1 hfu1 han1 hk1 ⟨rfl, fun _ => rfl⟩ hi1.2.1 rfl rfl rfl rfl ⟨rfl, rfl⟩
+  | none => exact errS_halt
+  | num => exact errS_halt
+  | box _ => exact errS_halt
+  | crate _ => exact errS_halt
+  | clo _ _ _ _ => exact errS_halt
+  | cap _ _ => exact errS_halt
 
 end Cufet

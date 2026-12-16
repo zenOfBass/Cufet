@@ -138,6 +138,21 @@ theorem n_plain (g : Nat) (env : Env) : ∀ st, plain st = true → NearM env.re
   | callsoff sid f args =>
     exact NearM.bind (QuietM.near (q_callB env f args)) (fun _ => NearM.bind (QuietM.near q_mayPass) (fun _ => QuietM.near (QuietM.pure _)))
   | task sid body x t => exact NearM.bind (QuietM.near (q_checkTask g env body)) (fun _ => QuietM.near (QuietM.pure _))
+  | putt sid x key e =>
+    refine NearM.bind (n_regionE env key) (fun kr => ?_)
+    show NearM env.region (match env.region.lookup x with
+      | some t => do
+        storeInto env sid (some t) e
+        setCopy sid (match t with
+          | .E k => if (kr.map Reg.ub).getD 0 > k then some (.depth k) else none
+          | _ => some .home)
+        pure env
+      | none => reject)
+    split
+    · exact NearM.bind (n_storeInto _ _ _ _) (fun _ => NearM.bind (QuietM.near (q_setCopy _ _)) (fun _ => QuietM.near (QuietM.pure _)))
+    · exact QuietM.near QuietM.reject
+  | remk sid x k => exact QuietM.near (QuietM.pure _)
+  | remt sid x key => exact NearM.bind (n_regionE env key) (fun _ => QuietM.near (QuietM.pure _))
   | insx sid x e | setix sid x e => exact NearM.bind (n_storeText env _ _ e) (fun _ => QuietM.near (QuietM.pure _))
   | setx sid x e => exact n_setText env _ x e
   | failoff sid => exact NearM.bind (QuietM.near q_mayPass) (fun _ => QuietM.near (QuietM.pure _))
@@ -172,7 +187,7 @@ theorem n_plain (g : Nat) (env : Env) : ∀ st, plain st = true → NearM env.re
   | rabbit sid body => cases hp
   | ite sid yes no => cases hp
   | loop sid body => cases hp
-  | each sid row x body => cases hp
+  | each sid row key whole x body => cases hp
   | tryf sid body handler => cases hp
   | stop sid => cases hp
   | skip sid => cases hp
@@ -261,6 +276,9 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
     obtain ⟨_, e'⟩ := checkStmt_task h
     subst e'
     exact oneOK_define hE hx hO
+  | putt sid x key e => obtain ⟨_, _, _, _, _, _, _, _, e'⟩ := checkStmt_putt h; subst e'; exact hO
+  | remk sid x k => obtain ⟨e', _⟩ := checkStmt_remk h; subst e'; exact hO
+  | remt sid x key => obtain ⟨_, _, e'⟩ := checkStmt_remt h; subst e'; exact hO
   | insx sid x e => obtain ⟨_, e'⟩ := checkStmt_insx h; subst e'; exact hO
   | setix sid x e => obtain ⟨_, e'⟩ := checkStmt_setix h; subst e'; exact hO
   | setx sid x e =>
@@ -286,7 +304,7 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
   | rabbit sid body => cases hp
   | ite sid yes no => cases hp
   | loop sid body => cases hp
-  | each sid row x body => cases hp
+  | each sid row key whole x body => cases hp
   | tryf sid body handler => cases hp
   | stop sid => cases hp
   | skip sid => cases hp
@@ -367,27 +385,37 @@ theorem oneOK_region {m O : Bool} {env : Env} {X : RegMap} (h : OneOK m O env)
     (hX : m = true → O = false → X.lookup "one" = some (.A 0)) : OneOK m O { env with region := X } := by
   intro hm; obtain ⟨a, b, _⟩ := h hm; exact ⟨a, b, hX hm⟩
 
-/-- What a loop's row adds to the typing context: nothing, or a name not there yet, with a region. -/
-def RowOK (Γ Γb : Ctx) : Option (String × Ty × Option Reg) → Prop
-  | none => Γb = Γ
-  | some (x, t, r) => Γb = (x, t) :: Γ ∧ Γ.lookup x = none ∧ r.isSome
+/-- What a loop's row adds to the typing context: each of its names, not there yet, with a region. -/
+def RowOK (Γ Γb : Ctx) : List (String × Ty × Option Reg) → Prop
+  | [] => Γb = Γ
+  | (x, t, r) :: rest => Γ.lookup x = none ∧ r.isSome ∧ RowOK ((x, t) :: Γ) Γb rest
 
 omit [Cert] in
-theorem withRow_some (env : Env) (x : String) (t : Ty) (r : Option Reg) :
-    withRow env (some (x, t, r)) = defEnv env x t r := by cases r <;> rfl
+theorem withRow_cons (env : Env) (x : String) (t : Ty) (r : Option Reg) (rest : List (String × Ty × Option Reg)) :
+    withRow env ((x, t, r) :: rest) = withRow (defEnv env x t r) rest := by cases r <;> rfl
 
 omit [Cert] in
-theorem withRow_ok {m O : Bool} {env : Env} {Γ Γb : Ctx} {row : Option (String × Ty × Option Reg)}
-    (hE : EnvOK env Γ) (hO : OneOK m O env) (hr : RowOK Γ Γb row) :
-    EnvOK (withRow env row) Γb ∧ OneOK m O (withRow env row) ∧ Stable env (withRow env row) := by
-  cases row with
-  | none => have e : Γb = Γ := hr; subst e; exact ⟨hE, hO, Stable.refl _⟩
-  | some q =>
-    obtain ⟨x, t, r⟩ := q
-    obtain ⟨e, hx, hs⟩ := hr
-    subst e
-    rw [withRow_some]
-    exact ⟨(envOK_define hE hx hs).1, oneOK_define hE hx hO, (envOK_define hE hx hs).2⟩
+theorem withRow_ok {m O : Bool} {Γb : Ctx} : ∀ {rows : List (String × Ty × Option Reg)} {env : Env} {Γ : Ctx},
+    EnvOK env Γ → OneOK m O env → RowOK Γ Γb rows →
+    EnvOK (withRow env rows) Γb ∧ OneOK m O (withRow env rows) ∧ Stable env (withRow env rows)
+  | [], _, _, hE, hO, hr => by have e : Γb = _ := hr; subst e; exact ⟨hE, hO, Stable.refl _⟩
+  | (x, t, r) :: rest, env, Γ, hE, hO, hr => by
+    obtain ⟨hx, hs, hr⟩ := hr
+    rw [withRow_cons]
+    obtain ⟨h1, h2⟩ := envOK_define (t := t) hE hx hs
+    obtain ⟨a, b, c⟩ := withRow_ok h1 (oneOK_define (t := t) (r := r) hE hx hO) hr
+    exact ⟨a, b, h2.trans c⟩
+
+omit [Cert] in
+theorem rowOK_of {Γ : Ctx} {row : String} {t : Ty} {key : Option String} {r : Option Reg} (hr : r.isSome)
+    (h1 : Γ.lookup row = none) (h2 : ∀ k, key = some k → Γ.lookup k = none ∧ k ≠ row) :
+    RowOK Γ (rowCtx row t key Γ) (rowsOf row t key r) := by
+  cases key with
+  | none => exact ⟨h1, by simpa using hr, rfl⟩
+  | some k =>
+    obtain ⟨h3, h4⟩ := h2 k rfl
+    refine ⟨h1, by simpa using hr, ?_, by simpa using hr, rfl⟩
+    rw [lookup_cons]; simp only [h4, ↓reduceIte]; exact h3
 
 theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat,
     (∀ lp tr env Γ body b env' b', b.method = m → OneOK m O env → RecOK m O b → EnvOK env Γ →
@@ -521,19 +549,13 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
           simp only [typedStmt] at ht; split at ht
           · assumption
           · cases ht
-        exact IL 30 true tr env env.region body none Γ Γ b env' b' hme hO hRc hE rfl hS hf htb hset h
-      | each sid row x body =>
-        obtain ⟨t, hx, hl⟩ := checkStmt_each h
-        have htb : Γ.lookup row = none ∧ typedStmts fs Rt true tr ((row, t) :: Γ) body = true := by
-          rcases hx with ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ <;> subst e <;> rw [← hE.1 x] at hx <;>
-            · simp only [typedStmt, hx] at ht
-              split at ht
-              · rename_i hc; simpa using hc
-              · cases ht
-        have hr : ((env.region.lookup x).map (rowReg t)).isSome := by
-          have := hE.2.2.1 x (by rcases hx with ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ <;> rw [hx] <;> rfl)
-          simpa using this
-        exact IL 30 true tr env env.region body (some (row, t, (env.region.lookup x).map (rowReg t))) Γ ((row, t) :: Γ) b env' b' hme hO hRc hE ⟨rfl, htb.1, hr⟩ hS hf htb.2 hset hl
+        exact IL 30 true tr env env.region body [] Γ Γ b env' b' hme hO hRc hE rfl hS hf htb hset h
+      | each sid row key whole x body =>
+        obtain ⟨t, tx, hx, hv, hl⟩ := checkStmt_each h
+        obtain ⟨hΓ, h1, h2, h3, _⟩ := typedStmt_each (by rw [hE.1 x]; exact hx) hv ht
+        have hr := hE.2.2.1 x (by rw [hx]; rfl)
+        exact IL 30 true tr env env.region body _ Γ _ b env' b' hme hO hRc hE
+          (rowOK_of hr h1 (fun k e => ⟨(h3 k e).1, (h3 k e).2.1⟩)) hS hf h2 hset hl
       | tryf sid body handler =>
         have hty : typedStmts fs Rt lp true Γ body = true ∧ typedStmts fs Rt lp tr Γ handler = true := by
           simp only [typedStmt] at ht; split at ht

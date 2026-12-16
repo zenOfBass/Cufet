@@ -1,7 +1,7 @@
 """Writes the model's programs, and the model's verdicts on them, for the Lean checker to compare.
 
-    python export.py COUNT SEED [tight] [boxes] [recursion] [loops] [tries] [closures] [passing] [maps] [tasks] [text] [shapes] [mapshapes] [forward] > cases.txt
-    python export.py witnesses [closures] [passing] [maps] [tasks] [text] [shapes] [mapshapes] [forward] > cases.txt
+    python export.py COUNT SEED [tight] [boxes] [recursion] [loops] [tries] [closures] [passing] [maps] [tasks] [text] [shapes] [mapshapes] [fnshapes] [forward] > cases.txt
+    python export.py witnesses [closures] [passing] [maps] [tasks] [text] [shapes] [mapshapes] [fnshapes] [forward] > cases.txt
 
 One case per line: `(case PROG OK ANN SAFE PLAIN)`, where OK is whether checker B accepts PROG,
 ANN the store annotations it gives (`(sid ov)`, ov a depth or `n`, and where it copies a text, `(sid ov k)`
@@ -45,6 +45,8 @@ def expr(e):
         return '(call %s (%s))' % (e[1], ' '.join(e[2]))
     if k in ('newbox', 'newcrate') and len(e) == 2:
         return '(%s %s)' % (k, expr(e[1]))
+    if k == 'castg':
+        return '(castg %s %s)' % (e[1], e[2])
     if k == 'newk':
         return '(newk %d)' % e[1]
     if k == 'entryt':
@@ -86,10 +88,8 @@ def body(b, given=()):
 def lam(e):
     """What a function with no name captures, with types, and its body."""
     caps = [(c, SCOPE[c]) for c in e[2]]
-    if any(t in ('F', 'SF') for _, t in caps):
-        raise ValueError(e)                  # a captured function value: B42, a word of its own
-    if "('lam'" in repr(e[3]):
-        raise ValueError(e)                  # one inside another: not in this word either
+    if not regions.FNSHAPES and (any(t in ('F', 'G') for _, t in caps) or "('lam'" in repr(e[3])):
+        raise ValueError(e)                  # a captured function value, or one inside another: `fnshapes`
     saved = dict(SCOPE)
     SCOPE.clear()
     inner = body(e[3], [('q', 'SS')] + caps)
@@ -101,9 +101,9 @@ def stmt(s):
     k, sid = s[0], s[1]
     if k in ('ins', 'seti') and SCOPE.get(s[2]) == 'SX' or k == 'set' and SCOPE.get(s[2]) == 'X':
         return '(%sx %d %s %s)' % (k, sid, s[2], expr(s[3]))     # a text's store is a statement of its own
-    if k == 'def' and s[4][0] == 'lam' and len(s[4]) == 4:
+    if k == 'def' and s[4][0] == 'lam' and (len(s[4]) == 4 or regions.FNSHAPES):
         out = '(deflam %d %s %s)' % (sid, s[2], lam(s[4]))
-        SCOPE[s[2]] = 'F'
+        SCOPE[s[2]] = s[3]
         return out
     if k == 'ret' and s[2][0] == 'lam' and len(s[2]) == 4:
         return '(retlam %d %s)' % (sid, lam(s[2]))
@@ -119,6 +119,8 @@ def stmt(s):
         if T == 'MT':
             return '(eacht %d %s %s_key %s %s)' % (sid, s[2], s[2], s[3], body(s[4], given + [(s[2] + '_key', 'X')]))
         return '(eachm %d %s %s %s)' % (sid, s[2], s[3], body(s[4], given))
+    if k == 'useg':
+        return '(useg %d %s)' % (sid, s[2])
     if k == 'putt':
         return '(putt %d %s %s %s)' % (sid, s[2], expr(s[3]), expr(s[4]))
     if k == 'remk':
@@ -230,7 +232,7 @@ def directed():
 
 def main():
     global TYPES
-    words = ('tight', 'boxes', 'recursion', 'loops', 'tries', 'closures', 'passing', 'maps', 'tasks', 'text', 'shapes', 'mapshapes', 'forward', 'witnesses')
+    words = ('tight', 'boxes', 'recursion', 'loops', 'tries', 'closures', 'passing', 'maps', 'tasks', 'text', 'shapes', 'mapshapes', 'fnshapes', 'forward', 'witnesses')
     args = [a for a in sys.argv[1:] if a not in words]
     search.TIGHT = 'tight' in sys.argv
     search.BOXES = 'boxes' in sys.argv
@@ -260,6 +262,10 @@ def main():
     if 'closures' in sys.argv:
         search.CLOSURES = True
         TYPES += ('F', 'SF')
+    if 'fnshapes' in sys.argv:
+        assert 'closures' in sys.argv, 'fnshapes needs closures'
+        regions.FNSHAPES = search.FNSHAPES = True
+        TYPES += ('G',)
     rng = random.Random(seed)
     out = sys.stdout
     for p in directed() if 'witnesses' in sys.argv else (search.Gen(rng).program() for _ in range(count)):

@@ -60,12 +60,13 @@ theorem HeapOK_allocd {s : St} {ty : Nat → Ty} {L : List Nat} {t : Nat} (ha : 
   intro i hi
   have hsz : (allocd s).heap.size = s.heap.size + 1 := by simp [allocd]
   by_cases hlt : i < s.heap.size
-  · obtain ⟨h1, h2, h3, h4, h5⟩ := hh i hlt
+  · obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hh i hlt
     have hget : (allocd s).heap[i] = s.heap[i] := by simp [allocd, Array.getElem_push_lt hlt]
     have hty : tyNew s ty T i = ty i := by simp [tyNew, Nat.ne_of_lt hlt]
     rw [hget, hty]
     refine ⟨h1, h2, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht =>
-      ⟨valOK_move (by omega) (Extends_tyNew s ty T) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩⟩
+      ⟨valOK_move (by omega) (Extends_tyNew s ty T) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩,
+      keysAt_same (s := s) (by omega) (Extends_tyNew s ty T) (fun j hj => objLev_allocd_old hj) hlt h6⟩
     intro e he j hj
     obtain ⟨a, b, c⟩ := h4 e he j hj
     refine ⟨by omega, fun h => by simp [tyNew, Nat.ne_of_lt a, b h], ?_⟩
@@ -78,8 +79,9 @@ theorem HeapOK_allocd {s : St} {ty : Nat → Ty} {L : List Nat} {t : Nat} (ha : 
     have hget : (allocd s).heap[s.heap.size] = { hdr := t, buf := t, elems := #[] } := by
       simp [allocd, top_of_toList hs]
     rw [hget]
-    refine ⟨rfl, ha.1 t (by rw [hs]; simp), ?_, ?_, ?_⟩
+    refine ⟨rfl, ha.1 t (by rw [hs]; simp), ?_, ?_, ?_, ?_⟩
     · intro _ e he; simp at he
+    · intro e he; simp at he
     · intro e he; simp at he
     · intro e he; simp at he
 
@@ -115,7 +117,7 @@ theorem HeapOK_appended {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) {i : Nat} 
     (hv : Fits s ty i v) : HeapOK (appended s i v) ty := by
   intro k hk
   have hk' : k < s.heap.size := by simpa [appended] using hk
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hh k hk'
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hh k hk'
   have hsz : (appended s i v).heap.size = s.heap.size := by simp [appended]
   have hlev := objLev_appended s i v
   by_cases e : k = i
@@ -123,7 +125,8 @@ theorem HeapOK_appended {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) {i : Nat} 
     have hget : (appended s k v).heap[k] = { s.heap[k] with elems := s.heap[k].elems.push v } := by
       simp [appended, Array.getElem_modify]
     rw [hget]
-    refine ⟨h1, by simpa [appended] using h2, ?_, ?_, ?_⟩
+    refine ⟨h1, by simpa [appended] using h2, ?_, ?_, ?_,
+      keysAt_same (s := s) (by omega) (fun _ _ => rfl) (fun j _ => hlev j) hk' h6⟩
     · intro hS x hx
       simp at hx
       rcases hx with hx | hx
@@ -147,7 +150,8 @@ theorem HeapOK_appended {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) {i : Nat} 
       simp [appended, Array.getElem_modify, Ne.symm e]
     rw [hget]
     refine ⟨h1, by simpa [appended] using h2, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht =>
-      ⟨valOK_move (by omega) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩⟩
+      ⟨valOK_move (by omega) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩,
+      keysAt_same (s := s) (by omega) (fun _ _ => rfl) (fun j _ => hlev j) hk' h6⟩
     intro x hx j hj
     rw [hsz]; simp only [hlev]
     exact h4 x hx j hj
@@ -231,7 +235,7 @@ theorem HeapOK_seted {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) {i n : Nat} {
     (hv : Fits s ty i v) : HeapOK (seted s i v n) ty := by
   intro k hk
   have hk' : k < s.heap.size := by simpa [seted] using hk
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hh k hk'
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hh k hk'
   have hsz : (seted s i v n).heap.size = s.heap.size := by simp [seted]
   have hlev := objLev_seted s i v n
   by_cases e : k = i
@@ -239,7 +243,8 @@ theorem HeapOK_seted {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) {i n : Nat} {
     have hget : (seted s k v n).heap[k] = { s.heap[k] with elems := s.heap[k].elems.set! n v } := by
       simp [seted, Array.getElem_modify]
     rw [hget]
-    refine ⟨h1, by simpa [seted] using h2, ?_, ?_, ?_⟩
+    refine ⟨h1, by simpa [seted] using h2, ?_, ?_, ?_,
+      keysAt_same (s := s) (by omega) (fun _ _ => rfl) (fun j _ => hlev j) hk' h6⟩
     · intro hS x hx
       rcases mem_set0 hx with hx | hx
       · exact h3 hS x hx
@@ -259,45 +264,92 @@ theorem HeapOK_seted {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) {i n : Nat} {
       simp [seted, Array.getElem_modify, Ne.symm e]
     rw [hget]
     refine ⟨h1, by simpa [seted] using h2, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht =>
-      ⟨valOK_move (by omega) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩⟩
+      ⟨valOK_move (by omega) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩,
+      keysAt_same (s := s) (by omega) (fun _ _ => rfl) (fun j _ => hlev j) hk' h6⟩
     intro x hx j hj
     rw [hsz]; simp only [hlev]
     exact h4 x hx j hj
 
-/-- `pushKey`: a new key of the map `i`. Nothing that a level or a claim speaks of changes. -/
-def keyed (s : St) (i k : Nat) : St :=
-  { s with heap := s.heap.modify i fun ob => { ob with keys := ob.keys.push k } }
+/-- The object `i` changed by `f`. -/
+def upd (s : St) (i : Nat) (f : Obj → Obj) : St := { s with heap := s.heap.modify i f }
 
 omit [Cert] in
-theorem keyed_get (s : St) (i k n : Nat) (h : n < (keyed s i k).heap.size) (h' : n < s.heap.size) :
-    (keyed s i k).heap[n].hdr = s.heap[n].hdr ∧ (keyed s i k).heap[n].buf = s.heap[n].buf ∧
-      (keyed s i k).heap[n].elems = s.heap[n].elems := by
-  simp only [keyed, Array.getElem_modify]
-  split <;> exact ⟨rfl, rfl, rfl⟩
-
-omit [Cert] in
-theorem SameLev_keyed (s : St) (i k : Nat) : SameLev s (keyed s i k) := by
-  refine ⟨by simp [keyed], fun j => ?_⟩
+theorem SameLev_upd (s : St) (i : Nat) {f : Obj → Obj} (hf : ∀ o, (f o).hdr = o.hdr) : SameLev s (upd s i f) := by
+  refine ⟨by simp [upd], fun j => ?_⟩
   unfold objLev
-  simp only [keyed, Array.getElem?_modify]
+  simp only [upd, Array.getElem?_modify]
   cases s.heap[j]? with
   | none => simp
-  | some o => by_cases h : i = j <;> simp [h]
+  | some o => by_cases h : i = j <;> simp [h, hf]
 
-theorem HeapOK_keyed {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) (i k : Nat) : HeapOK (keyed s i k) ty := by
+/-- An object's contents changed, its arena not: well formed, if each thing it holds now was held by it
+or fits it. -/
+theorem HeapOK_upd {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) {i : Nat} {f : Obj → Obj}
+    (hf : ∀ o, (f o).hdr = o.hdr ∧ (f o).buf = o.buf)
+    (he : ∀ (hi : i < s.heap.size) e, e ∈ (f s.heap[i]).elems.toList → e ∈ s.heap[i].elems.toList ∨ Fits s ty i e)
+    (hk : ∀ (hi : i < s.heap.size), KeysAt s ty i (f s.heap[i]).tkeys.toList) : HeapOK (upd s i f) ty := by
+  have hl := SameLev_upd s i (fun o => (hf o).1)
   intro n hn
-  have hl := SameLev_keyed s i k
   have hn' : n < s.heap.size := by rw [← hl.1]; exact hn
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hh n hn'
-  obtain ⟨e1, e2, e3⟩ := keyed_get s i k n hn hn'
-  rw [e1, e2, e3]
-  refine ⟨h1, h2, h3, fun e he j hj => ?_, fun e he => ⟨(h5 e he).1, fun ht =>
-    ⟨valOK_move (by rw [hl.1]; exact Nat.le_refl _) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩⟩
-  obtain ⟨a, b, c⟩ := h4 e he j hj
-  refine ⟨by rw [hl.1]; exact a, b, fun l hlv => ?_⟩
-  rw [hl.2] at hlv
-  obtain ⟨l', h6, h7⟩ := c l hlv
-  exact ⟨l', by rw [hl.2]; exact h6, h7⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hh n hn'
+  have move : ∀ e, valOK s ty .F e → valOK (upd s i f) ty .F e := fun e h =>
+    valOK_move (by rw [hl.1]; exact Nat.le_refl _) (fun _ _ => rfl) h
+  have lev : ∀ j l, (∀ l, objLev s n = some l → ∃ l', objLev s j = some l' ∧ l' ≤ l) → objLev (upd s i f) n = some l →
+      ∃ l', objLev (upd s i f) j = some l' ∧ l' ≤ l := by
+    intro j l c hlv
+    rw [hl.2] at hlv
+    obtain ⟨l', h7, h8⟩ := c l hlv
+    exact ⟨l', by rw [hl.2]; exact h7, h8⟩
+  by_cases e : i = n
+  · subst e
+    have hget : (upd s i f).heap[i] = f s.heap[i] := by simp [upd, Array.getElem_modify]
+    rw [hget]
+    refine ⟨by rw [(hf _).1, (hf _).2]; exact h1, by rw [(hf _).1]; exact h2, fun hS e hx => ?_, fun e hx j hj => ?_,
+      fun e hx => ?_, keysAt_same (s := s) (by rw [hl.1]; exact Nat.le_refl _) (fun _ _ => rfl) (fun j _ => hl.2 j) hn' (hk hn')⟩
+    · rcases he hn' e hx with h | h
+      · exact h3 hS e h
+      · exact h.1 hS
+    · rcases he hn' e hx with h | h
+      · obtain ⟨a, b, c⟩ := h4 e h j hj; exact ⟨by rw [hl.1]; exact a, b, fun l hlv => lev j l c hlv⟩
+      · obtain ⟨a, b, c⟩ := h.2.1 j hj; exact ⟨by rw [hl.1]; exact a, b, fun l hlv => lev j l c hlv⟩
+    · rcases he hn' e hx with h | h
+      · exact ⟨(h5 e h).1, fun ht => ⟨move e ((h5 e h).2 ht).1, ((h5 e h).2 ht).2⟩⟩
+      · exact ⟨h.2.2.1, fun ht => ⟨move e (h.2.2.2 ht).1, (h.2.2.2 ht).2⟩⟩
+  · have hget : (upd s i f).heap[n] = s.heap[n] := by simp [upd, Array.getElem_modify, e]
+    rw [hget]
+    refine ⟨h1, h2, h3, fun x hx j hj => ?_, fun x hx => ⟨(h5 x hx).1, fun ht => ⟨move x ((h5 x hx).2 ht).1, ((h5 x hx).2 ht).2⟩⟩,
+      keysAt_same (s := s) (by rw [hl.1]; exact Nat.le_refl _) (fun _ _ => rfl) (fun j _ => hl.2 j) hn' h6⟩
+    obtain ⟨a, b, c⟩ := h4 x hx j hj
+    exact ⟨by rw [hl.1]; exact a, b, fun l hlv => lev j l c hlv⟩
+
+/-- `pushKey`: a new number key of the map `i`. Nothing that a level or a claim speaks of changes. -/
+def keyed (s : St) (i k : Nat) : St := upd s i fun ob => { ob with keys := ob.keys.push k }
+
+omit [Cert] in
+theorem SameLev_keyed (s : St) (i k : Nat) : SameLev s (keyed s i k) := SameLev_upd s i (fun _ => rfl)
+
+theorem HeapOK_keyed {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) (i k : Nat) : HeapOK (keyed s i k) ty :=
+  HeapOK_upd hh (fun _ => ⟨rfl, rfl⟩) (fun _ _ h => Or.inl h) (fun hi => (hh i hi).2.2.2.2.2)
+
+/-- `pushKeyT`: a new text key of the map `i`. -/
+theorem HeapOK_keyedT {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) {i : Nat} {k : Val} (hk : KeysAt s ty i [k]) :
+    HeapOK (upd s i fun ob => { ob with tkeys := ob.tkeys.push k }) ty :=
+  HeapOK_upd hh (fun _ => ⟨rfl, rfl⟩) (fun _ _ h => Or.inl h) (fun hi e he => by
+    simp at he
+    rcases he with he | he
+    · exact (hh i hi).2.2.2.2.2 e (by simpa using he)
+    · subst he; exact hk e (by simp))
+
+/-- `dropEntry`: what is left was there. -/
+theorem HeapOK_dropped {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) (i j : Nat) :
+    HeapOK (upd s i fun ob => ob.without j) ty := by
+  have sub : ∀ (a : Array Val) (e : Val), e ∈ (a.eraseIdxIfInBounds j).toList → e ∈ a.toList := by
+    intro a e he
+    simp only [Array.eraseIdxIfInBounds] at he
+    split at he
+    · simp only [Array.toList_eraseIdx] at he; exact List.mem_of_mem_eraseIdx he
+    · exact he
+  exact HeapOK_upd hh (fun _ => ⟨rfl, rfl⟩) (fun _ e h => Or.inl (sub _ e h)) (fun hi e he => (hh i hi).2.2.2.2.2 e (sub _ e he))
 
 theorem Fits_congr {s s' : St} {ty : Nat → Ty} {i : Nat} {v : Val} (hl : SameLev s s') (h : Fits s ty i v) :
     Fits s' ty i v := by

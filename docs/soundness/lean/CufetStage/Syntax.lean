@@ -18,6 +18,9 @@ statements of a box's field are theirs too, told apart by type. A holder holds a
 is not a type here: it is a struct of that one field, copied wherever the function value would be and
 with its region (B37, B39), so `Read.lean` reads a holder as the function value it holds.
 
+A function with no name is one type here, `F`, whether it gives a series back or not: which it does is
+told by its body (`lamRet`). A void one cast for its value, which the language refuses, gives nothing.
+
 Each statement carries the model's statement id, which the checker's store annotations are
 keyed by.
 -/
@@ -29,7 +32,7 @@ inductive Ty where
   | B    -- box: an object whose field `items` is a series of number
   | SB   -- series of box
   | C    -- crate: an object whose field `inner` is a box, held by value
-  | F    -- void function given (the series of series of number)
+  | F    -- function given (the series of series of number), void or giving a series of number back
   | SF   -- series of those
   | MS   -- map from number to series of number
   | X    -- text
@@ -59,6 +62,7 @@ inductive Expr where
   | entryt (x : String) (key e : Expr)              -- (the entry for key in x) but void is e, x keyed by text
   | itemf (x : String)                              -- item 1 of x's kids
   | entryf (x : String) (k : Nat) (e : Expr)        -- (the entry for k in x's rows) but void is e
+  | castg (g x : String)                            -- cast g on (x), for the series it gives back
   deriving Repr, Inhabited
 
 inductive Stmt where
@@ -90,6 +94,7 @@ inductive Stmt where
   | retlam (sid : Nat) (caps : List (String × Ty)) (body : List Stmt)
   | callf (sid : Nat) (g x : String)                      -- Cast g on (x).
   | usef (sid : Nat) (g : String)                         -- Cast g on (a series of series of number).
+  | useg (sid : Nat) (g : String)                         -- State cast g on (a series of series of number).
   | usefs (sid : Nat) (x : String)                        -- each function in x, cast on a new series
   | callsoff (sid : Nat) (f : String) (args : List String) -- Cast f on (a, ...) or pass the failure off.
   | put (sid : Nat) (x : String) (k : Nat) (e : Expr)     -- In x, the entry for k becomes e.
@@ -119,9 +124,15 @@ structure Prog where
   main : List Stmt
   deriving Repr, Inhabited
 
+/-- What a function with no name gives back: a series of number, when its body ends with a `Return`. -/
+def lamRet (body : List Stmt) : Option Ty :=
+  match body.getLast? with
+  | some (.ret _ _) => some .S
+  | _ => none
+
 /-- A function with no name, as the function it runs as: given `q`, then what it captured. -/
 def lamFn (caps : List (String × Ty)) (body : List Stmt) : Func :=
-  { name := "", params := ("q", .SS) :: caps, ret := none, body := body }
+  { name := "", params := ("q", .SS) :: caps, ret := lamRet body, body := body }
 
 /-- A method: its first parameter, `one`, is the caller's box. -/
 def isMethod (f : String) : Bool := f.startsWith "m"

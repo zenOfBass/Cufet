@@ -6,7 +6,12 @@ box, a series of boxes, and methods on box, whose `one` is the caller's box; wit
 While and For each with Stop and Skip, and a call that may fail into a Try; with `closures`, function
 values; with `passing`, failures that leave a function; with
 `maps`, maps from number to series of number; with `tasks`, tasks; with `text`, text;
-with `shapes`, nodes, pouches and holders.
+with `shapes`, nodes, pouches and holders; with `mapshapes`, maps of other shapes, loops over a map
+and removing a key.
+
+A loop over a map binds a row, its key and its value. Here it binds the value to the row's name, and
+for a map keyed by text the key to a name beside it: `the value of r` and `the key of r` are those
+names. A number key is only a number, and has none.
 
 A node holds its field, a series of nodes, as a box does, and a pouch a map; the expressions and
 statements of a box's field are theirs too, told apart by type. A holder holds a function value, and
@@ -32,6 +37,9 @@ inductive Ty where
   | T    -- node: an object whose field `kids` is a series of nodes
   | ST   -- series of node
   | P    -- pouch: an object whose field `rows` is a map
+  | MM   -- map from number to map from number to series of number
+  | MB   -- map from number to box
+  | MT   -- map from text to series of number
   deriving DecidableEq, Repr, Inhabited
 
 inductive Expr where
@@ -47,6 +55,8 @@ inductive Expr where
   | off (f : String) (args : List String)           -- cast f on (a, ...) or pass the failure off
   | orelse (f : String) (args : List String) (e : Expr) -- cast f on (a, ...) but on failure e
   | entry (x : String) (k : Nat) (e : Expr)         -- (the entry for k in x) but void is e
+  | newk (n : Nat)                                  -- "k{n}", a text key made where it is written
+  | entryt (x : String) (key e : Expr)              -- (the entry for key in x) but void is e, x keyed by text
   | itemf (x : String)                              -- item 1 of x's kids
   | entryf (x : String) (k : Nat) (e : Expr)        -- (the entry for k in x's rows) but void is e
   deriving Repr, Inhabited
@@ -68,7 +78,9 @@ inductive Stmt where
   | setin (sid : Nat) (x : String) (e : Expr)             -- x's inner becomes e.
   | callm (sid : Nat) (f : String) (args : List String)   -- Cast the method f on (x, a, ...).
   | loop (sid : Nat) (body : List Stmt)                   -- While (the run decides): ... Done.
-  | each (sid : Nat) (row x : String) (body : List Stmt)  -- For each row in x: ... Done.
+  /-- For each row in x: ... Done. With `key`, x is a map keyed by text, and `key` names its row's key;
+  `whole` for a map, which the run stops at if it changes under its loop. -/
+  | each (sid : Nat) (row : String) (key : Option String) (whole : Bool) (x : String) (body : List Stmt)
   | stop (sid : Nat)                                      -- Stop.
   | skip (sid : Nat)                                      -- Skip.
   | tryf (sid : Nat) (body handler : List Stmt)           -- Try: ... In case of failure: ... Done.
@@ -89,6 +101,9 @@ inductive Stmt where
   | insx (sid : Nat) (x : String) (e : Expr)
   | setix (sid : Nat) (x : String) (e : Expr)
   | setx (sid : Nat) (x : String) (e : Expr)
+  | putt (sid : Nat) (x : String) (key e : Expr)          -- In x, the entry for key becomes e., x keyed by text
+  | remk (sid : Nat) (x : String) (k : Nat)               -- Remove k from x.
+  | remt (sid : Nat) (x : String) (key : Expr)            -- Remove key from x., x keyed by text
   | failoff (sid : Nat)                                   -- a call that may fail, its failure passed off
   deriving Repr, Inhabited
 

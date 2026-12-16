@@ -27,6 +27,9 @@ inductive ETy where
   | T
   | ST
   | P
+  | MM
+  | MB
+  | MT
   deriving DecidableEq, Repr
 
 def Ty.e : Ty → ETy
@@ -43,12 +46,32 @@ def Ty.e : Ty → ETy
   | .T => .T
   | .ST => .ST
   | .P => .P
+  | .MM => .MM
+  | .MB => .MB
+  | .MT => .MT
 
 abbrev Ctx := List (String × Ty)
 
 def argsTyped (Γ : Ctx) (ps : List (String × Ty)) (args : List String) : Bool :=
   ps.length == args.length &&
   (ps.zip args).all fun ((_, t), a) => Γ.lookup a == some t
+
+/-- What a map keyed by number holds. -/
+def mapVal : Ty → Option Ty
+  | .MS => some .S
+  | .MM => some .MS
+  | .MB => some .B
+  | _ => none
+
+/-- What a loop over a container gives its row. -/
+def rowVal : Ty → Option Ty
+  | .SS => some .S
+  | .SB => some .B
+  | .SF => some .F
+  | .SX => some .X
+  | .ST => some .T
+  | .MT => some .S
+  | t => mapVal t
 
 /-- The type of an object's one field. -/
 def fieldTy : Ty → Option Ty
@@ -85,7 +108,11 @@ def typeE (fs : List Func) (Γ : Ctx) : Expr → Option ETy
   | .inner x => if Γ.lookup x == some .C then some .B else none
   | .itemf x => if Γ.lookup x == some .T then some .T else none
   | .entryf x _ e => if Γ.lookup x == some .P && typeE fs Γ e == some .S then some .S else none
-  | .entry x _ e => if Γ.lookup x == some .MS && typeE fs Γ e == some .S then some .S else none
+  | .entry x _ e => match (Γ.lookup x).bind mapVal with
+    | some t => if typeE fs Γ e == some t.e then some t.e else none
+    | none => none
+  | .newk _ => some .X
+  | .entryt x key e => if Γ.lookup x == some .MT && typeE fs Γ key == some .X && typeE fs Γ e == some .S then some .S else none
   | .off f args => do
     let fn ← fs.find? (·.name == f)
     if !isMethod fn.name && argsTyped Γ fn.params args then (fn.ret.map Ty.e) else none
@@ -161,16 +188,17 @@ mutual
     | .putf _ x _ e => if Γ.lookup x == some .P && typeE fs Γ e == some .S then some Γ else none
     | .setin _ x e => if Γ.lookup x == some .C && typeE fs Γ e == some .B then some Γ else none
     | .loop _ body => if typedStmts fs R true tr Γ body then some Γ else none
-    | .each _ row x body =>
-      let t := match Γ.lookup x with
-        | some .SS => some Ty.S
-        | some .SB => some Ty.B
-        | some .SF => some Ty.F
-        | some .SX => some Ty.X
-        | some .ST => some Ty.T
-        | _ => none
-      match t with
-      | some t => if (Γ.lookup row).isNone && typedStmts fs R true tr ((row, t) :: Γ) body then some Γ else none
+    | .each _ row key _ x body =>
+      match (Γ.lookup x).bind rowVal with
+      | some t =>
+        -- a map keyed by text gives a row its key too, and nothing else does
+        let Γb := match key with
+          | some k => (k, .X) :: (row, t) :: Γ
+          | none => (row, t) :: Γ
+        let names := (Γ.lookup row).isNone && (match key with
+          | some k => (Γ.lookup k).isNone && k != row && Γ.lookup x == some .MT
+          | none => Γ.lookup x != some .MT)
+        if names && typedStmts fs R true tr Γb body then some Γ else none
       | none => none
     | .stop _ | .skip _ => if lp then some Γ else none
     | .fail _ => if tr then some Γ else none
@@ -193,7 +221,12 @@ mutual
     | .task _ body x t =>
       if (Γ.lookup x).isNone && t != .F && t != .SF && givesBack body t && typedStmts fs none false false Γ body
       then some ((x, t) :: Γ) else none
-    | .put _ x _ e => if Γ.lookup x == some .MS && typeE fs Γ e == some .S then some Γ else none
+    | .put _ x _ e => match (Γ.lookup x).bind mapVal with
+      | some t => if typeE fs Γ e == some t.e then some Γ else none
+      | none => none
+    | .putt _ x key e => if Γ.lookup x == some .MT && typeE fs Γ key == some .X && typeE fs Γ e == some .S then some Γ else none
+    | .remk _ x _ => if ((Γ.lookup x).bind mapVal).isSome then some Γ else none
+    | .remt _ x key => if Γ.lookup x == some .MT && typeE fs Γ key == some .X then some Γ else none
     | .usefs _ x => if Γ.lookup x == some .SF then some Γ else none
 end
 

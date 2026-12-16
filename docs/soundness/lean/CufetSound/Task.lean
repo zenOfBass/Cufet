@@ -175,6 +175,7 @@ theorem define_post {s s1 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List FC} {f
     ⟨hi1.1, hi1.2.1, hi1.2.2.1, hi1.2.2.2.1, FrameOK_congr hsl hnew, FramesOK_congr hsl _ _ _ hfs⟩,
     rfl, rfl, by simp [hsc], by simp [hsc], hs1, hfu1, hfx1, hk1⟩
 
+set_option maxHeartbeats 400000 in
 /-- B32 to B34: a task, run where it is started, to its end. -/
 theorem body_task (hB : SpecBlock p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {body : List Stmt} {x : String} {t : Ty} {Γ Γ' : Ctx}
@@ -357,10 +358,10 @@ theorem body_task (hB : SpecBlock p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     show s3.fix = _
     rw [hfx3]; exact hfx1.trans hrun.2.2.2.symm
   -- from where the task's arena was opened to where it goes
+  have hpostx : Extends (pushed s) ty ty5 := Extends_trans (Extends_trans x1 x3 g1.size) x5 (Nat.le_trans g1.size hk3.1)
   have hpost : PostS (pushed s) ty { c with env := { c.env with d := c.env.d + 1 } } cs fr frs
       { c.env with d := c.env.d + 1 } s5 := by
-    refine ⟨ty5, fr, ?_, hi5, hfr5, rfl, rfl, rfl, hst5, hfu5, hfx5, ?_⟩
-    · exact Extends_trans (Extends_trans x1 x3 g1.size) x5 (Nat.le_trans g1.size hk3.1)
+    refine ⟨ty5, fr, hpostx, hi5, hfr5, rfl, rfl, rfl, hst5, hfu5, hfx5, ?_⟩
     · have k1 := g1.keeps (pushed s).stack.size
       have k2 : Keeps { s1 with frames := { base := s.stack.size, scopes := [sc] } :: fr :: frs } s3 (pushed s).stack.size := by
         have : ({ s1 with frames := { base := s.stack.size, scopes := [sc] } :: fr :: frs } : St).stack.size = (pushed s).stack.size := by
@@ -392,10 +393,15 @@ theorem body_task (hB : SpecBlock p S A g) {s : St} {ty : Nat → Ty} {c : FC}
   have hlev : ∀ j, j ∈ refs v' → objLev (popped s5) j = some (s.stack.size - 1) := fun j hj =>
     hK5.2 j _ (hr5 j hj).2.2 (by omega)
   have hfr6 : (popped s5).frames = fr :: frs := hfr5
-  have hx6 : Extends s ty ty5 := fun j hj =>
-    (Extends_trans (Extends_trans x1 x3 g1.size) x5 (Nat.le_trans g1.size hk3.1)) j (by show j < s.heap.size; exact hj)
+  have hsz6 : (pushed s).heap.size = s.heap.size := rfl
+  have hx7 : Extends (pushed s) ty ty5 := hpostx
+  have hx6 : Extends s ty ty5 := fun j hj => hx7 j (hsz6 ▸ hj)
+  have hfits : valOK (popped s5) ty5 t v' := by
+    refine valOK_plain htF hp5 (fun j hj => ⟨?_, (hr5 j hj).2.1⟩)
+    obtain ⟨l, h⟩ : ∃ l, objLev (popped s5) j = some l := ⟨_, hlev j hj⟩
+    exact objLev_lt h
   refine define_post (s1 := popped s5) hne hx6 hi6 hfr6 hst6 hfu6 hfx6 hk6 hx'
-    (valOK_plain htF hp5 (fun j hj => ⟨(hr5 j hj).1, (hr5 j hj).2.1⟩)) ?_ ⟨?_, hp5⟩
+    hfits ?_ ⟨?_, hp5⟩
   · intro j hj; exact ⟨_, hlev j hj, by rw [hst6]; exact Nat.le_refl _⟩
   · intro j hj; rw [hlev j hj, ← hf.1]
 

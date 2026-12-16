@@ -192,7 +192,8 @@ class Gen:
         `ret`, it gives a series of number back."""
         r = self.rng
         kinds = ('S', 'SS', 'B', 'SB', 'C', 'T', 'ST', 'P') + (('F', 'F', 'G', 'G') if FNSHAPES else ())
-        can = [x for x, t in scope.items() if t in kinds and x != 'one']
+        # Not `q` either: inside another, that is the outer one's argument, and here it names its own.
+        can = [x for x, t in scope.items() if t in kinds and x not in ('one', 'q')]
         caps = r.sample(can, min(len(can), r.choice([0, 1, 1, 2, 2])))
         inner = {'q': 'SS'}
         inner.update({c: scope[c] for c in caps})

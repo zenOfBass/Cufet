@@ -53,6 +53,7 @@ def ty : SExp → Option Ty
   | .atom "MM" => some .MM
   | .atom "MB" => some .MB
   | .atom "MT" => some .MT
+  | .atom "G" => some .F                              -- one that gives a series back (see Syntax.lean)
   | .atom "H" => some .F                              -- a holder is the function value it holds
   | _ => none
 
@@ -73,6 +74,7 @@ def expr : SExp → Option Expr
   | .list [.atom "var", x] => (name x).map .var
   | .list [.atom "new", t] => (ty t).map .new
   | .list [.atom "item", x] => (name x).map .item
+  | .list [.atom "castg", g, x] => do pure (.castg (← name g) (← name x))
   | .list [.atom "call", f, args] => do pure (.call (← name f) (← names args))
   | .list [.atom "newbox", e] => (expr e).map .newbox
   | .list [.atom "field", x] => (name x).map .field
@@ -131,6 +133,7 @@ mutual
     | .list [.atom "try", sid, a, b] => do pure (.tryf (← num sid) (← body a) (← body b))
     | .list [.atom "deflam", sid, x, caps, b] => do pure (.deflam (← num sid) (← name x) (← params' caps) (← body b))
     | .list [.atom "retlam", sid, caps, b] => do pure (.retlam (← num sid) (← params' caps) (← body b))
+    | .list [.atom "useg", sid, f] => do pure (.useg (← num sid) (← name f))
     | .list [.atom "callf", sid, f, x] => do pure (.callf (← num sid) (← name f) (← name x))
     | .list [.atom "usef", sid, f] => do pure (.usef (← num sid) (← name f))
     | .list [.atom "callsoff", sid, f, args] => do pure (.callsoff (← num sid) (← name f) (← names args))

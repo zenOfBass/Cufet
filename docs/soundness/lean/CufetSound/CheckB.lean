@@ -1,6 +1,6 @@
 import CufetSound.Syntax
 /-
-Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B39: `check_B` and `_B_body` of
+Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B41: `check_B` and `_B_body` of
 `regions.py` on the programs the search writes with the words `Syntax.lean` names, giving the same
 verdict and the same store annotations, on either runtime (`home`).
 -/
@@ -365,6 +365,11 @@ def regionE (env : Env) : Expr → CM (Option Reg)
   | .entryf x _ e => do
     let r ← regionE env e
     pure (join ((env.region.lookup x).map Reg.weaken) r)
+  | .newk _ => pure (some (.E env.d))
+  | .entryt x key e => do
+    let _ ← regionE env key
+    let r ← regionE env e
+    pure (join ((env.region.lookup x).map Reg.weaken) r)
   | .orelse f args e => do
     let r ← callB env f args
     let r' ← regionE env e
@@ -473,6 +478,10 @@ def rowTy (env : Env) (x : String) : CM Ty :=
   | some .SF => pure .F
   | some .SX => pure .X
   | some .ST => pure .T
+  | some .MS => pure .S
+  | some .MM => pure .MS
+  | some .MB => pure .B
+  | some .MT => pure .S
   | _ => reject
 
 /-- The region of a loop's row over a series with region `r`: an element of it (B2, B27). -/
@@ -498,14 +507,21 @@ def tryEnd (env bodyEnv handlerEnv : Env) : Env :=
   { env with region := env.region.map fun (x, v) =>
       (x, joinR ((bodyEnv.region.lookup x).getD v) ((handlerEnv.region.lookup x).getD v)) }
 
-/-- A loop's row: its name, its type, and its region, if it has one. -/
-def withRow (env : Env) : Option (String × Ty × Option Reg) → Env
-  | none => env
-  | some (x, t, r) =>
+/-- The names a loop gives its row of a container with region `r`, their types and their regions: an
+element of it (B19), and for a map keyed by text its key, one too (B40). -/
+def rowsOf (row : String) (t : Ty) (key : Option String) (r : Option Reg) : List (String × Ty × Option Reg) :=
+  (row, t, r.map (rowReg t)) :: (match key with
+    | some k => [(k, .X, r.map Reg.weaken)]
+    | none => [])
+
+/-- A loop's row: each of its names defined. -/
+def withRow (env : Env) : List (String × Ty × Option Reg) → Env
+  | [] => env
+  | (x, t, r) :: rest =>
     let env := { env with slot := put env.slot x env.d, types := put env.types x t }
-    match r with
-    | some r => { env with region := put env.region x r }
-    | none => env
+    withRow (match r with
+      | some r => { env with region := put env.region x r }
+      | none => env) rest
 
 def dropNew (before after : Env) : Env :=
   let keep (x : String) := (before.slot.lookup x).isSome
@@ -621,10 +637,10 @@ mutual
       | .stop _ => do recordLeave true env.region; pure env
       | .skip _ => do recordLeave false env.region; pure env
       | .fail _ => do recordFail env.region; pure env
-      | .loop _ body => loopIter g 30 env env.region body none
-      | .each _ row x body => do
+      | .loop _ body => loopIter g 30 env env.region body []
+      | .each _ row key _ x body => do
         let t ← rowTy env x
-        loopIter g 30 env env.region body (some (row, t, (env.region.lookup x).map (rowReg t)))
+        loopIter g 30 env env.region body (rowsOf row t key (env.region.lookup x))
       -- B21: the handler starts from the join of the regions before the Try and at every point its
       -- body may fail; after it, a name has the join of the body's end and the handler's
       | .tryf _ body handler => do
@@ -664,6 +680,22 @@ mutual
         checkTask g env body
         pure { env with slot := put env.slot x env.d, types := put env.types x t,
                         region := put env.region x (.E env.d) }
+      -- B41: the value as B30 has it, and the key as a text is stored: copied to the map where that is
+      -- known and it may be deeper, else into the arena the map is in
+      | .putt sid x key e => do
+        let kr ← regionE env key
+        match env.region.lookup x with
+        | some t => do
+          storeInto env sid (some t) e
+          setCopy sid (match t with
+            | .E k => if (kr.map Reg.ub).getD 0 > k then some (.depth k) else none
+            | _ => some .home)
+          pure env
+        | none => reject
+      | .remk _ _ _ => pure env
+      | .remt _ _ key => do
+        let _ ← regionE env key
+        pure env
       | .insx sid x e | .setix sid x e => do
         storeText env sid (env.region.lookup x) e
         pure env
@@ -697,7 +729,7 @@ mutual
   /-- B18 to B20: a loop's body to a fixed point. The regions at its head are those before it, joined
   with those at the end of a turn and at every `Skip`, until a turn changes nothing; after it, those
   joined with every `Stop`. -/
-  def loopIter : Nat → Nat → Env → List (String × Reg) → List Stmt → Option (String × Ty × Option Reg) → CM Env
+  def loopIter : Nat → Nat → Env → List (String × Reg) → List Stmt → List (String × Ty × Option Reg) → CM Env
     | 0, _, _, _, _, _ => reject
     | _ + 1, 0, _, _, _, _ => reject
     | g + 1, n + 1, env, head, body, row => do
