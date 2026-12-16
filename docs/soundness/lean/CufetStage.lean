@@ -27,5 +27,7 @@ import CufetStage.ExprCall
 import CufetStage.Stmt
 import CufetStage.Exits
 import CufetStage.Loops
+import CufetStage.Copy
+import CufetStage.Task
 import CufetStage.Nested
 import CufetStage.Theorem

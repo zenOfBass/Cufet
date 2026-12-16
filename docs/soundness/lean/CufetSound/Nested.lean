@@ -575,6 +575,7 @@ theorem stmt_step (hW : World p S A) (hX : SpecExpr p S A g) (hC : SpecCall p S 
     | callf sid f x => exact body_callf hF hrun0 hE ht hc hT
     | usef sid f => exact body_usef hF hrun0 hE ht hc hT
     | callsoff sid f args => exact body_callsoff hC hrun0 hE ht hc hgb hT
+    | put sid x k e => exact body_put hX hrun0 hE ht hc hgb hT
     | failoff sid => exact body_failoff hrun0 hc
     | usefs sid x => exact body_usefs hFs hrun0 hE ht hc
   rw [step_run]

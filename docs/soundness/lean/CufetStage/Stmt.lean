@@ -126,6 +126,21 @@ def stBody (g : Nat) : Stmt → M Unit
         pushKey (.obj i) k
         append (.obj i) v
     | _ => throw .halt
+  | .task _ body x _ => do
+    let fr ← frame
+    pushArena
+    let a ← arenaHere
+    let sc ← copyNames (deepFuel (← get)) a fr.scopes.flatten
+    pushFrame sc
+    tryCatch (runBlock g body) fun
+      | .freed => throw .freed
+      | _ => throw .halt
+    let v ← lookup given
+    popFrame
+    let below ← arenaBelow
+    let v' ← copyV (deepFuel (← get)) below v
+    popFreed
+    defineName x v'
   | .failoff _ => do
     if (← choose) then throw .failed else pure ()
 

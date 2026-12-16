@@ -137,6 +137,7 @@ theorem n_plain (g : Nat) (env : Env) : ∀ st, plain st = true → NearM env.re
     exact NearM.bind (QuietM.near (q_callB env f args)) (fun _ => NearM.bind (n_mayFail env f) (fun _ => QuietM.near (QuietM.pure _)))
   | callsoff sid f args =>
     exact NearM.bind (QuietM.near (q_callB env f args)) (fun _ => NearM.bind (QuietM.near q_mayPass) (fun _ => QuietM.near (QuietM.pure _)))
+  | task sid body x t => exact NearM.bind (QuietM.near (q_checkTask g env body)) (fun _ => QuietM.near (QuietM.pure _))
   | failoff sid => exact NearM.bind (QuietM.near q_mayPass) (fun _ => QuietM.near (QuietM.pure _))
   | setf sid x e | setin sid x e =>
     exact NearM.bind (n_setField env x e) (fun _ => NearM.bind (QuietM.near (q_markOne x)) (fun _ => QuietM.near (QuietM.pure _)))
@@ -245,6 +246,11 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
   | calls sid f args => obtain ⟨_, _, _, _, e'⟩ := checkStmt_calls h; subst e'; exact hO
   | callsoff sid f args => obtain ⟨_, _, _, _, e'⟩ := checkStmt_callsoff h; subst e'; exact hO
   | put sid x k e => obtain ⟨e', _⟩ := checkStmt_put h; subst e'; exact hO
+  | task sid body x t =>
+    obtain ⟨hx, _⟩ := typedStmt_task ht
+    obtain ⟨_, e'⟩ := checkStmt_task h
+    subst e'
+    exact oneOK_define hE hx hO
   | failoff sid => obtain ⟨_, _, _, e'⟩ := checkStmt_failoff h; subst e'; exact hO
   | deflam sid x caps body =>
     obtain ⟨hx, _, _, _⟩ := typedStmt_deflam ht

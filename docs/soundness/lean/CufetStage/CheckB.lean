@@ -1,6 +1,6 @@
 import CufetStage.Syntax
 /-
-Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B31: `check_B` and `_B_body` of
+Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B34: `check_B` and `_B_body` of
 `regions.py` on the programs the search writes with the words `Syntax.lean` names, giving the same
 verdict and the same store annotations, on either runtime (`home`).
 -/
@@ -484,6 +484,23 @@ def lamBSt (s : BSt) : BSt :=
   { funcs := s.funcs, summaries := s.summaries, ann := s.ann, ret := none, stores := [], fixed := s.fixed,
     inLam := true, home := s.home }
 
+/-- The region of a name in a task (B32): its own copy, made at the task's top; a function value, not
+copied, is still where it was. One that may store into what it captured, or may be a parameter handed
+in, is not to be cast, kept or handed on (B33): in the task it is one that may not be. -/
+def taskReg : Reg → Reg
+  | .F a sp ps b => .F a (if sp = [] ∧ ps = [] then [] else [.lost]) [] (if b = .B [] then .B [] else .M b.ub)
+  | _ => .E 0
+
+/-- B32: the body of a task is checked as a function's, each name it sees a copy of its own. -/
+def taskEnv (env : Env) : Env :=
+  { slot := env.slot.map fun p => (p.1, 0), region := env.region.map fun p => (p.1, taskReg p.2),
+    types := env.types, d := 0 }
+
+/-- The checker's state for the body of a task. -/
+def taskBSt (s : BSt) : BSt :=
+  { funcs := s.funcs, summaries := s.summaries, ann := s.ann, ret := none, stores := [], fixed := s.fixed,
+    inLam := s.inLam, home := s.home }
+
 mutual
   def checkBody : Nat → Env → List Stmt → CM Env
     | 0, _, _ => reject
@@ -600,6 +617,11 @@ mutual
         let _ ← callB env f args
         mayPass
         pure env
+      -- B34: what it gives back is a copy made here
+      | .task _ body x t => do
+        checkTask g env body
+        pure { env with slot := put env.slot x env.d, types := put env.types x t,
+                        region := put env.region x (.E env.d) }
       | .failoff _ => do
         mayPass
         pure env
@@ -616,6 +638,15 @@ mutual
       let b ← get
       set { s with ann := b.ann }
       pure b.stores
+
+  def checkTask : Nat → Env → List Stmt → CM Unit
+    | 0, _, _ => reject
+    | g + 1, env, body => do
+      let s ← get
+      set (taskBSt s)
+      let _ ← checkStmts g (taskEnv env) body
+      let b ← get
+      set { s with ann := b.ann }
 
   /-- B18 to B20: a loop's body to a fixed point. The regions at its head are those before it, joined
   with those at the end of a turn and at every `Skip`, until a turn changes nothing; after it, those

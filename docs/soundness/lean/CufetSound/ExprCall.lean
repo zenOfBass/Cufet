@@ -574,6 +574,74 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
   | off f args =>
     obtain ⟨h1, h2, h3⟩ := regionE_off hr
     exact evalE_call hC hrun hE (typeE_off ht) h1 hgb hT (fun _ => Or.inr ⟨h2, h3⟩)
+  | entry x k e =>
+    obtain ⟨hΓx, hte, het⟩ := typeE_entry ht
+    subst het
+    obtain ⟨r1, hr1, er⟩ := regionE_entry hr
+    subst er
+    have hty : c.env.types.lookup x = some .MS := by rw [← hE.1 x]; exact hΓx
+    obtain ⟨hf, _⟩ := frameOK_of_inv hi hfr
+    obtain ⟨w, hw, hval, hb, hcl⟩ := name_facts hf hty
+    show (match (lookup x >>= fun w => chk w >>= fun o => match o with
+        | .obj i => getObj i >>= fun ob => match ob.at k with
+          | some j => match ob.elems[j]? with
+            | some v => pure v
+            | none => throw .halt
+          | none => evalE g e
+        | _ => throw .halt : M Val) s with
+      | .ok v s' => PostE s ty c cs (join ((c.env.region.lookup x).map Reg.weaken) r1) .S v s'
+      | .error e s' => ErrX s ty c cs b' e s')
+    rw [bind_ok_run (lookup_run hfr hw)]
+    cases w with
+    | obj i =>
+      obtain ⟨l, hl, _⟩ := hb i (by simp [refs])
+      have hi' := objLev_lt hl
+      have hg : getObj i s = .ok s.heap[i] s := by
+        simp [getObj, hi', bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
+      rw [bind_ok_run (chk_live hi.1 hi.2.1 hl)]
+      show (match (getObj i >>= fun ob => match ob.at k with
+          | some j => match ob.elems[j]? with
+            | some v => pure v
+            | none => throw .halt
+          | none => evalE g e : M Val) s with
+        | .ok v s' => PostE s ty c cs (join ((c.env.region.lookup x).map Reg.weaken) r1) .S v s'
+        | .error e s' => ErrX s ty c cs b' e s')
+      rw [bind_ok_run hg]
+      cases hk : s.heap[i].at k with
+      | some j =>
+        simp only
+        cases hv : s.heap[i].elems[j]? with
+        | none => exact Or.inl rfl
+        | some v =>
+          -- the map has the key: its value is an element of it, no deeper (B2)
+          simp only
+          have hmem : v ∈ s.heap[i].elems.toList := by
+            have : s.heap[i].elems.toList[j]? = some v := by simpa using hv
+            exact List.mem_of_getElem? this
+          obtain ⟨_, _, _, hW2, hK⟩ := hi.2.1 i hi'
+          have htyi : ty i = .MS := (hval.2 i (by simp [refs])).2
+          have hne : ty i ≠ .SF := by rw [htyi]; simp
+          have hbelow : ∀ j, j ∈ refs v → ∃ l', objLev s j = some l' ∧ l' ≤ l := fun j hj => (hW2 v hmem j hj).2.2 l hl
+          obtain ⟨r0, hr0⟩ := Option.isSome_iff_exists.mp (typed_name_region hE hΓx)
+          rw [hr0] at hcl ⊢
+          refine postE_join hfr (Or.inl rfl) (postE_same hi (fun fr' frs' e => ?_)
+            ⟨(hK v hmem).1 hne, fun j hj => ⟨(hW2 v hmem j hj).1, (hW2 v hmem j hj).2.1 hne⟩⟩
+            (fun j hj => by obtain ⟨l', h, _⟩ := hbelow j hj; exact ⟨l', h⟩))
+          rw [hfr] at e; cases e
+          exact claim_below (by simp [refs]) hl ((hK v hmem).1 hne) hbelow r0 hcl
+      | none =>
+        -- it does not: the default
+        simp only
+        have hspec := hX s ty c cs fr frs e Γ .S r1 b b' hrun hE hte hr1 hgb hT
+        cases hev : evalE g e s with
+        | ok v s1 => rw [hev] at hspec; exact postE_join hfr (Or.inr rfl) hspec
+        | error e1 s1 => rw [hev] at hspec; exact hspec
+    | none => exact Or.inl rfl
+    | num => exact Or.inl rfl
+    | box _ => exact Or.inl rfl
+    | crate _ => exact Or.inl rfl
+    | clo _ _ _ _ => exact Or.inl rfl
+    | cap _ _ => exact Or.inl rfl
   | orelse f args e =>
     obtain ⟨r1, r2, b1, h1, h2, er⟩ := regionE_orelse hr
     subst er

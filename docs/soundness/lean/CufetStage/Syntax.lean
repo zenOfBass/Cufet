@@ -5,7 +5,7 @@ functions; and with the word `boxes`, its objects: a box with a series field, a 
 box, a series of boxes, and methods on box, whose `one` is the caller's box; with `loops` and `tries`,
 While and For each with Stop and Skip, and a call that may fail into a Try; with `closures`, function
 values; with `passing`, failures that leave a function; with
-`maps`, maps from number to series of number. Each statement carries the model's statement id, which the checker's store annotations are
+`maps`, maps from number to series of number; with `tasks`, tasks. Each statement carries the model's statement id, which the checker's store annotations are
 keyed by.
 -/
 namespace Cufet
@@ -65,6 +65,9 @@ inductive Stmt where
   | usefs (sid : Nat) (x : String)                        -- each function in x, cast on a new series
   | callsoff (sid : Nat) (f : String) (args : List String) -- Cast f on (a, ...) or pass the failure off.
   | put (sid : Nat) (x : String) (k : Nat) (e : Expr)     -- In x, the entry for k becomes e.
+  /-- Have rabbit start a task: ... Done. Define x as what it gives back, awaited or through a channel.
+  The last of `body` gives the name `_given` what it gives back, before it is copied out. -/
+  | task (sid : Nat) (body : List Stmt) (x : String) (t : Ty)
   | failoff (sid : Nat)                                   -- a call that may fail, its failure passed off
   deriving Repr, Inhabited
 
@@ -86,6 +89,9 @@ def lamFn (caps : List (String × Ty)) (body : List Stmt) : Func :=
 
 /-- A method: its first parameter, `one`, is the caller's box. -/
 def isMethod (f : String) : Bool := f.startsWith "m"
+
+/-- The name a task's last statement gives what the task gives back. -/
+def given : String := "_given"
 
 /-- A function that may fail, `Bind T or failure to h`. -/
 def fallible (f : String) : Bool := f.startsWith "h"

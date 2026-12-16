@@ -18,6 +18,7 @@ def ValE (s : St) (ty : Nat → Ty) : ETy → Val → Prop
   | .C, v => valOK s ty .C v
   | .F, v => valOK s ty .F v
   | .SF, v => valOK s ty .SF v
+  | .MS, v => valOK s ty .MS v
 
 /-- What an expression leaves: the state well formed with the same frames and stack, every level
 that was there kept, and a value of its type that its region is true of. -/
@@ -72,6 +73,7 @@ theorem valE_of_valOK {s : St} {ty : Nat → Ty} {v : Val} : ∀ t, valOK s ty t
   | .C, h => h
   | .F, h => h
   | .SF, h => h
+  | .MS, h => h
 
 theorem valOK_plain {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val} (hp : plainV v)
     (h : ∀ j, j ∈ refs v → j < s.heap.size ∧ ty j = leadTy t) : valOK s ty t v := by
@@ -83,6 +85,7 @@ theorem valOK_plain {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val
   | SB => exact ⟨hp, h⟩
   | C => exact ⟨hp, h⟩
   | SF => exact ⟨hp, h⟩
+  | MS => exact ⟨hp, h⟩
 
 theorem valOK_out {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val} (h : valOK s ty t v) :
     plainV v ∧ ∀ j, j ∈ refs v → j < s.heap.size ∧ ty j = leadTy t := by
@@ -94,6 +97,7 @@ theorem valOK_out {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val} 
   | SB => exact h
   | C => exact h
   | SF => exact h
+  | MS => exact h
 
 theorem valOK_lt {s : St} {ty : Nat → Ty} {t : Ty} {v : Val} (h : valOK s ty t v) : ∀ j, j ∈ refs v → j < s.heap.size := by
   intro j hj
@@ -270,6 +274,7 @@ theorem evalE_item {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} 
           obtain ⟨hv, hk⟩ := hK.2 hty
           exact claim_belowF (by simp [refs]) hl hv hk hbelow r0 hc
         | F => simp [elemOf] at het
+        | MS => simp [elemOf] at het
         | B => simp [elemOf] at het
         | C => simp [elemOf] at het
       · cases t with
@@ -284,6 +289,7 @@ theorem evalE_item {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} 
           intro j hj; obtain ⟨a, b, _⟩ := hW2 _ hmem j hj; exact ⟨a, b (by rw [hty]; simp [leadTy])⟩
         | SF => simp [elemOf] at het; subst het; exact (hK.2 hty).1
         | F => simp [elemOf] at het
+        | MS => simp [elemOf] at het
         | B => simp [elemOf] at het
         | C => simp [elemOf] at het
       · intro j hj

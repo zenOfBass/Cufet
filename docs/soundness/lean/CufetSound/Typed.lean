@@ -21,6 +21,7 @@ inductive ETy where
   | C
   | F
   | SF
+  | MS
   deriving DecidableEq, Repr
 
 def Ty.e : Ty → ETy
@@ -31,6 +32,7 @@ def Ty.e : Ty → ETy
   | .C => .C
   | .F => .F
   | .SF => .SF
+  | .MS => .MS
 
 abbrev Ctx := List (String × Ty)
 
@@ -55,6 +57,7 @@ def typeE (fs : List Func) (Γ : Ctx) : Expr → Option ETy
   | .field x => if Γ.lookup x == some .B then some .S else none
   | .newcrate e => if typeE fs Γ e == some .B then some .C else none
   | .inner x => if Γ.lookup x == some .C then some .B else none
+  | .entry x _ e => if Γ.lookup x == some .MS && typeE fs Γ e == some .S then some .S else none
   | .off f args => do
     let fn ← fs.find? (·.name == f)
     if !isMethod fn.name && argsTyped Γ fn.params args then (fn.ret.map Ty.e) else none
@@ -142,6 +145,7 @@ mutual
       | some fn => if !isMethod fn.name && argsTyped Γ fn.params args then some Γ else none
       | none => none
     | .failoff _ => some Γ
+    | .put _ x _ e => if Γ.lookup x == some .MS && typeE fs Γ e == some .S then some Γ else none
     | .usefs _ x => if Γ.lookup x == some .SF then some Γ else none
 end
 

@@ -163,6 +163,7 @@ theorem checkStmt_each {g : Nat} {env env' : Env} {sid : Nat} {row x : String} {
     | SS => cases h1; exact ⟨_, Or.inl ⟨rfl, rfl⟩, h2⟩
     | SB => cases h1; exact ⟨_, Or.inr (Or.inl ⟨rfl, rfl⟩), h2⟩
     | SF => cases h1; exact ⟨_, Or.inr (Or.inr ⟨rfl, rfl⟩), h2⟩
+    | MS => exact (reject_ok h1).elim
     | F => exact (reject_ok h1).elim
     | S => exact (reject_ok h1).elim
     | B => exact (reject_ok h1).elim

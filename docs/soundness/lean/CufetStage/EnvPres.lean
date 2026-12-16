@@ -185,6 +185,19 @@ theorem typedStmt_retlam {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ'
   · cases h
 
 omit [Cert] in
+theorem typedStmt_task {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {body : List Stmt}
+    {x : String} {t : Ty} (h : typedStmt fs R lp tr Γ (.task sid body x t) = some Γ') :
+    Γ.lookup x = none ∧ t ≠ .F ∧ t ≠ .SF ∧ givesBack body t = true ∧ typedStmts fs none false false Γ body = true ∧
+      Γ' = (x, t) :: Γ := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc
+    simp only [Bool.and_eq_true, bne_iff_ne] at hc
+    cases h
+    exact ⟨by simpa using hc.1.1.1.1, hc.1.1.1.2, hc.1.1.2, hc.1.2, hc.2, rfl⟩
+  · cases h
+
+omit [Cert] in
 theorem typedStmt_callf {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {f x : String}
     (h : typedStmt fs R lp tr Γ (.callf sid f x) = some Γ') :
     Γ.lookup f = some .F ∧ Γ.lookup x = some .SS ∧ Γ' = Γ := by
@@ -334,6 +347,12 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
         split at ht
         · cases ht; obtain ⟨e', _⟩ := checkStmt_put h; subst e'; exact ⟨hE, Stable.refl _⟩
         · cases ht
+      | task sid body x t =>
+        obtain ⟨hx, _, _, _, _, hΓ⟩ := typedStmt_task ht
+        subst hΓ
+        obtain ⟨_, e'⟩ := checkStmt_task h
+        subst e'
+        exact envOK_define hE hx rfl
       | failoff sid =>
         simp only [typedStmt] at ht
         cases ht; obtain ⟨_, _, _, e'⟩ := checkStmt_failoff h; subst e'; exact ⟨hE, Stable.refl _⟩

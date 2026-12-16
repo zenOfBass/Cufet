@@ -1,6 +1,6 @@
 import CufetSound.Syntax
 /-
-Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B29: `check_B` and `_B_body` of
+Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B31: `check_B` and `_B_body` of
 `regions.py` on the programs the search writes with the words `Syntax.lean` names, giving the same
 verdict and the same store annotations, on either runtime (`home`).
 -/
@@ -358,6 +358,10 @@ def regionE (env : Env) : Expr → CM (Option Reg)
     let r ← callB env f args
     let r' ← regionE env e
     pure (join r r')
+  -- B31: an element of the map, or the default
+  | .entry x _ e => do
+    let r ← regionE env e
+    pure (join ((env.region.lookup x).map Reg.weaken) r)
 
 /-- B14: a field of `x` given `e`, as `becomes`: no deeper than `x`'s slot. -/
 def setField (env : Env) (x : String) (e : Expr) : CM Env := do
@@ -511,7 +515,8 @@ mutual
           let some sl := env.slot.lookup x | reject
           if r.ub > sl then reject else pure { env with region := put env.region x r }
         | none => pure env
-      | .ins sid x e | .seti sid x e => do
+      -- B5 to B7, and B30: a store into a map is a store into a series
+      | .ins sid x e | .seti sid x e | .put sid x _ e => do
         match env.region.lookup x with
         | some t => do storeInto env sid (some t) e; pure env
         | none => pure env

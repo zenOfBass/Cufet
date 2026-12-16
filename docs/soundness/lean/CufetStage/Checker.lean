@@ -361,6 +361,31 @@ theorem checkLam_ok {g : Nat} {caps : List (String × Ty)} {body : List Stmt} {b
       cases h
       exact ⟨g, env1, b2, h2, rfl, rfl⟩
 
+/-- What checking a task is: its body, from a state of its own, nothing it records left but its
+annotations. -/
+theorem checkTask_ok {g : Nat} {env : Env} {body : List Stmt} {b b' : BSt} {u : Unit}
+    (h : checkTask g env body b = .ok (u, b')) :
+    ∃ cg env1 b1, checkStmts cg (taskEnv env) body (taskBSt b) = .ok (env1, b1) ∧ b' = { b with ann := b1.ann } := by
+  cases g with
+  | zero => unfold checkTask at h; cases h
+  | succ g =>
+    unfold checkTask at h
+    obtain ⟨s, b0, h0, h⟩ := bind_ok h
+    cases h0
+    obtain ⟨_, b1, h1, h⟩ := bind_ok h
+    cases h1
+    obtain ⟨env1, b2, h2, h⟩ := bind_ok h
+    obtain ⟨_, b3, h3, h⟩ := bind_ok h
+    cases h3
+    cases h
+    exact ⟨g, env1, b2, h2, rfl⟩
+
+theorem g_checkTask (g : Nat) (env : Env) (body : List Stmt) : GrowsM (checkTask g env body) := by
+  intro b T b' h
+  obtain ⟨_, _, _, _, e⟩ := checkTask_ok h
+  subst e
+  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+
 theorem g_checkLam (g : Nat) (caps : List (String × Ty)) (body : List Stmt) : GrowsM (checkLam g caps body) := by
   intro b T b' h
   obtain ⟨_, _, _, _, _, e⟩ := checkLam_ok h
@@ -440,6 +465,7 @@ theorem g_checks : ∀ g : Nat,
         exact GrowsM.bind (g_callB env f args) (fun _ => GrowsM.bind (g_mayFail env f) (fun _ => GrowsM.pure _))
       | callsoff sid f args =>
         exact GrowsM.bind (g_callB env f args) (fun _ => GrowsM.bind g_mayPass (fun _ => GrowsM.pure _))
+      | task sid body x t => exact GrowsM.bind (g_checkTask g env body) (fun _ => GrowsM.pure _)
       | failoff sid => exact GrowsM.bind g_mayPass (fun _ => GrowsM.pure _)
       | setf sid x e | setin sid x e =>
         exact GrowsM.bind (g_setField env x e) (fun _ => GrowsM.bind (g_markOne x) (fun _ => GrowsM.pure _))
@@ -688,6 +714,12 @@ theorem q_rowTy (env : Env) (x : String) : QuietM (rowTy env x) := by
   · exact QuietM.pure _
   · exact QuietM.pure _
   · exact QuietM.reject
+
+theorem q_checkTask (g : Nat) (env : Env) (body : List Stmt) : QuietM (checkTask g env body) := by
+  intro b T b' h
+  obtain ⟨_, _, _, _, e⟩ := checkTask_ok h
+  subst e
+  exact ⟨rfl, rfl, rfl⟩
 
 theorem q_checkLam (g : Nat) (caps : List (String × Ty)) (body : List Stmt) : QuietM (checkLam g caps body) := by
   intro b T b' h
@@ -1012,6 +1044,7 @@ theorem t_checks : ∀ g : Nat,
         exact TopM.bind (QuietM.top (q_callB env f args)) (fun _ => TopM.bind (NearM.top (n_mayFail env f)) (fun _ => TopM.pure _))
       | callsoff sid f args =>
         exact TopM.bind (QuietM.top (q_callB env f args)) (fun _ => TopM.bind (QuietM.top q_mayPass) (fun _ => TopM.pure _))
+      | task sid body x t => exact TopM.bind (QuietM.top (q_checkTask g env body)) (fun _ => TopM.pure _)
       | failoff sid => exact TopM.bind (QuietM.top q_mayPass) (fun _ => TopM.pure _)
       | setf sid x e | setin sid x e =>
         exact TopM.bind (NearM.top (n_setField env x e)) (fun _ => TopM.bind (QuietM.top (q_markOne x)) (fun _ => TopM.pure _))

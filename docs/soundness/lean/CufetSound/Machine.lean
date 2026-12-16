@@ -49,8 +49,12 @@ structure Arena where
 
 structure Obj where
   hdr : Nat
+  /-- A map has two buffers, its keys' and its values', which are only ever allocated together, in one
+  arena: one name speaks for both. -/
   buf : Nat
   elems : Array Val
+  /-- A map's keys, each beside its value in `elems`; none for a series. -/
+  keys : Array Nat := #[]
   deriving Repr, Inhabited
 
 structure Frame where
@@ -206,6 +210,15 @@ def append (o : Val) (v : Val) : M Unit := do
   | .obj i => modifyObj i fun ob => { ob with elems := ob.elems.push v }
   | _ => throw .halt
 
+/-- A new key of a map, its value to be put after the last. -/
+def pushKey (o : Val) (k : Nat) : M Unit := do
+  match o with
+  | .obj i => modifyObj i fun ob => { ob with keys := ob.keys.push k }
+  | _ => throw .halt
+
+/-- Where a map has the key `k`. -/
+def Obj.at (ob : Obj) (k : Nat) : Option Nat := ob.keys.findIdx? (· == k)
+
 def firstElem (o : Val) : M Val := do
   match o with
   | .obj i =>
@@ -324,6 +337,16 @@ mutual
       tryCatch (do let r ← callF g f vs; pure r.1) fun
         | .failed => evalE g e
         | e => throw e
+    | g + 1, .entry x k e => do
+      match (← chk (← lookup x)) with
+      | .obj i => do
+        let ob ← getObj i
+        match ob.at k with
+        | some j => match ob.elems[j]? with
+          | some v => pure v
+          | none => throw .halt
+        | none => evalE g e
+      | _ => throw .halt
 
   /-- A call: its result, and for a method what it left in `one`. -/
   def callF : Nat → String → List Val → M (Val × Option Val)
@@ -482,6 +505,18 @@ mutual
       | .callsoff _ f args => do
         let vs ← lookupAll args
         let _ ← callF g f vs
+      | .put sid x k e => do
+        let v ← evalE g e
+        match (← chk (← lookup x)) with
+        | .obj i => do
+          let ob ← getObj i
+          match ob.at k with
+          | some j => modifyObj i fun ob => { ob with elems := ob.elems.set! j v }
+          | none => do
+            grow sid (.obj i)
+            pushKey (.obj i) k
+            append (.obj i) v
+        | _ => throw .halt
       | .failoff _ => do
         if (← choose) then throw .failed else pure ())
       let s' ← get

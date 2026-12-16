@@ -427,6 +427,31 @@ WITNESSES['task-casts-storer'] = ([], [
     ]),
     ('use', next(n), 'keep'),
 ])
+# The same, the function handed to one that casts it.
+CASTER = ('run-it', [('p', 'F')], None, [('usef', next(n), 'p')])
+WITNESSES['task-hands-storer'] = ([CASTER], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'g', 'F', ('lam', next(n), ('keep',), [('ins', next(n), 'keep', ('new', S))])),
+    ('rabbit', next(n), [
+        ('task', next(n), 'tk', [('calls', next(n), 'run-it', ['g'])], ('new', S), S, 'got', 'await'),
+        ('use', next(n), 'got'),
+    ]),
+    ('use', next(n), 'keep'),
+])
+# And a function handed in, kept in a series and cast from there, where nothing follows it.
+WITNESSES['task-keeps-parameter'] = ([('work', [('p', 'F')], None, [('rabbit', next(n), [
+    ('task', next(n), 'tk', [
+        ('def', next(n), 'fs', 'SF', ('new', 'SF')),
+        ('ins', next(n), 'fs', ('var', 'p')),
+        ('each', next(n), 'r', 'fs', [('usef', next(n), 'r')]),
+    ], ('new', S), S, 'got', 'await'),
+    ('use', next(n), 'got'),
+])])], [
+    ('def', next(n), 'keep', SS, ('new', SS)),
+    ('def', next(n), 'g', 'F', ('lam', next(n), ('keep',), [('ins', next(n), 'keep', ('new', S))])),
+    ('calls', next(n), 'work', ['g']),
+    ('use', next(n), 'keep'),
+])
 # What a task gives back is received into the rabbit's arena: not to be kept outside it.
 WITNESSES['awaited-at-zero'] = ([], [
     ('def', next(n), 'keep', SS, ('new', SS)),
@@ -436,7 +461,7 @@ WITNESSES['awaited-at-zero'] = ([], [
     ]),
     ('use', next(n), 'keep'),
 ])
-FORWARD |= {'task-casts-storer'}
+FORWARD |= {'task-casts-storer', 'task-hands-storer', 'task-keeps-parameter'}
 LEGAL['a task that reads what it captured and gives a series back'] = ([], [
     ('def', next(n), 'outer', S, ('new', S)),
     ('def', next(n), 'rows', SS, ('new', SS)),

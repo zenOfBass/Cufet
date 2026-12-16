@@ -114,6 +114,18 @@ def stBody (g : Nat) : Stmt → M Unit
   | .callsoff _ f args => do
     let vs ← lookupAll args
     let _ ← callF g f vs
+  | .put sid x k e => do
+    let v ← evalE g e
+    match (← chk (← lookup x)) with
+    | .obj i => do
+      let ob ← getObj i
+      match ob.at k with
+      | some j => modifyObj i fun ob => { ob with elems := ob.elems.set! j v }
+      | none => do
+        grow sid (.obj i)
+        pushKey (.obj i) k
+        append (.obj i) v
+    | _ => throw .halt
   | .failoff _ => do
     if (← choose) then throw .failed else pure ()
 
@@ -199,6 +211,7 @@ theorem valOK_of_valE {s : St} {ty : Nat → Ty} {v : Val} : ∀ t : Ty, ValE s 
   | .C, h => h
   | .F, h => h
   | .SF, h => h
+  | .MS, h => h
 
 omit [Cert] in
 theorem bound_of_live {s : St} {v : Val} (h : Live s v) :
@@ -703,6 +716,7 @@ theorem elem_fits {s1 : St} {ty1 : Nat → Ty} {v : Val} {t : Ty} {et : ETy}
   | B => simp [elemOf] at het
   | C => simp [elemOf] at het
   | F => simp [elemOf] at het
+  | MS => simp [elemOf] at het
 
 theorem levels_of_claim {s : St} {base : Nat} {args : List Val} {r : Option Reg} {v : Val} {k : Nat}
     (ha : ArgsOK s base args) (hc : claim s base args r v) (hub : ∀ r', r = some r' → r'.ub ≤ k) :
@@ -922,7 +936,7 @@ theorem body_seti (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
         exact errS_halt
       | some w0 =>
         rw [bind_ok_run (firstElem_run hi hw0)]
-        exact postS_write hx1 hi1 hfr1 hs1 hfu1 han1 hk1 (SameLev_seted s1 i v) (HeapOK_seted hi1.2.1 hfits)
+        exact postS_write hx1 hi1 hfr1 hs1 hfu1 han1 hk1 (SameLev_seted s1 i v 0) (HeapOK_seted hi1.2.1 hfits)
           rfl rfl rfl rfl ⟨rfl, rfl⟩
     | none => exact nonobj .none (fun _ h => by cases h)
     | num => exact nonobj .num (fun _ h => by cases h)
@@ -939,6 +953,81 @@ theorem typedStmt_insitem {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ �
   split at h
   · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc; exact hc
   · cases h
+
+omit [Cert] in
+theorem typedStmt_put {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid k : Nat} {x : String} {e : Expr}
+    (h : typedStmt fs Rt lp tr Γ (.put sid x k e) = some Γ') : Γ.lookup x = some .MS ∧ typeE fs Γ e = some .S := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc; exact hc
+  · cases h
+
+/-- B30: a store into a map, judged as one into a series. A key it has is given the new value, where
+it is; a new key grows both buffers, at home, and the value is put after the last. -/
+theorem body_put (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
+    {cs : List FC} {fr : Frame} {frs : List Frame} {sid k : Nat} {x : String} {e : Expr} {Γ Γ' : Ctx}
+    {Rt : Option Ty} {lp tr : Bool} {cg : Nat} {b b' : BSt} {env' : Env}
+    (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
+    (ht : typedStmt p.funcs Rt lp tr Γ (.put sid x k e) = some Γ')
+    (hc : checkStmt (cg + 1) c.env (.put sid x k e) b = .ok (env', b')) (hgb : GoodB p S A b)
+    (hT : Within b' c) :
+    SRes s ty c cs fr frs Rt false b' env' (stBody g (.put sid x k e) s) := by
+  obtain ⟨hΓx, hte⟩ := typedStmt_put ht
+  obtain ⟨henv, hst⟩ := checkStmt_put hc
+  subst henv
+  have htx : c.env.types.lookup x = some .MS := by rw [← hE.1 x]; exact hΓx
+  obtain ⟨tr, hreg⟩ := Option.isSome_iff_exists.mp (hE.2.2.1 x (by rw [htx]; rfl))
+  rw [hreg] at hst
+  obtain ⟨r, b1, hr, hsub, hlet, hstore⟩ := storeInto_ok hst
+  have hlet' : ∀ r', r = some r' → ∃ b1 b2, letGo r' b1 = .ok ((), b2) ∧ Grows b2 b' := fun r' e => ⟨b1, hlet r' e⟩
+  have hspec := hX s ty c cs fr frs e Γ .S r b b1 hrun hE hte hr hgb (hT.back hsub.1)
+  show SRes s ty c cs fr frs Rt false b' c.env
+    ((evalE g e >>= fun v => lookup x >>= fun w => chk w >>= fun o => match o with
+      | .obj i => getObj i >>= fun ob => match ob.at k with
+        | some j => modifyObj i fun ob => { ob with elems := ob.elems.set! j v }
+        | none => grow sid (.obj i) >>= fun _ => pushKey (.obj i) k >>= fun _ => append (.obj i) v
+      | _ => throw .halt) s)
+  apply res_bind
+  · intro v s1 hv
+    rw [hv] at hspec
+    obtain ⟨ty1, hx1, hi1, hf1, hs1, hfu1, han1, hk1, hcl, hve, _⟩ := hspec
+    have hfr1 : s1.frames = fr :: frs := hf1.trans hrun.2.1
+    obtain ⟨hf, _⟩ := frameOK_of_inv hi1 hfr1
+    obtain ⟨w, hw, _, hwb, _⟩ := name_facts hf htx
+    rw [bind_ok_run (lookup_run hfr1 hw)]
+    cases w with
+    | obj i =>
+      obtain ⟨l, hl, _⟩ := hwb i (by simp [refs])
+      have hi := objLev_lt hl
+      have hg : getObj i s1 = .ok s1.heap[i] s1 := by
+        simp [getObj, hi, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
+      rw [bind_ok_run (chk_live hi1.1 hi1.2.1 hl)]
+      show SRes s ty c cs fr frs Rt false b' c.env ((getObj i >>= fun ob => match ob.at k with
+        | some j => modifyObj i fun ob => { ob with elems := ob.elems.set! j v }
+        | none => grow sid (.obj i) >>= fun _ => pushKey (.obj i) k >>= fun _ => append (.obj i) v) s1)
+      rw [bind_ok_run hg]
+      have hel : ElemOK s1 ty1 (leadTy .MS) v :=
+        ⟨fun h => (by cases h), fun j hj => ⟨(hve.2 j hj).1, fun _ => (hve.2 j hj).2⟩, fun _ => hve.1, fun h => by cases h⟩
+      obtain ⟨hfits, hgrow⟩ := store_fits (sid := sid) hgb hrun.2.2.2 han1 hi1 hfr1 htx (by simp) hw (by simp [refs])
+        hreg hT hlet' hstore (hcl fr frs hrun.2.1) hel hi
+      cases hk : s1.heap[i].at k with
+      | some j =>
+        exact postS_write hx1 hi1 hfr1 hs1 hfu1 han1 hk1 (SameLev_seted s1 i v j) (HeapOK_seted hi1.2.1 hfits)
+          rfl rfl rfl rfl ⟨rfl, rfl⟩
+      | none =>
+        show SRes s ty c cs fr frs Rt false b' c.env
+          ((grow sid (.obj i) >>= fun _ => pushKey (.obj i) k >>= fun _ => append (.obj i) v) s1)
+        rw [bind_ok_run hgrow, bind_ok_run (rfl : pushKey (.obj i) k s1 = .ok () (keyed s1 i k)), append_run]
+        have hl1 := SameLev_keyed s1 i k
+        exact postS_write hx1 hi1 hfr1 hs1 hfu1 han1 hk1 (hl1.trans (SameLev_appended (keyed s1 i k) i v))
+          (HeapOK_appended (HeapOK_keyed hi1.2.1 i k) (Fits_congr hl1 hfits)) rfl rfl rfl rfl ⟨rfl, rfl⟩
+    | none => exact errS_halt
+    | num => exact errS_halt
+    | box _ => exact errS_halt
+    | crate _ => exact errS_halt
+    | clo _ _ _ _ => exact errS_halt
+    | cap _ _ => exact errS_halt
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 (hsub.2) hspec
 
 /-- `Insert e into item 1 of x.` The item's region is weakened, and B5 to B7 store only into a series
 exactly here or a parameter, so the checker refuses every one, but where a series grows in its own

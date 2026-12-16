@@ -1114,6 +1114,8 @@ MUTANTS = {
     'text-home-at-base':    "a text stored into a series not known exactly is copied to the frame's base, not the series' own arena",
     'text-set-no-copy':     'a text given to a name further out is not copied to it',
     'entry-default-not-joined': "`but void is` on an entry is taken to give the entry, not the default too",
+    'task-hands-storer':    'a task may hand on a function it captured that may store into what that function captured (B33)',
+    'task-keeps-parameter': 'a task may keep a function handed in, which may store into what it captured (B33)',
     'lambda-no-env':        'a function value is taken to live where what it captured lives, its env forgotten',
     'capture-store-unchecked': 'a cast does not judge what the function stores into what it captured',
     'lambda-arg-unchecked': 'a cast of a known function does not judge what it stores into its argument',
@@ -1162,6 +1164,12 @@ def stores_captured(lam):
 def storers(r):
     """The functions with no name `r` may be that store into what they captured."""
     return [lam for lam in r[1] if stores_captured(lam)]
+
+
+def reaches(lam, ids):
+    """Whether a function with no name is one of `ids`, or captured one that is, however far in."""
+    return lam[0] in ids or any(c[1] is not None and c[1][0] == 'L' and any(reaches(g, ids) for g in c[1][1])
+                                for c in lam[2])
 
 
 def join(r1, r2):
@@ -1281,8 +1289,9 @@ def _B_body(body, env, funcs, summaries, ann, st):
         st.setdefault('fcast', set()).update(r[4])
         if st.get('in_task') and r[0] == 'L' and r[2] is not None and MUTANT != 'task-casts-storer':
             # A function the task captured shares its env with the thread that made it: one that
-            # stores into what it captured, or may be a parameter handed in, would store across.
-            if storers(r) or r[4]:
+            # stores into what it captured, or may be a parameter handed in, would store across. One
+            # the task wrote itself is its own.
+            if any(reaches(lam, st['in_task']) for lam in storers(r)) or r[4]:
                 raise Reject()
         for lam in r[1]:
             if 0 in lam[1] and MUTANT != 'lambda-arg-unchecked':
@@ -1297,6 +1306,8 @@ def _B_body(body, env, funcs, summaries, ann, st):
         """A function value kept where nothing follows it: in a series, or handed back."""
         if storers(r) and MUTANT != 'storer-kept':
             raise Reject()
+        if st.get('in_task') and r[4] and MUTANT != 'task-keeps-parameter':
+            raise Reject()                   # B33: one it captured that may store is not kept either
         st['fdeep'].update(r[4])
 
     def call(f, args):
@@ -1305,6 +1316,8 @@ def _B_body(body, env, funcs, summaries, ann, st):
             if T != 'F':
                 continue
             r = env.region[args[j]]
+            if st.get('in_task') and (any(reaches(lam, st['in_task']) for lam in storers(r)) or r[4]) and MUTANT != 'task-hands-storer':
+                raise Reject()               # B33: nor handed to a function, which may cast it
             if j in fdeep:
                 if storers(r) and MUTANT != 'handover-deep-unchecked':
                     raise Reject()
@@ -1799,7 +1812,8 @@ def _B_body(body, env, funcs, summaries, ann, st):
                          {x: (r if r[0] == 'L' else ('E', 0)) for x, r in env.region.items()},
                          dict(env.types), 0)
             st2 = {'ret': None, 'mut': set(), 'setone': False, 'method': False, 'loops': [], 'tries': [],
-                   'fdeep': set(), 'in_task': True}
+                   'fdeep': set(), 'in_task': st.get('in_task', frozenset([None])) | frozenset(
+                       lam[0] for r in env.region.values() if r[0] == 'L' for lam in r[1])}
             # What it gives back, worked out where the body ends, is only copied out of it.
             _B_body(list(s[3]) + [('def', sid, '_given', s[5], s[4])], inner, funcs, summaries, ann, st2)
             env.slot[s[6]] = env.d

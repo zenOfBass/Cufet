@@ -412,6 +412,20 @@ theorem callB_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : Li
         have hps : ps ≠ [] := by intro e; subst e; exact hne hR
         exact joinArgs_some (args_have_regions hE hat') ps r hps hres
 
+theorem regionE_entry {env : Env} {x : String} {k : Nat} {e : Expr} {b b' : BSt} {r : Option Reg}
+    (h : regionE env (.entry x k e) b = .ok (r, b')) :
+    ∃ r1, regionE env e b = .ok (r1, b') ∧ r = join ((env.region.lookup x).map Reg.weaken) r1 := by
+  simp only [regionE] at h
+  obtain ⟨r1, b1, h1, h⟩ := bind_ok h
+  cases h; exact ⟨r1, h1, rfl⟩
+
+theorem typeE_entry {fs : List Func} {Γ : Ctx} {x : String} {k : Nat} {e : Expr} {et : ETy}
+    (h : typeE fs Γ (.entry x k e) = some et) : Γ.lookup x = some .MS ∧ typeE fs Γ e = some .S ∧ et = .S := by
+  simp only [typeE] at h
+  split at h
+  · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc; cases h; exact ⟨hc.1, hc.2, rfl⟩
+  · cases h
+
 theorem join_some {a b : Option Reg} (h : a.isSome) : (join a b).isSome := by
   cases a with
   | none => cases h
@@ -450,6 +464,7 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
         | SS => exact ⟨_, rfl, Or.inl rfl⟩
         | SB => exact ⟨_, rfl, Or.inr (Or.inl rfl)⟩
         | SF => exact ⟨_, rfl, Or.inr (Or.inr rfl)⟩
+        | MS => cases ht
         | S => exact absurd (Option.some.inj ht).symm (Ty_e_ne_N t)
         | B => cases ht
         | C => cases ht
@@ -460,6 +475,10 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
     rcases hu' with e | e | e <;> subst e <;> simpa [hu2] using this
   | call f args => obtain ⟨_, h1, _⟩ := regionE_call h; exact callB_some hE hS hf ht h1
   | off f args => exact callB_some hE hS hf (typeE_off ht) (regionE_off h).1
+  | entry x k e _ =>
+    obtain ⟨r1, _, e⟩ := regionE_entry h
+    subst e
+    exact join_some (by simpa using typed_name_region hE (typeE_entry ht).1)
   | orelse f args e _ =>
     obtain ⟨r1, r2, b1, h1, _, e⟩ := regionE_orelse h
     subst e; exact join_some (callB_some hE hS hf (typeE_orelse ht).1 h1)
