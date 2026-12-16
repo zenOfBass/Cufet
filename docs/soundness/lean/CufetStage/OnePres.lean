@@ -150,6 +150,13 @@ theorem n_plain (g : Nat) (env : Env) : ∀ st, plain st = true → NearM env.re
     split
     · exact NearM.bind (n_storeInto _ _ _ _) (fun _ => QuietM.near (QuietM.pure _))
     · exact QuietM.near (QuietM.pure _)
+  | putf sid x k e =>
+    show NearM env.region (match env.region.lookup x with
+      | some t => do storeInto env sid (some t) e; pure env
+      | none => pure env)
+    split
+    · exact NearM.bind (n_storeInto _ _ _ _) (fun _ => QuietM.near (QuietM.pure _))
+    · exact QuietM.near (QuietM.pure _)
   | callm sid f args => exact QuietM.near (q_callMB env f args)
   | deflam sid x caps body => exact NearM.bind (QuietM.near (q_checkLam g caps body)) (fun _ => QuietM.near (QuietM.pure _))
   | retlam sid caps body =>
@@ -247,6 +254,7 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
   | use sid x => obtain ⟨e', _⟩ := checkStmt_use h; subst e'; exact hO
   | calls sid f args => obtain ⟨_, _, _, _, e'⟩ := checkStmt_calls h; subst e'; exact hO
   | callsoff sid f args => obtain ⟨_, _, _, _, e'⟩ := checkStmt_callsoff h; subst e'; exact hO
+  | putf sid x k e => obtain ⟨e', _⟩ := checkStmt_putf h; subst e'; exact hO
   | put sid x k e => obtain ⟨e', _⟩ := checkStmt_put h; subst e'; exact hO
   | task sid body x t =>
     obtain ⟨hx, _⟩ := typedStmt_task ht
@@ -517,13 +525,13 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
       | each sid row x body =>
         obtain ⟨t, hx, hl⟩ := checkStmt_each h
         have htb : Γ.lookup row = none ∧ typedStmts fs Rt true tr ((row, t) :: Γ) body = true := by
-          rcases hx with ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ <;> subst e <;> rw [← hE.1 x] at hx <;>
+          rcases hx with ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ <;> subst e <;> rw [← hE.1 x] at hx <;>
             · simp only [typedStmt, hx] at ht
               split at ht
               · rename_i hc; simpa using hc
               · cases ht
         have hr : ((env.region.lookup x).map (rowReg t)).isSome := by
-          have := hE.2.2.1 x (by rcases hx with ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ <;> rw [hx] <;> rfl)
+          have := hE.2.2.1 x (by rcases hx with ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ <;> rw [hx] <;> rfl)
           simpa using this
         exact IL 30 true tr env env.region body (some (row, t, (env.region.lookup x).map (rowReg t))) Γ ((row, t) :: Γ) b env' b' hme hO hRc hE ⟨rfl, htb.1, hr⟩ hS hf htb.2 hset hl
       | tryf sid body handler =>

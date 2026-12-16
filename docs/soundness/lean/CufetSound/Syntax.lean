@@ -5,7 +5,8 @@ functions; and with the word `boxes`, its objects: a box with a series field, a 
 box, a series of boxes, and methods on box, whose `one` is the caller's box; with `loops` and `tries`,
 While and For each with Stop and Skip, and a call that may fail into a Try; with `closures`, function
 values; with `passing`, failures that leave a function; with
-`maps`, maps from number to series of number; with `tasks`, tasks. Each statement carries the model's statement id, which the checker's store annotations are
+`maps`, maps from number to series of number; with `tasks`, tasks; with `text`, text.
+Each statement carries the model's statement id, which the checker's store annotations are
 keyed by.
 -/
 namespace Cufet
@@ -19,12 +20,14 @@ inductive Ty where
   | F    -- void function given (the series of series of number)
   | SF   -- series of those
   | MS   -- map from number to series of number
+  | X    -- text
+  | SX   -- series of text
   deriving DecidableEq, Repr, Inhabited
 
 inductive Expr where
   | num                                   -- 5
   | var (x : String)                      -- a name
-  | new (t : Ty)                          -- a series of T, new and empty
+  | new (t : Ty)                          -- a series of T, new and empty; or a text, written here
   | item (x : String)                     -- item 1 of x
   | call (f : String) (args : List String) -- cast f on (a, ...)
   | newbox (e : Expr)                     -- a new box { the items e }
@@ -68,6 +71,11 @@ inductive Stmt where
   /-- Have rabbit start a task: ... Done. Define x as what it gives back, awaited or through a channel.
   The last of `body` gives the name `_given` what it gives back, before it is copied out. -/
   | task (sid : Nat) (body : List Stmt) (x : String) (t : Ty)
+  -- The three stores of a text (B35, B36), which is copied to where it is stored when it may live
+  -- deeper: Insert e into x., Item 1 of x becomes e., and x becomes e.
+  | insx (sid : Nat) (x : String) (e : Expr)
+  | setix (sid : Nat) (x : String) (e : Expr)
+  | setx (sid : Nat) (x : String) (e : Expr)
   | failoff (sid : Nat)                                   -- a call that may fail, its failure passed off
   deriving Repr, Inhabited
 
@@ -96,7 +104,18 @@ def given : String := "_given"
 /-- A function that may fail, `Bind T or failure to h`. -/
 def fallible (f : String) : Bool := f.startsWith "h"
 
-/-- A store's annotation: the depth, relative to the frame's base, its growth is pointed at. -/
-abbrev Ann := List (Nat × Option Nat)
+/-- Where a text is copied as it is stored: to a depth, relative to the frame's base, or to the arena
+the series it goes into is in, found when the program runs. -/
+inductive Dest where
+  | depth (k : Nat)
+  | home
+  deriving DecidableEq, Repr, Inhabited
+
+/-- Each store's annotations: the depth, relative to the frame's base, its growth is pointed at; and
+for a store of a text, where the text is copied first. -/
+structure Ann where
+  ov : List (Nat × Option Nat) := []
+  cp : List (Nat × Option Dest) := []
+  deriving Repr, Inhabited
 
 end Cufet

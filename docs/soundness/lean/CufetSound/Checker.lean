@@ -88,6 +88,17 @@ theorem g_setAnn (sid : Nat) (ov : Option Nat) : GrowsM (setAnn sid ov) := by
   · apply g_modify
     intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
 
+theorem g_setCopy (sid : Nat) (to : Option Dest) : GrowsM (setCopy sid to) := by
+  unfold setCopy
+  apply GrowsM.bind GrowsM.get
+  intro b
+  split
+  · split
+    · exact GrowsM.pure _
+    · exact GrowsM.reject
+  · apply g_modify
+    intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+
 theorem g_addDeep (ps : List Nat) : GrowsM (addDeep ps) := by
   apply g_modify
   intro b
@@ -216,7 +227,7 @@ theorem g_regionE (env : Env) : ∀ e : Expr, GrowsM (regionE env e)
   | .new t => GrowsM.pure _
   | .item x => by
     show GrowsM (if env.types.lookup x = some .SF then pure ((env.region.lookup x).map fun r => unknownF r.weaken)
-      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB then pure none
+      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX then pure none
       else pure ((env.region.lookup x).map Reg.weaken))
     split
     · exact GrowsM.pure _
@@ -304,6 +315,28 @@ theorem g_storeInto (env : Env) (sid : Nat) (t : Option Reg) (e : Expr) :
     · exact GrowsM.bind (g_addMut _) (fun _ => g_setAnn _ _)
   · exact GrowsM.reject
 
+theorem g_storeText (env : Env) (sid : Nat) (t : Option Reg) (e : Expr) : GrowsM (storeText env sid t e) := by
+  unfold storeText
+  apply GrowsM.bind (g_regionE env e)
+  intro r
+  split
+  · exact (GrowsM.bind (g_setAnn _ _) (fun _ => g_setCopy _ _))
+  · refine GrowsM.bind (GrowsM.get) (fun _ => ?_)
+    split
+    · exact (GrowsM.bind (g_setAnn _ _) (fun _ => g_setCopy _ _))
+    · exact (GrowsM.reject)
+  · exact (GrowsM.reject)
+
+theorem g_setText (env : Env) (sid : Nat) (x : String) (e : Expr) : GrowsM (setText env sid x e) := by
+  unfold setText
+  apply GrowsM.bind (g_regionE env e)
+  intro r
+  split
+  · split
+    · exact (GrowsM.bind (g_setAnn _ _) (fun _ => GrowsM.bind (g_setCopy _ _) (fun _ => GrowsM.pure _)))
+    · exact (GrowsM.bind (g_setCopy _ _) (fun _ => GrowsM.pure _))
+  · exact (GrowsM.reject)
+
 theorem g_ret (r : RetSum) : GrowsM (modify fun s : BSt => { s with ret := joinRet s.ret (some r) } : CM Unit) := by
   apply g_modify
   intro b
@@ -332,6 +365,7 @@ theorem g_popTry : GrowsM popTry := by
 
 theorem g_rowTy (env : Env) (x : String) : GrowsM (rowTy env x) := by
   unfold rowTy; split
+  · exact GrowsM.pure _
   · exact GrowsM.pure _
   · exact GrowsM.pure _
   · exact GrowsM.pure _
@@ -466,6 +500,8 @@ theorem g_checks : ∀ g : Nat,
       | callsoff sid f args =>
         exact GrowsM.bind (g_callB env f args) (fun _ => GrowsM.bind g_mayPass (fun _ => GrowsM.pure _))
       | task sid body x t => exact GrowsM.bind (g_checkTask g env body) (fun _ => GrowsM.pure _)
+      | insx sid x e | setix sid x e => exact GrowsM.bind (g_storeText env _ _ e) (fun _ => GrowsM.pure _)
+      | setx sid x e => exact g_setText env _ x e
       | failoff sid => exact GrowsM.bind g_mayPass (fun _ => GrowsM.pure _)
       | setf sid x e | setin sid x e =>
         exact GrowsM.bind (g_setField env x e) (fun _ => GrowsM.bind (g_markOne x) (fun _ => GrowsM.pure _))
@@ -551,6 +587,17 @@ theorem q_addMut (i : Nat) : QuietM (addMut i) := by
 
 theorem q_setAnn (sid : Nat) (ov : Option Nat) : QuietM (setAnn sid ov) := by
   unfold setAnn
+  apply QuietM.bind QuietM.get
+  intro b
+  split
+  · split
+    · exact QuietM.pure _
+    · exact QuietM.reject
+  · apply q_modify
+    intro b; exact ⟨rfl, rfl, rfl⟩
+
+theorem q_setCopy (sid : Nat) (to : Option Dest) : QuietM (setCopy sid to) := by
+  unfold setCopy
   apply QuietM.bind QuietM.get
   intro b
   split
@@ -713,6 +760,7 @@ theorem q_rowTy (env : Env) (x : String) : QuietM (rowTy env x) := by
   · exact QuietM.pure _
   · exact QuietM.pure _
   · exact QuietM.pure _
+  · exact QuietM.pure _
   · exact QuietM.reject
 
 theorem q_checkTask (g : Nat) (env : Env) (body : List Stmt) : QuietM (checkTask g env body) := by
@@ -798,7 +846,7 @@ theorem n_regionE (env : Env) : ∀ e : Expr, NearM env.region (regionE env e)
   | .new t => QuietM.near (QuietM.pure _)
   | .item x => by
     show NearM env.region (if env.types.lookup x = some .SF then pure ((env.region.lookup x).map fun r => unknownF r.weaken)
-      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB then pure none
+      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX then pure none
       else pure ((env.region.lookup x).map Reg.weaken))
     split
     · exact QuietM.near (QuietM.pure _)
@@ -846,6 +894,28 @@ theorem n_storeInto (env : Env) (sid : Nat) (t : Option Reg) (e : Expr) :
     · exact QuietM.near (QuietM.reject)
     · exact QuietM.near (QuietM.bind (q_addMut _) (fun _ => q_setAnn _ _))
   · exact QuietM.near (QuietM.reject)
+
+theorem n_storeText (env : Env) (sid : Nat) (t : Option Reg) (e : Expr) : NearM env.region (storeText env sid t e) := by
+  unfold storeText
+  apply NearM.bind (n_regionE env e)
+  intro r
+  split
+  · exact (QuietM.near <| QuietM.bind (q_setAnn _ _) (fun _ => q_setCopy _ _))
+  · refine NearM.bind (QuietM.near <| QuietM.get) (fun _ => ?_)
+    split
+    · exact (QuietM.near <| QuietM.bind (q_setAnn _ _) (fun _ => q_setCopy _ _))
+    · exact (QuietM.near <| QuietM.reject)
+  · exact (QuietM.near <| QuietM.reject)
+
+theorem n_setText (env : Env) (sid : Nat) (x : String) (e : Expr) : NearM env.region (setText env sid x e) := by
+  unfold setText
+  apply NearM.bind (n_regionE env e)
+  intro r
+  split
+  · split
+    · exact (QuietM.near <| QuietM.bind (q_setAnn _ _) (fun _ => QuietM.bind (q_setCopy _ _) (fun _ => QuietM.pure _)))
+    · exact (QuietM.near <| QuietM.bind (q_setCopy _ _) (fun _ => QuietM.pure _))
+  · exact (QuietM.near <| QuietM.reject)
 
 /-- A stack that only its innermost record changed, and that only by growing. -/
 def TopLe {α : Type} (sub : α → α → Prop) : List α → List α → Prop
@@ -1045,6 +1115,8 @@ theorem t_checks : ∀ g : Nat,
       | callsoff sid f args =>
         exact TopM.bind (QuietM.top (q_callB env f args)) (fun _ => TopM.bind (QuietM.top q_mayPass) (fun _ => TopM.pure _))
       | task sid body x t => exact TopM.bind (QuietM.top (q_checkTask g env body)) (fun _ => TopM.pure _)
+      | insx sid x e | setix sid x e => exact TopM.bind (NearM.top (n_storeText env _ _ e)) (fun _ => TopM.pure _)
+      | setx sid x e => exact NearM.top (n_setText env _ x e)
       | failoff sid => exact TopM.bind (QuietM.top q_mayPass) (fun _ => TopM.pure _)
       | setf sid x e | setin sid x e =>
         exact TopM.bind (NearM.top (n_setField env x e)) (fun _ => TopM.bind (QuietM.top (q_markOne x)) (fun _ => TopM.pure _))

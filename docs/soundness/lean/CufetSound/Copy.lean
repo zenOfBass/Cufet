@@ -68,9 +68,12 @@ theorem objLev_made {s : St} {a la : Nat} (hl : idxIn s.stack.toList a = some la
     objLev (made s a es ks) s.heap.size = some la := by
   unfold objLev; simp [made, hl]
 
+omit [Cert] in
+theorem heldTy_ne (T : Ty) : heldTy T ≠ .SF := by cases T <;> simp [heldTy]
+
 /-- What an item of an object of type `T` must be, where the object is at level `la`. -/
 def ItemOK (s : St) (ty : Nat → Ty) (la : Nat) (T : Ty) (e : Val) : Prop :=
-  (T = .S → NoRef e) ∧ (∀ j, j ∈ refs e → j < s.heap.size ∧ (T ≠ .SF → ty j = .S) ∧ ∃ l, objLev s j = some l ∧ l ≤ la) ∧
+  (T = .S → NoRef e) ∧ (∀ j, j ∈ refs e → j < s.heap.size ∧ (T ≠ .SF → ty j = heldTy T) ∧ ∃ l, objLev s j = some l ∧ l ≤ la) ∧
   (T ≠ .SF → plainV e) ∧ (T = .SF → valOK s ty .F e ∧ Kept e)
 
 theorem itemOK_grown {s s' : St} {ty ty' : Nat → Ty} {la : Nat} {T : Ty} {e : Val} (hg : Grown s s')
@@ -218,12 +221,12 @@ theorem copyV_ok {a la : Nat} : ∀ (g : Nat) (s : St) (ty : Nat → Ty) (v : Va
         | .error x _ => x = .halt := by
       intro s ty e ha hh hl h1 h2
       obtain ⟨K, hit⟩ : ∃ K, ItemOK s ty K T e := by rcases h1 with h | h <;> exact ⟨_, h⟩
-      have plain : plainV e → (∀ j, j ∈ refs e → j < s.heap.size ∧ ty j = .S) →
+      have plain : plainV e → (∀ j, j ∈ refs e → j < s.heap.size ∧ ty j = heldTy T) →
           match copyV g a e s with
           | .ok e' s' => ∃ ty', Grown s s' ∧ Extends s ty ty' ∧ HeapOK s' ty' ∧ ItemOK s' ty' la T e'
           | .error x _ => x = .halt := by
         intro hp hr
-        have h := copyV_ok g s ty e .S ha hh hl (Or.inr (by simp)) hp hr
+        have h := copyV_ok g s ty e (heldTy T) ha hh hl (Or.inr (heldTy_ne T)) hp hr
           (fun j hj => by obtain ⟨l, h, _⟩ := (hit.2.1 j hj).2.2; exact ⟨l, h⟩)
         cases hcv : copyV g a e s with
         | error x s1 => rw [hcv] at h; exact h

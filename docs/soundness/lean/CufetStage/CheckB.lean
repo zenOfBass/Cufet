@@ -1,6 +1,6 @@
 import CufetStage.Syntax
 /-
-Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B36: `check_B` and `_B_body` of
+Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B39: `check_B` and `_B_body` of
 `regions.py` on the programs the search writes with the words `Syntax.lean` names, giving the same
 verdict and the same store annotations, on either runtime (`home`).
 -/
@@ -343,7 +343,7 @@ def regionE (env : Env) : Expr → CM (Option Reg)
   | .new _ => pure (some (.E env.d))
   | .item x =>
     if env.types.lookup x = some .SF then pure ((env.region.lookup x).map fun r => unknownF r.weaken)
-    else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX then pure none
+    else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX && env.types.lookup x != some .ST then pure none
     else pure ((env.region.lookup x).map Reg.weaken)
   | .call f args => do
     let r ← callB env f args
@@ -360,6 +360,11 @@ def regionE (env : Env) : Expr → CM (Option Reg)
     mayPass
     pure r
   -- B28: what the call gives, or the default, worked out after it
+  -- B38, and B31 through a pouch: an element of what the object leads to
+  | .itemf x => pure ((env.region.lookup x).map Reg.weaken)
+  | .entryf x _ e => do
+    let r ← regionE env e
+    pure (join ((env.region.lookup x).map Reg.weaken) r)
   | .orelse f args e => do
     let r ← callB env f args
     let r' ← regionE env e
@@ -467,6 +472,7 @@ def rowTy (env : Env) (x : String) : CM Ty :=
   | some .SB => pure .B
   | some .SF => pure .F
   | some .SX => pure .X
+  | some .ST => pure .T
   | _ => reject
 
 /-- The region of a loop's row over a series with region `r`: an element of it (B2, B27). -/
@@ -606,8 +612,8 @@ mutual
         let env ← setField env x e
         markOne x
         pure env
-      -- B15: a store into the series a box leads to, judged by the box's region
-      | .insf sid x e => do
+      -- B15 and B39: a store into what an object leads to, judged by the object's region
+      | .insf sid x e | .putf sid x _ e => do
         match env.region.lookup x with
         | some t => do storeInto env sid (some t) e; pure env
         | none => pure env

@@ -515,6 +515,62 @@ theorem postE_wrapC {s s1 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {r : O
   exact ⟨ty1, hx, hi, hf, hs, hfu, han, hk,
     fun fr frs e => claim_mono (v := .crate v) (w := v) (hp _ _ hve) (fun _ h => h) r (hcl fr frs e), hty _ _ hve, hl⟩
 
+theorem valOK_of_valE {s : St} {ty : Nat → Ty} {v : Val} : ∀ t : Ty, ValE s ty t.e v → valOK s ty t v
+  | .S, h => h
+  | .SS, h => h
+  | .B, h => h
+  | .SB, h => h
+  | .C, h => h
+  | .F, h => h
+  | .SF, h => h
+  | .MS, h => h
+  | .X, h => h
+  | .SX, h => h
+  | .T, h => h
+  | .ST, h => h
+  | .P, h => h
+
+omit [Cert] in
+/-- An object's field: no function's type, and what it leads to is what the object does (B37). -/
+theorem fieldTy_lead {t u : Ty} (h : fieldTy t = some u) : t ≠ .F ∧ u ≠ .F ∧ u ≠ .SF ∧ leadTy t = u ∧ leadTy u = u := by
+  cases t <;> simp [fieldTy] at h <;> subst h <;> simp [leadTy]
+
+theorem valOK_field {s : St} {ty : Nat → Ty} {t u : Ty} {v : Val} (h : fieldTy t = some u) (hv : valOK s ty u v) :
+    plainV v ∧ ∀ j, j ∈ refs v → j < s.heap.size ∧ ty j = u := by
+  obtain ⟨_, h2, _, _, h5⟩ := fieldTy_lead h
+  have := valOK_out h2 hv
+  rw [h5] at this; exact this
+
+theorem valOK_box {s : St} {ty : Nat → Ty} {t u : Ty} {v : Val} (h : fieldTy t = some u) (hv : valOK s ty u v) :
+    valOK s ty t (.box v) := by
+  obtain ⟨h1, _, _, h4, _⟩ := fieldTy_lead h
+  obtain ⟨hp, hr⟩ := valOK_field h hv
+  exact valOK_plain h1 hp (fun j hj => by rw [h4]; exact hr j hj)
+
+theorem valOK_unbox {s : St} {ty : Nat → Ty} {t u : Ty} {v : Val} (h : fieldTy t = some u) (hv : valOK s ty t (.box v)) :
+    valOK s ty u v := by
+  obtain ⟨h1, h2, _, h4, h5⟩ := fieldTy_lead h
+  obtain ⟨hp, hr⟩ := valOK_out h1 hv
+  exact valOK_plain h2 hp (fun j hj => by rw [h5, ← h4]; exact hr j hj)
+
+/-- An item of an object held in a name, or in its field: no deeper than it (B2, B38). -/
+theorem elem_post {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame} {i l j : Nat} {v : Val}
+    {r0 : Reg} {t : Ty} (hi : Inv s ty (c :: cs)) (hfr : s.frames = fr :: frs) (hl : objLev s i = some l)
+    (hi' : i < s.heap.size) (hv : s.heap[i].elems[j]? = some v) (hne : ty i ≠ .SF) (htF : t ≠ .F)
+    (ht : heldTy (ty i) = leadTy t) {w : Val} (hiw : i ∈ refs w) (hcl : claim s fr.base c.args (some r0) w) :
+    PostE s ty c cs (some r0.weaken) t.e v s := by
+  have hmem : v ∈ s.heap[i].elems.toList := by
+    have : s.heap[i].elems.toList[j]? = some v := by simpa using hv
+    exact List.mem_of_getElem? this
+  obtain ⟨_, _, _, hW2, hK⟩ := hi.2.1 i hi'
+  have hbelow : ∀ j, j ∈ refs v → ∃ l', objLev s j = some l' ∧ l' ≤ l := fun j hj => (hW2 v hmem j hj).2.2 l hl
+  refine postE_same hi (fun fr' frs' e => ?_)
+    (valE_of_valOK t (valOK_plain htF ((hK v hmem).1 hne) fun j hj =>
+      ⟨(hW2 v hmem j hj).1, ((hW2 v hmem j hj).2.1 hne).trans ht⟩))
+    (fun j hj => by obtain ⟨l', h, _⟩ := hbelow j hj; exact ⟨l', h⟩)
+  rw [hfr] at e; cases e
+  exact claim_below hiw hl ((hK v hmem).1 hne) hbelow r0 hcl
+
 theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     (hX : SpecExpr p S A g) (hC : SpecCall p S A g) : SpecExpr p S A (g + 1) := by
   intro s ty c cs fr frs e Γ et r b b' hrun hE ht hr hgb hT
@@ -554,6 +610,7 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
         | some .SB => some ETy.B
         | some .SF => some ETy.F
         | some .SX => some ETy.X
+        | some .ST => some ETy.T
         | _ => none) = some et at ht
       cases hg : Γ.lookup x with
       | none => rw [hg] at ht; cases ht
@@ -643,6 +700,141 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     | crate _ => exact Or.inl rfl
     | clo _ _ _ _ => exact Or.inl rfl
     | cap _ _ => exact Or.inl rfl
+  | itemf x =>
+    obtain ⟨hΓx, het⟩ := typeE_itemf ht
+    subst het
+    have e1 : (regionE c.env (.itemf x) : CM (Option Reg)) b = .ok ((c.env.region.lookup x).map Reg.weaken, b) := rfl
+    rw [e1] at hr; cases hr
+    have hty : c.env.types.lookup x = some .T := by rw [← hE.1 x]; exact hΓx
+    obtain ⟨hf, _⟩ := frameOK_of_inv hi hfr
+    obtain ⟨w, hw, hval, hb, hcl⟩ := name_facts hf hty
+    show (match (lookup x >>= fun w => match w with
+        | .box v => chk v >>= fun o => firstElem o
+        | _ => throw .halt : M Val) s with
+      | .ok v s' => PostE s ty c cs ((c.env.region.lookup x).map Reg.weaken) .T v s'
+      | .error e s' => ErrX s ty c cs b e s')
+    rw [bind_ok_run (lookup_run hfr hw)]
+    cases w with
+    | box o =>
+      have nonobj : (∀ i, o ≠ .obj i) → (match (chk o >>= fun o => firstElem o : M Val) s with
+          | .ok v s' => PostE s ty c cs ((c.env.region.lookup x).map Reg.weaken) .T v s'
+          | .error e s' => ErrX s ty c cs b e s') := by
+        intro ho
+        rw [bind_ok_run (chk_nonobj ho)]
+        have : firstElem o s = .error .halt s := by
+          cases o with
+          | obj i => exact absurd rfl (ho i)
+          | _ => rfl
+        rw [this]; exact Or.inl rfl
+      cases o with
+      | obj i =>
+        obtain ⟨l, hl, _⟩ := hb i (by simp [refs])
+        have hi' := objLev_lt hl
+        have htyi : ty i = .ST := (hval.2 i (by simp [refs])).2
+        show (match (chk (.obj i) >>= fun o => firstElem o : M Val) s with
+          | .ok v s' => PostE s ty c cs ((c.env.region.lookup x).map Reg.weaken) .T v s'
+          | .error e s' => ErrX s ty c cs b e s')
+        rw [bind_ok_run (chk_live hi.1 hi.2.1 hl)]
+        cases hv : s.heap[i].elems[0]? with
+        | none =>
+          have : firstElem (.obj i) s = .error .halt s := by
+            simp [firstElem, getObj, hi', hv, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get,
+              pure, EStateM.pure, throw, throwThe, MonadExceptOf.throw, EStateM.throw]
+          rw [this]; exact Or.inl rfl
+        | some v =>
+          rw [firstElem_run hi' hv]
+          obtain ⟨r0, hr0⟩ := Option.isSome_iff_exists.mp (typed_name_region hE hΓx)
+          rw [hr0] at hcl ⊢
+          exact elem_post (t := .T) hi hfr hl hi' hv (by rw [htyi]; simp) (by simp) (by rw [htyi]; rfl)
+            (w := .box (.obj i)) (by simp [refs]) hcl
+      | none => exact nonobj (fun _ h => by cases h)
+      | num => exact nonobj (fun _ h => by cases h)
+      | box _ => exact nonobj (fun _ h => by cases h)
+      | crate _ => exact nonobj (fun _ h => by cases h)
+      | clo _ _ _ _ => exact nonobj (fun _ h => by cases h)
+      | cap _ _ => exact nonobj (fun _ h => by cases h)
+    | none => exact Or.inl rfl
+    | num => exact Or.inl rfl
+    | obj _ => exact Or.inl rfl
+    | crate _ => exact Or.inl rfl
+    | clo _ _ _ _ => exact Or.inl rfl
+    | cap _ _ => exact Or.inl rfl
+  | entryf x k e =>
+    obtain ⟨hΓx, hte, het⟩ := typeE_entryf ht
+    subst het
+    obtain ⟨r1, hr1, er⟩ := regionE_entryf hr
+    subst er
+    have hty : c.env.types.lookup x = some .P := by rw [← hE.1 x]; exact hΓx
+    obtain ⟨hf, _⟩ := frameOK_of_inv hi hfr
+    obtain ⟨w, hw, hval, hb, hcl⟩ := name_facts hf hty
+    show (match (lookup x >>= fun w => match w with
+        | .box v => chk v >>= fun o => match o with
+          | .obj i => getObj i >>= fun ob => match ob.at k with
+            | some j => match ob.elems[j]? with
+              | some v => pure v
+              | none => throw .halt
+            | none => evalE g e
+          | _ => throw .halt
+        | _ => throw .halt : M Val) s with
+      | .ok v s' => PostE s ty c cs (join ((c.env.region.lookup x).map Reg.weaken) r1) .S v s'
+      | .error e s' => ErrX s ty c cs b' e s')
+    rw [bind_ok_run (lookup_run hfr hw)]
+    cases w with
+    | box o =>
+      cases o with
+      | obj i =>
+        obtain ⟨l, hl, _⟩ := hb i (by simp [refs])
+        have hi' := objLev_lt hl
+        have hg : getObj i s = .ok s.heap[i] s := by
+          simp [getObj, hi', bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
+        show (match (chk (.obj i) >>= fun o => match o with
+            | .obj i => getObj i >>= fun ob => match ob.at k with
+              | some j => match ob.elems[j]? with
+                | some v => pure v
+                | none => throw .halt
+              | none => evalE g e
+            | _ => throw .halt : M Val) s with
+          | .ok v s' => PostE s ty c cs (join ((c.env.region.lookup x).map Reg.weaken) r1) .S v s'
+          | .error e s' => ErrX s ty c cs b' e s')
+        rw [bind_ok_run (chk_live hi.1 hi.2.1 hl)]
+        show (match (getObj i >>= fun ob => match ob.at k with
+            | some j => match ob.elems[j]? with
+              | some v => pure v
+              | none => throw .halt
+            | none => evalE g e : M Val) s with
+          | .ok v s' => PostE s ty c cs (join ((c.env.region.lookup x).map Reg.weaken) r1) .S v s'
+          | .error e s' => ErrX s ty c cs b' e s')
+        rw [bind_ok_run hg]
+        have htyi : ty i = .MS := (hval.2 i (by simp [refs])).2
+        cases hk : s.heap[i].at k with
+        | some j =>
+          simp only
+          cases hv : s.heap[i].elems[j]? with
+          | none => exact Or.inl rfl
+          | some v =>
+            simp only
+            obtain ⟨r0, hr0⟩ := Option.isSome_iff_exists.mp (typed_name_region hE hΓx)
+            rw [hr0] at hcl ⊢
+            exact postE_join hfr (Or.inl rfl) (elem_post (t := .S) hi hfr hl hi' hv (by rw [htyi]; simp) (by simp)
+              (by rw [htyi]; rfl) (w := .box (.obj i)) (by simp [refs]) hcl)
+        | none =>
+          simp only
+          have hspec := hX s ty c cs fr frs e Γ .S r1 b b' hrun hE hte hr1 hgb hT
+          cases hev : evalE g e s with
+          | ok v s1 => rw [hev] at hspec; exact postE_join hfr (Or.inr rfl) hspec
+          | error e1 s1 => rw [hev] at hspec; exact hspec
+      | none => exact Or.inl rfl
+      | num => exact Or.inl rfl
+      | box _ => exact Or.inl rfl
+      | crate _ => exact Or.inl rfl
+      | clo _ _ _ _ => exact Or.inl rfl
+      | cap _ _ => exact Or.inl rfl
+    | none => exact Or.inl rfl
+    | num => exact Or.inl rfl
+    | obj _ => exact Or.inl rfl
+    | crate _ => exact Or.inl rfl
+    | clo _ _ _ _ => exact Or.inl rfl
+    | cap _ _ => exact Or.inl rfl
   | orelse f args e =>
     obtain ⟨r1, r2, b1, h1, h2, er⟩ := regionE_orelse hr
     subst er
@@ -680,21 +872,17 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
           · exact Or.inl h
           · exact Or.inr ⟨h3, h4, Same.trans hx hs1 hf1 hfu1 han1 hk1 h5⟩
   | newbox e =>
-    have ht' : typeE p.funcs Γ e = some .S ∧ et = .B := by
-      simp only [typeE] at ht
-      split at ht
-      · rename_i h1; cases ht; exact ⟨by simpa using h1, rfl⟩
-      · cases ht
-    obtain ⟨ht', het⟩ := ht'
+    obtain ⟨t, u, hfu, ht', het⟩ := typeE_newbox ht
     subst het
-    have hspec := hX s ty c cs fr frs e Γ .S r b b' hrun hE ht' hr hgb hT
+    have hspec := hX s ty c cs fr frs e Γ u.e r b b' hrun hE ht' hr hgb hT
     show (match (evalE g e >>= fun v => pure (Val.box v)) s with
-      | .ok v s' => PostE s ty c cs r .B v s'
+      | .ok v s' => PostE s ty c cs r t.e v s'
       | .error e s' => ErrX s ty c cs b' e s')
     cases hv : evalE g e s with
     | ok v s1 =>
       rw [bind_ok_run hv]; rw [hv] at hspec
-      exact postE_wrap (et := .S) (fun _ _ h => h.1) (fun _ _ h => h) hspec
+      exact postE_wrap (et := u.e) (fun _ _ h => (valOK_field hfu (valOK_of_valE u h)).1)
+        (fun _ _ h => valE_of_valOK t (valOK_box hfu (valOK_of_valE u h))) hspec
     | error e1 s1 => rw [bind_err_run hv]; rw [hv] at hspec; exact hspec
   | newcrate e =>
     have ht' : typeE p.funcs Γ e = some .B ∧ et = .C := by
@@ -714,28 +902,25 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
       exact postE_wrapC (et := .B) (fun _ _ h => h.1) (fun _ _ h => h) hspec
     | error e1 s1 => rw [bind_err_run hv]; rw [hv] at hspec; exact hspec
   | field x =>
-    have ht' : Γ.lookup x = some .B ∧ et = .S := by
-      simp only [typeE] at ht
-      split at ht
-      · rename_i h1; cases ht; exact ⟨by simpa using h1, rfl⟩
-      · cases ht
-    obtain ⟨hΓx, het⟩ := ht'
+    obtain ⟨t, u, hΓx, hfu, het⟩ := typeE_field ht
     subst het
     have e1 : (regionE c.env (.field x) : CM (Option Reg)) b = .ok (c.env.region.lookup x, b) := rfl
     rw [e1] at hr; cases hr
-    have hty : c.env.types.lookup x = some .B := by rw [← hE.1 x]; exact hΓx
+    have hty : c.env.types.lookup x = some t := by rw [← hE.1 x]; exact hΓx
     obtain ⟨hf, _⟩ := frameOK_of_inv hi hfr
     obtain ⟨w, hw, hval, hb, hcl⟩ := name_facts hf hty
     show (match (lookup x >>= fun w => match w with
         | .box v => pure v
         | _ => throw .halt) s with
-      | .ok v s' => PostE s ty c cs _ .S v s'
+      | .ok v s' => PostE s ty c cs _ u.e v s'
       | .error e s' => ErrX s ty c cs b e s')
     rw [bind_ok_run (lookup_run hfr hw)]
     cases w with
     | box v =>
+      have hvu := valOK_unbox hfu hval
       exact postE_same hi (fun fr' frs' e => by
-        rw [hfr] at e; cases e; exact claim_mono (v := v) (w := .box v) hval.1 (fun _ h => h) _ hcl) hval (live_of_bound hb)
+        rw [hfr] at e; cases e
+        exact claim_mono (v := v) (w := .box v) (valOK_field hfu hvu).1 (fun _ h => h) _ hcl) (valE_of_valOK u hvu) (live_of_bound hb)
     | none => exact Or.inl rfl
     | num => exact Or.inl rfl
     | obj _ => exact Or.inl rfl

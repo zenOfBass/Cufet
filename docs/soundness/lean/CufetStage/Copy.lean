@@ -162,43 +162,47 @@ theorem copyL_ok {f : Val → M Val} {a la : Nat} {T : Ty}
 
 /-- Lemma 6: a value with no function value of its own, deep-copied into the arena at level `la`. Where
 it holds function values further in, the arena is the top one, as a task's is when it starts. -/
-theorem copyV_ok {a la : Nat} : ∀ (g : Nat) (s : St) (ty : Nat → Ty) (v : Val) (T : Ty), ArenaOK s → HeapOK s ty →
+theorem copyV_ok {a la : Nat} : ∀ (g : Nat) (path : List Nat) (s : St) (ty : Nat → Ty) (v : Val) (T : Ty), ArenaOK s → HeapOK s ty →
     idxIn s.stack.toList a = some la → (la + 1 = s.stack.size ∨ T ≠ .SF) → plainV v →
     (∀ j, j ∈ refs v → j < s.heap.size ∧ ty j = T) → Live s v →
-    match copyV g a v s with
+    match copyV g a path v s with
     | .ok v' s' => CopyOK s ty la T v v' s'
     | .error x _ => x = .halt
-  | 0, _, _, _, _, _, _, _, _, _, _, _ => rfl
-  | g + 1, s, ty, .none, T, _, hh, _, _, _, _, _ =>
+  | 0, _, _, _, _, _, _, _, _, _, _, _, _ => rfl
+  | g + 1, path, s, ty, .none, T, _, hh, _, _, _, _, _ =>
     ⟨ty, Grown.refl s, Extends_refl s ty, hh, trivial, fun j hj => (by cases hj), fun _ => rfl⟩
-  | g + 1, s, ty, .num, T, _, hh, _, _, _, _, _ =>
+  | g + 1, path, s, ty, .num, T, _, hh, _, _, _, _, _ =>
     ⟨ty, Grown.refl s, Extends_refl s ty, hh, trivial, fun j hj => (by cases hj), fun _ => rfl⟩
-  | g + 1, _, _, .clo _ _ _ _, _, _, _, _, _, hp, _, _ => hp.elim
-  | g + 1, _, _, .cap _ _, _, _, _, _, _, hp, _, _ => hp.elim
-  | g + 1, s, ty, .box v, T, ha, hh, hl, hc, hp, hr, hv => by
-    have h := copyV_ok g s ty v T ha hh hl hc hp hr hv
-    show (match (copyV g a v >>= fun v' => pure (.box v') : M Val) s with
+  | g + 1, _, _, _, .clo _ _ _ _, _, _, _, _, _, hp, _, _ => hp.elim
+  | g + 1, _, _, _, .cap _ _, _, _, _, _, _, hp, _, _ => hp.elim
+  | g + 1, path, s, ty, .box v, T, ha, hh, hl, hc, hp, hr, hv => by
+    have h := copyV_ok g path s ty v T ha hh hl hc hp hr hv
+    show (match (copyV g a path v >>= fun v' => pure (.box v') : M Val) s with
       | .ok v' s' => CopyOK s ty la T (.box v) v' s' | .error x _ => x = .halt)
-    cases hcv : copyV g a v s with
+    cases hcv : copyV g a path v s with
     | error x s1 => rw [bind_err_run hcv]; rw [hcv] at h; exact h
     | ok v' s1 => rw [bind_ok_run hcv]; rw [hcv] at h; exact h
-  | g + 1, s, ty, .crate v, T, ha, hh, hl, hc, hp, hr, hv => by
-    have h := copyV_ok g s ty v T ha hh hl hc hp hr hv
-    show (match (copyV g a v >>= fun v' => pure (.crate v') : M Val) s with
+  | g + 1, path, s, ty, .crate v, T, ha, hh, hl, hc, hp, hr, hv => by
+    have h := copyV_ok g path s ty v T ha hh hl hc hp hr hv
+    show (match (copyV g a path v >>= fun v' => pure (.crate v') : M Val) s with
       | .ok v' s' => CopyOK s ty la T (.crate v) v' s' | .error x _ => x = .halt)
-    cases hcv : copyV g a v s with
+    cases hcv : copyV g a path v s with
     | error x s1 => rw [bind_err_run hcv]; rw [hcv] at h; exact h
     | ok v' s1 => rw [bind_ok_run hcv]; rw [hcv] at h; exact h
-  | g + 1, s, ty, .obj i, T, ha, hh, hl, hc, _, hr, hv => by
+  | g + 1, path, s, ty, .obj i, T, ha, hh, hl, hc, _, hr, hv => by
     obtain ⟨hi, hT⟩ := hr i (by simp [refs])
     obtain ⟨li, hli⟩ := hv i (by simp [refs])
     have hg : getObj i s = .ok s.heap[i] s := by
       simp [getObj, hi, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
-    show (match (chk (.obj i) >>= fun _ => getObj i >>= fun o => copyL (copyV g a) o.elems.toList >>= fun es =>
-        get >>= fun s => set { s with heap := s.heap.push { hdr := a, buf := a, elems := es.toArray, keys := o.keys } } >>=
+    show (match (chk (.obj i) >>= fun _ => if path.contains i then throw .halt else getObj i >>= fun o =>
+        copyL (copyV g a (i :: path)) o.elems.toList >>= fun es => get >>= fun s => set { s with heap := s.heap.push { hdr := a, buf := a, elems := es.toArray, keys := o.keys } } >>=
           fun _ => pure (.obj s.heap.size) : M Val) s with
       | .ok v' s' => CopyOK s ty la T (.obj i) v' s' | .error x _ => x = .halt)
-    rw [bind_ok_run (chk_live ha hh hli), bind_ok_run hg]
+    rw [bind_ok_run (chk_live ha hh hli)]
+    by_cases hpath : path.contains i = true
+    · simp only [hpath, ↓reduceIte]; exact rfl
+    simp only [hpath, Bool.false_eq_true, ↓reduceIte]
+    rw [bind_ok_run hg]
     obtain ⟨_, _, h3, h4, h5⟩ := hh i hi
     rw [hT] at h3 h4 h5
     -- each item is one the copy may hold once copied
@@ -216,19 +220,19 @@ theorem copyV_ok {a la : Nat} : ∀ (g : Nat) (s : St) (ty : Nat → Ty) (v : Va
       · exact Or.inl hc
     have hitem : ∀ s ty e, ArenaOK s → HeapOK s ty → idxIn s.stack.toList a = some la →
         ItemOK s ty la T e ∨ ItemOK s ty s.stack.size T e → (T ≠ .SF ∨ ItemOK s ty la T e) →
-        match copyV g a e s with
+        match copyV g a (i :: path) e s with
         | .ok e' s' => ∃ ty', Grown s s' ∧ Extends s ty ty' ∧ HeapOK s' ty' ∧ ItemOK s' ty' la T e'
         | .error x _ => x = .halt := by
       intro s ty e ha hh hl h1 h2
       obtain ⟨K, hit⟩ : ∃ K, ItemOK s ty K T e := by rcases h1 with h | h <;> exact ⟨_, h⟩
       have plain : plainV e → (∀ j, j ∈ refs e → j < s.heap.size ∧ ty j = heldTy T) →
-          match copyV g a e s with
+          match copyV g a (i :: path) e s with
           | .ok e' s' => ∃ ty', Grown s s' ∧ Extends s ty ty' ∧ HeapOK s' ty' ∧ ItemOK s' ty' la T e'
           | .error x _ => x = .halt := by
         intro hp hr
-        have h := copyV_ok g s ty e (heldTy T) ha hh hl (Or.inr (heldTy_ne T)) hp hr
+        have h := copyV_ok g (i :: path) s ty e (heldTy T) ha hh hl (Or.inr (heldTy_ne T)) hp hr
           (fun j hj => by obtain ⟨l, h, _⟩ := (hit.2.1 j hj).2.2; exact ⟨l, h⟩)
-        cases hcv : copyV g a e s with
+        cases hcv : copyV g a (i :: path) e s with
         | error x s1 => rw [hcv] at h; exact h
         | ok e' s1 =>
           rw [hcv] at h
@@ -250,7 +254,7 @@ theorem copyV_ok {a la : Nat} : ∀ (g : Nat) (s : St) (ty : Nat → Ty) (v : Va
           | succ g => exact ⟨ty, Grown.refl s, Extends_refl s ty, hh, hit'⟩
       · exact plain (hit.2.2.1 hF) (fun j hj => ⟨(hit.2.1 j hj).1, (hit.2.1 j hj).2.1 hF⟩)
     have h := copyL_ok hitem s.heap[i].elems.toList s ty ha hh hl (fun e he => ⟨Or.inr (items e he).1, (items e he).2⟩)
-    cases hcl : copyL (copyV g a) s.heap[i].elems.toList s with
+    cases hcl : copyL (copyV g a (i :: path)) s.heap[i].elems.toList s with
     | error x s1 => rw [bind_err_run hcl]; rw [hcl] at h; exact h
     | ok es s1 =>
       rw [bind_ok_run hcl]; rw [hcl] at h
@@ -285,12 +289,12 @@ theorem copyNames_ok {a la g : Nat} {types : String → Option Ty} : ∀ (l : Li
   | [], s, ty, _, hh, _, _, _ => ⟨ty, Grown.refl s, Extends_refl s ty, hh, rfl, fun _ _ h => by simp at h⟩
   | (x, v) :: rest, s, ty, ha, hh, hl, hla, hnames => by
     obtain ⟨t, ht, hval, hlive⟩ := hnames (x, v) List.mem_cons_self
-    show (match (copyV g a v >>= fun v' => copyNames g a rest >>= fun rest' => pure ((x, v') :: rest') :
+    show (match (copyV g a [] v >>= fun v' => copyNames g a rest >>= fun rest' => pure ((x, v') :: rest') :
         M (List (String × Val))) s with
       | .ok l' s' => ∃ ty', Grown s s' ∧ Extends s ty ty' ∧ HeapOK s' ty' ∧ keys l' = keys ((x, v) :: rest) ∧
           ∀ y v', l'.lookup y = some v' → ∃ t w, types y = some t ∧ ((x, v) :: rest).lookup y = some w ∧ NameCp s' ty' la t w v'
       | .error x _ => x = .halt)
-    have h1 : match copyV g a v s with
+    have h1 : match copyV g a [] v s with
         | .ok v' s' => ∃ ty', Grown s s' ∧ Extends s ty ty' ∧ HeapOK s' ty' ∧ NameCp s' ty' la t v v'
         | .error x _ => x = .halt := by
       by_cases hp : plainV v
@@ -305,8 +309,8 @@ theorem copyNames_ok {a la g : Nat} {types : String → Option Ty} : ∀ (l : Li
             exact ⟨.S, fun j hj => (by rw [hn] at hj; cases hj), fun h => absurd rfl h, fun _ => hn⟩
           · exact ⟨leadTy t, (valOK_out hF hval).2, fun _ => rfl, fun h => absurd h hF⟩
         obtain ⟨T, hr, hT1, hT2⟩ := hT
-        have h := copyV_ok g s ty v T ha hh hl (Or.inl hla) hp hr hlive
-        cases hcv : copyV g a v s with
+        have h := copyV_ok g [] s ty v T ha hh hl (Or.inl hla) hp hr hlive
+        cases hcv : copyV g a [] v s with
         | error x s1 => rw [hcv] at h; exact h
         | ok v' s1 =>
           rw [hcv] at h
@@ -326,7 +330,7 @@ theorem copyNames_ok {a la g : Nat} {types : String → Option Ty} : ∀ (l : Li
           cases g with
           | zero => rfl
           | succ g => exact ⟨ty, Grown.refl s, Extends_refl s ty, hh, Or.inr ⟨hp, rfl⟩⟩
-    cases hcv : copyV g a v s with
+    cases hcv : copyV g a [] v s with
     | error x s1 => rw [bind_err_run hcv]; rw [hcv] at h1; exact h1
     | ok v' s1 =>
       rw [bind_ok_run hcv]; rw [hcv] at h1

@@ -273,10 +273,10 @@ theorem args_have_regions {env : Env} {Γ : Ctx} (hE : EnvOK env Γ) {ps : List 
 
 theorem regionE_item {env : Env} {x : String} {b : BSt} :
     regionE env (.item x) b = .ok (if env.types.lookup x = some .SF then (env.region.lookup x).map fun r => unknownF r.weaken
-      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB then none
+      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX then none
       else (env.region.lookup x).map Reg.weaken, b) := by
   show (if env.types.lookup x = some .SF then pure ((env.region.lookup x).map fun r => unknownF r.weaken)
-    else if env.types.lookup x != some .SS && env.types.lookup x != some .SB then pure none
+    else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX then pure none
     else pure ((env.region.lookup x).map Reg.weaken) : CM _) b = _
   split
   · rfl
@@ -449,12 +449,13 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
   | item x =>
     rw [regionE_item] at h
     cases h
-    have hx : ∃ u, Γ.lookup x = some u ∧ (u = .SS ∨ u = .SB ∨ u = .SF) := by
+    have hx : ∃ u, Γ.lookup x = some u ∧ (u = .SS ∨ u = .SB ∨ u = .SF ∨ u = .SX) := by
       change (match Γ.lookup x with
         | some .SS => some ETy.S
         | some .S => some ETy.N
         | some .SB => some ETy.B
         | some .SF => some ETy.F
+        | some .SX => some ETy.X
         | _ => none) = some t.e at ht
       cases hg : Γ.lookup x with
       | none => rw [hg] at ht; cases ht
@@ -463,8 +464,10 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
         cases u with
         | SS => exact ⟨_, rfl, Or.inl rfl⟩
         | SB => exact ⟨_, rfl, Or.inr (Or.inl rfl)⟩
-        | SF => exact ⟨_, rfl, Or.inr (Or.inr rfl)⟩
+        | SF => exact ⟨_, rfl, Or.inr (Or.inr (Or.inl rfl))⟩
+        | SX => exact ⟨_, rfl, Or.inr (Or.inr (Or.inr rfl))⟩
         | MS => cases ht
+        | X => cases ht
         | S => exact absurd (Option.some.inj ht).symm (Ty_e_ne_N t)
         | B => cases ht
         | C => cases ht
@@ -472,7 +475,7 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
     obtain ⟨u, hu, hu'⟩ := hx
     have hu2 : env.types.lookup x = some u := by rw [← hE.1 x]; exact hu
     have := typed_name_region hE hu
-    rcases hu' with e | e | e <;> subst e <;> simpa [hu2] using this
+    rcases hu' with e | e | e | e <;> subst e <;> simpa [hu2] using this
   | call f args => obtain ⟨_, h1, _⟩ := regionE_call h; exact callB_some hE hS hf ht h1
   | off f args => exact callB_some hE hS hf (typeE_off ht) (regionE_off h).1
   | entry x k e _ =>

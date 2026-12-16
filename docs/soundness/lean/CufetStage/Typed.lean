@@ -24,6 +24,9 @@ inductive ETy where
   | MS
   | X
   | SX
+  | T
+  | ST
+  | P
   deriving DecidableEq, Repr
 
 def Ty.e : Ty → ETy
@@ -37,6 +40,9 @@ def Ty.e : Ty → ETy
   | .MS => .MS
   | .X => .X
   | .SX => .SX
+  | .T => .T
+  | .ST => .ST
+  | .P => .P
 
 abbrev Ctx := List (String × Ty)
 
@@ -44,24 +50,41 @@ def argsTyped (Γ : Ctx) (ps : List (String × Ty)) (args : List String) : Bool 
   ps.length == args.length &&
   (ps.zip args).all fun ((_, t), a) => Γ.lookup a == some t
 
+/-- The type of an object's one field. -/
+def fieldTy : Ty → Option Ty
+  | .B => some .S
+  | .T => some .ST
+  | .P => some .MS
+  | _ => none
+
+/-- The type of a new object given a field of this type. -/
+def boxTy : ETy → Option ETy
+  | .S => some .B
+  | .ST => some .T
+  | .MS => some .P
+  | _ => none
+
 def typeE (fs : List Func) (Γ : Ctx) : Expr → Option ETy
   | .num => some .N
   | .var x => (Γ.lookup x).map Ty.e
-  | .new t => if t == .B || t == .C || t == .F then none else some t.e
+  | .new t => if t == .B || t == .C || t == .F || t == .T || t == .P then none else some t.e
   | .item x => match Γ.lookup x with
     | some .SS => some .S
     | some .S => some .N
     | some .SB => some .B
     | some .SF => some .F
     | some .SX => some .X
+    | some .ST => some .T
     | _ => none
   | .call f args => do
     let fn ← fs.find? (·.name == f)
     if !isMethod fn.name && argsTyped Γ fn.params args then (fn.ret.map Ty.e) else none
-  | .newbox e => if typeE fs Γ e == some .S then some .B else none
-  | .field x => if Γ.lookup x == some .B then some .S else none
+  | .newbox e => (typeE fs Γ e).bind boxTy
+  | .field x => ((Γ.lookup x).bind fieldTy).map Ty.e
   | .newcrate e => if typeE fs Γ e == some .B then some .C else none
   | .inner x => if Γ.lookup x == some .C then some .B else none
+  | .itemf x => if Γ.lookup x == some .T then some .T else none
+  | .entryf x _ e => if Γ.lookup x == some .P && typeE fs Γ e == some .S then some .S else none
   | .entry x _ e => if Γ.lookup x == some .MS && typeE fs Γ e == some .S then some .S else none
   | .off f args => do
     let fn ← fs.find? (·.name == f)
@@ -77,6 +100,7 @@ def elemOf : Ty → Option ETy
   | .SB => some .B
   | .SF => some .F
   | .SX => some .X
+  | .ST => some .T
   | _ => none
 
 def distinctNames : List String → Bool
@@ -128,8 +152,13 @@ mutual
     | .callm _ f args => match fs.find? (·.name == f) with
       | some fn => if isMethod fn.name && !fallible fn.name && argsTyped Γ fn.params args then some Γ else none
       | none => none
-    | .setf _ x e => if Γ.lookup x == some .B && typeE fs Γ e == some .S then some Γ else none
-    | .insf _ x e => if Γ.lookup x == some .B && typeE fs Γ e == some .N then some Γ else none
+    | .setf _ x e => match (Γ.lookup x).bind fieldTy with
+      | some t => if typeE fs Γ e == some t.e then some Γ else none
+      | none => none
+    | .insf _ x e => match ((Γ.lookup x).bind fieldTy).bind elemOf with
+      | some et => if typeE fs Γ e == some et then some Γ else none
+      | none => none
+    | .putf _ x _ e => if Γ.lookup x == some .P && typeE fs Γ e == some .S then some Γ else none
     | .setin _ x e => if Γ.lookup x == some .C && typeE fs Γ e == some .B then some Γ else none
     | .loop _ body => if typedStmts fs R true tr Γ body then some Γ else none
     | .each _ row x body =>
@@ -138,6 +167,7 @@ mutual
         | some .SB => some Ty.B
         | some .SF => some Ty.F
         | some .SX => some Ty.X
+        | some .ST => some Ty.T
         | _ => none
       match t with
       | some t => if (Γ.lookup row).isNone && typedStmts fs R true tr ((row, t) :: Γ) body then some Γ else none

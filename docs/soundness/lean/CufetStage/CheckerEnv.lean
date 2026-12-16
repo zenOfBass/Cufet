@@ -273,10 +273,10 @@ theorem args_have_regions {env : Env} {Γ : Ctx} (hE : EnvOK env Γ) {ps : List 
 
 theorem regionE_item {env : Env} {x : String} {b : BSt} :
     regionE env (.item x) b = .ok (if env.types.lookup x = some .SF then (env.region.lookup x).map fun r => unknownF r.weaken
-      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX then none
+      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX && env.types.lookup x != some .ST then none
       else (env.region.lookup x).map Reg.weaken, b) := by
   show (if env.types.lookup x = some .SF then pure ((env.region.lookup x).map fun r => unknownF r.weaken)
-    else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX then pure none
+    else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX && env.types.lookup x != some .ST then pure none
     else pure ((env.region.lookup x).map Reg.weaken) : CM _) b = _
   split
   · rfl
@@ -426,6 +426,44 @@ theorem typeE_entry {fs : List Func} {Γ : Ctx} {x : String} {k : Nat} {e : Expr
   · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc; cases h; exact ⟨hc.1, hc.2, rfl⟩
   · cases h
 
+theorem regionE_entryf {env : Env} {x : String} {k : Nat} {e : Expr} {b b' : BSt} {r : Option Reg}
+    (h : regionE env (.entryf x k e) b = .ok (r, b')) :
+    ∃ r1, regionE env e b = .ok (r1, b') ∧ r = join ((env.region.lookup x).map Reg.weaken) r1 := by
+  simp only [regionE] at h
+  obtain ⟨r1, b1, h1, h⟩ := bind_ok h
+  cases h; exact ⟨r1, h1, rfl⟩
+
+theorem typeE_entryf {fs : List Func} {Γ : Ctx} {x : String} {k : Nat} {e : Expr} {et : ETy}
+    (h : typeE fs Γ (.entryf x k e) = some et) : Γ.lookup x = some .P ∧ typeE fs Γ e = some .S ∧ et = .S := by
+  simp only [typeE] at h
+  split at h
+  · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc; cases h; exact ⟨hc.1, hc.2, rfl⟩
+  · cases h
+
+theorem typeE_itemf {fs : List Func} {Γ : Ctx} {x : String} {et : ETy} (h : typeE fs Γ (.itemf x) = some et) :
+    Γ.lookup x = some .T ∧ et = .T := by
+  simp only [typeE] at h
+  split at h
+  · rename_i hc; cases h; exact ⟨by simpa using hc, rfl⟩
+  · cases h
+
+/-- A new object's field: its own type, and the object's. -/
+theorem typeE_newbox {fs : List Func} {Γ : Ctx} {e : Expr} {et : ETy} (h : typeE fs Γ (.newbox e) = some et) :
+    ∃ t u, fieldTy t = some u ∧ typeE fs Γ e = some u.e ∧ et = t.e := by
+  simp only [typeE] at h
+  obtain ⟨u, h1, h2⟩ := Option.bind_eq_some_iff.mp h
+  cases u <;> simp [boxTy] at h2 <;> subst h2
+  · exact ⟨.B, .S, rfl, h1, rfl⟩
+  · exact ⟨.P, .MS, rfl, h1, rfl⟩
+  · exact ⟨.T, .ST, rfl, h1, rfl⟩
+
+theorem typeE_field {fs : List Func} {Γ : Ctx} {x : String} {et : ETy} (h : typeE fs Γ (.field x) = some et) :
+    ∃ t u, Γ.lookup x = some t ∧ fieldTy t = some u ∧ et = u.e := by
+  simp only [typeE] at h
+  obtain ⟨u, h1, h2⟩ := Option.map_eq_some_iff.mp h
+  obtain ⟨t, h3, h4⟩ := Option.bind_eq_some_iff.mp h1
+  exact ⟨t, u, h3, h4, h2.symm⟩
+
 theorem join_some {a b : Option Reg} (h : a.isSome) : (join a b).isSome := by
   cases a with
   | none => cases h
@@ -449,13 +487,14 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
   | item x =>
     rw [regionE_item] at h
     cases h
-    have hx : ∃ u, Γ.lookup x = some u ∧ (u = .SS ∨ u = .SB ∨ u = .SF ∨ u = .SX) := by
+    have hx : ∃ u, Γ.lookup x = some u ∧ (u = .SS ∨ u = .SB ∨ u = .SF ∨ u = .SX ∨ u = .ST) := by
       change (match Γ.lookup x with
         | some .SS => some ETy.S
         | some .S => some ETy.N
         | some .SB => some ETy.B
         | some .SF => some ETy.F
         | some .SX => some ETy.X
+        | some .ST => some ETy.T
         | _ => none) = some t.e at ht
       cases hg : Γ.lookup x with
       | none => rw [hg] at ht; cases ht
@@ -465,9 +504,12 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
         | SS => exact ⟨_, rfl, Or.inl rfl⟩
         | SB => exact ⟨_, rfl, Or.inr (Or.inl rfl)⟩
         | SF => exact ⟨_, rfl, Or.inr (Or.inr (Or.inl rfl))⟩
-        | SX => exact ⟨_, rfl, Or.inr (Or.inr (Or.inr rfl))⟩
+        | SX => exact ⟨_, rfl, Or.inr (Or.inr (Or.inr (Or.inl rfl)))⟩
+        | ST => exact ⟨_, rfl, Or.inr (Or.inr (Or.inr (Or.inr rfl)))⟩
         | MS => cases ht
         | X => cases ht
+        | T => cases ht
+        | P => cases ht
         | S => exact absurd (Option.some.inj ht).symm (Ty_e_ne_N t)
         | B => cases ht
         | C => cases ht
@@ -475,9 +517,17 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
     obtain ⟨u, hu, hu'⟩ := hx
     have hu2 : env.types.lookup x = some u := by rw [← hE.1 x]; exact hu
     have := typed_name_region hE hu
-    rcases hu' with e | e | e | e <;> subst e <;> simpa [hu2] using this
+    rcases hu' with e | e | e | e | e <;> subst e <;> simpa [hu2] using this
   | call f args => obtain ⟨_, h1, _⟩ := regionE_call h; exact callB_some hE hS hf ht h1
   | off f args => exact callB_some hE hS hf (typeE_off ht) (regionE_off h).1
+  | itemf x =>
+    have e1 : (regionE env (.itemf x) : CM (Option Reg)) b = .ok ((env.region.lookup x).map Reg.weaken, b) := rfl
+    rw [e1] at h; cases h
+    simpa using typed_name_region hE (typeE_itemf ht).1
+  | entryf x k e _ =>
+    obtain ⟨r1, _, e⟩ := regionE_entryf h
+    subst e
+    exact join_some (by simpa using typed_name_region hE (typeE_entryf ht).1)
   | entry x k e _ =>
     obtain ⟨r1, _, e⟩ := regionE_entry h
     subst e
@@ -486,11 +536,7 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
     obtain ⟨r1, r2, b1, h1, _, e⟩ := regionE_orelse h
     subst e; exact join_some (callB_some hE hS hf (typeE_orelse ht).1 h1)
   | newbox e ih =>
-    have ht' : typeE fs Γ e = some Ty.S.e := by
-      simp only [typeE] at ht
-      split at ht
-      · rename_i h1; exact (by simpa using h1 : typeE fs Γ e = some ETy.S)
-      · cases ht
+    obtain ⟨_, _, _, ht', _⟩ := typeE_newbox ht
     exact ih hS hf ht' h
   | newcrate e ih =>
     have ht' : typeE fs Γ e = some Ty.B.e := by
@@ -502,10 +548,8 @@ theorem regionE_some {env : Env} {Γ : Ctx} {b b' : BSt} {r : Option Reg} {fs : 
   | field x =>
     have e1 : (regionE env (.field x) : CM (Option Reg)) b = .ok (env.region.lookup x, b) := rfl
     rw [e1] at h; cases h
-    simp only [typeE] at ht
-    split at ht
-    · rename_i h1; exact typed_name_region hE (by simpa using h1)
-    · cases ht
+    obtain ⟨_, _, h1, _⟩ := typeE_field ht
+    exact typed_name_region hE h1
   | inner x =>
     have e1 : (regionE env (.inner x) : CM (Option Reg)) b = .ok (env.region.lookup x, b) := rfl
     rw [e1] at h; cases h

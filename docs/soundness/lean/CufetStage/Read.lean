@@ -47,6 +47,10 @@ def ty : SExp → Option Ty
   | .atom "MS" => some .MS
   | .atom "X" => some .X
   | .atom "SX" => some .SX
+  | .atom "T" => some .T
+  | .atom "ST" => some .ST
+  | .atom "P" => some .P
+  | .atom "H" => some .F                              -- a holder is the function value it holds
   | _ => none
 
 def name : SExp → Option String
@@ -72,6 +76,14 @@ def expr : SExp → Option Expr
   | .list [.atom "newcrate", e] => (expr e).map .newcrate
   | .list [.atom "inner", x] => (name x).map .inner
   | .list [.atom "entry", x, k, e] => do pure (.entry (← name x) (← num k) (← expr e))
+  | .list [.atom "newn", e] => (expr e).map .newbox
+  | .list [.atom "newp", e] => (expr e).map .newbox
+  | .list [.atom "newh", e] => expr e
+  | .list [.atom "kids", x] => (name x).map .field
+  | .list [.atom "rows", x] => (name x).map .field
+  | .list [.atom "act", x] => (name x).map .var
+  | .list [.atom "itemk", x] => (name x).map .itemf
+  | .list [.atom "entryf", x, k, e] => do pure (.entryf (← name x) (← num k) (← expr e))
   | .list [.atom "off", f, args] => do pure (.off (← name f) (← names args))
   | .list [.atom "orelse", f, args, e] => do pure (.orelse (← name f) (← names args) (← expr e))
   | _ => none
@@ -113,6 +125,13 @@ mutual
     | .list [.atom "callsoff", sid, f, args] => do pure (.callsoff (← num sid) (← name f) (← names args))
     | .list [.atom "put", sid, x, k, e] => do pure (.put (← num sid) (← name x) (← num k) (← expr e))
     | .list [.atom "task", sid, b, x, t] => do pure (.task (← num sid) (← body b) (← name x) (← ty t))
+    | .list [.atom "setkids", sid, x, e] => do pure (.setf (← num sid) (← name x) (← expr e))
+    | .list [.atom "setrows", sid, x, e] => do pure (.setf (← num sid) (← name x) (← expr e))
+    | .list [.atom "setact", sid, x, e] => do pure (.set (← num sid) (← name x) (← expr e))
+    | .list [.atom "insk", sid, x, e] => do pure (.insf (← num sid) (← name x) (← expr e))
+    | .list [.atom "putf", sid, x, k, e] => do pure (.putf (← num sid) (← name x) (← num k) (← expr e))
+    | .list [.atom "calla", sid, f, x] => do pure (.callf (← num sid) (← name f) (← name x))
+    | .list [.atom "useh", sid, f] => do pure (.usef (← num sid) (← name f))
     | .list [.atom "insx", sid, x, e] => do pure (.insx (← num sid) (← name x) (← expr e))
     | .list [.atom "setix", sid, x, e] => do pure (.setix (← num sid) (← name x) (← expr e))
     | .list [.atom "setx", sid, x, e] => do pure (.setx (← num sid) (← name x) (← expr e))

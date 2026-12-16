@@ -214,7 +214,7 @@ theorem body_task (hB : SpecBlock p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     tryCatch (runBlock g body) (fun
       | .freed => throw .freed
       | _ => throw .halt) >>= fun _ => lookup given >>= fun v => popFrame >>= fun _ => arenaBelow >>= fun below =>
-    get >>= fun s1 => copyV (deepFuel s1) below v >>= fun v' => popFreed >>= fun _ => defineName x v') s)
+    get >>= fun s1 => copyV (deepFuel s1) below [] v >>= fun v' => popFreed >>= fun _ => defineName x v') s)
   rw [bind_ok_run (frame_run hrun.2.1), bind_ok_run (pushArena_run s), bind_ok_run hhere,
     bind_ok_run (rfl : (get : M St) (pushed s) = .ok (pushed s) (pushed s))]
   -- what it sees, copied
@@ -334,7 +334,7 @@ theorem body_task (hB : SpecBlock p S A g) {s : St} {ty : Nat → Ty} {c : FC}
   obtain ⟨hvp, hvr⟩ := valOK_out htF hval
   have hlt : leadTy t ≠ .SF := by cases t <;> simp [leadTy] at htSF ⊢
   have hsl4 : SameLev s3 { s3 with frames := s3.frames.drop 1 } := sameLev_of rfl rfl
-  have hcv := copyV_ok (a := t0) (la := s.stack.size - 1) (deepFuel { s3 with frames := s3.frames.drop 1 })
+  have hcv := copyV_ok (a := t0) (la := s.stack.size - 1) (deepFuel { s3 with frames := s3.frames.drop 1 }) []
     { s3 with frames := s3.frames.drop 1 } ty3 v (leadTy t) hi4.1 hi4.2.1 hlb (Or.inr hlt) hvp hvr
     (fun j hj => by obtain ⟨l, hl, _⟩ := hvb j hj; exact ⟨l, by rw [hsl4.2]; exact hl⟩)
   apply res_bind

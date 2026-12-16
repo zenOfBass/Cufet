@@ -11,8 +11,13 @@ and the Lean machine's verdicts must be the model's.
 -/
 open Cufet
 
-def sorted (a : Ann) : Ann :=
+def sorted (a : List Note) : List Note :=
   (a.toArray.qsort (fun x y => x.1 < y.1)).toList
+
+/-- The Lean checker's annotations as the model writes them, which has none for a store it copies
+nowhere and points nowhere. -/
+def notes (a : Ann) : List Note :=
+  (a.ov.map fun (sid, ov) => (sid, ov, (a.cp.lookup sid).bind id)).filter fun n => n.2.1.isSome || n.2.2.isSome
 
 def main (args : List String) : IO UInt32 := do
   let some path := args.head? | do IO.eprintln "usage: difftest cases.txt"; return 2
@@ -31,13 +36,13 @@ def main (args : List String) : IO UInt32 := do
       untyped := untyped + 1
       if untyped ≤ 3 then IO.println s!"case {n} is not typed: {line.take 400}"
     let (ok, ann) := checkB c.home c.prog
-    let safe := isSafe c.home c.prog (if ok then ann else [])
-    let plain := isSafe c.home c.prog []
+    let safe := isSafe c.home c.prog (if ok then ann else {})
+    let plain := isSafe c.home c.prog {}
     if ok then accepted := accepted + 1
     if ok && !safe then unsafeAccepted := unsafeAccepted + 1
     let why :=
       (if ok != c.ok then [s!"checker: lean {ok}, model {c.ok}"] else []) ++
-      (if ok && c.ok && sorted ann != sorted c.ann then [s!"annotations: lean {repr (sorted ann)}, model {repr (sorted c.ann)}"] else []) ++
+      (if ok && c.ok && sorted (notes ann) != sorted (c.ann.filter fun n => n.2.1.isSome || n.2.2.isSome) then [s!"annotations: lean {repr (sorted (notes ann))}, model {repr (sorted c.ann)}"] else []) ++
       (if safe != c.safe then [s!"safe: lean {safe}, model {c.safe}"] else []) ++
       (if plain != c.plain then [s!"plain: lean {plain}, model {c.plain}"] else [])
     if !why.isEmpty then

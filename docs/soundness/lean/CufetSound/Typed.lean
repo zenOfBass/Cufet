@@ -22,6 +22,8 @@ inductive ETy where
   | F
   | SF
   | MS
+  | X
+  | SX
   deriving DecidableEq, Repr
 
 def Ty.e : Ty → ETy
@@ -33,6 +35,8 @@ def Ty.e : Ty → ETy
   | .F => .F
   | .SF => .SF
   | .MS => .MS
+  | .X => .X
+  | .SX => .SX
 
 abbrev Ctx := List (String × Ty)
 
@@ -49,6 +53,7 @@ def typeE (fs : List Func) (Γ : Ctx) : Expr → Option ETy
     | some .S => some .N
     | some .SB => some .B
     | some .SF => some .F
+    | some .SX => some .X
     | _ => none
   | .call f args => do
     let fn ← fs.find? (·.name == f)
@@ -71,6 +76,7 @@ def elemOf : Ty → Option ETy
   | .SS => some .S
   | .SB => some .B
   | .SF => some .F
+  | .SX => some .X
   | _ => none
 
 def distinctNames : List String → Bool
@@ -131,6 +137,7 @@ mutual
         | some .SS => some Ty.S
         | some .SB => some Ty.B
         | some .SF => some Ty.F
+        | some .SX => some Ty.X
         | _ => none
       match t with
       | some t => if (Γ.lookup row).isNone && typedStmts fs R true tr ((row, t) :: Γ) body then some Γ else none
@@ -151,6 +158,8 @@ mutual
       | some fn => if !isMethod fn.name && argsTyped Γ fn.params args then some Γ else none
       | none => none
     | .failoff _ => some Γ
+    | .insx _ x e | .setix _ x e => if Γ.lookup x == some .SX && typeE fs Γ e == some .X then some Γ else none
+    | .setx _ x e => if Γ.lookup x == some .X && typeE fs Γ e == some .X then some Γ else none
     | .task _ body x t =>
       if (Γ.lookup x).isNone && t != .F && t != .SF && givesBack body t && typedStmts fs none false false Γ body
       then some ((x, t) :: Γ) else none

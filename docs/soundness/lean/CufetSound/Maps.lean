@@ -151,7 +151,7 @@ omit [Cert] in
 theorem checkStmt_each {g : Nat} {env env' : Env} {sid : Nat} {row x : String} {body : List Stmt} {b b' : BSt}
     (h : checkStmt (g + 1) env (.each sid row x body) b = .ok (env', b')) :
     ∃ t, ((env.types.lookup x = some .SS ∧ t = .S) ∨ (env.types.lookup x = some .SB ∧ t = .B) ∨
-        (env.types.lookup x = some .SF ∧ t = .F)) ∧
+        (env.types.lookup x = some .SF ∧ t = .F) ∨ (env.types.lookup x = some .SX ∧ t = .X)) ∧
       loopIter g 30 env env.region body (some (row, t, (env.region.lookup x).map (rowReg t))) b = .ok (env', b') := by
   obtain ⟨t, b1, h1, h2⟩ := bind_ok h
   unfold rowTy at h1
@@ -162,8 +162,10 @@ theorem checkStmt_each {g : Nat} {env env' : Env} {sid : Nat} {row x : String} {
     cases u with
     | SS => cases h1; exact ⟨_, Or.inl ⟨rfl, rfl⟩, h2⟩
     | SB => cases h1; exact ⟨_, Or.inr (Or.inl ⟨rfl, rfl⟩), h2⟩
-    | SF => cases h1; exact ⟨_, Or.inr (Or.inr ⟨rfl, rfl⟩), h2⟩
+    | SF => cases h1; exact ⟨_, Or.inr (Or.inr (Or.inl ⟨rfl, rfl⟩)), h2⟩
+    | SX => cases h1; exact ⟨_, Or.inr (Or.inr (Or.inr ⟨rfl, rfl⟩)), h2⟩
     | MS => exact (reject_ok h1).elim
+    | X => exact (reject_ok h1).elim
     | F => exact (reject_ok h1).elim
     | S => exact (reject_ok h1).elim
     | B => exact (reject_ok h1).elim

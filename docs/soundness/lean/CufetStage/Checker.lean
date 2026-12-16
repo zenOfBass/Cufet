@@ -227,7 +227,7 @@ theorem g_regionE (env : Env) : ∀ e : Expr, GrowsM (regionE env e)
   | .new t => GrowsM.pure _
   | .item x => by
     show GrowsM (if env.types.lookup x = some .SF then pure ((env.region.lookup x).map fun r => unknownF r.weaken)
-      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX then pure none
+      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX && env.types.lookup x != some .ST then pure none
       else pure ((env.region.lookup x).map Reg.weaken))
     split
     · exact GrowsM.pure _
@@ -239,6 +239,8 @@ theorem g_regionE (env : Env) : ∀ e : Expr, GrowsM (regionE env e)
   | .inner x => GrowsM.pure _
   | .off f args => GrowsM.bind (g_callB env f args) (fun _ => GrowsM.bind g_mayPass (fun _ => GrowsM.pure _))
   | .entry x k e => GrowsM.bind (g_regionE env e) (fun _ => GrowsM.pure _)
+  | .itemf x => GrowsM.pure _
+  | .entryf x k e => GrowsM.bind (g_regionE env e) (fun _ => GrowsM.pure _)
   | .orelse f args e => GrowsM.bind (g_callB env f args) (fun _ => GrowsM.bind (g_regionE env e) (fun _ => GrowsM.pure _))
 
 theorem g_setone_mark : GrowsM (modify fun s : BSt => { s with setone := true } : CM Unit) := by
@@ -365,6 +367,7 @@ theorem g_popTry : GrowsM popTry := by
 
 theorem g_rowTy (env : Env) (x : String) : GrowsM (rowTy env x) := by
   unfold rowTy; split
+  · exact GrowsM.pure _
   · exact GrowsM.pure _
   · exact GrowsM.pure _
   · exact GrowsM.pure _
@@ -506,6 +509,13 @@ theorem g_checks : ∀ g : Nat,
       | setf sid x e | setin sid x e =>
         exact GrowsM.bind (g_setField env x e) (fun _ => GrowsM.bind (g_markOne x) (fun _ => GrowsM.pure _))
       | insf sid x e =>
+        show GrowsM (match env.region.lookup x with
+          | some t => do storeInto env sid (some t) e; pure env
+          | none => pure env)
+        split
+        · exact GrowsM.bind (g_storeInto _ _ _ _) (fun _ => GrowsM.pure _)
+        · exact GrowsM.pure _
+      | putf sid x k e =>
         show GrowsM (match env.region.lookup x with
           | some t => do storeInto env sid (some t) e; pure env
           | none => pure env)
@@ -761,6 +771,7 @@ theorem q_rowTy (env : Env) (x : String) : QuietM (rowTy env x) := by
   · exact QuietM.pure _
   · exact QuietM.pure _
   · exact QuietM.pure _
+  · exact QuietM.pure _
   · exact QuietM.reject
 
 theorem q_checkTask (g : Nat) (env : Env) (body : List Stmt) : QuietM (checkTask g env body) := by
@@ -846,7 +857,7 @@ theorem n_regionE (env : Env) : ∀ e : Expr, NearM env.region (regionE env e)
   | .new t => QuietM.near (QuietM.pure _)
   | .item x => by
     show NearM env.region (if env.types.lookup x = some .SF then pure ((env.region.lookup x).map fun r => unknownF r.weaken)
-      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX then pure none
+      else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX && env.types.lookup x != some .ST then pure none
       else pure ((env.region.lookup x).map Reg.weaken))
     split
     · exact QuietM.near (QuietM.pure _)
@@ -860,6 +871,8 @@ theorem n_regionE (env : Env) : ∀ e : Expr, NearM env.region (regionE env e)
   | .off f args =>
     NearM.bind (QuietM.near (q_callB env f args)) (fun _ => NearM.bind (QuietM.near q_mayPass) (fun _ => QuietM.near (QuietM.pure _)))
   | .entry x k e => NearM.bind (n_regionE env e) (fun _ => QuietM.near (QuietM.pure _))
+  | .itemf x => QuietM.near (QuietM.pure _)
+  | .entryf x k e => NearM.bind (n_regionE env e) (fun _ => QuietM.near (QuietM.pure _))
   | .orelse f args e =>
     NearM.bind (QuietM.near (q_callB env f args)) (fun _ => NearM.bind (n_regionE env e) (fun _ => QuietM.near (QuietM.pure _)))
 
@@ -1121,6 +1134,13 @@ theorem t_checks : ∀ g : Nat,
       | setf sid x e | setin sid x e =>
         exact TopM.bind (NearM.top (n_setField env x e)) (fun _ => TopM.bind (QuietM.top (q_markOne x)) (fun _ => TopM.pure _))
       | insf sid x e =>
+        show TopM (match env.region.lookup x with
+          | some t => do storeInto env sid (some t) e; pure env
+          | none => pure env)
+        split
+        · exact TopM.bind (NearM.top (n_storeInto _ _ _ _)) (fun _ => TopM.pure _)
+        · exact TopM.pure _
+      | putf sid x k e =>
         show TopM (match env.region.lookup x with
           | some t => do storeInto env sid (some t) e; pure env
           | none => pure env)

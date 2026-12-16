@@ -21,6 +21,9 @@ def ValE (s : St) (ty : Nat → Ty) : ETy → Val → Prop
   | .MS, v => valOK s ty .MS v
   | .X, v => valOK s ty .X v
   | .SX, v => valOK s ty .SX v
+  | .T, v => valOK s ty .T v
+  | .ST, v => valOK s ty .ST v
+  | .P, v => valOK s ty .P v
 
 /-- What an expression leaves: the state well formed with the same frames and stack, every level
 that was there kept, and a value of its type that its region is true of. -/
@@ -78,6 +81,9 @@ theorem valE_of_valOK {s : St} {ty : Nat → Ty} {v : Val} : ∀ t, valOK s ty t
   | .MS, h => h
   | .X, h => h
   | .SX, h => h
+  | .T, h => h
+  | .ST, h => h
+  | .P, h => h
 
 theorem valOK_plain {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val} (hp : plainV v)
     (h : ∀ j, j ∈ refs v → j < s.heap.size ∧ ty j = leadTy t) : valOK s ty t v := by
@@ -92,6 +98,9 @@ theorem valOK_plain {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val
   | MS => exact ⟨hp, h⟩
   | X => exact ⟨hp, h⟩
   | SX => exact ⟨hp, h⟩
+  | T => exact ⟨hp, h⟩
+  | ST => exact ⟨hp, h⟩
+  | P => exact ⟨hp, h⟩
 
 theorem valOK_out {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val} (h : valOK s ty t v) :
     plainV v ∧ ∀ j, j ∈ refs v → j < s.heap.size ∧ ty j = leadTy t := by
@@ -106,6 +115,9 @@ theorem valOK_out {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val} 
   | MS => exact h
   | X => exact h
   | SX => exact h
+  | T => exact h
+  | ST => exact h
+  | P => exact h
 
 theorem valOK_lt {s : St} {ty : Nat → Ty} {t : Ty} {v : Val} (h : valOK s ty t v) : ∀ j, j ∈ refs v → j < s.heap.size := by
   intro j hj
@@ -192,6 +204,7 @@ def itemReg (t : Ty) (r : Option Reg) : Option Reg :=
   | .SS => r.map Reg.weaken
   | .SB => r.map Reg.weaken
   | .SX => r.map Reg.weaken
+  | .ST => r.map Reg.weaken
   | .SF => r.map fun r => unknownF r.weaken
   | _ => none
 
@@ -273,7 +286,7 @@ theorem evalE_item {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} 
         rw [hfr] at e; cases e
         cases t with
         | S => exact hS hty w hmem
-        | SS | SB | SX =>
+        | SS | SB | SX | ST =>
           obtain ⟨r0, hr0⟩ := Option.isSome_iff_exists.mp hreg
           rw [hr0] at hc ⊢
           exact claim_below (by simp [refs]) hl (hK.1 (by rw [hty]; simp [leadTy])) hbelow r0 hc
@@ -285,6 +298,8 @@ theorem evalE_item {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} 
         | F => simp [elemOf] at het
         | MS => simp [elemOf] at het
         | X => simp [elemOf] at het
+        | T => simp [elemOf] at het
+        | P => simp [elemOf] at het
         | B => simp [elemOf] at het
         | C => simp [elemOf] at het
       · cases t with
@@ -301,10 +316,16 @@ theorem evalE_item {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} 
           simp [elemOf] at het; subst het
           refine ⟨hK.1 (by rw [hty]; simp [leadTy]), ?_⟩
           intro j hj; obtain ⟨a, b, _⟩ := hW2 _ hmem j hj; exact ⟨a, (b (by rw [hty]; simp [leadTy])).trans (by rw [hty]; rfl)⟩
+        | ST =>
+          simp [elemOf] at het; subst het
+          refine ⟨hK.1 (by rw [hty]; simp [leadTy]), ?_⟩
+          intro j hj; obtain ⟨a, b, _⟩ := hW2 _ hmem j hj; exact ⟨a, (b (by rw [hty]; simp [leadTy])).trans (by rw [hty]; rfl)⟩
         | SF => simp [elemOf] at het; subst het; exact (hK.2 hty).1
         | F => simp [elemOf] at het
         | MS => simp [elemOf] at het
         | X => simp [elemOf] at het
+        | T => simp [elemOf] at het
+        | P => simp [elemOf] at het
         | B => simp [elemOf] at het
         | C => simp [elemOf] at het
       · intro j hj

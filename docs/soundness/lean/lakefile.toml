@@ -1,6 +1,10 @@
 name = "cufet-soundness"
 defaultTargets = ["CufetSound", "difftest", "CufetStage", "diffteststage"]
 
+# A type named `T` is what the model calls a node, and `T` is a common variable here.
+[leanOptions]
+weak.linter.constructorNameAsVariable = false
+
 [[lean_lib]]
 name = "CufetSound"
 

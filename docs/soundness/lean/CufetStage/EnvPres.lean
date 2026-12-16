@@ -394,9 +394,11 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
       | setf sid x e =>
         simp only [typedStmt] at ht
         split at ht
-        · cases ht
-          obtain ⟨r, _, _, e', _⟩ := checkStmt_setf h
-          subst e'; exact envOK_set hE
+        · split at ht
+          · cases ht
+            obtain ⟨r, _, _, e', _⟩ := checkStmt_setf h
+            subst e'; exact envOK_set hE
+          · cases ht
         · cases ht
       | setin sid x e =>
         simp only [typedStmt] at ht
@@ -408,7 +410,14 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
       | insf sid x e =>
         simp only [typedStmt] at ht
         split at ht
-        · cases ht; obtain ⟨e', _⟩ := checkStmt_insf h; subst e'; exact ⟨hE, Stable.refl _⟩
+        · split at ht
+          · cases ht; obtain ⟨e', _⟩ := checkStmt_insf h; subst e'; exact ⟨hE, Stable.refl _⟩
+          · cases ht
+        · cases ht
+      | putf sid x k e =>
+        simp only [typedStmt] at ht
+        split at ht
+        · cases ht; obtain ⟨e', _⟩ := checkStmt_putf h; subst e'; exact ⟨hE, Stable.refl _⟩
         · cases ht
       | callm sid f args =>
         simp only [typedStmt] at ht

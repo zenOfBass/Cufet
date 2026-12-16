@@ -113,23 +113,26 @@ def chk (v : Val) : M Val := do
     if alive (← get) o then pure v else throw .freed
   | _ => pure v
 
-/-- Everything reachable from `v` is alive. -/
-def deep : Nat → Val → M Unit
-  | 0, _ => pure ()
-  | n + 1, .obj i => do
+/-- Everything reachable from the values `work` is alive, the objects `seen` aside, which have been
+looked at: a node may be in its own kids, and to follow it round would never end. -/
+def deepW : Nat → List Val → List Nat → M Unit
+  | 0, _, _ => pure ()
+  | _ + 1, [], _ => pure ()
+  | n + 1, .obj i :: work, seen =>
+    if seen.contains i then deepW n work seen else do
     let _ ← chk (.obj i)
     let o ← getObj i
-    o.elems.toList.forM (deep n)
-  | n + 1, .box v => deep n v
-  | n + 1, .crate v => deep n v
-  | n + 1, .clo _ _ env vals => do
-    deep n env
-    (capsOf vals).forM (deep n)
-  | _ + 1, _ => pure ()
+    deepW n (o.elems.toList ++ work) (i :: seen)
+  | n + 1, .box v :: work, seen => deepW n (v :: work) seen
+  | n + 1, .crate v :: work, seen => deepW n (v :: work) seen
+  | n + 1, .clo _ _ env vals :: work, seen => deepW n (env :: capsOf vals ++ work) seen
+  | n + 1, _ :: work, seen => deepW n work seen
 
-/-- Enough for `deep` to reach everything: a chain from a value passes each object once, with at
-most a box or a function value between two, and a crate only first. -/
-def deepFuel (s : St) : Nat := 2 * s.heap.size + 3
+def deep (n : Nat) (v : Val) : M Unit := deepW n [v] []
+
+/-- Far more than `deepW` can use: it takes one for each value it meets, of which the 400 steps of a run
+make and store a few hundred. -/
+def deepFuel (_ : St) : Nat := 1000000
 
 def checkEverything : M Unit := do
   let s ← get
@@ -294,19 +297,21 @@ def copyL (f : Val → M Val) : List Val → M (List Val)
     let vs' ← copyL f vs
     pure (v' :: vs')
 
-/-- `v` deep-copied into the arena `a`, a function value as itself. -/
-def copyV : Nat → Nat → Val → M Val
-  | 0, _, _ => throw .halt
-  | g + 1, a, .obj i => do
+/-- `v` deep-copied into the arena `a`, a function value as itself. `path` is the objects it is inside:
+a node in its own kids has no end to its copy, and the run stops itself there, as the program does. -/
+def copyV : Nat → Nat → List Nat → Val → M Val
+  | 0, _, _, _ => throw .halt
+  | g + 1, a, path, .obj i => do
     let _ ← chk (.obj i)
+    if path.contains i then throw .halt else do
     let o ← getObj i
-    let es ← copyL (copyV g a) o.elems.toList
+    let es ← copyL (copyV g a (i :: path)) o.elems.toList
     let s ← get
     set { s with heap := s.heap.push { hdr := a, buf := a, elems := es.toArray, keys := o.keys } }
     pure (.obj s.heap.size)
-  | g + 1, a, .box v => do pure (.box (← copyV g a v))
-  | g + 1, a, .crate v => do pure (.crate (← copyV g a v))
-  | _ + 1, _, v => pure v
+  | g + 1, a, path, .box v => do pure (.box (← copyV g a path v))
+  | g + 1, a, path, .crate v => do pure (.crate (← copyV g a path v))
+  | _ + 1, _, _, v => pure v
 
 /-- A text on its way into `o`, or into a name, copied first where its store says. -/
 def copyTo (sid : Nat) (v o : Val) : M Val := do
@@ -314,12 +319,12 @@ def copyTo (sid : Nat) (v o : Val) : M Val := do
   match (s.ann.cp.lookup sid).bind id with
   | some (.depth k) => do
     match s.stack[(← frame).base + k]? with
-    | some a => copyV (deepFuel s) a v
+    | some a => copyV (deepFuel s) a [] v
     | none => throw .halt
   | some .home => match o with
     | .obj i => do
       let ob ← getObj i
-      copyV (deepFuel s) ob.hdr v
+      copyV (deepFuel s) ob.hdr [] v
     | _ => throw .halt
   | none => pure v
 
@@ -327,7 +332,7 @@ def copyTo (sid : Nat) (v o : Val) : M Val := do
 def copyNames (g a : Nat) : List (String × Val) → M (List (String × Val))
   | [] => pure []
   | (x, v) :: rest => do
-    let v' ← copyV g a v
+    let v' ← copyV g a [] v
     let rest' ← copyNames g a rest
     pure ((x, v') :: rest')
 
@@ -407,6 +412,23 @@ mutual
           | some v => pure v
           | none => throw .halt
         | none => evalE g e
+      | _ => throw .halt
+    | _ + 1, .itemf x => do
+      match (← lookup x) with
+      | .box v => do firstElem (← chk v)
+      | _ => throw .halt
+    | g + 1, .entryf x k e => do
+      match (← lookup x) with
+      | .box v => do
+        match (← chk v) with
+        | .obj i => do
+          let ob ← getObj i
+          match ob.at k with
+          | some j => match ob.elems[j]? with
+            | some v => pure v
+            | none => throw .halt
+          | none => evalE g e
+        | _ => throw .halt
       | _ => throw .halt
 
   /-- A call: its result, and for a method what it left in `one`. -/
@@ -591,9 +613,24 @@ mutual
         let v ← lookup given
         popFrame
         let below ← arenaBelow
-        let v' ← copyV (deepFuel (← get)) below v
+        let v' ← copyV (deepFuel (← get)) below [] v
         popFreed
         defineName x v'
+      | .putf sid x k e => do
+        let v ← evalE g e
+        match (← lookup x) with
+        | .box o0 => do
+          match (← chk o0) with
+          | .obj i => do
+            let ob ← getObj i
+            match ob.at k with
+            | some j => modifyObj i fun ob => { ob with elems := ob.elems.set! j v }
+            | none => do
+              grow sid (.obj i)
+              pushKey (.obj i) k
+              append (.obj i) v
+          | _ => throw .halt
+        | _ => throw .halt
       | .insx sid x e => do
         let v ← evalE g e
         let o ← chk (← lookup x)

@@ -498,6 +498,21 @@ LEGAL['a text kept outside its rabbit, by a name, a series and a loop'] = ([], [
 ])
 FORWARD |= {'a text kept outside its rabbit, by a name, a series and a loop'}
 
+# A node may be put into its own kids: what it leads to then leads back to it, at its own level.
+LEGAL['a node in its own kids, twice, and in a node of a rabbit'] = ([], [
+    ('def', next(n), 'root', 'T', ('newn', ('new', 'ST'))),
+    ('insk', next(n), 'root', ('var', 'root')),
+    ('insk', next(n), 'root', ('var', 'root')),
+    ('rabbit', next(n), [
+        ('def', next(n), 'mine', 'T', ('newn', ('new', 'ST'))),
+        ('insk', next(n), 'mine', ('var', 'root')),
+        ('def', next(n), 'kid', 'T', ('itemk', 'mine')),
+        ('use', next(n), 'kid'),
+        ('use', next(n), 'mine'),
+    ]),
+    ('use', next(n), 'root'),
+])
+
 # A failure passed off out of a rabbit in the function: that rabbit is freed, the caller's Try catches it.
 LEGAL['a failure passed off out of a rabbit, after a store into the argument'] = (
     [('h0', [('p', SS)], None, [

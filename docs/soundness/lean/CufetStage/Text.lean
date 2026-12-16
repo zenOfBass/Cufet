@@ -20,11 +20,11 @@ def Placed (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fr : Frame) (frs 
 theorem text_copied {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame} {v : Val}
     {a la gas : Nat} (hi : Inv s ty (c :: cs)) (hfr : s.frames = fr :: frs) (hv : valOK s ty .X v) (hl : Live s v)
     (hla : idxIn s.stack.toList a = some la) :
-    match copyV gas a v s with
+    match copyV gas a [] v s with
     | .ok v' s2 => ∃ ty2, Grown s s2 ∧ Placed s ty c cs fr frs v' s2 ty2 ∧ ∀ j, j ∈ refs v' → objLev s2 j = some la
     | .error e _ => e = .halt := by
-  have h := copyV_ok (a := a) gas s ty v .X hi.1 hi.2.1 hla (Or.inr (by simp)) hv.1 hv.2 hl
-  cases hc : copyV gas a v s with
+  have h := copyV_ok (a := a) gas [] s ty v .X hi.1 hi.2.1 hla (Or.inr (by simp)) hv.1 hv.2 hl
+  cases hc : copyV gas a [] v s with
   | error e s2 => rw [hc] at h; exact h
   | ok v' s2 =>
     rw [hc] at h
@@ -44,12 +44,12 @@ theorem copyTo_none {sid : Nat} {v o : Val} {s : St} (h : s.ann.cp.lookup sid = 
 omit [Cert] in
 theorem copyTo_depth {sid k a : Nat} {v o : Val} {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs)
     (h : s.ann.cp.lookup sid = some (some (.depth k))) (ha : s.stack[fr.base + k]? = some a) :
-    copyTo sid v o s = copyV (deepFuel s) a v s := by
+    copyTo sid v o s = copyV (deepFuel s) a [] v s := by
   simp [copyTo, h, frame, hfr, ha, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
 
 omit [Cert] in
 theorem copyTo_home {sid i : Nat} {v : Val} {s : St} (h : s.ann.cp.lookup sid = some (some .home)) (hi : i < s.heap.size) :
-    copyTo sid v (.obj i) s = copyV (deepFuel s) s.heap[i].hdr v s := by
+    copyTo sid v (.obj i) s = copyV (deepFuel s) s.heap[i].hdr [] v s := by
   simp [copyTo, h, getObj, hi, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
 
 omit [Cert] in
@@ -97,7 +97,7 @@ theorem text_ready {s s1 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List FC} {fr
   have hhdr : idxIn s1.stack.toList s1.heap[i].hdr = some l := by
     unfold objLev at hl; simpa [hi] using hl
   -- copied into the arena the series is in, whichever way that was found
-  have copied : copyTo sid v (.obj i) s1 = copyV (deepFuel s1) s1.heap[i].hdr v s1 →
+  have copied : copyTo sid v (.obj i) s1 = copyV (deepFuel s1) s1.heap[i].hdr [] v s1 →
       (∀ s2 : St, s2.frames = fr :: frs → s2.ann = s1.ann → s2.home = s1.home →
         ∀ hi2 : i < s2.heap.size, s2.heap[i].buf = s2.heap[i].hdr → s2.override = none → objLev s2 i = some l → ArenaOK s2 →
           grow sid (.obj i) s2 = .ok () s2) →
@@ -107,7 +107,7 @@ theorem text_ready {s s1 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List FC} {fr
     intro e hgrow
     rw [e]
     have h := text_copied (gas := deepFuel s1) hi1 hfr1 hv hlive hhdr
-    cases hc : copyV (deepFuel s1) s1.heap[i].hdr v s1 with
+    cases hc : copyV (deepFuel s1) s1.heap[i].hdr [] v s1 with
     | error e s2 => rw [hc] at h; exact h
     | ok v' s2 =>
       rw [hc] at h
@@ -163,7 +163,7 @@ theorem copyTo_halts {s s2 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr :
             throw, throwThe, MonadExceptOf.throw, EStateM.throw]
         rw [this] at h; cases h; rfl
       | some a =>
-        have e1 : copyTo sid v o s = copyV (deepFuel s) a v s := by
+        have e1 : copyTo sid v o s = copyV (deepFuel s) a [] v s := by
           simp [copyTo, hcp, frame, hfr, ha, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
         have h2 := text_copied (gas := deepFuel s) hi hfr hv hl (idx_of_stack hi.1 ha)
         rw [← e1, h] at h2; exact h2
@@ -348,7 +348,7 @@ theorem body_setx (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
         have h3 := hi1.2.2.2.1
         omega
       have hst : s1.stack[fr.base + sl]? = some s1.stack[fr.base + sl] := by simp [hle]
-      rw [show (copyTo sid v .none >>= fun v' => assign x v') s1 = (copyV (deepFuel s1) s1.stack[fr.base + sl] v >>= fun v' => assign x v') s1 from by
+      rw [show (copyTo sid v .none >>= fun v' => assign x v') s1 = (copyV (deepFuel s1) s1.stack[fr.base + sl] [] v >>= fun v' => assign x v') s1 from by
         show EStateM.bind _ _ s1 = EStateM.bind _ _ s1
         unfold EStateM.bind
         rw [copyTo_depth hfr1 (by rw [hann]; exact hcp A hgb.2.2.1) hst]]

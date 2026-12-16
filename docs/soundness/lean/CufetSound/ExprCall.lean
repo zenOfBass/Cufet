@@ -553,6 +553,7 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
         | some .S => some ETy.N
         | some .SB => some ETy.B
         | some .SF => some ETy.F
+        | some .SX => some ETy.X
         | _ => none) = some et at ht
       cases hg : Γ.lookup x with
       | none => rw [hg] at ht; cases ht
@@ -625,7 +626,7 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
           obtain ⟨r0, hr0⟩ := Option.isSome_iff_exists.mp (typed_name_region hE hΓx)
           rw [hr0] at hcl ⊢
           refine postE_join hfr (Or.inl rfl) (postE_same hi (fun fr' frs' e => ?_)
-            ⟨(hK v hmem).1 hne, fun j hj => ⟨(hW2 v hmem j hj).1, (hW2 v hmem j hj).2.1 hne⟩⟩
+            ⟨(hK v hmem).1 hne, fun j hj => ⟨(hW2 v hmem j hj).1, ((hW2 v hmem j hj).2.1 hne).trans (by rw [htyi]; rfl)⟩⟩
             (fun j hj => by obtain ⟨l', h, _⟩ := hbelow j hj; exact ⟨l', h⟩))
           rw [hfr] at e; cases e
           exact claim_below (by simp [refs]) hl ((hK v hmem).1 hne) hbelow r0 hcl
