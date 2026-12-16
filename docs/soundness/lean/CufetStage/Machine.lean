@@ -61,6 +61,10 @@ structure Obj where
   elems : Array Val
   /-- A map's keys, each beside its value in `elems`; none for a series. -/
   keys : Array Nat := #[]
+  /-- The keys of a map keyed by text, each a text of the heap. -/
+  tkeys : Array Val := #[]
+  /-- What a text says, so far as a key is told from another by it. -/
+  text : Nat := 0
   deriving Repr, Inhabited
 
 structure Frame where
@@ -122,7 +126,7 @@ def deepW : Nat → List Val → List Nat → M Unit
     if seen.contains i then deepW n work seen else do
     let _ ← chk (.obj i)
     let o ← getObj i
-    deepW n (o.elems.toList ++ work) (i :: seen)
+    deepW n (o.elems.toList ++ (o.tkeys.toList ++ work)) (i :: seen)
   | n + 1, .box v :: work, seen => deepW n (v :: work) seen
   | n + 1, .crate v :: work, seen => deepW n (v :: work) seen
   | n + 1, .clo _ _ env vals :: work, seen => deepW n (env :: capsOf vals ++ work) seen
@@ -228,6 +232,35 @@ def pushKey (o : Val) (k : Nat) : M Unit := do
 /-- Where a map has the key `k`. -/
 def Obj.at (ob : Obj) (k : Nat) : Option Nat := ob.keys.findIdx? (· == k)
 
+def pushKeyT (o : Val) (k : Val) : M Unit := do
+  match o with
+  | .obj i => modifyObj i fun ob => { ob with tkeys := ob.tkeys.push k }
+  | _ => throw .halt
+
+/-- What a text says. -/
+def textOf (k : Val) : M Nat := do
+  match (← chk k) with
+  | .obj i => do pure (← getObj i).text
+  | _ => throw .halt
+
+/-- Where, from the `n`-th on, the texts `ks` have one that says `want`. -/
+def findText (want : Nat) : List Val → Nat → M (Option Nat)
+  | [], _ => pure none
+  | k :: ks, n => do
+    if (← textOf k) = want then pure (some n) else findText want ks (n + 1)
+
+/-- An entry of a map taken away: both buffers close up, and nothing is allocated. -/
+def Obj.without (ob : Obj) (j : Nat) : Obj :=
+  { ob with
+    elems := ob.elems.eraseIdxIfInBounds j
+    keys := ob.keys.eraseIdxIfInBounds j
+    tkeys := ob.tkeys.eraseIdxIfInBounds j }
+
+def dropEntry (o : Val) (j : Nat) : M Unit := do
+  match o with
+  | .obj i => modifyObj i fun ob => ob.without j
+  | _ => throw .halt
+
 def firstElem (o : Val) : M Val := do
   match o with
   | .obj i =>
@@ -276,10 +309,16 @@ def trimScopes (n : Nat) : M Unit := do
   let fr ← frame
   setFrame { fr with scopes := fr.scopes.drop (fr.scopes.length - n) }
 
-/-- A scope holding one name, as `For each` opens for its row. -/
-def pushRow (x : String) (v : Val) : M Unit := do
+/-- The names `For each` gives its `k`-th row of `ob`, and their values. -/
+def rowScope (row : String) (key : Option String) (ob : Obj) (k : Nat) : Option (List (String × Val)) :=
+  match key with
+  | none => ob.elems[k]?.map fun v => [(row, v)]
+  | some kn => ob.elems[k]?.bind fun v => ob.tkeys[k]?.map fun t => [(kn, t), (row, v)]
+
+/-- A scope holding a row's names, as `For each` opens. -/
+def pushRow (sc : List (String × Val)) : M Unit := do
   let fr ← frame
-  setFrame { fr with scopes := [(x, v)] :: fr.scopes }
+  setFrame { fr with scopes := sc :: fr.scopes }
 
 /-- The values of a call's arguments, each name looked up. -/
 def lookupAll : List String → M (List Val)
@@ -306,8 +345,9 @@ def copyV : Nat → Nat → List Nat → Val → M Val
     if path.contains i then throw .halt else do
     let o ← getObj i
     let es ← copyL (copyV g a (i :: path)) o.elems.toList
+    let ts ← copyL (copyV g a (i :: path)) o.tkeys.toList
     let s ← get
-    set { s with heap := s.heap.push { hdr := a, buf := a, elems := es.toArray, keys := o.keys } }
+    set { s with heap := s.heap.push { hdr := a, buf := a, elems := es.toArray, keys := o.keys, tkeys := ts.toArray, text := o.text } }
     pure (.obj s.heap.size)
   | g + 1, a, path, .box v => do pure (.box (← copyV g a path v))
   | g + 1, a, path, .crate v => do pure (.crate (← copyV g a path v))
@@ -408,6 +448,24 @@ mutual
       | .obj i => do
         let ob ← getObj i
         match ob.at k with
+        | some j => match ob.elems[j]? with
+          | some v => pure v
+          | none => throw .halt
+        | none => evalE g e
+      | _ => throw .halt
+    | _ + 1, .newk n => do
+      let o ← newObj
+      match o with
+      | .obj i => modifyObj i fun ob => { ob with text := n }
+      | _ => pure ()
+      pure o
+    | g + 1, .entryt x key e => do
+      let o ← chk (← lookup x)
+      let want ← textOf (← evalE g key)
+      match o with
+      | .obj i => do
+        let ob ← getObj i
+        match (← findText want ob.tkeys.toList 0) with
         | some j => match ob.elems[j]? with
           | some v => pure v
           | none => throw .halt
@@ -552,11 +610,11 @@ mutual
         | a :: _, some v => assign a v
         | _, _ => pure ()
       | .loop _ body => loopTurns g 3 body
-      | .each _ row x body => do
+      | .each _ row key whole x body => do
         match (← chk (← lookup x)) with
         | .obj i => do
           let n := (← getObj i).elems.size
-          eachTurns g i 0 n row body
+          eachTurns g i 0 n row key whole body
         | _ => throw .halt
       | .stop _ => throw (.leave true)
       | .skip _ => throw (.leave false)
@@ -631,6 +689,39 @@ mutual
               append (.obj i) v
           | _ => throw .halt
         | _ => throw .halt
+      | .putt sid x key e => do
+        let k ← evalE g key
+        let v ← evalE g e
+        let o ← chk (← lookup x)
+        let k' ← copyTo sid k o
+        let want ← textOf k'
+        match o with
+        | .obj i => do
+          let ob ← getObj i
+          match (← findText want ob.tkeys.toList 0) with
+          | some j => modifyObj i fun ob => { ob with elems := ob.elems.set! j v }
+          | none => do
+            grow sid o
+            pushKeyT o k'
+            append o v
+        | _ => throw .halt
+      | .remk _ x k => do
+        let o ← chk (← lookup x)
+        match o with
+        | .obj i => do
+          match (← getObj i).at k with
+          | some j => dropEntry o j
+          | none => pure ()
+        | _ => throw .halt
+      | .remt _ x key => do
+        let o ← chk (← lookup x)
+        let want ← textOf (← evalE g key)
+        match o with
+        | .obj i => do
+          match (← findText want (← getObj i).tkeys.toList 0) with
+          | some j => dropEntry o j
+          | none => pure ()
+        | _ => throw .halt
       | .insx sid x e => do
         let v ← evalE g e
         let o ← chk (← lookup x)
@@ -666,21 +757,23 @@ mutual
         | e => throw e
       if more then loopTurns g n body else pure ()
 
-  /-- The turns of a For each from the `k`-th item of the series `i`, of the `n` it had at the start. -/
-  def eachTurns : Nat → Nat → Nat → Nat → String → List Stmt → M Unit
-    | 0, _, _, _, _, _ => throw .halt
-    | g + 1, i, k, n, row, body =>
-      if k ≥ n then pure () else do
-      match (← getObj i).elems[k]? with
+  /-- The turns of a For each from the `k`-th item of `i`, of the `n` it had at the start. -/
+  def eachTurns : Nat → Nat → Nat → Nat → String → Option String → Bool → List Stmt → M Unit
+    | 0, _, _, _, _, _, _, _ => throw .halt
+    | g + 1, i, k, n, row, key, whole, body => do
+      let ob ← getObj i
+      if whole && ob.elems.size != n then throw .halt else
+      if k ≥ n then pure () else
+      match rowScope row key ob k with
       | none => pure ()
-      | some e => do
-        let v ← chk e
+      | some sc => do
+        sc.forM fun b => do let _ ← chk b.2
         let d := (← frame).scopes.length
-        pushRow row v
+        pushRow sc
         let more ← tryCatch (do runBlock g body; trimScopes d; pure true) fun
           | .leave stop => do trimScopes d; pure !stop
           | e => throw e
-        if more then eachTurns g i (k + 1) n row body else pure ()
+        if more then eachTurns g i (k + 1) n row key whole body else pure ()
 end
 
 inductive Outcome where

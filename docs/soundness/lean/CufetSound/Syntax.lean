@@ -5,7 +5,14 @@ functions; and with the word `boxes`, its objects: a box with a series field, a 
 box, a series of boxes, and methods on box, whose `one` is the caller's box; with `loops` and `tries`,
 While and For each with Stop and Skip, and a call that may fail into a Try; with `closures`, function
 values; with `passing`, failures that leave a function; with
-`maps`, maps from number to series of number; with `tasks`, tasks; with `text`, text.
+`maps`, maps from number to series of number; with `tasks`, tasks; with `text`, text;
+with `shapes`, nodes, pouches and holders.
+
+A node holds its field, a series of nodes, as a box does, and a pouch a map; the expressions and
+statements of a box's field are theirs too, told apart by type. A holder holds a function value, and
+is not a type here: it is a struct of that one field, copied wherever the function value would be and
+with its region (B37, B39), so `Read.lean` reads a holder as the function value it holds.
+
 Each statement carries the model's statement id, which the checker's store annotations are
 keyed by.
 -/
@@ -22,6 +29,9 @@ inductive Ty where
   | MS   -- map from number to series of number
   | X    -- text
   | SX   -- series of text
+  | T    -- node: an object whose field `kids` is a series of nodes
+  | ST   -- series of node
+  | P    -- pouch: an object whose field `rows` is a map
   deriving DecidableEq, Repr, Inhabited
 
 inductive Expr where
@@ -30,13 +40,15 @@ inductive Expr where
   | new (t : Ty)                          -- a series of T, new and empty; or a text, written here
   | item (x : String)                     -- item 1 of x
   | call (f : String) (args : List String) -- cast f on (a, ...)
-  | newbox (e : Expr)                     -- a new box { the items e }
-  | field (x : String)                    -- x's items
+  | newbox (e : Expr)                     -- a new box { the items e }; a node, a pouch
+  | field (x : String)                    -- x's items; kids, rows
   | newcrate (e : Expr)                   -- a new crate { the inner e }
   | inner (x : String)                    -- x's inner
   | off (f : String) (args : List String)           -- cast f on (a, ...) or pass the failure off
   | orelse (f : String) (args : List String) (e : Expr) -- cast f on (a, ...) but on failure e
   | entry (x : String) (k : Nat) (e : Expr)         -- (the entry for k in x) but void is e
+  | itemf (x : String)                              -- item 1 of x's kids
+  | entryf (x : String) (k : Nat) (e : Expr)        -- (the entry for k in x's rows) but void is e
   deriving Repr, Inhabited
 
 inductive Stmt where
@@ -50,8 +62,9 @@ inductive Stmt where
   | ret (sid : Nat) (e : Expr)                            -- Return e.
   | use (sid : Nat) (x : String)                          -- State x.
   | calls (sid : Nat) (f : String) (args : List String)   -- Cast f on (a, ...).
-  | setf (sid : Nat) (x : String) (e : Expr)              -- x's items becomes e.
-  | insf (sid : Nat) (x : String) (e : Expr)              -- Insert e into x's items.
+  | setf (sid : Nat) (x : String) (e : Expr)              -- x's items becomes e.; kids, rows
+  | insf (sid : Nat) (x : String) (e : Expr)              -- Insert e into x's items.; kids
+  | putf (sid : Nat) (x : String) (k : Nat) (e : Expr)    -- In x's rows, the entry for k becomes e.
   | setin (sid : Nat) (x : String) (e : Expr)             -- x's inner becomes e.
   | callm (sid : Nat) (f : String) (args : List String)   -- Cast the method f on (x, a, ...).
   | loop (sid : Nat) (body : List Stmt)                   -- While (the run decides): ... Done.

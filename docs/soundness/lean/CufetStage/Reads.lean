@@ -119,7 +119,7 @@ theorem deepW_live {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty
       have hc := chk_live ha hh hl
       have hg : getObj i s = .ok s.heap[i] s := by
         simp [getObj, hi, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
-      show EStateM.bind (chk (.obj i)) (fun _ => EStateM.bind (getObj i) (fun o => deepW n (o.elems.toList ++ work) (i :: seen))) s = _
+      show EStateM.bind (chk (.obj i)) (fun _ => EStateM.bind (getObj i) (fun o => deepW n (o.elems.toList ++ (o.tkeys.toList ++ work)) (i :: seen))) s = _
       unfold EStateM.bind
       rw [hc]
       simp only
@@ -131,7 +131,12 @@ theorem deepW_live {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty
         obtain ⟨_, _, hlev⟩ := (hh i hi).2.2.2.1 v e j hj
         obtain ⟨l', hl', _⟩ := hlev l hl
         exact ⟨l', hl'⟩
-      · exact hrest v e
+      · rcases List.mem_append.mp e with e | e
+        · intro j hj
+          obtain ⟨_, _, hlev⟩ := ((hh i hi).2.2.2.2.2 v e).2 j hj
+          obtain ⟨l', hl', _⟩ := hlev l hl
+          exact ⟨l', hl'⟩
+        · exact hrest v e
 
 theorem deep_live {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty) (n : Nat) (v : Val) (hv : Live s v) :
     deep n v s = .ok () s :=
@@ -217,5 +222,60 @@ theorem checkEverything_ok {s : St} {ty : Nat → Ty} {cs : List FC} (hi : Inv s
   apply forM_ok
   intro b hb
   exact deep_live ha hh _ _ (hl fr hfr sc hsc b hb)
+
+theorem chk_alive {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty) {v : Val} (hv : Live s v) :
+    chk v s = .ok v s := by
+  cases v with
+  | obj i => obtain ⟨l, hl⟩ := hv i (by simp [refs]); exact chk_live ha hh hl
+  | none => rfl
+  | num => rfl
+  | box _ => rfl
+  | crate _ => rfl
+  | clo _ _ _ _ => rfl
+  | cap _ _ => rfl
+
+/-- A text that is alive is read: it says something, or the run stops itself. -/
+theorem textOf_ok {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty) {v : Val} (hv : Live s v) :
+    (∃ n, textOf v s = .ok n s) ∨ textOf v s = .error .halt s := by
+  have h := chk_alive ha hh hv
+  cases v with
+  | obj i =>
+    obtain ⟨l, hl⟩ := hv i (by simp [refs])
+    have hi := objLev_lt hl
+    refine Or.inl ⟨s.heap[i].text, ?_⟩
+    show EStateM.bind (chk (.obj i)) _ s = _
+    unfold EStateM.bind
+    rw [h]
+    simp [getObj, hi, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
+  | none => exact Or.inr rfl
+  | num => exact Or.inr rfl
+  | box _ => exact Or.inr rfl
+  | crate _ => exact Or.inr rfl
+  | clo _ _ _ _ => exact Or.inr rfl
+  | cap _ _ => exact Or.inr rfl
+
+/-- The keys of a map looked through: each is alive, so one is found, or none, and nothing changes. -/
+theorem findText_ok {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty) (want : Nat) :
+    ∀ (ks : List Val) (n : Nat), (∀ k, k ∈ ks → Live s k) →
+      (∃ r, findText want ks n s = .ok r s) ∨ findText want ks n s = .error .halt s
+  | [], _, _ => Or.inl ⟨none, rfl⟩
+  | k :: ks, n, hk => by
+    have e : findText want (k :: ks) n s =
+        EStateM.bind (textOf k) (fun t => if t = want then pure (some n) else findText want ks (n + 1)) s := rfl
+    rw [e]
+    unfold EStateM.bind
+    rcases textOf_ok ha hh (hk k List.mem_cons_self) with ⟨t, h⟩ | h
+    · rw [h]
+      by_cases ht : t = want
+      · simp only [ht, ↓reduceIte]; exact Or.inl ⟨some n, rfl⟩
+      · simp only [ht, ↓reduceIte]
+        exact findText_ok ha hh want ks (n + 1) (fun k hk' => hk k (List.mem_cons_of_mem _ hk'))
+    · rw [h]; exact Or.inr rfl
+
+/-- The keys a map holds are alive wherever it is. -/
+theorem keys_live {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) {i l : Nat} (hl : objLev s i = some l) (hi : i < s.heap.size) :
+    ∀ k, k ∈ s.heap[i].tkeys.toList → Live s k := fun k hk j hj => by
+  obtain ⟨l', h, _⟩ := ((hh i hi).2.2.2.2.2 k hk).2 j hj |>.2.2 l hl
+  exact ⟨l', h⟩
 
 end Cufet

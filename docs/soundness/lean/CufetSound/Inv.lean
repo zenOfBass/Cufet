@@ -92,6 +92,8 @@ def claim [Cert] (s : St) (base : Nat) (args : List Val) : Option Reg → Val �
 def leadTy : Ty → Ty
   | .B => .S
   | .C => .S
+  | .T => .ST
+  | .P => .MS
   | t => t
 
 /-- A value a function captured, of type `t`, which is not a function's. -/
@@ -116,10 +118,11 @@ def Kept [Cert] (v : Val) : Prop :=
   ∀ caps body env vs, v = .clo caps body env (mkCaps vs) → ∃ T, Cert.ok caps body T ∧
     ∀ (k : Nat) w, k + 1 ∈ T → vs[k]? = some w → False
 
-/-- The type of what an object of type `T` holds leads to: text for a series of text, series of number
-for every other that holds anything but functions. -/
+/-- The type of what an object of type `T` holds leads to: text for a series of text, series of nodes
+for a series of nodes, whose items each lead to one, series of number for every other that holds anything but functions. -/
 def heldTy : Ty → Ty
   | .SX => .X
+  | .ST => .ST
   | _ => .S
 
 def keys (sc : List (String × Val)) : List String := sc.map (·.1)

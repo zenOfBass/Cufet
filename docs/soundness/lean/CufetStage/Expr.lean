@@ -24,6 +24,9 @@ def ValE (s : St) (ty : Nat → Ty) : ETy → Val → Prop
   | .T, v => valOK s ty .T v
   | .ST, v => valOK s ty .ST v
   | .P, v => valOK s ty .P v
+  | .MM, v => valOK s ty .MM v
+  | .MB, v => valOK s ty .MB v
+  | .MT, v => valOK s ty .MT v
 
 /-- What an expression leaves: the state well formed with the same frames and stack, every level
 that was there kept, and a value of its type that its region is true of. -/
@@ -84,6 +87,9 @@ theorem valE_of_valOK {s : St} {ty : Nat → Ty} {v : Val} : ∀ t, valOK s ty t
   | .T, h => h
   | .ST, h => h
   | .P, h => h
+  | .MM, h => h
+  | .MB, h => h
+  | .MT, h => h
 
 theorem valOK_plain {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val} (hp : plainV v)
     (h : ∀ j, j ∈ refs v → j < s.heap.size ∧ ty j = leadTy t) : valOK s ty t v := by
@@ -101,6 +107,9 @@ theorem valOK_plain {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val
   | T => exact ⟨hp, h⟩
   | ST => exact ⟨hp, h⟩
   | P => exact ⟨hp, h⟩
+  | MM => exact ⟨hp, h⟩
+  | MB => exact ⟨hp, h⟩
+  | MT => exact ⟨hp, h⟩
 
 theorem valOK_out {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val} (h : valOK s ty t v) :
     plainV v ∧ ∀ j, j ∈ refs v → j < s.heap.size ∧ ty j = leadTy t := by
@@ -118,6 +127,9 @@ theorem valOK_out {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val} 
   | T => exact h
   | ST => exact h
   | P => exact h
+  | MM => exact h
+  | MB => exact h
+  | MT => exact h
 
 theorem valOK_lt {s : St} {ty : Nat → Ty} {t : Ty} {v : Val} (h : valOK s ty t v) : ∀ j, j ∈ refs v → j < s.heap.size := by
   intro j hj
@@ -273,7 +285,7 @@ theorem evalE_item {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} 
       rw [firstElem_run hi' hw]
       simp only
       have hmem := mem_of_getElem0 hw
-      obtain ⟨_, _, hS, hW2, hK⟩ := hh i hi'
+      obtain ⟨_, _, hS, hW2, hK, _⟩ := hh i hi'
       have hFt : t ≠ .F := by intro e; subst e; simp [elemOf] at het
       obtain ⟨_, hty⟩ := (valOK_out hFt hval).2 i (by simp [refs])
       have hK := hK _ hmem
@@ -300,6 +312,9 @@ theorem evalE_item {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} 
         | X => simp [elemOf] at het
         | T => simp [elemOf] at het
         | P => simp [elemOf] at het
+        | MM => simp [elemOf] at het
+        | MB => simp [elemOf] at het
+        | MT => simp [elemOf] at het
         | B => simp [elemOf] at het
         | C => simp [elemOf] at het
       · cases t with
@@ -326,6 +341,9 @@ theorem evalE_item {g : Nat} {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} 
         | X => simp [elemOf] at het
         | T => simp [elemOf] at het
         | P => simp [elemOf] at het
+        | MM => simp [elemOf] at het
+        | MB => simp [elemOf] at het
+        | MT => simp [elemOf] at het
         | B => simp [elemOf] at het
         | C => simp [elemOf] at het
       · intro j hj

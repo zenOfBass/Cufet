@@ -381,34 +381,32 @@ theorem body_loop (hW : World p S A) (hL : SpecLoop p S A g) {s : St} {ty : Nat 
     (fun R hR => by rw [a8]; exact hR)
   exact res_mono (fun _ _ hp => hp) (fun _ _ he => errS_weak he) h
 
+omit [Cert] in
+/-- What a loop gives its row is what the container holds. -/
+theorem rowVal_held {tx t : Ty} (h : rowVal tx = some t) :
+    ((leadTy t = heldTy (leadTy tx) ∧ t ≠ .F) ∧ leadTy tx ≠ .SF) ∨ (t = .F ∧ leadTy tx = .SF) := by
+  cases tx <;> simp [rowVal, mapVal] at h <;> subst h <;> simp [leadTy, heldTy]
+
 theorem body_each (hW : World p S A) (hL : SpecEach p S A g) {s : St} {ty : Nat → Ty} {c : FC}
-    {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {row x : String} {body : List Stmt} {Γ Γ' : Ctx}
+    {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {row x : String} {key : Option String} {whole : Bool} {body : List Stmt} {Γ Γ' : Ctx}
     {Rt : Option Ty} {lp tr : Bool} {cg : Nat} {b b' : BSt} {env' : Env}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
-    (ht : typedStmt p.funcs Rt lp tr Γ (.each sid row x body) = some Γ')
-    (hc : checkStmt (cg + 1) c.env (.each sid row x body) b = .ok (env', b'))
+    (ht : typedStmt p.funcs Rt lp tr Γ (.each sid row key whole x body) = some Γ')
+    (hc : checkStmt (cg + 1) c.env (.each sid row key whole x body) b = .ok (env', b'))
     (hk : Chk p S A c lp tr b b') :
-    SRes s ty c cs fr frs Rt false b' env' (stBody g (.each sid row x body) s) := by
+    SRes s ty c cs fr frs Rt false b' env' (stBody g (.each sid row key whole x body) s) := by
   have hone := (one_checks p.funcs Rt c.O c.meth (cg + 1)).2.2.1 lp tr c.env Γ _ Γ' b env' b' hk.m hk.O hk.rc hE
     (by rw [hk.gb.2.1]; exact hW.noEmpty) hk.gb.1 ht hk.set hc
-  obtain ⟨t, hxt, hl⟩ := checkStmt_each hc
-  have htb : Γ.lookup row = none ∧ typedStmts p.funcs Rt true tr ((row, t) :: Γ) body = true := by
-    rcases hxt with ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ <;> subst e <;> rw [← hE.1 x] at hx <;>
-      · simp only [typedStmt, hx] at ht
-        split at ht
-        · rename_i hc; simpa using hc
-        · cases ht
-  obtain ⟨tx, htx⟩ : ∃ tx, c.env.types.lookup x = some tx := by rcases hxt with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> exact ⟨_, h⟩
+  obtain ⟨t, tx, htx, hrv, hl⟩ := checkStmt_each hc
+  obtain ⟨_, hn1, htb, hn2, _⟩ := typedStmt_each (by rw [hE.1 x]; exact htx) hrv ht
   obtain ⟨rx, hrx⟩ := Option.isSome_iff_exists.mp (hE.2.2.1 x (by rw [htx]; rfl))
   obtain ⟨cg', hd, inner, bk, ctx, b2, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ := loopIter_ok _ _ _ _ _ _ _ _ _ hl
   subst a10
   rw [hrx] at a6
-  simp only [Option.map_some] at a6
-  rw [withRow_some] at a6
   have hchk : Chk p S A { c with env := { c.env with region := hd } } true tr bk b2 :=
     chk_final hk ((t_checks cg').1 _ _ _ _ _ a6) a3 a4 a5 a8 rfl hone
   show SRes s ty c cs fr frs Rt false b' _ ((lookup x >>= fun w => chk w >>= fun o => match o with
-    | .obj i => getObj i >>= fun ob => eachTurns g i 0 ob.elems.size row body
+    | .obj i => getObj i >>= fun ob => eachTurns g i 0 ob.elems.size row key whole body
     | _ => throw .halt) s)
   obtain ⟨hf, _⟩ := frameOK_of_inv hrun.1 hrun.2.1
   obtain ⟨w, hw, hval, hb, hcl⟩ := name_facts hf htx
@@ -418,14 +416,15 @@ theorem body_each (hW : World p S A) (hL : SpecEach p S A g) {s : St} {ty : Nat 
   cases w with
   | obj i =>
     obtain ⟨l, hl1, hle⟩ := hb i (by simp [refs])
-    show SRes s ty c cs fr frs Rt false b' _ ((getObj i >>= fun ob => eachTurns g i 0 ob.elems.size row body) s)
+    show SRes s ty c cs fr frs Rt false b' _ ((getObj i >>= fun ob => eachTurns g i 0 ob.elems.size row key whole body) s)
     rw [bind_ok_run (getObj_run (objLev_lt hl1))]
     have hrowt : ((leadTy t = heldTy (ty i) ∧ t ≠ .F) ∧ ty i ≠ .SF) ∨ (t = .F ∧ ty i = .SF) := by
-      rcases hxt with ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩ <;> rw [h] at htx <;> cases htx <;>
-        have hi := (hval.2 i (by simp [refs])).2 <;> simp [e, hi, leadTy, heldTy]
-    have h := hL i 0 s.heap[i]!.elems.size s ty { c with env := { c.env with region := hd } } cs fr frs row t rx body Γ Rt tr
-      cg' bk inner b2 (ctx.1.foldl joined hd) b' (run_head hrun hE a1 a2) (envOK_region hE a1).1 htb.1
-      hrowt hcl ⟨l, hl1, hle⟩ htb.2 a6 hchk
+      have htF : tx ≠ .F := by intro e; subst e; cases hrv
+      have hi := ((valOK_out htF hval).2 i (by simp [refs])).2
+      rw [hi]; exact rowVal_held hrv
+    have h := hL i 0 s.heap[i]!.elems.size s ty { c with env := { c.env with region := hd } } cs fr frs row key whole t rx body Γ _ Rt tr
+      cg' bk inner b2 (ctx.1.foldl joined hd) b' (run_head hrun hE a1 a2) (envOK_region hE a1).1
+      (rowOK_of rfl hn1 (fun k e => ⟨(hn2 k e).1, (hn2 k e).2.1⟩)) hrowt hcl ⟨l, hl1, hle⟩ htb a6 hchk
       (by
         have h1 := (into_joined_right hd inner.region).trans (keys_foldl ctx.2 _) (into_foldl ctx.2 _)
         rw [← a9] at h1; exact h1)
@@ -566,7 +565,7 @@ theorem stmt_step (hW : World p S A) (hX : SpecExpr p S A g) (hC : SpecCall p S 
     | setin sid x e => exact body_setin hX hrun0 hE ht hc hgb hT
     | callm sid f args => exact body_callm hW hC hrun0 hE ht hc hgb hT hO hm
     | loop sid body => exact body_loop hW hL hrun0 hE ht hc hk
-    | each sid row x body => exact body_each hW hH hrun0 hE ht hc hk
+    | each sid row key whole x body => exact body_each hW hH hrun0 hE ht hc hk
     | stop sid => exact body_stop hrun0 ht hc hk
     | skip sid => exact body_skip hrun0 ht hc hk
     | fail sid => exact body_fail hrun0 ht hc hk
@@ -579,6 +578,9 @@ theorem stmt_step (hW : World p S A) (hX : SpecExpr p S A g) (hC : SpecCall p S 
     | put sid x k e => exact body_put hX hrun0 hE ht hc hgb hT
     | task sid body x t => exact body_task hB hrun0 hne hE ht hc hgb
     | putf sid x k e => exact body_putf hX hrun0 hE ht hc hgb hT
+    | putt sid x key e => exact body_putt hX hrun0 hE ht hc hgb hT
+    | remk sid x k => exact body_remk hrun0 hE ht hc
+    | remt sid x key => exact body_remt hX hrun0 hE ht hc hgb hT
     | insx sid x e => exact body_insx hX hrun0 hE ht hc hgb hT
     | setix sid x e => exact body_setix hX hrun0 hE ht hc hgb hT
     | setx sid x e => exact body_setx hX hrun0 hE ht hc hgb hT

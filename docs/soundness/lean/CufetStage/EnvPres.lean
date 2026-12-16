@@ -222,6 +222,38 @@ theorem typedStmt_setx {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' 
   · cases h
 
 omit [Cert] in
+/-- What a loop's row adds to the typing context. -/
+def rowCtx (row : String) (t : Ty) (key : Option String) (Γ : Ctx) : Ctx :=
+  match key with
+  | some k => (k, .X) :: (row, t) :: Γ
+  | none => (row, t) :: Γ
+
+omit [Cert] in
+theorem typedStmt_each {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {row x : String}
+    {key : Option String} {whole : Bool} {body : List Stmt} {t tx : Ty} (hx : Γ.lookup x = some tx) (hv : rowVal tx = some t)
+    (h : typedStmt fs R lp tr Γ (.each sid row key whole x body) = some Γ') :
+    Γ' = Γ ∧ Γ.lookup row = none ∧ typedStmts fs R true tr (rowCtx row t key Γ) body = true ∧
+      (∀ k, key = some k → Γ.lookup k = none ∧ k ≠ row ∧ tx = .MT) ∧ (key = none → tx ≠ .MT) := by
+  simp only [typedStmt, hx, Option.bind_some, hv] at h
+  cases key with
+  | none =>
+    simp only [] at h
+    split at h
+    · rename_i hc
+      cases h
+      simp only [Bool.and_eq_true, Option.isNone_iff_eq_none, bne_iff_ne, ne_eq, Option.some.injEq] at hc
+      exact ⟨rfl, hc.1.1, hc.2, fun _ h => (by cases h), fun _ => hc.1.2⟩
+    · cases h
+  | some k =>
+    simp only [] at h
+    split at h
+    · rename_i hc
+      cases h
+      simp only [Bool.and_eq_true, Option.isNone_iff_eq_none, bne_iff_ne, ne_eq, beq_iff_eq, Option.some.injEq] at hc
+      exact ⟨rfl, hc.1.1, hc.2, fun _ h => (by cases h; exact ⟨hc.1.2.1.1, hc.1.2.1.2, hc.1.2.2⟩), fun h => by cases h⟩
+    · cases h
+
+omit [Cert] in
 theorem typedStmt_callf {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {f x : String}
     (h : typedStmt fs R lp tr Γ (.callf sid f x) = some Γ') :
     Γ.lookup f = some .F ∧ Γ.lookup x = some .SS ∧ Γ' = Γ := by
@@ -369,7 +401,24 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
       | put sid x k e =>
         simp only [typedStmt] at ht
         split at ht
-        · cases ht; obtain ⟨e', _⟩ := checkStmt_put h; subst e'; exact ⟨hE, Stable.refl _⟩
+        · split at ht
+          · cases ht; obtain ⟨e', _⟩ := checkStmt_put h; subst e'; exact ⟨hE, Stable.refl _⟩
+          · cases ht
+        · cases ht
+      | putt sid x key e =>
+        simp only [typedStmt] at ht
+        split at ht
+        · cases ht; obtain ⟨_, _, _, _, _, _, _, _, e'⟩ := checkStmt_putt h; subst e'; exact ⟨hE, Stable.refl _⟩
+        · cases ht
+      | remk sid x k =>
+        simp only [typedStmt] at ht
+        split at ht
+        · cases ht; obtain ⟨e', _⟩ := checkStmt_remk h; subst e'; exact ⟨hE, Stable.refl _⟩
+        · cases ht
+      | remt sid x key =>
+        simp only [typedStmt] at ht
+        split at ht
+        · cases ht; obtain ⟨_, _, e'⟩ := checkStmt_remt h; subst e'; exact ⟨hE, Stable.refl _⟩
         · cases ht
       | task sid body x t =>
         obtain ⟨hx, _, _, _, _, hΓ⟩ := typedStmt_task ht
@@ -450,16 +499,10 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
           obtain ⟨_, hd, _, _, ctx, _, hk, _, _, _, _, _, _, _, _, e'⟩ := loopIter_ok _ _ _ _ _ _ _ _ _ (checkStmt_loop h)
           subst e'; exact envOK_region hE (hk.trans (keys_foldl _ _))
         · cases ht
-      | each sid row x body =>
-        have hΓ : Γ' = Γ := by
-          simp only [typedStmt] at ht
-          split at ht
-          · split at ht
-            · cases ht; rfl
-            · cases ht
-          · cases ht
+      | each sid row key whole x body =>
+        obtain ⟨t, tx, hx, hv, hl⟩ := checkStmt_each h
+        obtain ⟨hΓ, _⟩ := typedStmt_each (by rw [hE.1 x]; exact hx) hv ht
         subst hΓ
-        obtain ⟨t, _, hl⟩ := checkStmt_each h
         obtain ⟨_, hd, _, _, ctx, _, hk, _, _, _, _, _, _, _, _, e'⟩ := loopIter_ok _ _ _ _ _ _ _ _ _ hl
         subst e'; exact envOK_region hE (hk.trans (keys_foldl _ _))
       | tryf sid body handler =>

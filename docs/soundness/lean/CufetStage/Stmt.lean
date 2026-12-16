@@ -78,11 +78,11 @@ def stBody (g : Nat) : Stmt → M Unit
     | a :: _, some v => assign a v
     | _, _ => pure ()
   | .loop _ body => loopTurns g 3 body
-  | .each _ row x body => do
+  | .each _ row key whole x body => do
     match (← chk (← lookup x)) with
     | .obj i => do
       let n := (← getObj i).elems.size
-      eachTurns g i 0 n row body
+      eachTurns g i 0 n row key whole body
     | _ => throw .halt
   | .stop _ => throw (.leave true)
   | .skip _ => throw (.leave false)
@@ -155,6 +155,39 @@ def stBody (g : Nat) : Stmt → M Unit
           pushKey (.obj i) k
           append (.obj i) v
       | _ => throw .halt
+    | _ => throw .halt
+  | .putt sid x key e => do
+    let k ← evalE g key
+    let v ← evalE g e
+    let o ← chk (← lookup x)
+    let k' ← copyTo sid k o
+    let want ← textOf k'
+    match o with
+    | .obj i => do
+      let ob ← getObj i
+      match (← findText want ob.tkeys.toList 0) with
+      | some j => modifyObj i fun ob => { ob with elems := ob.elems.set! j v }
+      | none => do
+        grow sid o
+        pushKeyT o k'
+        append o v
+    | _ => throw .halt
+  | .remk _ x k => do
+    let o ← chk (← lookup x)
+    match o with
+    | .obj i => do
+      match (← getObj i).at k with
+      | some j => dropEntry o j
+      | none => pure ()
+    | _ => throw .halt
+  | .remt _ x key => do
+    let o ← chk (← lookup x)
+    let want ← textOf (← evalE g key)
+    match o with
+    | .obj i => do
+      match (← findText want (← getObj i).tkeys.toList 0) with
+      | some j => dropEntry o j
+      | none => pure ()
     | _ => throw .halt
   | .insx sid x e => do
     let v ← evalE g e
@@ -259,10 +292,6 @@ theorem bound_of_live {s : St} {v : Val} (h : Live s v) :
   have := objLev_le_top (L := s.stack.toList) rfl hl
   simp at this
   exact ⟨l, hl, by omega⟩
-
-omit [Cert] in
-theorem Keeps_of_sameLev {s s' : St} (h : SameLev s s') (K : Nat) : Keeps s s' K :=
-  ⟨by rw [h.1]; exact Nat.le_refl _, fun j l hl _ => by rw [h.2]; exact hl⟩
 
 omit [Cert] in
 theorem SameLev.trans {s1 s2 s3 : St} (h1 : SameLev s1 s2) (h2 : SameLev s2 s3) : SameLev s1 s3 :=
@@ -749,6 +778,9 @@ theorem elem_fits {s1 : St} {ty1 : Nat → Ty} {v : Val} {t : Ty} {et : ETy}
   | X => simp [elemOf] at het
   | T => simp [elemOf] at het
   | P => simp [elemOf] at het
+  | MM => simp [elemOf] at het
+  | MB => simp [elemOf] at het
+  | MT => simp [elemOf] at het
 
 theorem levels_of_claim {s : St} {base : Nat} {args : List Val} {r : Option Reg} {v : Val} {k : Nat}
     (ha : ArgsOK s base args) (hc : claim s base args r v) (hub : ∀ r', r = some r' → r'.ub ≤ k) :
@@ -996,11 +1028,24 @@ theorem typedStmt_putf {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' 
 
 omit [Cert] in
 theorem typedStmt_put {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid k : Nat} {x : String} {e : Expr}
-    (h : typedStmt fs Rt lp tr Γ (.put sid x k e) = some Γ') : Γ.lookup x = some .MS ∧ typeE fs Γ e = some .S := by
+    (h : typedStmt fs Rt lp tr Γ (.put sid x k e) = some Γ') :
+    ∃ m t, Γ.lookup x = some m ∧ mapVal m = some t ∧ typeE fs Γ e = some t.e := by
   simp only [typedStmt] at h
   split at h
-  · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc; exact hc
+  · rename_i t ht
+    obtain ⟨m, h1, h2⟩ := Option.bind_eq_some_iff.mp ht
+    split at h
+    · rename_i hc; exact ⟨m, t, h1, h2, by simpa using hc⟩
+    · cases h
   · cases h
+
+/-- A map's value fits where the map's values go. -/
+theorem mapElem_fits {s : St} {ty : Nat → Ty} {m t : Ty} {v : Val} (h : mapVal m = some t) (hv : ValE s ty t.e v) :
+    ElemOK s ty (leadTy m) v := by
+  obtain ⟨_, hF, hSF, hl⟩ := mapVal_held h
+  obtain ⟨hp, hr⟩ := valOK_out hF (valOK_of_valE t hv)
+  exact ⟨fun h' => (by cases m <;> simp [mapVal] at h <;> cases h'), fun j hj => ⟨(hr j hj).1, fun _ => (hr j hj).2.trans hl.symm⟩,
+    fun _ => hp, fun h' => absurd h' hSF⟩
 
 /-- B30: a store into a map, judged as one into a series. A key it has is given the new value, where
 it is; a new key grows both buffers, at home, and the value is put after the last. -/
@@ -1012,15 +1057,15 @@ theorem body_put (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hc : checkStmt (cg + 1) c.env (.put sid x k e) b = .ok (env', b')) (hgb : GoodB p S A b)
     (hT : Within b' c) :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.put sid x k e) s) := by
-  obtain ⟨hΓx, hte⟩ := typedStmt_put ht
+  obtain ⟨tm, tv, hΓx, hmv, hte⟩ := typedStmt_put ht
   obtain ⟨henv, hst⟩ := checkStmt_put hc
   subst henv
-  have htx : c.env.types.lookup x = some .MS := by rw [← hE.1 x]; exact hΓx
+  have htx : c.env.types.lookup x = some tm := by rw [← hE.1 x]; exact hΓx
   obtain ⟨tr, hreg⟩ := Option.isSome_iff_exists.mp (hE.2.2.1 x (by rw [htx]; rfl))
   rw [hreg] at hst
   obtain ⟨r, b1, hr, hsub, hlet, hstore⟩ := storeInto_ok hst
   have hlet' : ∀ r', r = some r' → ∃ b1 b2, letGo r' b1 = .ok ((), b2) ∧ Grows b2 b' := fun r' e => ⟨b1, hlet r' e⟩
-  have hspec := hX s ty c cs fr frs e Γ .S r b b1 hrun hE hte hr hgb (hT.back hsub.1)
+  have hspec := hX s ty c cs fr frs e Γ tv.e r b b1 hrun hE hte hr hgb (hT.back hsub.1)
   show SRes s ty c cs fr frs Rt false b' c.env
     ((evalE g e >>= fun v => lookup x >>= fun w => chk w >>= fun o => match o with
       | .obj i => getObj i >>= fun ob => match ob.at k with
@@ -1046,9 +1091,8 @@ theorem body_put (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
         | some j => modifyObj i fun ob => { ob with elems := ob.elems.set! j v }
         | none => grow sid (.obj i) >>= fun _ => pushKey (.obj i) k >>= fun _ => append (.obj i) v) s1)
       rw [bind_ok_run hg]
-      have hel : ElemOK s1 ty1 (leadTy .MS) v :=
-        ⟨fun h => (by cases h), fun j hj => ⟨(hve.2 j hj).1, fun _ => (hve.2 j hj).2⟩, fun _ => hve.1, fun h => by cases h⟩
-      obtain ⟨hfits, hgrow⟩ := store_fits (sid := sid) hgb hrun.2.2.2 han1 hi1 hfr1 htx (by simp) hw (by simp [refs])
+      have hel := mapElem_fits hmv hve
+      obtain ⟨hfits, hgrow⟩ := store_fits (sid := sid) hgb hrun.2.2.2 han1 hi1 hfr1 htx (mapVal_held hmv).1 hw (by simp [refs])
         hreg hT hlet' hstore (hcl fr frs hrun.2.1) hel hi
       cases hk : s1.heap[i].at k with
       | some j =>
@@ -2042,7 +2086,7 @@ theorem body_usefs (hL : SpecCastAll p A g) {s : St} {ty : Nat → Ty} {c : FC}
     show SRes s ty c cs fr frs Rt false b' c.env ((getObj i >>= fun ob => castAll g ob.elems.toList) s)
     rw [bind_ok_run hg]
     have htyi : ty i = .SF := (hval.2 i (by simp [refs])).2
-    obtain ⟨_, _, _, h4, h5⟩ := hrun.1.2.1 i hi
+    obtain ⟨_, _, _, h4, h5, _⟩ := hrun.1.2.1 i hi
     have hspec := hL s ty c cs fr frs s.heap[i].elems.toList hrun (fun v hv => by
       obtain ⟨h6, h7⟩ := (h5 v hv).2 htyi
       exact ⟨h6, fun j hj => by obtain ⟨l', hl', _⟩ := (h4 v hv j hj).2.2 l hl; exact ⟨l', hl'⟩, h7⟩)

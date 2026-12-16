@@ -181,12 +181,28 @@ theorem valOK_move {s s' : St} {ty ty' : Nat → Ty} (hk : s.heap.size ≤ s'.he
   | T => exact other h
   | ST => exact other h
   | P => exact other h
+  | MM => exact other h
+  | MB => exact other h
+  | MT => exact other h
 
 theorem FnArgs_move {s s' : St} {base : Nat} {D : List Nat} {args : List Val}
     (ha : ∀ (i : Nat) w, args[i]? = some w → Stays s s' w) (h : FnArgs s base D args) : FnArgs s' base D args := by
   intro i v hv caps body env vs e
   obtain ⟨T, hT, h1, h2⟩ := h i v hv caps body env vs e
   exact ⟨T, hT, fun k w hk hw j hj => ha i v hv j (by rw [e]; exact refs_clo hw hj) _ (h1 k w hk hw j hj), h2⟩
+
+omit [Cert] in
+/-- Text keys stay as W2 has them where what was there has not moved. -/
+theorem keysAt_same {s s' : St} {ty ty' : Nat → Ty} {i : Nat} {ks : List Val} (hk : s.heap.size ≤ s'.heap.size)
+    (hty : Extends s ty ty') (hl : ∀ j, j < s.heap.size → objLev s' j = objLev s j) (hi : i < s.heap.size)
+    (h : KeysAt s ty i ks) : KeysAt s' ty' i ks := by
+  intro e he
+  refine ⟨(h e he).1, fun j hj => ?_⟩
+  obtain ⟨a, b, c⟩ := (h e he).2 j hj
+  refine ⟨by omega, by rw [hty j a]; exact b, fun l hlv => ?_⟩
+  rw [hl i hi] at hlv
+  obtain ⟨l', hl', hle⟩ := c l hlv
+  exact ⟨l', by rw [hl j a]; exact hl', hle⟩
 
 /-- `pushArena`: a new, empty arena on top. -/
 def pushed (s : St) : St := { s with arenas := s.arenas.push {}, stack := s.stack.push s.arenas.size }
@@ -241,8 +257,8 @@ theorem SameLev_pushed {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) : SameLev s
 theorem HeapOK_pushed {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) : HeapOK (pushed s) ty := by
   have hs := SameLev_pushed hh
   intro i hi
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hh i hi
-  refine ⟨h1, ?_, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht => ⟨valOK_move (Nat.le_refl _) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hh i hi
+  refine ⟨h1, ?_, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht => ⟨valOK_move (Nat.le_refl _) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩, keysAt_same (s := s) (Nat.le_refl _) (fun _ _ => rfl) (fun j _ => (SameLev_pushed hh).2 j) hi h6⟩
   · show s.heap[i].hdr < (s.arenas.push {}).size
     rw [Array.size_push]; omega
   · intro e he j hj
@@ -411,14 +427,21 @@ theorem Keeps_popped {s : St} {L : List Nat} {t : Nat} (hs : s.stack.toList = L 
 theorem HeapOK_popped {s : St} {ty : Nat → Ty} {L : List Nat} {t : Nat} (hs : s.stack.toList = L ++ [t])
     (htL : t ∉ L) (hh : HeapOK s ty) : HeapOK (popped s) ty := by
   intro i hi
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hh i hi
-  refine ⟨h1, ?_, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht => ⟨valOK_move (Nat.le_refl _) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hh i hi
+  refine ⟨h1, ?_, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht => ⟨valOK_move (Nat.le_refl _) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩, ?_⟩
   · show s.heap[i].hdr < (s.arenas.modify _ _).size
     rw [Array.size_modify]; exact h2
   · intro e he j hj
     obtain ⟨a, b, c⟩ := h4 e he j hj
     refine ⟨a, b, ?_⟩
     intro l hl
+    have hlt := objLev_popped_lt hs hl
+    obtain ⟨l', hl', hle⟩ := c l (objLev_popped_sub hs htL hl)
+    exact ⟨l', objLev_popped_keep hs htL hl' (by omega), hle⟩
+  · intro e he
+    refine ⟨(h6 e he).1, fun j hj => ?_⟩
+    obtain ⟨a, b, c⟩ := (h6 e he).2 j hj
+    refine ⟨a, b, fun l hl => ?_⟩
     have hlt := objLev_popped_lt hs hl
     obtain ⟨l', hl', hle⟩ := c l (objLev_popped_sub hs htL hl)
     exact ⟨l', objLev_popped_keep hs htL hl' (by omega), hle⟩
@@ -515,14 +538,14 @@ theorem HeapOK_merged {s : St} {ty : Nat → Ty} {L : List Nat} {p a : Nat} (ha 
   have hplt : p < s.arenas.size := ha.1 p (by rw [hs]; simp)
   intro i hi
   have hi' : i < s.heap.size := by simpa [merged] using hi
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hh i hi'
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hh i hi'
   have hh1 : (merged s).heap[i].hdr = (if s.heap[i].hdr = a then p else s.heap[i].hdr) := by
     simp [merged, hb, hb2]
   have hh2 : (merged s).heap[i].buf = (if s.heap[i].buf = a then p else s.heap[i].buf) := by
     simp [merged, hb, hb2]
   have hh3 : (merged s).heap[i].elems = s.heap[i].elems := by simp [merged]
   rw [hh3]
-  refine ⟨by rw [hh1, hh2, h1], ?_, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht => ⟨valOK_move (by simp [merged]) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩⟩
+  refine ⟨by rw [hh1, hh2, h1], ?_, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht => ⟨valOK_move (by simp [merged]) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩, ?_⟩
   · rw [hh1]
     show (if s.heap[i].hdr = a then p else s.heap[i].hdr) < (s.arenas.modify _ _).size
     rw [Array.size_modify]; split <;> omega
@@ -530,6 +553,23 @@ theorem HeapOK_merged {s : St} {ty : Nat → Ty} {L : List Nat} {p a : Nat} (ha 
     obtain ⟨x, y, c⟩ := h4 e he j hj
     refine ⟨by simpa [merged] using x, y, ?_⟩
     intro l hl
+    rw [objLev_merged hs hnd] at hl ⊢
+    cases hl0 : objLev s i with
+    | none => rw [hl0] at hl; simp at hl
+    | some l0 =>
+      rw [hl0] at hl
+      simp only [Option.map_some, Option.some.injEq] at hl
+      obtain ⟨l', hl', hle⟩ := c l0 hl0
+      refine ⟨fold L.length l', by rw [hl']; rfl, ?_⟩
+      have := objLev_le_top hs hl0
+      simp at this
+      rw [← hl]; exact fold_mono hle (by omega)
+  · have hk3 : (merged s).heap[i].tkeys = s.heap[i].tkeys := by simp [merged]
+    rw [hk3]
+    intro e he
+    refine ⟨(h6 e he).1, fun j hj => ?_⟩
+    obtain ⟨x, y, c⟩ := (h6 e he).2 j hj
+    refine ⟨by simpa [merged] using x, y, fun l hl => ?_⟩
     rw [objLev_merged hs hnd] at hl ⊢
     cases hl0 : objLev s i with
     | none => rw [hl0] at hl; simp at hl

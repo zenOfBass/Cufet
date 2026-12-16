@@ -367,6 +367,13 @@ theorem checkStmt_insf {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : 
       | none => b' = b) :=
   checkStmt_store h
 
+theorem checkStmt_putf {g : Nat} {env env' : Env} {sid : Nat} {x : String} {k : Nat} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.putf sid x k e) b = .ok (env', b')) :
+    env' = env ∧ (match env.region.lookup x with
+      | some t => storeInto env sid (some t) e b = .ok ((), b')
+      | none => b' = b) :=
+  checkStmt_store h
+
 theorem checkRecv_ok {env : Env} {recv : String} {b b' : BSt} (h : checkRecv env recv b = .ok ((), b')) :
     (recv = "one" ∧ b.method = true ∧ env.d = 0 ∧ b' = { b with setone := true }) ∨
       (env.slot.lookup recv = some env.d ∧ b' = b) := by

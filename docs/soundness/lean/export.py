@@ -1,7 +1,7 @@
 """Writes the model's programs, and the model's verdicts on them, for the Lean checker to compare.
 
-    python export.py COUNT SEED [tight] [boxes] [recursion] [loops] [tries] [closures] [passing] [maps] [tasks] [text] [shapes] [forward] > cases.txt
-    python export.py witnesses [closures] [passing] [maps] [tasks] [text] [shapes] [forward] > cases.txt
+    python export.py COUNT SEED [tight] [boxes] [recursion] [loops] [tries] [closures] [passing] [maps] [tasks] [text] [shapes] [mapshapes] [forward] > cases.txt
+    python export.py witnesses [closures] [passing] [maps] [tasks] [text] [shapes] [mapshapes] [forward] > cases.txt
 
 One case per line: `(case PROG OK ANN SAFE PLAIN)`, where OK is whether checker B accepts PROG,
 ANN the store annotations it gives (`(sid ov)`, ov a depth or `n`, and where it copies a text, `(sid ov k)`
@@ -11,9 +11,10 @@ the search with no words: series of number and series of series; with `boxes`, i
 with `recursion` functions that call themselves, and with `loops` and `tries` While, For each, Stop,
 Skip and Try, with `closures` function values, with `passing` failures passed off, with `maps`
 maps from number to series of number, with `tasks` tasks, and with `text`, which needs `forward`, text
-and series of text, for `difftest`; with `shapes`, nodes, with `maps` too pouches, and with `closures`
-too holders, for `diffteststage`. `witnesses`
-writes the directed programs of `witnesses.py` that these words can write, which reach the rules
+and series of text, with `shapes` nodes, with `maps` too pouches, and with `closures` too holders, for
+`difftest`; with `mapshapes`, which brings `maps`, maps of maps, with `boxes` too maps of boxes, and
+with `text` too maps keyed by text, for `diffteststage`. `witnesses`
+writes the directed programs of `witnesses.py`, and of TEXT_KEYED here, that these words can write, which reach the rules
 random programs do not. All run on the runtime of 0.29.0, or with `forward` on the one since, where a
 series grows in its own arena: then a case begins `(home` in place of `(case`.
 """
@@ -44,6 +45,14 @@ def expr(e):
         return '(call %s (%s))' % (e[1], ' '.join(e[2]))
     if k in ('newbox', 'newcrate') and len(e) == 2:
         return '(%s %s)' % (k, expr(e[1]))
+    if k == 'newk':
+        return '(newk %d)' % e[1]
+    if k == 'entryt':
+        return '(entryt %s %s %s)' % (e[1], expr(e[2]), expr(e[3]))
+    if k == 'val':
+        return '(var %s)' % e[1]               # a row's name is its value's, and its key has one beside it
+    if k == 'keyof':
+        return '(var %s_key)' % e[1]
     if k in ('newn', 'newp', 'newh'):
         return '(%s %s)' % (k, expr(e[1]))
     if k in ('kids', 'rows', 'act', 'itemk'):
@@ -104,6 +113,16 @@ def stmt(s):
         return '(calla %d %s %s)' % (sid, s[2], s[3])
     if k in ('setkids', 'setrows', 'setact', 'insk'):
         return '(%s %d %s %s)' % (k, sid, s[2], expr(s[3]))
+    if k == 'eachm':
+        T = SCOPE.get(s[3])
+        given = [(s[2], regions.ELEM.get(T))]
+        if T == 'MT':
+            return '(eacht %d %s %s_key %s %s)' % (sid, s[2], s[2], s[3], body(s[4], given + [(s[2] + '_key', 'X')]))
+        return '(eachm %d %s %s %s)' % (sid, s[2], s[3], body(s[4], given))
+    if k == 'putt':
+        return '(putt %d %s %s %s)' % (sid, s[2], expr(s[3]), expr(s[4]))
+    if k == 'remk':
+        return '(remt %d %s %s)' % (sid, s[2], expr(s[3])) if isinstance(s[3], tuple) else '(remk %d %s %d)' % (sid, s[2], s[3])
     if k == 'putf':
         return '(putf %d %s %d %s)' % (sid, s[2], s[3], expr(s[4]))
     if k in ('usef', 'usefs', 'useh'):
@@ -153,7 +172,8 @@ def prog(p):
 def ann_text(ann):
     def one(sid, a):
         ov = 'n' if a['ov'] is None else a['ov']
-        return '(%d %s)' % (sid, ov) if a.get('copy') is None else '(%d %s %s)' % (sid, ov, a['copy'])
+        to = a.get('copy') if a.get('copy') is not None else a.get('kcopy')     # a text's, or a text key's
+        return '(%d %s)' % (sid, ov) if to is None else '(%d %s %s)' % (sid, ov, to)
     return '(' + ' '.join(one(sid, a) for sid, a in sorted(ann.items())) + ')'
 
 
@@ -176,9 +196,27 @@ def renamed(x):
     return 'give-it' if x == 'make-it' else x
 
 
+def rabbit_map(keep, value, *body):
+    """`keep` outside a rabbit, and in it a map keyed by text with one entry, and `body`."""
+    return ([], [('def', 1, 'keep', keep, value), ('rabbit', 2, [
+        ('def', 3, 'm', 'MT', ('new', 'MT')), ('putt', 4, 'm', ('newk', 1), ('new', 'S')), *body]), ('use', 9, 'keep')])
+
+
+# The rules of a map keyed by text that random programs do not reach: an entry of a map made in a
+# rabbit, read by its key or as a loop's row, and its row's key, each given to a name outside (B31, B40);
+# and a key made in a rabbit, put into a map outside (B41).
+TEXT_KEYED = {
+    'entry': rabbit_map('S', ('new', 'S'), ('set', 5, 'keep', ('entryt', 'm', ('newk', 1), ('var', 'keep')))),
+    'row': rabbit_map('S', ('new', 'S'), ('eachm', 5, 'r', 'm', [('set', 6, 'keep', ('val', 'r'))])),
+    'key': rabbit_map('X', ('newk', 3), ('eachm', 5, 'r', 'm', [('set', 6, 'keep', ('keyof', 'r'))])),
+    'put': ([], [('def', 1, 'out', 'S', ('new', 'S')), ('def', 2, 'm', 'MT', ('new', 'MT')), ('rabbit', 3, [
+        ('putt', 4, 'm', ('newk', 1), ('entryt', 'm', ('newk', 2), ('var', 'out')))]), ('use', 5, 'm')]),
+}
+
+
 def directed():
     import witnesses
-    for group in (witnesses.WITNESSES, witnesses.PROBES, witnesses.LEGAL):
+    for group in (witnesses.WITNESSES, witnesses.PROBES, witnesses.LEGAL, TEXT_KEYED):
         for p in group.values():
             if not writable(p) or any(t not in TYPES for f in p[0] for _, t in f[1]):
                 continue
@@ -192,7 +230,7 @@ def directed():
 
 def main():
     global TYPES
-    words = ('tight', 'boxes', 'recursion', 'loops', 'tries', 'closures', 'passing', 'maps', 'tasks', 'text', 'shapes', 'forward', 'witnesses')
+    words = ('tight', 'boxes', 'recursion', 'loops', 'tries', 'closures', 'passing', 'maps', 'tasks', 'text', 'shapes', 'mapshapes', 'forward', 'witnesses')
     args = [a for a in sys.argv[1:] if a not in words]
     search.TIGHT = 'tight' in sys.argv
     search.BOXES = 'boxes' in sys.argv
@@ -206,6 +244,9 @@ def main():
         assert 'forward' in sys.argv, 'text is modelled on the runtime that forwards: add `forward`'
         search.TEXT = True
         TYPES += ('X', 'SX')
+    if 'mapshapes' in sys.argv:
+        regions.MAPSHAPES = search.MAPSHAPES = search.MAPS = True
+        TYPES += ('MS', 'MM', 'MB', 'MT')
     if 'shapes' in sys.argv:
         regions.SHAPES = search.SHAPES = True
         TYPES += ('T', 'ST', 'P', 'H')

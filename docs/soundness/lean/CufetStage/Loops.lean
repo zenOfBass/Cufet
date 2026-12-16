@@ -24,23 +24,24 @@ def SpecLoop (p : Prog) (S : List (String × Summary)) (A : Ann) (g : Nat) : Pro
 /-- The turns of a For each, from the `k`-th of the series `i`: its row is checked with the region
 of that series, weakened, as it was before the loop, and the series has not moved since. -/
 def SpecEach (p : Prog) (S : List (String × Summary)) (A : Ann) (g : Nat) : Prop :=
-  ∀ i k n s ty c cs fr frs row t rx body Γ Rt tr cg bk inner bk' X b', Run p A s ty c cs fr frs → EnvOK c.env Γ →
-    Γ.lookup row = none → (((leadTy t = heldTy (ty i) ∧ t ≠ .F) ∧ ty i ≠ .SF) ∨ (t = .F ∧ ty i = .SF)) →
+  ∀ i k n s ty c cs fr frs row key whole t rx body Γ Γb Rt tr cg bk inner bk' X b', Run p A s ty c cs fr frs →
+    EnvOK c.env Γ → RowOK Γ Γb (rowsOf row t key (some rx)) →
+    (((leadTy t = heldTy (ty i) ∧ t ≠ .F) ∧ ty i ≠ .SF) ∨ (t = .F ∧ ty i = .SF)) →
     claim s fr.base c.args (some rx) (.obj i) → (∃ l, objLev s i = some l ∧ l ≤ s.stack.size - 1) →
-    typedStmts p.funcs Rt true tr ((row, t) :: Γ) body = true →
-    checkBody cg (defEnv c.env row t (some (rowReg t rx))) body bk = .ok (inner, bk') →
+    typedStmts p.funcs Rt true tr Γb body = true →
+    checkBody cg (withRow c.env (rowsOf row t key (some rx))) body bk = .ok (inner, bk') →
     Chk p S A c true tr bk bk' → Into inner.region c.env.region →
     (∀ R, leaves bk' false R → Into R c.env.region) →
     SameKeys c.env.region X → Into c.env.region X → (∀ R, leaves bk' true R → Into R X) →
     (∀ R, fails bk' R → fails b' R) →
-    SRes s ty c cs fr frs Rt true b' { c.env with region := X } (eachTurns g i k n row body s)
+    SRes s ty c cs fr frs Rt true b' { c.env with region := X } (eachTurns g i k n row key whole body s)
 
 theorem loop_zero : SpecLoop p S A 0 := by
   intro n s ty c cs fr frs body Γ Rt tr cg bk inner bk' X b' _ _ _ _ _ _ _ _ _ _ _
   exact errS_halt
 
 theorem each_zero : SpecEach p S A 0 := by
-  intro i k n s ty c cs fr frs row t rx body Γ Rt tr cg bk inner bk' X b' _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+  intro i k n s ty c cs fr frs row key whole t rx body Γ Γb Rt tr cg bk inner bk' X b' _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
   exact errS_halt
 
 /-- The loop ends here: what is after it claims no more than its head. -/
@@ -140,17 +141,6 @@ theorem loop_step (hW : World p S A) (hB : SpecBlock p S A g) (hL : SpecLoop p S
       rw [bind_err_run (e := .failed) (s1 := s1) (by rw [tryCatch_run, scoped_true, hX]; rfl)]
       exact errS_through (fun _ h => by cases h) hfail hblk
 
-theorem chk_alive {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty) {v : Val} (hv : Live s v) :
-    chk v s = .ok v s := by
-  cases v with
-  | obj i => obtain ⟨l, hl⟩ := hv i (by simp [refs]); exact chk_live ha hh hl
-  | none => rfl
-  | num => rfl
-  | box _ => rfl
-  | crate _ => rfl
-  | clo _ _ _ _ => rfl
-  | cap _ _ => rfl
-
 /-- A claim about a value no deeper than the top outlives whatever keeps the levels there were. -/
 theorem claim_keeps {s s' : St} {K base : Nat} {args : List Val} {v : Val} (hk : Keeps s s' K)
     (hv : ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l < K) (ha : ArgsOK s base args) (hb : base < K) :
@@ -166,72 +156,118 @@ omit [Cert] in
 theorem getObj_run {s : St} {i : Nat} (hi : i < s.heap.size) : getObj i s = .ok s.heap[i] s := by
   simp [getObj, hi, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
 
+/-- A loop's row, bound: an element of the container, no deeper than it (B19), and for a map keyed by
+text its key, no deeper either (B40). -/
+theorem row_frame {s : St} {ty : Nat → Ty} {fr : Frame} {c : FC} {top : Nat} {Γ Γb : Ctx} {row : String}
+    {key : Option String} {t : Ty} {rx : Reg} {i l k : Nat} {sc : List (String × Val)} (hh : HeapOK s ty)
+    (hf : FrameOK s ty fr c top) (hE : EnvOK c.env Γ) (hl : objLev s i = some l) (hle : l ≤ top) (hi : i < s.heap.size)
+    (htt : ((leadTy t = heldTy (ty i) ∧ t ≠ .F) ∧ ty i ≠ .SF) ∨ (t = .F ∧ ty i = .SF))
+    (hcl : claim s fr.base c.args (some rx) (.obj i)) (hrow : RowOK Γ Γb (rowsOf row t key (some rx)))
+    (hsc : rowScope row key s.heap[i] k = some sc) :
+    FrameOK s ty { fr with scopes := sc :: fr.scopes } { c with env := withRow c.env (rowsOf row t key (some rx)) } top ∧
+      ∀ b, b ∈ sc → Live s b.2 := by
+  obtain ⟨_, _, _, hW2, hW3, hW6⟩ := hh i hi
+  -- its value
+  have value : ∀ v, s.heap[i].elems[k]? = some v →
+      FrameOK s ty { fr with scopes := [(row, v)] :: fr.scopes } { c with env := defEnv c.env row t (some (rowReg t rx)) } top ∧
+        Live s v := by
+    intro v he
+    have hmem : v ∈ s.heap[i].elems.toList := by
+      have : s.heap[i].elems.toList[k]? = some v := by simpa using he
+      exact List.mem_of_getElem? this
+    have hvl : ∀ j, j ∈ refs v → ∃ l', objLev s j = some l' ∧ l' ≤ l := fun j hj => (hW2 v hmem j hj).2.2 l hl
+    have hrowv : valOK s ty t v ∧ claim s fr.base c.args (some (rowReg t rx)) v := by
+      rcases htt with ⟨ht, hne⟩ | ⟨ht, hne⟩
+      · refine ⟨valOK_plain ht.2 ((hW3 v hmem).1 hne) (fun j hj => ⟨(hW2 v hmem j hj).1, by
+          rw [ht.1]; exact (hW2 v hmem j hj).2.1 hne⟩), ?_⟩
+        unfold rowReg; rw [ite_eq_right ht.2]
+        exact claim_below (by simp [refs]) hl ((hW3 v hmem).1 hne) hvl rx hcl
+      · subst ht
+        obtain ⟨h1, h2⟩ := (hW3 v hmem).2 hne
+        exact ⟨h1, claim_belowF (by simp [refs]) hl h1 h2 hvl rx hcl⟩
+    have hxt : c.env.types.lookup row = none := by rw [← hE.1 row]; exact hrow.1
+    exact ⟨FrameOK_define (FrameOK_push hf) (sc := []) (rest := fr.scopes) rfl hxt hrowv.1
+      (fun j hj => by obtain ⟨l', h1, h2⟩ := hvl j hj; exact ⟨l', h1, by omega⟩) hrowv.2,
+      fun j hj => by obtain ⟨l', h1, _⟩ := hvl j hj; exact ⟨l', h1⟩⟩
+  cases key with
+  | none =>
+    obtain ⟨v, he, e⟩ := Option.map_eq_some_iff.mp hsc
+    subst e
+    obtain ⟨h1, h2⟩ := value v he
+    exact ⟨h1, fun b hb => by simp at hb; subst hb; exact h2⟩
+  | some kn =>
+    obtain ⟨v, he, hsc⟩ := Option.bind_eq_some_iff.mp hsc
+    obtain ⟨tk, hk, e⟩ := Option.map_eq_some_iff.mp hsc
+    subst e
+    obtain ⟨h1, h2⟩ := value v he
+    have hmem : tk ∈ s.heap[i].tkeys.toList := by
+      have : s.heap[i].tkeys.toList[k]? = some tk := by simpa using hk
+      exact List.mem_of_getElem? this
+    obtain ⟨hp, hr⟩ := hW6 tk hmem
+    have hvl : ∀ j, j ∈ refs tk → ∃ l', objLev s j = some l' ∧ l' ≤ l := fun j hj => (hr j hj).2.2 l hl
+    obtain ⟨hx1, hs1, hx2, _, _⟩ := hrow
+    have hE1 := (envOK_define (t := t) hE hx1 hs1).1
+    have h3 := FrameOK_define (x := kn) (t := .X) (r := some rx.weaken) h1 (sc := [(row, v)]) (rest := fr.scopes) rfl
+      ((hE1.1 kn).symm.trans hx2)
+      (valOK_plain (by simp) hp (fun j hj => ⟨(hr j hj).1, (hr j hj).2.1⟩))
+      (fun j hj => by obtain ⟨l', h1, h2⟩ := hvl j hj; exact ⟨l', h1, by omega⟩)
+      (claim_below (by simp [refs]) hl hp hvl rx hcl)
+    refine ⟨h3, fun b hb => ?_⟩
+    simp at hb
+    rcases hb with hb | hb <;> subst hb
+    · exact fun j hj => by obtain ⟨l', h1, _⟩ := hvl j hj; exact ⟨l', h1⟩
+    · exact h2
+
 theorem each_step (hW : World p S A) (hB : SpecBlock p S A g) (hL : SpecEach p S A g) : SpecEach p S A (g + 1) := by
-  intro i k n s ty c cs fr frs row t rx body Γ Rt tr cg bk inner bk' X b' hrun hE hrow htt hcl hlev ht hc hk hin hskip
-    hkeys hout hstop hfail
+  intro i k n s ty c cs fr frs row key whole t rx body Γ Γb Rt tr cg bk inner bk' X b' hrun hE hrow htt hcl hlev ht hc hk
+    hin hskip hkeys hout hstop hfail
   obtain ⟨l, hl, hle⟩ := hlev
   have hi := objLev_lt hl
-  show SRes s ty c cs fr frs Rt true b' { c.env with region := X } ((if k ≥ n then pure () else
-    getObj i >>= fun o => match o.elems[k]? with
+  show SRes s ty c cs fr frs Rt true b' { c.env with region := X } ((getObj i >>= fun ob =>
+    if whole && ob.elems.size != n then throw .halt else if k ≥ n then pure () else
+    match rowScope row key ob k with
       | none => pure ()
-      | some e => chk e >>= fun v => frame >>= fun f => pushRow row v >>= fun _ =>
+      | some sc => sc.forM (fun b => chk b.2 >>= fun _ => pure ()) >>= fun _ => frame >>= fun f => pushRow sc >>= fun _ =>
         tryCatch (runBlock g body >>= fun _ => trimScopes f.scopes.length >>= fun _ => pure true) (fun
           | .leave stop => trimScopes f.scopes.length >>= fun _ => pure !stop
-          | e => throw e) >>= fun more => if more then eachTurns g i (k + 1) n row body else pure () : M Unit) s)
+          | e => throw e) >>= fun more => if more then eachTurns g i (k + 1) n row key whole body else pure () : M Unit) s)
+  rw [bind_ok_run (getObj_run hi)]
+  by_cases hwh : (whole && s.heap[i].elems.size != n) = true
+  · simp only [hwh, ↓reduceIte]; exact errS_halt
+  simp only [hwh, Bool.false_eq_true, ↓reduceIte]
   by_cases hkn : k ≥ n
   · simp only [hkn, ↓reduceIte]; exact loop_end hrun hE hkeys hout
   simp only [hkn, ↓reduceIte]
-  rw [bind_ok_run (getObj_run hi)]
-  cases he : s.heap[i].elems[k]? with
+  cases he : rowScope row key s.heap[i] k with
   | none => exact loop_end hrun hE hkeys hout
-  | some v =>
+  | some sc =>
   have hfr := hrun.2.1
   obtain ⟨hf, hfs⟩ := frameOK_of_inv hrun.1 hfr
   have ha := argsOK_of_frameOK hf
-  -- the row: an item of the series, no deeper than it
-  have hmem : v ∈ s.heap[i].elems.toList := by
-    have : s.heap[i].elems.toList[k]? = some v := by simpa using he
-    exact List.mem_of_getElem? this
-  have hW2 := (hrun.1.2.1 i hi).2.2.2.1 v hmem
-  have hW3 := (hrun.1.2.1 i hi).2.2.2.2 v hmem
-  have hvl : ∀ j, j ∈ refs v → ∃ l', objLev s j = some l' ∧ l' ≤ l := fun j hj => (hW2 j hj).2.2 l hl
-  have hrowv : valOK s ty t v ∧ claim s fr.base c.args (some (rowReg t rx)) v := by
-    rcases htt with ⟨ht, hne⟩ | ⟨ht, hne⟩
-    · have hlt := ht
-      refine ⟨valOK_plain hlt.2 (hW3.1 hne) (fun j hj => ⟨(hW2 j hj).1, by rw [hlt.1]; exact (hW2 j hj).2.1 hne⟩), ?_⟩
-      unfold rowReg; rw [ite_eq_right hlt.2]
-      exact claim_below (by simp [refs]) hl (hW3.1 hne) hvl rx hcl
-    · subst ht
-      obtain ⟨h1, h2⟩ := hW3.2 hne
-      exact ⟨h1, claim_belowF (by simp [refs]) hl h1 h2 hvl rx hcl⟩
-  obtain ⟨hval, hrowcl⟩ := hrowv
-  show SRes s ty c cs fr frs Rt true b' { c.env with region := X } ((chk v >>= fun v => frame >>= fun f =>
-    pushRow row v >>= fun _ =>
+  obtain ⟨hfW, hlive⟩ := row_frame hrun.1.2.1 hf hE hl hle hi htt hcl hrow he
+  have hchks : sc.forM (fun b => chk b.2 >>= fun _ => pure ()) s = .ok () s := forM_ok _ s sc (fun b hb => by
+    rw [bind_ok_run (chk_alive hrun.1.1 hrun.1.2.1 (hlive b hb))]; rfl)
+  show SRes s ty c cs fr frs Rt true b' { c.env with region := X } ((sc.forM (fun b => chk b.2 >>= fun _ => pure ()) >>= fun _ =>
+    frame >>= fun f => pushRow sc >>= fun _ =>
     tryCatch (runBlock g body >>= fun _ => trimScopes f.scopes.length >>= fun _ => pure true) (fun
       | .leave stop => trimScopes f.scopes.length >>= fun _ => pure !stop
-      | e => throw e) >>= fun more => if more then eachTurns g i (k + 1) n row body else pure () : M Unit) s)
-  rw [bind_ok_run (chk_alive hrun.1.1 hrun.1.2.1 (fun j hj => by obtain ⟨l', h1, _⟩ := hvl j hj; exact ⟨l', h1⟩)),
-    bind_ok_run (frame_run hfr), bind_ok_run (pushRow_run hfr row v)]
-  have hsl : SameLev s { s with frames := { fr with scopes := [(row, v)] :: fr.scopes } :: frs } := sameLev_of rfl rfl
-  have hxt : c.env.types.lookup row = none := by rw [← hE.1 row]; exact hrow
-  have hdef := envOK_define (env := c.env) (x := row) (t := t) (r := some (rowReg t rx)) hE hrow rfl
-  have hfW : FrameOK s ty { fr with scopes := [(row, v)] :: fr.scopes }
-      { c with env := defEnv c.env row t (some (rowReg t rx)) } (s.stack.size - 1) :=
-    FrameOK_define (FrameOK_push hf) (sc := []) (rest := fr.scopes) rfl hxt hval
-      (fun j hj => by obtain ⟨l', h1, h2⟩ := hvl j hj; exact ⟨l', h1, by omega⟩) hrowcl
-  have hrunq : Run p A { s with frames := { fr with scopes := [(row, v)] :: fr.scopes } :: frs } ty
-      { c with env := defEnv c.env row t (some (rowReg t rx)) } cs { fr with scopes := [(row, v)] :: fr.scopes } frs :=
+      | e => throw e) >>= fun more => if more then eachTurns g i (k + 1) n row key whole body else pure () : M Unit) s)
+  rw [bind_ok_run hchks, bind_ok_run (frame_run hfr), bind_ok_run (pushRow_run hfr sc)]
+  have hsl : SameLev s { s with frames := { fr with scopes := sc :: fr.scopes } :: frs } := sameLev_of rfl rfl
+  obtain ⟨hdef1, hdefO, hdef2⟩ := withRow_ok hE hk.O hrow
+  have hrunq : Run p A { s with frames := { fr with scopes := sc :: fr.scopes } :: frs } ty
+      { c with env := withRow c.env (rowsOf row t key (some rx)) } cs { fr with scopes := sc :: fr.scopes } frs :=
     ⟨⟨hrun.1.1, hrun.1.2.1, hrun.1.2.2.1, hrun.1.2.2.2.1, FrameOK_congr hsl hfW, FramesOK_congr hsl _ _ _ hfs⟩, rfl,
       hrun.2.2.1, hrun.2.2.2⟩
   cases cg with
   | zero => exact (checkBody_zero hc).elim
   | succ cg =>
   obtain ⟨after, hcs, einner⟩ := checkBody_ok hc
-  have hres := hB _ ty { c with env := defEnv c.env row t (some (rowReg t rx)) } cs _ frs body _ Rt true tr cg bk after bk'
-    hrunq (by simp) hdef.1 ht hcs hk.gb hk.T hk.R (oneOK_define hE hrow hk.O) hk.m hk.set hk.lp hk.tr hk.rc
-  obtain ⟨_, _, hSa⟩ := (env_checks p.funcs Rt true tr cg).2.1 _ _ body bk after bk' hdef.1
+  have hres := hB _ ty { c with env := withRow c.env (rowsOf row t key (some rx)) } cs _ frs body _ Rt true tr cg bk after bk'
+    hrunq (by simp) hdef1 ht hcs hk.gb hk.T hk.R hdefO hk.m hk.set hk.lp hk.tr hk.rc
+  obtain ⟨_, _, hSa⟩ := (env_checks p.funcs Rt true tr cg).2.1 _ _ body bk after bk' hdef1
     (by rw [hk.gb.2.1]; exact hW.noEmpty) hk.gb.1 ht hcs
-  have hS1 : Stable c.env after := hdef.2.trans hSa
+  have hS1 : Stable c.env after := hdef2.trans hSa
   -- the row gone, the names are those before the loop, and their regions the turn's end
   have hin' : Into (dropNew c.env after).region c.env.region := by
     intro x hx s0 base args w ha0 h
@@ -239,15 +275,15 @@ theorem each_step (hW : World p S A) (hB : SpecBlock p S A g) (hL : SpecEach p S
     rw [einner]
     simp only [dropNew, lookup_keep] at h ⊢
     by_cases hks : (c.env.slot.lookup x).isSome
-    · have h1 : ((defEnv c.env row t (some (rowReg t rx))).slot.lookup x).isSome := by
-        rw [(hdef.2.2 x hks).1]; exact hks
+    · have h1 : ((withRow c.env (rowsOf row t key (some rx))).slot.lookup x).isSome := by
+        rw [(hdef2.2 x hks).1]; exact hks
       simp only [hks, h1, ↓reduceIte] at h ⊢; exact h
     · simp only [hks, Bool.false_eq_true, ↓reduceIte] at h
       exact claim_noObj h _
   have again : ∀ s1, PostS s ty c cs fr frs c.env s1 →
-      SRes s ty c cs fr frs Rt true b' { c.env with region := X } (eachTurns g i (k + 1) n row body s1) := fun s1 hp =>
+      SRes s ty c cs fr frs Rt true b' { c.env with region := X } (eachTurns g i (k + 1) n row key whole body s1) := fun s1 hp =>
     res_then hrun (Stable.refl _) (fun _ h => h) hp (fun ty1 fr1 hx1 hke hst hb hr =>
-      hL i (k + 1) n s1 ty1 { c with env := c.env } cs fr1 frs row t rx body Γ Rt tr (cg + 1) bk inner bk' X b' hr hE
+      hL i (k + 1) n s1 ty1 { c with env := c.env } cs fr1 frs row key whole t rx body Γ Γb Rt tr (cg + 1) bk inner bk' X b' hr hE
         hrow (by rw [hx1 i hi]; exact htt)
         (by
           rw [hb]
@@ -259,9 +295,9 @@ theorem each_step (hW : World p S A) (hB : SpecBlock p S A g) (hL : SpecEach p S
   show SRes s ty c cs fr frs Rt true b' { c.env with region := X }
     ((tryCatch (runBlock g body >>= fun _ => trimScopes fr.scopes.length >>= fun _ => pure true) (fun
       | .leave stop => trimScopes fr.scopes.length >>= fun _ => pure !stop
-      | e => throw e) >>= fun more => if more then eachTurns g i (k + 1) n row body else pure () : M Unit)
-      { s with frames := { fr with scopes := [(row, v)] :: fr.scopes } :: frs })
-  cases hX : runBlock g body { s with frames := { fr with scopes := [(row, v)] :: fr.scopes } :: frs } with
+      | e => throw e) >>= fun more => if more then eachTurns g i (k + 1) n row key whole body else pure () : M Unit)
+      { s with frames := { fr with scopes := sc :: fr.scopes } :: frs })
+  cases hX : runBlock g body { s with frames := { fr with scopes := sc :: fr.scopes } :: frs } with
   | ok u s3 =>
     rw [hX] at hres
     have hres' : PostS _ ty _ cs _ frs after s3 := hres
@@ -277,7 +313,7 @@ theorem each_step (hW : World p S A) (hB : SpecBlock p S A g) (hL : SpecEach p S
   | error e s3 =>
     rw [hX] at hres
     have hblk : ErrS s ty c cs fr frs Rt true bk' e s3 :=
-      errS_pop hsl rfl ⟨rfl, rfl⟩ hf hdef.2 (top_ge hrun.1 hfr) hres
+      errS_pop hsl rfl ⟨rfl, rfl⟩ hf hdef2 (top_ge hrun.1 hfr) hres
     cases e with
     | leave st =>
       obtain ⟨R, hR, hleft⟩ := hblk.2.2.1 st rfl

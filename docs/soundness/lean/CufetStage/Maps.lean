@@ -145,35 +145,25 @@ theorem loopIter_ok : ∀ g n env head body row b env' b',
 omit [Cert] in
 theorem checkStmt_loop {g : Nat} {env env' : Env} {sid : Nat} {body : List Stmt} {b b' : BSt}
     (h : checkStmt (g + 1) env (.loop sid body) b = .ok (env', b')) :
-    loopIter g 30 env env.region body none b = .ok (env', b') := h
+    loopIter g 30 env env.region body [] b = .ok (env', b') := h
 
 omit [Cert] in
-theorem checkStmt_each {g : Nat} {env env' : Env} {sid : Nat} {row x : String} {body : List Stmt} {b b' : BSt}
-    (h : checkStmt (g + 1) env (.each sid row x body) b = .ok (env', b')) :
-    ∃ t, ((env.types.lookup x = some .SS ∧ t = .S) ∨ (env.types.lookup x = some .SB ∧ t = .B) ∨
-        (env.types.lookup x = some .SF ∧ t = .F) ∨ (env.types.lookup x = some .SX ∧ t = .X) ∨
-        (env.types.lookup x = some .ST ∧ t = .T)) ∧
-      loopIter g 30 env env.region body (some (row, t, (env.region.lookup x).map (rowReg t))) b = .ok (env', b') := by
-  obtain ⟨t, b1, h1, h2⟩ := bind_ok h
-  unfold rowTy at h1
+theorem rowTy_ok {env : Env} {x : String} {t : Ty} {b b' : BSt} (h : rowTy env x b = .ok (t, b')) :
+    b' = b ∧ ∃ tx, env.types.lookup x = some tx ∧ rowVal tx = some t := by
+  unfold rowTy at h
   cases ht : env.types.lookup x with
-  | none => rw [ht] at h1; exact (reject_ok h1).elim
-  | some u =>
-    rw [ht] at h1
-    cases u with
-    | SS => cases h1; exact ⟨_, Or.inl ⟨rfl, rfl⟩, h2⟩
-    | SB => cases h1; exact ⟨_, Or.inr (Or.inl ⟨rfl, rfl⟩), h2⟩
-    | SF => cases h1; exact ⟨_, Or.inr (Or.inr (Or.inl ⟨rfl, rfl⟩)), h2⟩
-    | SX => cases h1; exact ⟨_, Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, rfl⟩))), h2⟩
-    | ST => cases h1; exact ⟨_, Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, rfl⟩))), h2⟩
-    | MS => exact (reject_ok h1).elim
-    | X => exact (reject_ok h1).elim
-    | T => exact (reject_ok h1).elim
-    | P => exact (reject_ok h1).elim
-    | F => exact (reject_ok h1).elim
-    | S => exact (reject_ok h1).elim
-    | B => exact (reject_ok h1).elim
-    | C => exact (reject_ok h1).elim
+  | none => rw [ht] at h; cases h
+  | some u => rw [ht] at h; cases u <;> cases h <;> exact ⟨rfl, _, rfl, rfl⟩
+
+omit [Cert] in
+theorem checkStmt_each {g : Nat} {env env' : Env} {sid : Nat} {row x : String} {key : Option String} {whole : Bool}
+    {body : List Stmt} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.each sid row key whole x body) b = .ok (env', b')) :
+    ∃ t tx, env.types.lookup x = some tx ∧ rowVal tx = some t ∧
+      loopIter g 30 env env.region body (rowsOf row t key (env.region.lookup x)) b = .ok (env', b') := by
+  obtain ⟨t, b1, h1, h2⟩ := bind_ok h
+  obtain ⟨e, tx, h3, h4⟩ := rowTy_ok h1
+  subst e; exact ⟨t, tx, h3, h4, h2⟩
 
 omit [Cert] in
 theorem checkStmt_tryf {g : Nat} {env env' : Env} {sid : Nat} {body handler : List Stmt} {b b' : BSt}

@@ -50,6 +50,9 @@ def ty : SExp → Option Ty
   | .atom "T" => some .T
   | .atom "ST" => some .ST
   | .atom "P" => some .P
+  | .atom "MM" => some .MM
+  | .atom "MB" => some .MB
+  | .atom "MT" => some .MT
   | .atom "H" => some .F                              -- a holder is the function value it holds
   | _ => none
 
@@ -76,6 +79,8 @@ def expr : SExp → Option Expr
   | .list [.atom "newcrate", e] => (expr e).map .newcrate
   | .list [.atom "inner", x] => (name x).map .inner
   | .list [.atom "entry", x, k, e] => do pure (.entry (← name x) (← num k) (← expr e))
+  | .list [.atom "newk", n] => (num n).map .newk
+  | .list [.atom "entryt", x, k, e] => do pure (.entryt (← name x) (← expr k) (← expr e))
   | .list [.atom "newn", e] => (expr e).map .newbox
   | .list [.atom "newp", e] => (expr e).map .newbox
   | .list [.atom "newh", e] => expr e
@@ -113,7 +118,13 @@ mutual
     | .list [.atom "setin", sid, x, e] => do pure (.setin (← num sid) (← name x) (← expr e))
     | .list [.atom "callm", sid, f, args] => do pure (.callm (← num sid) (← name f) (← names args))
     | .list [.atom "loop", sid, b] => do pure (.loop (← num sid) (← body b))
-    | .list [.atom "each", sid, row, x, b] => do pure (.each (← num sid) (← name row) (← name x) (← body b))
+    | .list [.atom "each", sid, row, x, b] => do pure (.each (← num sid) (← name row) none false (← name x) (← body b))
+    | .list [.atom "eachm", sid, row, x, b] => do pure (.each (← num sid) (← name row) none true (← name x) (← body b))
+    | .list [.atom "eacht", sid, row, key, x, b] => do
+      pure (.each (← num sid) (← name row) (some (← name key)) true (← name x) (← body b))
+    | .list [.atom "putt", sid, x, k, e] => do pure (.putt (← num sid) (← name x) (← expr k) (← expr e))
+    | .list [.atom "remk", sid, x, k] => do pure (.remk (← num sid) (← name x) (← num k))
+    | .list [.atom "remt", sid, x, k] => do pure (.remt (← num sid) (← name x) (← expr k))
     | .list [.atom "stop", sid] => do pure (.stop (← num sid))
     | .list [.atom "skip", sid] => do pure (.skip (← num sid))
     | .list [.atom "fail", sid] => do pure (.fail (← num sid))

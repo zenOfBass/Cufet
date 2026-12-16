@@ -54,18 +54,18 @@ theorem inv_grown {s s' : St} {ty ty' : Nat → Ty} {cs : List FC} (hi : Inv s t
   exact ⟨ha, hh, ho, hz, FramesOK_keeps hk hx _ _ _ (by show s.stack.size - 1 < _; omega) hf⟩
 
 /-- A new object in the arena `a`, with what it holds. -/
-def made (s : St) (a : Nat) (es : List Val) (ks : Array Nat) : St :=
-  { s with heap := s.heap.push { hdr := a, buf := a, elems := es.toArray, keys := ks } }
+def made (s : St) (a : Nat) (es : List Val) (ks : Array Nat) (ts : List Val) (n : Nat) : St :=
+  { s with heap := s.heap.push { hdr := a, buf := a, elems := es.toArray, keys := ks, tkeys := ts.toArray, text := n } }
 
 omit [Cert] in
-theorem grown_made (s : St) (a : Nat) (es : List Val) (ks : Array Nat) : Grown s (made s a es ks) := by
+theorem grown_made (s : St) (a : Nat) (es : List Val) (ks : Array Nat) (ts : List Val) (n : Nat) : Grown s (made s a es ks ts n) := by
   refine ⟨_, rfl, by simp, fun j hj => ?_⟩
   unfold objLev
   simp [made, Array.getElem?_push, Nat.ne_of_lt hj]
 
 omit [Cert] in
-theorem objLev_made {s : St} {a la : Nat} (hl : idxIn s.stack.toList a = some la) (es : List Val) (ks : Array Nat) :
-    objLev (made s a es ks) s.heap.size = some la := by
+theorem objLev_made {s : St} {a la : Nat} (hl : idxIn s.stack.toList a = some la) (es : List Val) (ks : Array Nat) (ts : List Val) (n : Nat) :
+    objLev (made s a es ks ts n) s.heap.size = some la := by
   unfold objLev; simp [made, hl]
 
 omit [Cert] in
@@ -82,19 +82,20 @@ theorem itemOK_grown {s s' : St} {ty ty' : Nat → Ty} {la : Nat} {T : Ty} {e : 
   obtain ⟨a, b, l, hl, hle⟩ := h.2.1 j hj
   exact ⟨Nat.lt_of_lt_of_le a hg.size, fun hT => by rw [hx j a]; exact b hT, l, by rw [hg.lev a]; exact hl, hle⟩
 
-theorem HeapOK_made {s : St} {ty : Nat → Ty} {a la : Nat} {T : Ty} {es : List Val} {ks : Array Nat} (ha : ArenaOK s)
-    (hh : HeapOK s ty) (hl : idxIn s.stack.toList a = some la) (hes : ∀ e, e ∈ es → ItemOK s ty la T e) :
-    HeapOK (made s a es ks) (tyNew s ty T) := by
-  have hg := grown_made s a es ks
+theorem HeapOK_made {s : St} {ty : Nat → Ty} {a la : Nat} {T : Ty} {es : List Val} {ks : Array Nat} {ts : List Val} {n : Nat} (ha : ArenaOK s)
+    (hh : HeapOK s ty) (hl : idxIn s.stack.toList a = some la) (hes : ∀ e, e ∈ es → ItemOK s ty la T e)
+    (hts : ∀ e, e ∈ ts → ItemOK s ty la .SX e) :
+    HeapOK (made s a es ks ts n) (tyNew s ty T) := by
+  have hg := grown_made s a es ks ts n
   have hx := Extends_tyNew s ty T
-  have hsz : (made s a es ks).heap.size = s.heap.size + 1 := by simp [made]
+  have hsz : (made s a es ks ts n).heap.size = s.heap.size + 1 := by simp [made]
   intro i hi
   by_cases hlt : i < s.heap.size
-  · obtain ⟨h1, h2, h3, h4, h5⟩ := hh i hlt
-    have hget : (made s a es ks).heap[i] = s.heap[i] := by simp [made, Array.getElem_push_lt hlt]
+  · obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hh i hlt
+    have hget : (made s a es ks ts n).heap[i] = s.heap[i] := by simp [made, Array.getElem_push_lt hlt]
     rw [hget, hx i hlt]
     refine ⟨h1, h2, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht =>
-      ⟨valOK_move hg.size hx ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩⟩
+      ⟨valOK_move hg.size hx ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩, keysAt_same (s := s) hg.size hx (fun j hj => hg.lev hj) hlt h6⟩
     intro e he j hj
     obtain ⟨a', b, c⟩ := h4 e he j hj
     refine ⟨by omega, fun h => by rw [hx j a']; exact b h, ?_⟩
@@ -104,13 +105,20 @@ theorem HeapOK_made {s : St} {ty : Nat → Ty} {a la : Nat} {T : Ty} {es : List 
     exact ⟨l', by rw [hg.lev a']; exact hl2, hle⟩
   · have he : i = s.heap.size := by omega
     subst he
-    have hget : (made s a es ks).heap[s.heap.size] = { hdr := a, buf := a, elems := es.toArray, keys := ks } := by
+    have hget : (made s a es ks ts n).heap[s.heap.size] = { hdr := a, buf := a, elems := es.toArray, keys := ks, tkeys := ts.toArray, text := n } := by
       simp [made]
     have hT : tyNew s ty T s.heap.size = T := by simp [tyNew]
     rw [hget, hT]
-    have hes' : ∀ e, e ∈ es.toArray.toList → ItemOK (made s a es ks) (tyNew s ty T) la T e := fun e he =>
+    have hes' : ∀ e, e ∈ es.toArray.toList → ItemOK (made s a es ks ts n) (tyNew s ty T) la T e := fun e he =>
       itemOK_grown hg hx (hes e (by simpa using he))
-    refine ⟨rfl, ha.1 a (idxIn_mem _ _ _ hl), fun hS e he => (hes' e he).1 hS, ?_, fun e he => (hes' e he).2.2⟩
+    refine ⟨rfl, ha.1 a (idxIn_mem _ _ _ hl), fun hS e he => (hes' e he).1 hS, ?_, fun e he => (hes' e he).2.2, fun e he => ?_⟩
+    rotate_left
+    · have h := itemOK_grown hg hx (hts e (by simpa using he))
+      refine ⟨h.2.2.1 (by simp), fun j hj => ?_⟩
+      obtain ⟨h1, h2, l', hl', hle⟩ := h.2.1 j hj
+      refine ⟨h1, h2 (by simp), fun l hl2 => ?_⟩
+      rw [objLev_made hl] at hl2; cases hl2
+      exact ⟨l', hl', hle⟩
     intro e he j hj
     obtain ⟨h1, h2, l', hl', hle⟩ := (hes' e he).2.1 j hj
     refine ⟨h1, h2, fun l hl2 => ?_⟩
@@ -195,7 +203,8 @@ theorem copyV_ok {a la : Nat} : ∀ (g : Nat) (path : List Nat) (s : St) (ty : N
     have hg : getObj i s = .ok s.heap[i] s := by
       simp [getObj, hi, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
     show (match (chk (.obj i) >>= fun _ => if path.contains i then throw .halt else getObj i >>= fun o =>
-        copyL (copyV g a (i :: path)) o.elems.toList >>= fun es => get >>= fun s => set { s with heap := s.heap.push { hdr := a, buf := a, elems := es.toArray, keys := o.keys } } >>=
+        copyL (copyV g a (i :: path)) o.elems.toList >>= fun es => copyL (copyV g a (i :: path)) o.tkeys.toList >>= fun ts => get >>= fun s =>
+        set { s with heap := s.heap.push { hdr := a, buf := a, elems := es.toArray, keys := o.keys, tkeys := ts.toArray, text := o.text } } >>=
           fun _ => pure (.obj s.heap.size) : M Val) s with
       | .ok v' s' => CopyOK s ty la T (.obj i) v' s' | .error x _ => x = .halt)
     rw [bind_ok_run (chk_live ha hh hli)]
@@ -203,7 +212,7 @@ theorem copyV_ok {a la : Nat} : ∀ (g : Nat) (path : List Nat) (s : St) (ty : N
     · simp only [hpath, ↓reduceIte]; exact rfl
     simp only [hpath, Bool.false_eq_true, ↓reduceIte]
     rw [bind_ok_run hg]
-    obtain ⟨_, _, h3, h4, h5⟩ := hh i hi
+    obtain ⟨_, _, h3, h4, h5, h6⟩ := hh i hi
     rw [hT] at h3 h4 h5
     -- each item is one the copy may hold once copied
     have items : ∀ e, e ∈ s.heap[i].elems.toList → ItemOK s ty s.stack.size T e ∧ (T ≠ .SF ∨ ItemOK s ty la T e) := by
@@ -218,12 +227,13 @@ theorem copyV_ok {a la : Nat} : ∀ (g : Nat) (path : List Nat) (s : St) (ty : N
       rcases hc with hc | hc
       · exact Or.inr (mk _ (fun j hj => by obtain ⟨l, h, hlt⟩ := hb j hj; exact ⟨l, h, by omega⟩))
       · exact Or.inl hc
-    have hitem : ∀ s ty e, ArenaOK s → HeapOK s ty → idxIn s.stack.toList a = some la →
+    have hitem : ∀ T s ty e, ArenaOK s → HeapOK s ty → idxIn s.stack.toList a = some la →
         ItemOK s ty la T e ∨ ItemOK s ty s.stack.size T e → (T ≠ .SF ∨ ItemOK s ty la T e) →
         match copyV g a (i :: path) e s with
         | .ok e' s' => ∃ ty', Grown s s' ∧ Extends s ty ty' ∧ HeapOK s' ty' ∧ ItemOK s' ty' la T e'
         | .error x _ => x = .halt := by
-      intro s ty e ha hh hl h1 h2
+      clear items h3 h4 h5 h6 hT hr hc
+      intro T s ty e ha hh hl h1 h2
       obtain ⟨K, hit⟩ : ∃ K, ItemOK s ty K T e := by rcases h1 with h | h <;> exact ⟨_, h⟩
       have plain : plainV e → (∀ j, j ∈ refs e → j < s.heap.size ∧ ty j = heldTy T) →
           match copyV g a (i :: path) e s with
@@ -253,18 +263,33 @@ theorem copyV_ok {a la : Nat} : ∀ (g : Nat) (path : List Nat) (s : St) (ty : N
           | zero => rfl
           | succ g => exact ⟨ty, Grown.refl s, Extends_refl s ty, hh, hit'⟩
       · exact plain (hit.2.2.1 hF) (fun j hj => ⟨(hit.2.1 j hj).1, (hit.2.1 j hj).2.1 hF⟩)
-    have h := copyL_ok hitem s.heap[i].elems.toList s ty ha hh hl (fun e he => ⟨Or.inr (items e he).1, (items e he).2⟩)
+    have h := copyL_ok (hitem T) s.heap[i].elems.toList s ty ha hh hl (fun e he => ⟨Or.inr (items e he).1, (items e he).2⟩)
     cases hcl : copyL (copyV g a (i :: path)) s.heap[i].elems.toList s with
     | error x s1 => rw [bind_err_run hcl]; rw [hcl] at h; exact h
     | ok es s1 =>
       rw [bind_ok_run hcl]; rw [hcl] at h
       obtain ⟨ty1, g1, x1, hh1, hi1⟩ := h
       have hl1 : idxIn s1.stack.toList a = some la := by rw [g1.stack]; exact hl
-      show CopyOK s ty la T (.obj i) (.obj s1.heap.size) (made s1 a es s.heap[i].keys)
-      refine ⟨tyNew s1 ty1 T, g1.trans (grown_made _ _ _ _), Extends_trans x1 (Extends_tyNew _ _ _) g1.size,
-        HeapOK_made (g1.arena ha) hh1 hl1 hi1, trivial, fun j hj => ?_, fun h => by simp [refs] at h⟩
+      -- the keys of a map keyed by text, each a text
+      have h2 := copyL_ok (hitem .SX) s.heap[i].tkeys.toList s1 ty1 (g1.arena ha) hh1 hl1 (fun e he => by
+        obtain ⟨hp, hr⟩ := h6 e he
+        refine ⟨Or.inr (itemOK_grown g1 x1 ⟨fun h => (by cases h), fun j hj => ?_, fun _ => hp, fun h => by cases h⟩), Or.inl (by simp)⟩
+        obtain ⟨a1, a2, a3⟩ := hr j hj
+        obtain ⟨l, hl', _⟩ := a3 li hli
+        exact ⟨a1, fun _ => a2, l, hl', by
+          have := objLev_le_top (L := s.stack.toList) rfl hl'
+          rw [g1.stack]; simp at this; omega⟩)
+      cases hcl2 : copyL (copyV g a (i :: path)) s.heap[i].tkeys.toList s1 with
+      | error x s2 => rw [bind_err_run hcl2]; rw [hcl2] at h2; exact h2
+      | ok ts s2 =>
+      rw [bind_ok_run hcl2]; rw [hcl2] at h2
+      obtain ⟨ty2, g2, x2, hh2, hi2⟩ := h2
+      have hl2 : idxIn s2.stack.toList a = some la := by rw [g2.stack]; exact hl1
+      show CopyOK s ty la T (.obj i) (.obj s2.heap.size) (made s2 a es s.heap[i].keys ts s.heap[i].text)
+      refine ⟨tyNew s2 ty2 T, (g1.trans g2).trans (grown_made _ _ _ _ _ _), Extends_trans (Extends_trans x1 x2 g1.size) (Extends_tyNew _ _ _) (g1.trans g2).size,
+        HeapOK_made ((g1.trans g2).arena ha) hh2 hl2 (fun e he => itemOK_grown g2 x2 (hi1 e he)) hi2, trivial, fun j hj => ?_, fun h => by simp [refs] at h⟩
       simp [refs] at hj; subst hj
-      exact ⟨by simp [made], by simp [tyNew], objLev_made hl1 _ _⟩
+      exact ⟨by simp [made], by simp [tyNew], objLev_made hl2 _ _ _ _⟩
 
 /-- A name's value, as a task sees it: a copy whole in its arena, or the function value itself. -/
 def NameCp (s' : St) (ty' : Nat → Ty) (la : Nat) (t : Ty) (v v' : Val) : Prop :=

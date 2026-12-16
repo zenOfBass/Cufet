@@ -78,44 +78,64 @@ theorem refs_capsOf : ∀ (v w : Val), w ∈ capsOf v → ∀ j, j ∈ refs w �
   | .crate _, _, hw, _, _ => by simp [capsOf] at hw
   | .clo _ _ _ _, _, hw, _, _ => by simp [capsOf] at hw
 
-theorem deep_live {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty) :
-    ∀ (n : Nat) (v : Val), Live s v → deep n v s = .ok () s
-  | 0, _, _ => by simp [deep, pure, EStateM.pure]
-  | n + 1, .none, _ => by simp [deep, pure, EStateM.pure]
-  | n + 1, .num, _ => by simp [deep, pure, EStateM.pure]
-  | n + 1, .box v, hv => by simp only [deep]; exact deep_live ha hh n v hv
-  | n + 1, .crate v, hv => by simp only [deep]; exact deep_live ha hh n v hv
-  | n + 1, .cap _ _, _ => by simp [deep, pure, EStateM.pure]
-  | n + 1, .clo _ _ env vals, hv => by
-    simp only [deep]
-    show EStateM.bind (deep n env) (fun _ => (capsOf vals).forM (deep n)) s = _
-    unfold EStateM.bind
-    rw [deep_live ha hh n env (fun j hj => hv j (List.mem_append_left _ hj))]
-    simp only
-    apply forM_ok
-    intro w hw
-    exact deep_live ha hh n w (fun j hj => hv j (List.mem_append_right _ (refs_capsOf vals w hw j hj)))
-  | n + 1, .obj i, hv => by
-    obtain ⟨l, hl⟩ := hv i (by simp [refs])
-    have hi := objLev_lt hl
-    have hc := chk_live ha hh hl
-    have hg : getObj i s = .ok s.heap[i] s := by
-      simp [getObj, hi, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
-    simp only [deep]
-    show EStateM.bind (chk (.obj i)) (fun _ => EStateM.bind (getObj i) (fun o => o.elems.toList.forM (deep n))) s = _
-    unfold EStateM.bind
-    rw [hc]
-    simp only
-    rw [hg]
-    simp only
-    apply forM_ok
-    intro e he
-    apply deep_live ha hh n e
-    intro j hj
-    obtain ⟨_, _, _, hW2, _⟩ := hh i hi
-    obtain ⟨_, _, hlev⟩ := hW2 _ he j hj
-    obtain ⟨l', hl', _⟩ := hlev l hl
-    exact ⟨l', hl'⟩
+theorem deepW_live {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty) :
+    ∀ (n : Nat) (work : List Val) (seen : List Nat), (∀ v, v ∈ work → Live s v) → deepW n work seen s = .ok () s
+  | 0, _, _, _ => by simp [deepW, pure, EStateM.pure]
+  | n + 1, [], _, _ => by simp [deepW, pure, EStateM.pure]
+  | n + 1, .none :: work, seen, h => by
+    simp only [deepW]; exact deepW_live ha hh n work seen (fun v hv => h v (List.mem_cons_of_mem _ hv))
+  | n + 1, .num :: work, seen, h => by
+    simp only [deepW]; exact deepW_live ha hh n work seen (fun v hv => h v (List.mem_cons_of_mem _ hv))
+  | n + 1, .cap _ _ :: work, seen, h => by
+    simp only [deepW]; exact deepW_live ha hh n work seen (fun v hv => h v (List.mem_cons_of_mem _ hv))
+  | n + 1, .box u :: work, seen, h => by
+    simp only [deepW]
+    refine deepW_live ha hh n (u :: work) seen (fun v hv => ?_)
+    rcases List.mem_cons.mp hv with e | e
+    · subst e; exact h (.box v) List.mem_cons_self
+    · exact h v (List.mem_cons_of_mem _ e)
+  | n + 1, .crate u :: work, seen, h => by
+    simp only [deepW]
+    refine deepW_live ha hh n (u :: work) seen (fun v hv => ?_)
+    rcases List.mem_cons.mp hv with e | e
+    · subst e; exact h (.crate v) List.mem_cons_self
+    · exact h v (List.mem_cons_of_mem _ e)
+  | n + 1, .clo caps body env vals :: work, seen, h => by
+    simp only [deepW]
+    refine deepW_live ha hh n (env :: capsOf vals ++ work) seen (fun v hv => ?_)
+    have hc := h (.clo caps body env vals) List.mem_cons_self
+    rcases List.mem_append.mp hv with e | e
+    · rcases List.mem_cons.mp e with e | e
+      · subst e; exact fun j hj => hc j (List.mem_append_left _ hj)
+      · exact fun j hj => hc j (List.mem_append_right _ (refs_capsOf vals v e j hj))
+    · exact h v (List.mem_cons_of_mem _ e)
+  | n + 1, .obj i :: work, seen, h => by
+    have hrest : ∀ v, v ∈ work → Live s v := fun v hv => h v (List.mem_cons_of_mem _ hv)
+    simp only [deepW]
+    split
+    · exact deepW_live ha hh n work seen hrest
+    · obtain ⟨l, hl⟩ := h (.obj i) List.mem_cons_self i (by simp [refs])
+      have hi := objLev_lt hl
+      have hc := chk_live ha hh hl
+      have hg : getObj i s = .ok s.heap[i] s := by
+        simp [getObj, hi, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
+      show EStateM.bind (chk (.obj i)) (fun _ => EStateM.bind (getObj i) (fun o => deepW n (o.elems.toList ++ work) (i :: seen))) s = _
+      unfold EStateM.bind
+      rw [hc]
+      simp only
+      rw [hg]
+      simp only
+      refine deepW_live ha hh n _ _ (fun v hv => ?_)
+      rcases List.mem_append.mp hv with e | e
+      · intro j hj
+        obtain ⟨_, _, hlev⟩ := (hh i hi).2.2.2.1 v e j hj
+        obtain ⟨l', hl', _⟩ := hlev l hl
+        exact ⟨l', hl'⟩
+      · exact hrest v e
+
+theorem deep_live {s : St} {ty : Nat → Ty} (ha : ArenaOK s) (hh : HeapOK s ty) (n : Nat) (v : Val) (hv : Live s v) :
+    deep n v s = .ok () s :=
+  deepW_live ha hh n [v] [] (fun u hu => by simp at hu; subst hu; exact hv)
 
 omit [Cert] in
 theorem lookup_of_mem {x : String} {v : Val} :

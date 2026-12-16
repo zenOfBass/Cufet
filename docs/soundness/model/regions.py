@@ -399,6 +399,8 @@ class Machine:
             return Box(self.copy_into(v.items, arena, path), self.copy_into(v.spare, arena, path))
         if isinstance(v, Crate):
             return Crate(self.copy_into(v.inner, arena, path))
+        if isinstance(v, Pair):              # a loop's row, read out of a map: its key and value
+            return Pair(self.copy_into(v.key, arena, path), self.copy_into(v.value, arena, path))
         if not isinstance(v, Obj):
             return v
         self.chk(v)

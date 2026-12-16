@@ -123,6 +123,7 @@ for a series of nodes, whose items each lead to one, series of number for every 
 def heldTy : Ty → Ty
   | .SX => .X
   | .ST => .ST
+  | .MM => .MS
   | _ => .S
 
 def keys (sc : List (String × Val)) : List String := sc.map (·.1)
@@ -144,6 +145,11 @@ def ArenaOK (s : St) : Prop :=
   (∀ a, a ∈ s.stack.toList → a < s.arenas.size) ∧ s.stack.toList.Nodup ∧
   (∀ a (h : a < s.arenas.size), s.arenas[a].freed = false ↔ a ∈ s.stack.toList)
 
+/-- W2 for the text keys `ks` a map `i` holds: each a text, at the map's level or a shallower one. -/
+def KeysAt (s : St) (ty : Nat → Ty) (i : Nat) (ks : List Val) : Prop :=
+  ∀ e, e ∈ ks → plainV e ∧ ∀ j, j ∈ refs e →
+    j < s.heap.size ∧ ty j = .X ∧ ∀ l, objLev s i = some l → ∃ l', objLev s j = some l' ∧ l' ≤ l
+
 /-- W1 (a buffer is in its header's arena), W2 and W2′ (what a series holds leads to series of
 number, or text, no deeper; what a series of functions holds, to its env and captures no deeper), with the
 heap's typing. -/
@@ -153,7 +159,8 @@ def HeapOK [Cert] (s : St) (ty : Nat → Ty) : Prop :=
     (ty i = .S → ∀ e, e ∈ s.heap[i].elems.toList → NoRef e) ∧
     (∀ e, e ∈ s.heap[i].elems.toList → ∀ j, j ∈ refs e →
       j < s.heap.size ∧ (ty i ≠ .SF → ty j = heldTy (ty i)) ∧ ∀ l, objLev s i = some l → ∃ l', objLev s j = some l' ∧ l' ≤ l) ∧
-    (∀ e, e ∈ s.heap[i].elems.toList → (ty i ≠ .SF → plainV e) ∧ (ty i = .SF → valOK s ty .F e ∧ Kept e))
+    (∀ e, e ∈ s.heap[i].elems.toList → (ty i ≠ .SF → plainV e) ∧ (ty i = .SF → valOK s ty .F e ∧ Kept e)) ∧
+    KeysAt s ty i s.heap[i].tkeys.toList
 
 /-- W9, for what a function was called with: each thing a function value stores into is at its base
 exactly, and one it casts below its top stores into nothing it captured. -/

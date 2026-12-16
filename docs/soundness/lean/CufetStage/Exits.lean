@@ -40,9 +40,9 @@ theorem cut_self {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :
   rw [← hfr]
 
 omit [Cert] in
-theorem pushRow_run {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) (x : String) (v : Val) :
-    pushRow x v s = .ok () { s with frames := { fr with scopes := [(x, v)] :: fr.scopes } :: frs } := by
-  show EStateM.bind frame (fun fr => setFrame { fr with scopes := [(x, v)] :: fr.scopes }) s = _
+theorem pushRow_run {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) (sc : List (String × Val)) :
+    pushRow sc s = .ok () { s with frames := { fr with scopes := sc :: fr.scopes } :: frs } := by
+  show EStateM.bind frame (fun fr => setFrame { fr with scopes := sc :: fr.scopes }) s = _
   unfold EStateM.bind
   rw [frame_run hfr]
   show EStateM.Result.ok () { s with frames := match s.frames with

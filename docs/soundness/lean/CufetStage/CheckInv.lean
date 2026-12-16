@@ -208,6 +208,35 @@ theorem setText_ok {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : 
         exact ⟨r, b1, sl, h1, g_setCopy _ _ _ _ _ h3, (q_setCopy _ _ _ _ _ h3).top, rfl,
           Or.inr ⟨by omega, rfl, fun A hA => setCopy_fixed (by rw [g1.2.2.1]; exact hA) h3⟩⟩
 
+/-- B41, as it held. -/
+theorem checkStmt_putt {g : Nat} {env env' : Env} {sid : Nat} {x : String} {key e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.putt sid x key e) b = .ok (env', b')) :
+    ∃ kr b1 t b2, regionE env key b = .ok (kr, b1) ∧ env.region.lookup x = some t ∧
+      storeInto env sid (some t) e b1 = .ok ((), b2) ∧
+      setCopy sid (match t with
+        | .E k => if (kr.map Reg.ub).getD 0 > k then some (.depth k) else none
+        | _ => some .home) b2 = .ok ((), b') ∧ env' = env := by
+  obtain ⟨kr, b1, h1, h⟩ := bind_ok h
+  cases ht : env.region.lookup x with
+  | none => rw [ht] at h; cases h
+  | some t =>
+    rw [ht] at h
+    obtain ⟨_, b2, h2, h⟩ := bind_ok h
+    obtain ⟨_, b3, h3, h⟩ := bind_ok h
+    cases h
+    exact ⟨kr, b1, t, b2, h1, rfl, h2, h3, rfl⟩
+
+theorem checkStmt_remk {g : Nat} {env env' : Env} {sid : Nat} {x : String} {k : Nat} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.remk sid x k) b = .ok (env', b')) : env' = env ∧ b' = b := by
+  simp only [checkStmt] at h
+  rw [pure_run] at h; cases h; exact ⟨rfl, rfl⟩
+
+theorem checkStmt_remt {g : Nat} {env env' : Env} {sid : Nat} {x : String} {key : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.remt sid x key) b = .ok (env', b')) :
+    ∃ kr, regionE env key b = .ok (kr, b') ∧ env' = env := by
+  obtain ⟨kr, b1, h1, h⟩ := bind_ok h
+  cases h; exact ⟨kr, h1, rfl⟩
+
 theorem checkStmt_insx {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
     (h : checkStmt (g + 1) env (.insx sid x e) b = .ok (env', b')) :
     storeText env sid (env.region.lookup x) e b = .ok ((), b') ∧ env' = env := by
