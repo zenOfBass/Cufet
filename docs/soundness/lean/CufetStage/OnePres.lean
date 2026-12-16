@@ -115,6 +115,13 @@ theorem n_plain (g : Nat) (env : Env) : ∀ st, plain st = true → NearM env.re
     split
     · exact NearM.bind (n_storeInto _ _ _ _) (fun _ => QuietM.near (QuietM.pure _))
     · exact QuietM.near (QuietM.pure _)
+  | put sid x k e =>
+    show NearM env.region (match env.region.lookup x with
+      | some t => do storeInto env sid (some t) e; pure env
+      | none => pure env)
+    split
+    · exact NearM.bind (n_storeInto _ _ _ _) (fun _ => QuietM.near (QuietM.pure _))
+    · exact QuietM.near (QuietM.pure _)
   | insitem sid x e =>
     apply NearM.bind (n_regionE env (.item x))
     intro t
@@ -237,6 +244,7 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
   | use sid x => obtain ⟨e', _⟩ := checkStmt_use h; subst e'; exact hO
   | calls sid f args => obtain ⟨_, _, _, _, e'⟩ := checkStmt_calls h; subst e'; exact hO
   | callsoff sid f args => obtain ⟨_, _, _, _, e'⟩ := checkStmt_callsoff h; subst e'; exact hO
+  | put sid x k e => obtain ⟨e', _⟩ := checkStmt_put h; subst e'; exact hO
   | failoff sid => obtain ⟨_, _, _, e'⟩ := checkStmt_failoff h; subst e'; exact hO
   | deflam sid x caps body =>
     obtain ⟨hx, _, _, _⟩ := typedStmt_deflam ht

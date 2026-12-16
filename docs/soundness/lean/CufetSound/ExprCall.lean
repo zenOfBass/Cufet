@@ -277,19 +277,21 @@ theorem call_args {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame
     have := hT2 (hT.1 jj hjj)
     omega
 
-theorem evalE_call {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
+/-- Lemma 5 for a call written as a value, however its failure is written: it is made, and gives a
+value of the region B9 says, or nothing. -/
+theorem call_value {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     (hC : SpecCall p S A g) {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame}
     {frs : List Frame} {f : String} {args : List String} {Γ : Ctx} {et : ETy} {b b' : BSt} {r : Option Reg}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ) (ht : typeE p.funcs Γ (.call f args) = some et)
-    (hr : regionE c.env (.call f args) b = .ok (r, b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
-    match evalE (g + 1) (.call f args) s with
-    | .ok v s' => PostE s ty c cs r et v s'
-    | .error e s' => ErrE e s' := by
+    (hr : callB c.env f args b = .ok (r, b')) (hgb : GoodB p S A b) (hT : Within b' c) :
+    ∃ vs, lookupAll args s = .ok vs s ∧ match callF g f vs s with
+    | .ok rv s' => PostE s ty c cs r et rv.1 s'
+    | .error e s' => ErrFn s ty c cs f e s' := by
   obtain ⟨hi, hfr, hfu, han⟩ := hrun
   obtain ⟨fn, sm, hfn, hsm, bh, hho, hcm, hres⟩ := callB_ok hr
   rw [hgb.1] at hfn
   rw [hgb.2.1] at hsm
+  have hname : fn.name = f := by have := List.find?_some hfn; simpa using this
   -- the typing of the call
   simp only [typeE] at ht
   rw [hfn] at ht
@@ -304,15 +306,12 @@ theorem evalE_call {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
   have hd := hf.1
   obtain ⟨vs, hvs, hvi, hfit⟩ := call_args hi hfr hE hat ⟨rfl, fun _ _ h _ => h⟩ hho (g_checkMut _ _ _ _ _ _ hcm) hcm hT
   have hlen' := hfit.1
-  have hrun' : evalE (g + 1) (.call f args) s = (callF g f vs >>= fun r => pure r.1) s := by
-    show (lookupAll args >>= fun vs => callF g f vs >>= fun r => pure r.1) s = _
-    rw [bind_ok_run hvs]
-  rw [hrun']
+  refine ⟨vs, hvs, ?_⟩
   have hcall := hC s ty c cs fr frs f fn sm vs ⟨hi, hfr, hfu, han⟩ hfn hsm hfit
   cases hcf : callF g f vs s with
-  | error e s' => rw [bind_err_run hcf]; rw [hcf] at hcall; exact hcall
+  | error e s' => rw [hcf, hname] at hcall; exact hcall
   | ok rv s' =>
-    rw [bind_ok_run hcf]; rw [hcf] at hcall
+    rw [hcf] at hcall
     show PostE s ty c cs r t.e rv.1 s'
     obtain ⟨ty', hx, hi', hf', hst', hfu', han', hk', hval', hrc, _⟩ := hcall
     have hfr' : s'.frames = fr :: frs := by rw [hf', hfr]
@@ -446,10 +445,58 @@ omit [Cert] in
 theorem pure_ok_inv {α : Type} {a a' : α} {b b' : BSt} (h : (pure a : CM α) b = .ok (a', b')) : a' = a ∧ b' = b := by
   rw [pure_run] at h; cases h; exact ⟨rfl, rfl⟩
 
+theorem errX_of_errE {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {b' : BSt} {e : Stop} (h : ErrE e s') :
+    ErrX s ty c cs b' e s' := Or.inl h
+
+theorem postE_trans {s s1 s2 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List FC} {r : Option Reg} {et : ETy} {v : Val}
+    (hx : Extends s ty ty1) (hst : s1.stack = s.stack) (hf : s1.frames = s.frames) (hfu : s1.funcs = s.funcs)
+    (hfi : s1.fix = s.fix) (hk : Keeps s s1 s.stack.size) (h : PostE s1 ty1 c cs r et v s2) :
+    PostE s ty c cs r et v s2 := by
+  obtain ⟨ty2, x2, i2, f2, st2, fu2, fi2, k2, hcl, hv, hl⟩ := h
+  rw [hst] at k2
+  exact ⟨ty2, Extends_trans hx x2 hk.1, i2, f2.trans hf, st2.trans hst, fu2.trans hfu, fi2.trans hfi, Keeps_trans hk k2,
+    fun fr frs e => hcl fr frs (hf.trans e), hv, hl⟩
+
+/-- A value is of any region its own was joined with (B28). -/
+theorem postE_join {s s1 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
+    (hfr : s.frames = fr :: frs) {r r1 r2 : Option Reg} {et : ETy} {v : Val} (hr : r = r1 ∨ r = r2)
+    (h : PostE s ty c cs r et v s1) : PostE s ty c cs (join r1 r2) et v s1 := by
+  obtain ⟨ty1, hx, hi, hf, hs, hfu, han, hk, hcl, hve, hl⟩ := h
+  refine ⟨ty1, hx, hi, hf, hs, hfu, han, hk, fun fr' frs' e => ?_, hve, hl⟩
+  rw [hfr] at e; cases e
+  have ha := argsOK_of_frameOK (frameOK_of_inv hi (hf.trans hfr)).1
+  have h1 := hcl fr frs hfr
+  exact claim_join ha r1 r2 (by rcases hr with e | e <;> subst e; exact Or.inl h1; exact Or.inr h1)
+
+theorem evalE_call {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
+    (hC : SpecCall p S A g) {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame}
+    {frs : List Frame} {f : String} {args : List String} {Γ : Ctx} {et : ETy} {b b' : BSt} {r : Option Reg}
+    (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ) (ht : typeE p.funcs Γ (.call f args) = some et)
+    (hr : callB c.env f args b = .ok (r, b')) (hgb : GoodB p S A b) (hT : Within b' c) {b2 : BSt}
+    (hfail : fallible f = true → fails b2 c.env.region) :
+    match (lookupAll args >>= fun vs => callF g f vs >>= fun r => pure r.1 : M Val) s with
+    | .ok v s' => PostE s ty c cs r et v s'
+    | .error e s' => ErrX s ty c cs b2 e s' := by
+  obtain ⟨vs, hvs, h⟩ := call_value hC hrun hE ht hr hgb hT
+  rw [bind_ok_run hvs]
+  cases hcf : callF g f vs s with
+  | error e s' =>
+    rw [bind_err_run hcf]; rw [hcf] at h
+    rcases h with h | ⟨h1, h2, h3⟩
+    · exact Or.inl h
+    · exact Or.inr ⟨h1, hfail h2, h3⟩
+  | ok rv s' => rw [bind_ok_run hcf]; rw [hcf] at h; exact h
+
+omit [Cert] in
+theorem fails_of_mayFail {env : Env} {f : String} {b b' : BSt} {u : Unit} (h : mayFail env f b = .ok (u, b'))
+    (hf : fallible f = true) : fails b' env.region := by
+  rcases mayFail_ok h with ⟨h, _⟩ | ⟨pts, rest, _, e⟩
+  · rw [hf] at h; cases h
+  · subst e; exact Or.inl ⟨_, rest, rfl, by simp⟩
+
 theorem expr_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecExpr p S A 0 := by
   intro s ty c cs fr frs e Γ et r b b' _ _ _ _ _ _
-  show ErrE .halt s
-  exact rfl
+  exact Or.inl rfl
 
 /-- An object made around a value: it leads where the value does. -/
 theorem postE_wrap {s s1 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {r : Option Reg} {v : Val}
@@ -517,8 +564,52 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
       rw [regionE_item] at hr; cases hr
       cases t <;> simp [hty, itemReg, elemOf] at het ⊢
     subst hrr
-    exact evalE_item (g := g) hi hfr hty het hreg
-  | call f args => exact evalE_call hC hrun hE ht hr hgb hT
+    have h := evalE_item (g := g) hi hfr hty het hreg
+    cases hv : evalE (g + 1) (.item x) s with
+    | ok v s' => rw [hv] at h; exact h
+    | error e s' => rw [hv] at h; exact Or.inl h
+  | call f args =>
+    obtain ⟨b1, h1, h2⟩ := regionE_call hr
+    exact evalE_call hC hrun hE ht h1 hgb (hT.back (g_mayFail _ _ _ _ _ h2)) (fails_of_mayFail h2)
+  | off f args =>
+    obtain ⟨h1, h2, h3⟩ := regionE_off hr
+    exact evalE_call hC hrun hE (typeE_off ht) h1 hgb hT (fun _ => Or.inr ⟨h2, h3⟩)
+  | orelse f args e =>
+    obtain ⟨r1, r2, b1, h1, h2, er⟩ := regionE_orelse hr
+    subst er
+    obtain ⟨htc, hte⟩ := typeE_orelse ht
+    have g1 := g_callB _ _ _ _ _ _ h1
+    obtain ⟨vs, hvs, h⟩ := call_value hC hrun hE htc h1 hgb (hT.back (g_regionE _ _ _ _ _ h2))
+    show (match (lookupAll args >>= fun vs => tryCatch (callF g f vs >>= fun r => pure r.1) (fun
+        | .failed => evalE g e
+        | e => throw e) : M Val) s with
+      | .ok v s' => PostE s ty c cs (join r1 r2) et v s'
+      | .error e s' => ErrX s ty c cs b' e s')
+    rw [bind_ok_run hvs, tryCatch_run]
+    cases hcf : callF g f vs s with
+    | ok rv s1 =>
+      rw [bind_ok_run hcf]; rw [hcf] at h
+      exact postE_join hfr (Or.inl rfl) h
+    | error e1 s1 =>
+      rw [bind_err_run hcf]; rw [hcf] at h
+      rcases h with h | ⟨h, _, ty1, hx, hi1, hf1, hs1, hfu1, han1, hk1⟩
+      · have e2 : e1 = .halt := h
+        subst e2; exact Or.inl rfl
+      · subst h
+        have hspec := hX s1 ty1 c cs fr frs e Γ et r2 b1 b'
+          ⟨hi1, hf1.trans hfr, hfu1.trans hrun.2.2.1, han1.trans hrun.2.2.2⟩ hE hte h2 (hgb.grow g1) hT
+        show (match evalE g e s1 with
+          | .ok v s' => PostE s ty c cs (join r1 r2) et v s'
+          | .error e s' => ErrX s ty c cs b' e s')
+        cases hev : evalE g e s1 with
+        | ok v s2 =>
+          rw [hev] at hspec
+          exact postE_join hfr (Or.inr rfl) (postE_trans hx hs1 hf1 hfu1 han1 hk1 hspec)
+        | error e2 s2 =>
+          rw [hev] at hspec
+          rcases hspec with h | ⟨h3, h4, h5⟩
+          · exact Or.inl h
+          · exact Or.inr ⟨h3, h4, Same.trans hx hs1 hf1 hfu1 han1 hk1 h5⟩
   | newbox e =>
     have ht' : typeE p.funcs Γ e = some .S ∧ et = .B := by
       simp only [typeE] at ht
@@ -530,7 +621,7 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     have hspec := hX s ty c cs fr frs e Γ .S r b b' hrun hE ht' hr hgb hT
     show (match (evalE g e >>= fun v => pure (Val.box v)) s with
       | .ok v s' => PostE s ty c cs r .B v s'
-      | .error e s' => ErrE e s')
+      | .error e s' => ErrX s ty c cs b' e s')
     cases hv : evalE g e s with
     | ok v s1 =>
       rw [bind_ok_run hv]; rw [hv] at hspec
@@ -547,7 +638,7 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     have hspec := hX s ty c cs fr frs e Γ .B r b b' hrun hE ht' hr hgb hT
     show (match (evalE g e >>= fun v => pure (Val.crate v)) s with
       | .ok v s' => PostE s ty c cs r .C v s'
-      | .error e s' => ErrE e s')
+      | .error e s' => ErrX s ty c cs b' e s')
     cases hv : evalE g e s with
     | ok v s1 =>
       rw [bind_ok_run hv]; rw [hv] at hspec
@@ -570,18 +661,18 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
         | .box v => pure v
         | _ => throw .halt) s with
       | .ok v s' => PostE s ty c cs _ .S v s'
-      | .error e s' => ErrE e s')
+      | .error e s' => ErrX s ty c cs b e s')
     rw [bind_ok_run (lookup_run hfr hw)]
     cases w with
     | box v =>
       exact postE_same hi (fun fr' frs' e => by
         rw [hfr] at e; cases e; exact claim_mono (v := v) (w := .box v) hval.1 (fun _ h => h) _ hcl) hval (live_of_bound hb)
-    | none => exact rfl
-    | num => exact rfl
-    | obj _ => exact rfl
-    | crate _ => exact rfl
-    | clo _ _ _ _ => exact rfl
-    | cap _ _ => exact rfl
+    | none => exact Or.inl rfl
+    | num => exact Or.inl rfl
+    | obj _ => exact Or.inl rfl
+    | crate _ => exact Or.inl rfl
+    | clo _ _ _ _ => exact Or.inl rfl
+    | cap _ _ => exact Or.inl rfl
   | inner x =>
     have ht' : Γ.lookup x = some .C ∧ et = .B := by
       simp only [typeE] at ht
@@ -599,17 +690,17 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
         | .crate v => pure v
         | _ => throw .halt) s with
       | .ok v s' => PostE s ty c cs _ .B v s'
-      | .error e s' => ErrE e s')
+      | .error e s' => ErrX s ty c cs b e s')
     rw [bind_ok_run (lookup_run hfr hw)]
     cases w with
     | crate v =>
       exact postE_same hi (fun fr' frs' e => by
         rw [hfr] at e; cases e; exact claim_mono (v := v) (w := .crate v) hval.1 (fun _ h => h) _ hcl) hval (live_of_bound hb)
-    | none => exact rfl
-    | num => exact rfl
-    | obj _ => exact rfl
-    | box _ => exact rfl
-    | clo _ _ _ _ => exact rfl
-    | cap _ _ => exact rfl
+    | none => exact Or.inl rfl
+    | num => exact Or.inl rfl
+    | obj _ => exact Or.inl rfl
+    | box _ => exact Or.inl rfl
+    | clo _ _ _ _ => exact Or.inl rfl
+    | cap _ _ => exact Or.inl rfl
 
 end Cufet

@@ -23,7 +23,7 @@ structure Certd (p : Prog) (S : List (String × Summary)) (A : Ann) (fn : Func) 
   params : distinctNames (fn.params.map (·.1)) = true
   typedF : typedStmts p.funcs fn.ret false false fn.params fn.body = true
   recv : receiverOK fn = true
-  body : ∃ cg b0 envE bb, GoodB p S A b0 ∧ b0.method = isMethod fn.name ∧ b0.loops = [] ∧ b0.tries = [] ∧
+  body : ∃ cg b0 envE bb, GoodB p S A b0 ∧ b0.method = isMethod fn.name ∧ b0.pass = fallible fn.name ∧ b0.loops = [] ∧ b0.tries = [] ∧
     checkStmts cg (paramEnv fn) fn.body b0 = .ok (envE, bb) ∧
     (∀ i, i ∈ bb.stores → i ∈ sm.stores) ∧ RetLe bb.ret sm.ret ∧ (bb.setone = true → sm.setone = true) ∧
     (∀ i, i ∈ bb.deep → i ∈ sm.deep)
@@ -81,11 +81,13 @@ def PostS (s0 : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fr : Frame) (frs 
     s'.fix = s0.fix ∧ Keeps s0 s' s0.stack.size
 
 /-- What the checker recorded of the innermost loop's `Stop`s (or `Skip`s), and of the points the
-innermost Try may fail from. -/
+innermost Try may fail from; outside any Try, a function that may fail passes a failure off from
+anywhere. -/
 def leaves (b : BSt) (st : Bool) (R : RegMap) : Prop :=
   ∃ p rest, b.loops = p :: rest ∧ R ∈ (if st then p.1 else p.2)
 
-def fails (b : BSt) (R : RegMap) : Prop := ∃ pts rest, b.tries = pts :: rest ∧ R ∈ pts
+def fails (b : BSt) (R : RegMap) : Prop :=
+  (∃ pts rest, b.tries = pts :: rest ∧ R ∈ pts) ∨ (b.tries = [] ∧ b.pass = true)
 
 /-- The state with the running frame cut back to its `n` outermost scopes. -/
 def cut (s : St) (fr : Frame) (frs : List Frame) (n : Nat) : St :=
@@ -113,6 +115,20 @@ annotations. -/
 def Run (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fr : Frame) (frs : List Frame) : Prop :=
   Inv s ty (c :: cs) ∧ s.frames = fr :: frs ∧ s.funcs = p.funcs ∧ s.fix = (A, Cert.home)
 
+/-- What a statement that gives no name anything leaves. -/
+def Same (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (s' : St) : Prop :=
+  ∃ ty', Extends s ty ty' ∧ Inv s' ty' (c :: cs) ∧ s'.frames = s.frames ∧
+    s'.stack = s.stack ∧ s'.funcs = s.funcs ∧ s'.fix = s.fix ∧ Keeps s s' s.stack.size
+
+/-- A call that gives nothing back: the run stopped itself, or a function that may fail passed a
+failure off, and the caller is as a call leaves it. -/
+def ErrFn (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (f : String) (e : Stop) (s' : St) : Prop :=
+  e = .halt ∨ (e = .failed ∧ fallible f = true ∧ Same s ty c cs s')
+
+/-- The same for a value: a failure is one the checker recorded here, or lets leave the function. -/
+def ErrX (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (b' : BSt) (e : Stop) (s' : St) : Prop :=
+  e = .halt ∨ (e = .failed ∧ fails b' c.env.region ∧ Same s ty c cs s')
+
 /-- B8 and B26 for the values a function is called on: each typed as its parameter, alive no deeper
 than the top, and at it where the function stores into it; a function value with what it stores into
 at the top, and storing into nothing it captured where the function casts it deeper. -/
@@ -136,7 +152,7 @@ def SpecFn (g : Nat) : Prop :=
   ∀ s ty c cs fr frs fn sm vs, Run p A s ty c cs fr frs → Certd p S A fn sm → ArgsFit s ty fn sm vs →
     match enterF g fn vs s with
     | .ok r s' => CallPost s ty c cs fn sm vs r s'
-    | .error e s' => ErrE e s'
+    | .error e s' => ErrFn s ty c cs fn.name e s'
 
 /-- The same for a function of the program, called by its name. -/
 def SpecCall (g : Nat) : Prop :=
@@ -144,12 +160,7 @@ def SpecCall (g : Nat) : Prop :=
     p.funcs.find? (·.name == f) = some fn → S.lookup f = some sm → ArgsFit s ty fn sm vs →
     match callF g f vs s with
     | .ok r s' => CallPost s ty c cs fn sm vs r s'
-    | .error e s' => ErrE e s'
-
-/-- What a statement that gives no name anything leaves. -/
-def Same (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (s' : St) : Prop :=
-  ∃ ty', Extends s ty ty' ∧ Inv s' ty' (c :: cs) ∧ s'.frames = s.frames ∧
-    s'.stack = s.stack ∧ s'.funcs = s.funcs ∧ s'.fix = s.fix ∧ Keeps s s' s.stack.size
+    | .error e s' => ErrFn s ty c cs fn.name e s'
 
 /-- Each thing the function value `v`, cast on `a`, stores into is on top. -/
 def CastFit (s : St) (v a : Val) : Prop :=
@@ -178,7 +189,7 @@ def SpecExpr (g : Nat) : Prop :=
     Within b' c →
     match evalE g e s with
     | .ok v s' => PostE s ty c cs r et v s'
-    | .error e s' => ErrE e s'
+    | .error e s' => ErrX s ty c cs b' e s'
 
 /-- Lemma 4: a statement the checker accepted. -/
 def SpecStmt (g : Nat) : Prop :=

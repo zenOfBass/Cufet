@@ -85,70 +85,73 @@ def plain : Stmt → Bool
   | _ => true
 
 omit [Cert] in
-theorem q_plain (g : Nat) (env : Env) : ∀ st, plain st = true → QuietM (checkStmt (g + 1) env st) := by
+theorem n_plain (g : Nat) (env : Env) : ∀ st, plain st = true → NearM env.region (checkStmt (g + 1) env st) := by
   intro st hp
   unfold checkStmt
   cases st with
   | define sid x t e =>
-    exact QuietM.bind (q_regionE env e) (fun _ => QuietM.pure _)
+    exact NearM.bind (n_regionE env e) (fun _ => QuietM.near (QuietM.pure _))
   | set sid x e =>
-    apply QuietM.bind (q_regionE env e)
+    apply NearM.bind (n_regionE env e)
     intro r
     split
     · split
       · split
-        · exact QuietM.reject
-        · exact QuietM.pure _
-      · exact QuietM.reject
-    · exact QuietM.pure _
+        · exact QuietM.near (QuietM.reject)
+        · exact QuietM.near (QuietM.pure _)
+      · exact QuietM.near (QuietM.reject)
+    · exact QuietM.near (QuietM.pure _)
   | ins sid x e =>
-    show QuietM (match env.region.lookup x with
+    show NearM env.region (match env.region.lookup x with
       | some t => do storeInto env sid (some t) e; pure env
       | none => pure env)
     split
-    · exact QuietM.bind (q_storeInto _ _ _ _) (fun _ => QuietM.pure _)
-    · exact QuietM.pure _
+    · exact NearM.bind (n_storeInto _ _ _ _) (fun _ => QuietM.near (QuietM.pure _))
+    · exact QuietM.near (QuietM.pure _)
   | seti sid x e =>
-    show QuietM (match env.region.lookup x with
+    show NearM env.region (match env.region.lookup x with
       | some t => do storeInto env sid (some t) e; pure env
       | none => pure env)
     split
-    · exact QuietM.bind (q_storeInto _ _ _ _) (fun _ => QuietM.pure _)
-    · exact QuietM.pure _
+    · exact NearM.bind (n_storeInto _ _ _ _) (fun _ => QuietM.near (QuietM.pure _))
+    · exact QuietM.near (QuietM.pure _)
   | insitem sid x e =>
-    apply QuietM.bind (q_regionE env (.item x))
+    apply NearM.bind (n_regionE env (.item x))
     intro t
-    exact QuietM.bind (q_storeInto _ _ _ _) (fun _ => QuietM.pure _)
+    exact NearM.bind (n_storeInto _ _ _ _) (fun _ => QuietM.near (QuietM.pure _))
   | ret sid e =>
-    apply QuietM.bind (q_regionE env e)
+    apply NearM.bind (n_regionE env e)
     intro r
     split
-    · exact QuietM.bind (q_letGo _) (fun _ => QuietM.bind (q_ret _) (fun _ => QuietM.pure _))
-    · exact QuietM.pure _
-  | use sid x => exact QuietM.pure _
+    · exact NearM.bind (QuietM.near (q_letGo _)) (fun _ => NearM.bind (QuietM.near (q_ret _)) (fun _ => QuietM.near (QuietM.pure _)))
+    · exact QuietM.near (QuietM.pure _)
+  | use sid x => exact QuietM.near (QuietM.pure _)
   | calls sid f args =>
-    exact QuietM.bind (q_callB env f args) (fun _ => QuietM.pure _)
+    exact NearM.bind (QuietM.near (q_callB env f args)) (fun _ => NearM.bind (n_mayFail env f) (fun _ => QuietM.near (QuietM.pure _)))
+  | callsoff sid f args =>
+    exact NearM.bind (QuietM.near (q_callB env f args)) (fun _ => NearM.bind (QuietM.near q_mayPass) (fun _ => QuietM.near (QuietM.pure _)))
+  | failoff sid => exact NearM.bind (QuietM.near q_mayPass) (fun _ => QuietM.near (QuietM.pure _))
   | setf sid x e | setin sid x e =>
-    exact QuietM.bind (q_setField env x e) (fun _ => QuietM.bind (q_markOne x) (fun _ => QuietM.pure _))
+    exact NearM.bind (n_setField env x e) (fun _ => NearM.bind (QuietM.near (q_markOne x)) (fun _ => QuietM.near (QuietM.pure _)))
   | insf sid x e =>
-    show QuietM (match env.region.lookup x with
+    show NearM env.region (match env.region.lookup x with
       | some t => do storeInto env sid (some t) e; pure env
       | none => pure env)
     split
-    · exact QuietM.bind (q_storeInto _ _ _ _) (fun _ => QuietM.pure _)
-    · exact QuietM.pure _
-  | callm sid f args => exact q_callMB env f args
-  | deflam sid x caps body => exact QuietM.bind (q_checkLam g caps body) (fun _ => QuietM.pure _)
+    · exact NearM.bind (n_storeInto _ _ _ _) (fun _ => QuietM.near (QuietM.pure _))
+    · exact QuietM.near (QuietM.pure _)
+  | callm sid f args => exact QuietM.near (q_callMB env f args)
+  | deflam sid x caps body => exact NearM.bind (QuietM.near (q_checkLam g caps body)) (fun _ => QuietM.near (QuietM.pure _))
   | retlam sid caps body =>
-    exact QuietM.bind (q_checkLam g caps body) (fun _ => QuietM.bind (q_letGo _) (fun _ =>
-      QuietM.bind (q_ret _) (fun _ => QuietM.pure _)))
-  | callf sid f x => exact QuietM.bind (q_castB env _ _) (fun _ => QuietM.pure _)
-  | usef sid f => exact QuietM.bind (q_castB env _ _) (fun _ => QuietM.pure _)
+    exact NearM.bind (QuietM.near (q_checkLam g caps body)) (fun _ => NearM.bind (QuietM.near (q_letGo _)) (fun _ =>
+      NearM.bind (QuietM.near (q_ret _)) (fun _ => QuietM.near (QuietM.pure _))))
+  | callf sid f x => exact NearM.bind (QuietM.near (q_castB env _ _)) (fun _ => QuietM.near (QuietM.pure _))
+  | usef sid f => exact NearM.bind (QuietM.near (q_castB env _ _)) (fun _ => QuietM.near (QuietM.pure _))
   | usefs sid x =>
-    refine QuietM.bind QuietM.get (fun _ => ?_)
+    refine NearM.bind (QuietM.near QuietM.get) (fun _ => ?_)
     split
-    · exact QuietM.reject
-    · exact QuietM.pure _
+    · exact QuietM.near (QuietM.reject)
+    · exact QuietM.near (QuietM.pure _)
   | rabbit sid body => cases hp
   | ite sid yes no => cases hp
   | loop sid body => cases hp
@@ -232,7 +235,9 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
   | insitem sid x e => obtain ⟨_, _, _, _, e'⟩ := checkStmt_insitem h; subst e'; exact hO
   | ret sid e => obtain ⟨_, _, _, e', _⟩ := checkStmt_ret h; subst e'; exact hO
   | use sid x => obtain ⟨e', _⟩ := checkStmt_use h; subst e'; exact hO
-  | calls sid f args => obtain ⟨_, _, e'⟩ := checkStmt_calls h; subst e'; exact hO
+  | calls sid f args => obtain ⟨_, _, _, _, e'⟩ := checkStmt_calls h; subst e'; exact hO
+  | callsoff sid f args => obtain ⟨_, _, _, _, e'⟩ := checkStmt_callsoff h; subst e'; exact hO
+  | failoff sid => obtain ⟨_, _, _, e'⟩ := checkStmt_failoff h; subst e'; exact hO
   | deflam sid x caps body =>
     obtain ⟨hx, _, _, _⟩ := typedStmt_deflam ht
     obtain ⟨T, _, e'⟩ := checkStmt_deflam h
@@ -258,8 +263,23 @@ def RecOK (m O : Bool) (b : BSt) : Prop :=
     (∀ pts, pts ∈ b.tries → ∀ R, R ∈ pts → R.lookup "one" = some (.A 0))
 
 omit [Cert] in
-theorem RecOK.quiet {m O : Bool} {b b' : BSt} (hq : Quiet b b') (h : RecOK m O b) : RecOK m O b' := by
-  intro hm hO; rw [hq.1, hq.2]; exact h hm hO
+theorem RecOK.near {m O : Bool} {R : RegMap} {b b' : BSt} (hn : Near R b b')
+    (hR : m = true → O = false → R.lookup "one" = some (.A 0)) (h : RecOK m O b) : RecOK m O b' := by
+  intro hm hO
+  obtain ⟨h1, h2, _⟩ := hn
+  obtain ⟨h3, h4⟩ := h hm hO
+  refine ⟨by rw [h1]; exact h3, ?_⟩
+  revert h2 h4
+  cases b.tries <;> cases b'.tries <;> intro h2 h4 pts hp X hX
+  · cases hp
+  · exact h2.elim
+  · exact h2.elim
+  · rcases List.mem_cons.mp hp with e | e
+    · subst e
+      rcases h2.2.2 X hX with h | h
+      · exact h4 _ List.mem_cons_self X h
+      · rw [h]; exact hR hm hO
+    · exact h4 pts (by rw [← h2.1]; exact List.mem_cons_of_mem _ e) X hX
 
 omit [Cert] in
 theorem joined_one {a b : RegMap} (ha : a.lookup "one" = some (.A 0)) (hb : b.lookup "one" = some (.A 0)) :
@@ -387,7 +407,7 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
     · intro lp tr env Γ st Γ' b env' b' hme hO hRc hE hS hf ht hset h
       by_cases hp : plain st = true
       · subst hme
-        exact ⟨one_plain hp hO hE ht hset h, hRc.quiet (q_plain cg env st hp _ _ _ h)⟩
+        exact ⟨one_plain hp hO hE ht hset h, RecOK.near (n_plain cg env st hp _ _ _ h) (fun hm => (hO hm).2.2) hRc⟩
       cases st with
       | rabbit sid body =>
         have htb : typedStmts fs Rt lp tr Γ body = true := by

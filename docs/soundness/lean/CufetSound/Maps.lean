@@ -131,7 +131,7 @@ theorem loopIter_ok : ∀ g n env head body row b env' b',
     · rename_i he
       rw [pure_run] at h; cases h
       exact ⟨g, head, inner, b1, ctx, b2, SameKeys.refl _, Into.refl _, g_pushLoop _ _ _ h1, by rw [hbr.1],
-        by rw [hbr.1]; exact (Top.refl b).2, h2, hbr.2.1, hbr.2.2.1, he.symm, rfl⟩
+        by rw [hbr.1]; exact (Top.refl b).2.1, h2, hbr.2.1, hbr.2.2.1, he.symm, rfl⟩
     · obtain ⟨cg, hd, inner', bk, ctx', b2', a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ :=
         loopIter_ok g n _ _ _ _ _ _ _ h
       have hg : Grows b b3 := (g_pushLoop _ _ _ h1).trans (((g_checks g).1 _ _ _ _ _ h2).trans (g_popLoop _ _ _ h3))
@@ -140,7 +140,7 @@ theorem loopIter_ok : ∀ g n env head body row b env' b',
         (keys_joined _ _).trans (keys_foldl _ _)
       exact ⟨cg, hd, inner', bk, ctx', b2', hks.trans a1,
         ((into_joined_left _ _).trans (keys_foldl _ _) (into_foldl _ _)).trans a1 a2, hg.trans a3, by rw [a4, hl],
-        TopLe.trans (fun _ _ _ x y R h => y R (x R h)) hbr.2.2.2.2 a5, a6, by rw [a7, hl], by rw [a8, hl], a9, a10⟩
+        TopLe.trans (fun _ _ _ x y R h => y R (x R h)) hbr.2.2.2.2.1 a5, a6, by rw [a7, hl], by rw [a8, hl], a9, a10⟩
 
 omit [Cert] in
 theorem checkStmt_loop {g : Nat} {env env' : Env} {sid : Nat} {body : List Stmt} {b b' : BSt}

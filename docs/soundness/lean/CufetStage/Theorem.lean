@@ -1,7 +1,7 @@
 import CufetStage.Nested
 /-
-The theorem of docs/SOUNDNESS.md, section 6, with objects, recursion, loops, function values and
-failures, passed off to a caller too: a typed program that checker B accepts, run with the annotations
+The theorem of docs/SOUNDNESS.md, section 6, with objects, recursion, loops, function values, maps
+and failures, passed off to a caller too: a typed program that checker B accepts, run with the annotations
 it gives, never reaches a freed object, whatever its choices and whether growth moves a buffer or not,
 on the runtime of 0.29.0 and on the one where a series grows in its own arena alike.
 -/

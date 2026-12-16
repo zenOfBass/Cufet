@@ -1,15 +1,15 @@
 """Writes the model's programs, and the model's verdicts on them, for the Lean checker to compare.
 
-    python export.py COUNT SEED [tight] [boxes] [recursion] [loops] [tries] [closures] [passing] [forward] > cases.txt
-    python export.py witnesses [closures] [passing] [forward] > cases.txt
+    python export.py COUNT SEED [tight] [boxes] [recursion] [loops] [tries] [closures] [passing] [maps] [forward] > cases.txt
+    python export.py witnesses [closures] [passing] [maps] [forward] > cases.txt
 
 One case per line: `(case PROG OK ANN SAFE PLAIN)`, where OK is whether checker B accepts PROG,
 ANN the store annotations it gives (`(sid ov)`, ov a depth or `n`), SAFE whether every run of PROG
 with those annotations reaches no freed object, and PLAIN the same with none. The core language,
 the search with no words: series of number and series of series; with `boxes`, its objects too,
 with `recursion` functions that call themselves, and with `loops` and `tries` While, For each, Stop,
-Skip and Try, and with `closures` function values, for `difftest`; with `passing`, failures passed
-off, for `diffteststage`. `witnesses`
+Skip and Try, with `closures` function values, and with `passing` failures passed off, for
+`difftest`; with `maps`, maps from number to series of number, for `diffteststage`. `witnesses`
 writes the directed programs of `witnesses.py` that these words can write, which reach the rules
 random programs do not. All run on the runtime of 0.29.0, or with `forward` on the one since, where a
 series grows in its own arena: then a case begins `(home` in place of `(case`.
@@ -43,6 +43,8 @@ def expr(e):
         return '(%s %s)' % (k, expr(e[1]))
     if k in ('field', 'inner') and len(e) == 2:
         return '(%s %s)' % (k, e[1])
+    if k == 'entry':
+        return '(entry %s %d %s)' % (e[1], e[2], expr(e[3]))
     if k == 'off':
         return '(off %s (%s))' % (e[1][1], ' '.join(e[1][2]))
     if k == 'orelse':
@@ -108,6 +110,8 @@ def stmt(s):
         return '(loop %d %s)' % (sid, body(s[2]))
     if k == 'each':
         return '(each %d %s %s %s)' % (sid, s[2], s[3], body(s[4], [(s[2], regions.ELEM.get(SCOPE.get(s[3])))]))
+    if k == 'put':
+        return '(put %d %s %d %s)' % (sid, s[2], s[3], expr(s[4]))
     if k == 'calls' and len(s) == 5:
         return '(callsoff %d %s (%s))' % (sid, s[2], ' '.join(s[3]))
     if k in ('stop', 'skip', 'fail', 'failoff'):
@@ -165,7 +169,7 @@ def directed():
 
 def main():
     global TYPES
-    words = ('tight', 'boxes', 'recursion', 'loops', 'tries', 'closures', 'passing', 'forward', 'witnesses')
+    words = ('tight', 'boxes', 'recursion', 'loops', 'tries', 'closures', 'passing', 'maps', 'forward', 'witnesses')
     args = [a for a in sys.argv[1:] if a not in words]
     search.TIGHT = 'tight' in sys.argv
     search.BOXES = 'boxes' in sys.argv
@@ -175,6 +179,9 @@ def main():
     count = int(args[0]) if args else 1000
     seed = int(args[1]) if len(args) > 1 else 1
     regions.HOME = 'forward' if 'forward' in sys.argv else None
+    if 'maps' in sys.argv:
+        search.MAPS = True
+        TYPES += ('MS',)
     if 'passing' in sys.argv:
         search.PASSING = search.TRIES = True
     if 'closures' in sys.argv:

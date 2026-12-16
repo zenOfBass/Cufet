@@ -175,6 +175,7 @@ theorem valOK_move {s s' : St} {ty ty' : Nat → Ty} (hk : s.heap.size ≤ s'.he
   | SB => exact other h
   | C => exact other h
   | SF => exact other h
+  | MS => exact other h
 
 theorem FnArgs_move {s s' : St} {base : Nat} {D : List Nat} {args : List Val}
     (ha : ∀ (i : Nat) w, args[i]? = some w → Stays s s' w) (h : FnArgs s base D args) : FnArgs s' base D args := by

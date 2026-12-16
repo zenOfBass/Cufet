@@ -152,11 +152,28 @@ theorem checkStmt_use {g : Nat} {env env' : Env} {sid : Nat} {x : String} {b b' 
 
 theorem checkStmt_calls {g : Nat} {env env' : Env} {sid : Nat} {f : String} {args : List String} {b b' : BSt}
     (h : checkStmt (g + 1) env (.calls sid f args) b = .ok (env', b')) :
-    ∃ r, callB env f args b = .ok (r, b') ∧ env' = env := by
-  simp only [checkStmt] at h
-  obtain ⟨r, b1, h1, h2⟩ := bind_ok h
-  rw [pure_run] at h2; cases h2
-  exact ⟨r, h1, rfl⟩
+    ∃ r b1, callB env f args b = .ok (r, b1) ∧ mayFail env f b1 = .ok ((), b') ∧ env' = env := by
+  obtain ⟨r, b1, h1, h⟩ := bind_ok h
+  obtain ⟨_, b2, h2, h⟩ := bind_ok h
+  cases h
+  exact ⟨r, b1, h1, h2, rfl⟩
+
+theorem checkStmt_callsoff {g : Nat} {env env' : Env} {sid : Nat} {f : String} {args : List String} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.callsoff sid f args) b = .ok (env', b')) :
+    ∃ r, callB env f args b = .ok (r, b') ∧ b'.tries = [] ∧ b'.pass = true ∧ env' = env := by
+  obtain ⟨r, b1, h1, h⟩ := bind_ok h
+  obtain ⟨_, b2, h2, h⟩ := bind_ok h
+  cases h
+  obtain ⟨e, h3, h4⟩ := mayPass_ok h2
+  subst e; exact ⟨r, h1, h3, h4, rfl⟩
+
+theorem checkStmt_failoff {g : Nat} {env env' : Env} {sid : Nat} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.failoff sid) b = .ok (env', b')) :
+    b' = b ∧ b.tries = [] ∧ b.pass = true ∧ env' = env := by
+  obtain ⟨_, b1, h1, h⟩ := bind_ok h
+  cases h
+  obtain ⟨e, h3, h4⟩ := mayPass_ok h1
+  exact ⟨e, h3, h4, rfl⟩
 
 theorem setField_ok {env env' : Env} {x : String} {e : Expr} {b b' : BSt}
     (h : setField env x e b = .ok (env', b')) :

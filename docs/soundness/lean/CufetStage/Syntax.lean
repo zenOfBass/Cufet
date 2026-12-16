@@ -4,7 +4,8 @@ series of number (`S`) and series of series of number (`SS`), rabbits, `If`, and
 functions; and with the word `boxes`, its objects: a box with a series field, a crate holding a
 box, a series of boxes, and methods on box, whose `one` is the caller's box; with `loops` and `tries`,
 While and For each with Stop and Skip, and a call that may fail into a Try; with `closures`, function
-values; with `passing`, failures that leave a function. Each statement carries the model's statement id, which the checker's store annotations are
+values; with `passing`, failures that leave a function; with
+`maps`, maps from number to series of number. Each statement carries the model's statement id, which the checker's store annotations are
 keyed by.
 -/
 namespace Cufet
@@ -17,6 +18,7 @@ inductive Ty where
   | C    -- crate: an object whose field `inner` is a box, held by value
   | F    -- void function given (the series of series of number)
   | SF   -- series of those
+  | MS   -- map from number to series of number
   deriving DecidableEq, Repr, Inhabited
 
 inductive Expr where
@@ -31,6 +33,7 @@ inductive Expr where
   | inner (x : String)                    -- x's inner
   | off (f : String) (args : List String)           -- cast f on (a, ...) or pass the failure off
   | orelse (f : String) (args : List String) (e : Expr) -- cast f on (a, ...) but on failure e
+  | entry (x : String) (k : Nat) (e : Expr)         -- (the entry for k in x) but void is e
   deriving Repr, Inhabited
 
 inductive Stmt where
@@ -61,6 +64,7 @@ inductive Stmt where
   | usef (sid : Nat) (g : String)                         -- Cast g on (a series of series of number).
   | usefs (sid : Nat) (x : String)                        -- each function in x, cast on a new series
   | callsoff (sid : Nat) (f : String) (args : List String) -- Cast f on (a, ...) or pass the failure off.
+  | put (sid : Nat) (x : String) (k : Nat) (e : Expr)     -- In x, the entry for k becomes e.
   | failoff (sid : Nat)                                   -- a call that may fail, its failure passed off
   deriving Repr, Inhabited
 

@@ -80,7 +80,7 @@ inductive Stop where
   | freed         -- a freed object was reached
   | ret (v : Val) -- a Return on its way out
   | leave (stop : Bool) -- `Stop.` or `Skip.` on its way to its loop
-  | failed        -- a failure on its way to its Try
+  | failed        -- a failure on its way to its Try, or out of its function
   deriving Repr, Inhabited
 
 abbrev M := EStateM Stop St
@@ -315,6 +315,15 @@ mutual
       match (← lookup x) with
       | .crate v => pure v
       | _ => throw .halt
+    | g + 1, .off f args => do
+      let vs ← lookupAll args
+      let r ← callF g f vs
+      pure r.1
+    | g + 1, .orelse f args e => do
+      let vs ← lookupAll args
+      tryCatch (do let r ← callF g f vs; pure r.1) fun
+        | .failed => evalE g e
+        | e => throw e
 
   /-- A call: its result, and for a method what it left in `one`. -/
   def callF : Nat → String → List Val → M (Val × Option Val)
@@ -332,6 +341,7 @@ mutual
         set { s with frames := { base := s.stack.size - 1, scopes := [(fn.params.map (fun q : String × Ty => q.1)).zip vs] } :: s.frames }
         tryCatch (do runBlock g fn.body; let o ← recvOut fn; popFrame; pure (Val.none, o)) fun
           | .ret v => do let o ← recvOut fn; popFrame; pure (v, o)
+          | .failed => do popFrame; throw .failed        -- passed off: it leaves the function
           | e => throw e
 
   /-- A function value cast on `a`: its env is read, and its body run on `a` and what it captured. -/
@@ -468,7 +478,12 @@ mutual
       | .usefs _ x => do
         match (← chk (← lookup x)) with
         | .obj i => castAll g (← getObj i).elems.toList
-        | _ => throw .halt)
+        | _ => throw .halt
+      | .callsoff _ f args => do
+        let vs ← lookupAll args
+        let _ ← callF g f vs
+      | .failoff _ => do
+        if (← choose) then throw .failed else pure ())
       let s' ← get
       if s'.strong then checkEverything else pure ()
 

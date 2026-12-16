@@ -96,6 +96,13 @@ theorem checkStmt_seti {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : 
       | none => b' = b) :=
   checkStmt_store h
 
+theorem checkStmt_put {g : Nat} {env env' : Env} {sid : Nat} {x : String} {k : Nat} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.put sid x k e) b = .ok (env', b')) :
+    env' = env ∧ (match env.region.lookup x with
+      | some t => storeInto env sid (some t) e b = .ok ((), b')
+      | none => b' = b) :=
+  checkStmt_store h
+
 theorem checkStmt_insitem {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
     (h : checkStmt (g + 1) env (.insitem sid x e) b = .ok (env', b')) :
     ∃ t b1, regionE env (.item x) b = .ok (t, b1) ∧ storeInto env sid t e b1 = .ok ((), b') ∧ env' = env := by
