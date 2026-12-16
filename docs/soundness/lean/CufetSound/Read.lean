@@ -110,6 +110,7 @@ mutual
     | .list [.atom "usef", sid, f] => do pure (.usef (← num sid) (← name f))
     | .list [.atom "callsoff", sid, f, args] => do pure (.callsoff (← num sid) (← name f) (← names args))
     | .list [.atom "put", sid, x, k, e] => do pure (.put (← num sid) (← name x) (← num k) (← expr e))
+    | .list [.atom "task", sid, b, x, t] => do pure (.task (← num sid) (← body b) (← name x) (← ty t))
     | .list [.atom "failoff", sid] => do pure (.failoff (← num sid))
     | .list [.atom "usefs", sid, x] => do pure (.usefs (← num sid) (← name x))
     | _ => none

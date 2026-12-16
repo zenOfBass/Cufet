@@ -25,7 +25,7 @@ def SpecLoop (p : Prog) (S : List (String × Summary)) (A : Ann) (g : Nat) : Pro
 of that series, weakened, as it was before the loop, and the series has not moved since. -/
 def SpecEach (p : Prog) (S : List (String × Summary)) (A : Ann) (g : Nat) : Prop :=
   ∀ i k n s ty c cs fr frs row t rx body Γ Rt tr cg bk inner bk' X b', Run p A s ty c cs fr frs → EnvOK c.env Γ →
-    Γ.lookup row = none → (((t = .S ∨ t = .B) ∧ ty i ≠ .SF) ∨ (t = .F ∧ ty i = .SF)) →
+    Γ.lookup row = none → (((leadTy t = heldTy (ty i) ∧ t ≠ .F) ∧ ty i ≠ .SF) ∨ (t = .F ∧ ty i = .SF)) →
     claim s fr.base c.args (some rx) (.obj i) → (∃ l, objLev s i = some l ∧ l ≤ s.stack.size - 1) →
     typedStmts p.funcs Rt true tr ((row, t) :: Γ) body = true →
     checkBody cg (defEnv c.env row t (some (rowReg t rx))) body bk = .ok (inner, bk') →
@@ -197,7 +197,7 @@ theorem each_step (hW : World p S A) (hB : SpecBlock p S A g) (hL : SpecEach p S
   have hvl : ∀ j, j ∈ refs v → ∃ l', objLev s j = some l' ∧ l' ≤ l := fun j hj => (hW2 j hj).2.2 l hl
   have hrowv : valOK s ty t v ∧ claim s fr.base c.args (some (rowReg t rx)) v := by
     rcases htt with ⟨ht, hne⟩ | ⟨ht, hne⟩
-    · have hlt : leadTy t = .S ∧ t ≠ .F := by rcases ht with e | e <;> subst e <;> exact ⟨rfl, by simp⟩
+    · have hlt := ht
       refine ⟨valOK_plain hlt.2 (hW3.1 hne) (fun j hj => ⟨(hW2 j hj).1, by rw [hlt.1]; exact (hW2 j hj).2.1 hne⟩), ?_⟩
       unfold rowReg; rw [ite_eq_right hlt.2]
       exact claim_below (by simp [refs]) hl (hW3.1 hne) hvl rx hcl

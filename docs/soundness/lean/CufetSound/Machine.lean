@@ -18,6 +18,12 @@ hold the box as it was; nothing reads it, and the callee's `one` holds what the 
 A function value is a value too: its code, its env, and a copy of what it captured. The env is an
 object of the heap with nothing in it, there for the arena it was made in; nothing writes into an env,
 so what it holds can be kept beside it.
+
+A task runs where it is started, to its end, in an arena and a frame of its own, as `regions.py` has
+it. What it sees is deep-copied into that arena, a function value as itself, and what it gives back is
+deep-copied out. `regions.py` copies that twice, to an envelope in no arena and from there to where it
+is received; here it is copied once, before the task's arena goes. The envelope is read once and
+written nowhere between, so the two leave the same.
 -/
 namespace Cufet
 
@@ -280,6 +286,46 @@ def lookupAll : List String → M (List Val)
     let vs ← lookupAll rest
     pure (v :: vs)
 
+/-- Each of a list copied by `f`. -/
+def copyL (f : Val → M Val) : List Val → M (List Val)
+  | [] => pure []
+  | v :: vs => do
+    let v' ← f v
+    let vs' ← copyL f vs
+    pure (v' :: vs')
+
+/-- `v` deep-copied into the arena `a`, a function value as itself. -/
+def copyV : Nat → Nat → Val → M Val
+  | 0, _, _ => throw .halt
+  | g + 1, a, .obj i => do
+    let _ ← chk (.obj i)
+    let o ← getObj i
+    let es ← copyL (copyV g a) o.elems.toList
+    let s ← get
+    set { s with heap := s.heap.push { hdr := a, buf := a, elems := es.toArray, keys := o.keys } }
+    pure (.obj s.heap.size)
+  | g + 1, a, .box v => do pure (.box (← copyV g a v))
+  | g + 1, a, .crate v => do pure (.crate (← copyV g a v))
+  | _ + 1, _, v => pure v
+
+/-- Every name of a scope, its value copied into `a`. -/
+def copyNames (g a : Nat) : List (String × Val) → M (List (String × Val))
+  | [] => pure []
+  | (x, v) :: rest => do
+    let v' ← copyV g a v
+    let rest' ← copyNames g a rest
+    pure ((x, v') :: rest')
+
+def pushFrame (sc : List (String × Val)) : M Unit :=
+  modify fun s => { s with frames := { base := s.stack.size - 1, scopes := [sc] } :: s.frames }
+
+/-- The arena below the top one: what is on top where a task's result is received. -/
+def arenaBelow : M Nat := do
+  let s ← get
+  match s.stack[s.stack.size - 2]? with
+  | some a => pure a
+  | none => throw .halt
+
 def popFrame : M Unit := modify fun s => { s with frames := s.frames.drop 1 }
 
 def lookupFunc (f : String) : M Func := do
@@ -517,6 +563,22 @@ mutual
             pushKey (.obj i) k
             append (.obj i) v
         | _ => throw .halt
+      | .task _ body x _ => do
+        let fr ← frame
+        pushArena
+        let a ← arenaHere
+        let sc ← copyNames (deepFuel (← get)) a fr.scopes.flatten
+        pushFrame sc
+        -- a task is left by its end alone: a `Return`, a `Stop` or a failure in one is not a program
+        tryCatch (runBlock g body) fun
+          | .freed => throw .freed
+          | _ => throw .halt
+        let v ← lookup given
+        popFrame
+        let below ← arenaBelow
+        let v' ← copyV (deepFuel (← get)) below v
+        popFreed
+        defineName x v'
       | .failoff _ => do
         if (← choose) then throw .failed else pure ())
       let s' ← get

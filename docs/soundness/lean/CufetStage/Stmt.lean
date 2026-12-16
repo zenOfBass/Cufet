@@ -141,6 +141,24 @@ def stBody (g : Nat) : Stmt → M Unit
     let v' ← copyV (deepFuel (← get)) below v
     popFreed
     defineName x v'
+  | .insx sid x e => do
+    let v ← evalE g e
+    let o ← chk (← lookup x)
+    let v' ← copyTo sid v o
+    grow sid o
+    append o v'
+  | .setix sid x e => do
+    let v ← evalE g e
+    let o ← chk (← lookup x)
+    let _ ← firstElem o
+    let v' ← copyTo sid v o
+    match o with
+    | .obj i => modifyObj i fun ob => { ob with elems := ob.elems.set! 0 v' }
+    | _ => throw .halt
+  | .setx sid x e => do
+    let v ← evalE g e
+    let v' ← copyTo sid v .none
+    assign x v'
   | .failoff _ => do
     if (← choose) then throw .failed else pure ()
 
@@ -227,6 +245,8 @@ theorem valOK_of_valE {s : St} {ty : Nat → Ty} {v : Val} : ∀ t : Ty, ValE s 
   | .F, h => h
   | .SF, h => h
   | .MS, h => h
+  | .X, h => h
+  | .SX, h => h
 
 omit [Cert] in
 theorem bound_of_live {s : St} {v : Val} (h : Live s v) :
@@ -585,21 +605,6 @@ theorem typedStmt_seti {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' 
   · cases h
 
 omit [Cert] in
-theorem setAnn_fixed {sid : Nat} {ov : Option Nat} {b b' : BSt} {A : Ann} (hf : b.fixed = some A)
-    (h : setAnn sid ov b = .ok ((), b')) : A.lookup sid = some ov := by
-  unfold setAnn at h
-  obtain ⟨s, b1, h1, h2⟩ := bind_ok h
-  rw [get_run] at h1; cases h1
-  rw [hf] at h2
-  dsimp only at h2
-  cases hb : (A.lookup sid == some ov) with
-  | true => exact beq_iff_eq.mp hb
-  | false =>
-    rw [hb] at h2
-    simp only [Bool.false_eq_true, ↓reduceIte] at h2
-    exact (reject_ok h2).elim
-
-omit [Cert] in
 /-- B5 to B7 as they held: a store into a series exactly here (`E k`) or into a parameter stored
 into (`A i`), of a value whose region is no deeper, with its annotation pointing there; or, where a
 series grows in its own arena, of a number. -/
@@ -608,7 +613,7 @@ theorem storeInto_ok {env : Env} {sid : Nat} {t : Option Reg} {e : Expr} {b b' :
     ∃ r b1, regionE env e b = .ok (r, b1) ∧ (Grows b1 b' ∧ Top b1 b') ∧
       (∀ r', r = some r' → ∃ b2, letGo r' b1 = .ok ((), b2) ∧ Grows b2 b') ∧
       ((b.home = true ∧ r = none) ∨
-        ∃ k tr, t = some tr ∧ (∀ r', r = some r' → r'.ub ≤ k) ∧ (∀ A, b.fixed = some A → A.lookup sid = some (some k)) ∧
+        ∃ k tr, t = some tr ∧ (∀ r', r = some r' → r'.ub ≤ k) ∧ (∀ A, b.fixed = some A → A.ov.lookup sid = some (some k)) ∧
         (tr = .E k ∨ ∃ i, tr = .A i ∧ k = 0 ∧ i ∈ b'.stores)) := by
   unfold storeInto at h
   obtain ⟨r, b1, h1, h⟩ := bind_ok h
@@ -693,7 +698,7 @@ theorem store_level {s1 : St} {ty1 : Nat → Ty} {c : FC} {fr : Frame} {top : Na
 
 /-- What goes into a series, but for its level, which the claim of its region gives. -/
 def ElemOK (s1 : St) (ty1 : Nat → Ty) (T : Ty) (v : Val) : Prop :=
-  (T = .S → NoRef v) ∧ (∀ j, j ∈ refs v → j < s1.heap.size ∧ (T ≠ .SF → ty1 j = .S)) ∧
+  (T = .S → NoRef v) ∧ (∀ j, j ∈ refs v → j < s1.heap.size ∧ (T ≠ .SF → ty1 j = heldTy T)) ∧
   (T ≠ .SF → plainV v) ∧ (T = .SF → valOK s1 ty1 .F v)
 
 /-- What goes into a series fits it: nothing for a series of number, and else series of number no
@@ -724,6 +729,9 @@ theorem elem_fits {s1 : St} {ty1 : Nat → Ty} {v : Val} {t : Ty} {et : ETy}
   | SB =>
     simp [elemOf] at het; subst het
     exact ⟨by simp, fun h => (by cases h), fun j hj => ⟨(hv.2 j hj).1, fun _ => (hv.2 j hj).2⟩, fun _ => hv.1, fun h => by cases h⟩
+  | SX =>
+    simp [elemOf] at het; subst het
+    exact ⟨by simp, fun h => (by cases h), fun j hj => ⟨(hv.2 j hj).1, fun _ => (hv.2 j hj).2⟩, fun _ => hv.1, fun h => by cases h⟩
   | SF =>
     simp [elemOf] at het; subst het
     refine ⟨by simp, fun h => (by cases h), fun j hj => ⟨?_, fun h => absurd rfl h⟩, fun h => absurd rfl h, fun _ => hv⟩
@@ -732,6 +740,7 @@ theorem elem_fits {s1 : St} {ty1 : Nat → Ty} {v : Val} {t : Ty} {et : ETy}
   | C => simp [elemOf] at het
   | F => simp [elemOf] at het
   | MS => simp [elemOf] at het
+  | X => simp [elemOf] at het
 
 theorem levels_of_claim {s : St} {base : Nat} {args : List Val} {r : Option Reg} {v : Val} {k : Nat}
     (ha : ArgsOK s base args) (hc : claim s base args r v) (hub : ∀ r', r = some r' → r'.ub ≤ k) :
@@ -820,7 +829,7 @@ theorem store_fits {s s1 : St} {ty1 : Nat → Ty} {c : FC} {cs : List FC} {fr : 
     (hreg : c.env.region.lookup x = some tr) (hT : Within b' c)
     (hlet : ∀ r', r = some r' → ∃ b1 b2, letGo r' b1 = .ok ((), b2) ∧ Grows b2 b')
     (hst : (b.home = true ∧ r = none) ∨
-      ∃ k tr', some tr = some tr' ∧ (∀ r', r = some r' → r'.ub ≤ k) ∧ (∀ A, b.fixed = some A → A.lookup sid = some (some k)) ∧
+      ∃ k tr', some tr = some tr' ∧ (∀ r', r = some r' → r'.ub ≤ k) ∧ (∀ A, b.fixed = some A → A.ov.lookup sid = some (some k)) ∧
         (tr' = .E k ∨ ∃ i, tr' = .A i ∧ k = 0 ∧ i ∈ b'.stores))
     (hcl : claim s1 fr.base c.args r v) (he : ElemOK s1 ty1 (leadTy t) v) (hi : i < s1.heap.size) :
     Fits s1 ty1 i v ∧ grow sid (.obj i) s1 = .ok () s1 := by

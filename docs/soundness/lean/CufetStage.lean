@@ -29,5 +29,6 @@ import CufetStage.Exits
 import CufetStage.Loops
 import CufetStage.Copy
 import CufetStage.Task
+import CufetStage.Text
 import CufetStage.Nested
 import CufetStage.Theorem

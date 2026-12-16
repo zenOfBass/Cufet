@@ -1,6 +1,6 @@
 import CufetStage.Syntax
 /-
-Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B34: `check_B` and `_B_body` of
+Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B36: `check_B` and `_B_body` of
 `regions.py` on the programs the search writes with the words `Syntax.lean` names, giving the same
 verdict and the same store annotations, on either runtime (`home`).
 -/
@@ -153,8 +153,14 @@ def put {β} [BEq β] (l : List (String × β)) (x : String) (v : β) : List (St
 
 def setAnn (sid : Nat) (ov : Option Nat) : CM Unit := do
   match (← get).fixed with
-  | some a => if a.lookup sid == some ov then pure () else reject
-  | none => modify fun s => { s with ann := (sid, ov) :: s.ann.filter (·.1 != sid) }
+  | some a => if a.ov.lookup sid == some ov then pure () else reject
+  | none => modify fun s => { s with ann := { s.ann with ov := (sid, ov) :: s.ann.ov.filter (·.1 != sid) } }
+
+/-- Where a store's text is copied, or that it is not. -/
+def setCopy (sid : Nat) (to : Option Dest) : CM Unit := do
+  match (← get).fixed with
+  | some a => if a.cp.lookup sid == some to then pure () else reject
+  | none => modify fun s => { s with ann := { s.ann with cp := (sid, to) :: s.ann.cp.filter (·.1 != sid) } }
 
 def addMut (i : Nat) : CM Unit :=
   modify fun s => { s with stores := union s.stores [i] }
@@ -337,7 +343,7 @@ def regionE (env : Env) : Expr → CM (Option Reg)
   | .new _ => pure (some (.E env.d))
   | .item x =>
     if env.types.lookup x = some .SF then pure ((env.region.lookup x).map fun r => unknownF r.weaken)
-    else if env.types.lookup x != some .SS && env.types.lookup x != some .SB then pure none
+    else if env.types.lookup x != some .SS && env.types.lookup x != some .SB && env.types.lookup x != some .SX then pure none
     else pure ((env.region.lookup x).map Reg.weaken)
   | .call f args => do
     let r ← callB env f args
@@ -395,6 +401,35 @@ def storeInto (env : Env) (sid : Nat) (target : Option Reg) (e : Expr) : CM Unit
       setAnn sid (some 0)
   | _ => reject
 
+/-- B35: a text stored into what has region `target`. Into a series exactly here, it is copied there
+first when it may be deeper; into any other, into the arena that one is in. Never refused, and nothing
+is recorded as stored into. It is a rule for the runtime where a series grows in its own arena: on that
+of 0.29.0 nothing says where a series not exactly here would grow, so there the store is refused. -/
+def storeText (env : Env) (sid : Nat) (target : Option Reg) (e : Expr) : CM Unit := do
+  let r ← regionE env e
+  match r, target with
+  | some r, some (.E k) => do
+    setAnn sid (some k)
+    setCopy sid (if r.ub > k then some (.depth k) else none)
+  | some _, some _ => do
+    if (← get).home then (do setAnn sid (some 0); setCopy sid (some .home)) else reject
+  | _, _ => reject
+
+/-- B36: `x becomes e.`, a text: copied to the slot of `x` when it may be deeper, and then exactly
+there. -/
+def setText (env : Env) (sid : Nat) (x : String) (e : Expr) : CM Env := do
+  let r ← regionE env e
+  match r, env.slot.lookup x with
+  | some r, some sl =>
+    if r.ub > sl then do
+      setAnn sid none
+      setCopy sid (some (.depth sl))
+      pure { env with region := put env.region x (.E sl) }
+    else do
+      setCopy sid none
+      pure { env with region := put env.region x r }
+  | _, _ => reject
+
 def joinEnvs (env l r : Env) : Env :=
   { env with region := env.region.map fun (x, v) =>
       (x, ((join (l.region.lookup x) (r.region.lookup x)).getD v)) }
@@ -431,6 +466,7 @@ def rowTy (env : Env) (x : String) : CM Ty :=
   | some .SS => pure .S
   | some .SB => pure .B
   | some .SF => pure .F
+  | some .SX => pure .X
   | _ => reject
 
 /-- The region of a loop's row over a series with region `r`: an element of it (B2, B27). -/
@@ -622,6 +658,10 @@ mutual
         checkTask g env body
         pure { env with slot := put env.slot x env.d, types := put env.types x t,
                         region := put env.region x (.E env.d) }
+      | .insx sid x e | .setix sid x e => do
+        storeText env sid (env.region.lookup x) e
+        pure env
+      | .setx sid x e => setText env sid x e
       | .failoff _ => do
         mayPass
         pure env
@@ -668,7 +708,7 @@ def gasB : Nat := 100000
 
 /-- The checker's state for the certificate: summaries and annotations given, nothing found yet. -/
 def bst0 (home : Bool) (p : Prog) (S : List (String × Summary)) (ann : Ann) : BSt :=
-  { funcs := p.funcs, summaries := S, ann := [], ret := none, stores := [], fixed := some ann, home := home }
+  { funcs := p.funcs, summaries := S, ann := {}, ret := none, stores := [], fixed := some ann, home := home }
 
 def emptyEnv : Env := { slot := [], region := [], types := [], d := 0 }
 
@@ -714,7 +754,7 @@ def fixpoint (home : Bool) (p : Prog) : Option (List (String × Summary) × Ann)
       if !done then reject
     modify fun s => { s with ret := none, stores := [], setone := false, deep := [], method := false, pass := false }
     let _ ← checkBody gasB { slot := [], region := [], types := [], d := 0 } p.main
-  match go.run { funcs := [], summaries := [], ann := [], ret := none, stores := [], home := home } with
+  match go.run { funcs := [], summaries := [], ann := {}, ret := none, stores := [], home := home } with
   | .ok ((), s) => some (s.summaries, s.ann)
   | .error () => none
 
@@ -722,7 +762,7 @@ def fixpoint (home : Bool) (p : Prog) : Option (List (String × Summary) × Ann)
 certificate confirms. -/
 def checkB (home : Bool) (p : Prog) : Bool × Ann :=
   match fixpoint home p with
-  | some (S, ann) => if certify home p S ann then (true, ann) else (false, [])
-  | none => (false, [])
+  | some (S, ann) => if certify home p S ann then (true, ann) else (false, {})
+  | none => (false, {})
 
 end Cufet

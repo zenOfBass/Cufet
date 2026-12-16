@@ -1,4 +1,5 @@
 import CufetStage.Task
+import CufetStage.Text
 /-
 Lemma 4 for the statements that hold statements, and for the ways out of them: `If`, a rabbit, a
 loop, a Try, a `Stop`, a `Skip` and a call that may fail. Then one statement of any kind.
@@ -392,12 +393,12 @@ theorem body_each (hW : World p S A) (hL : SpecEach p S A g) {s : St} {ty : Nat 
     (by rw [hk.gb.2.1]; exact hW.noEmpty) hk.gb.1 ht hk.set hc
   obtain ⟨t, hxt, hl⟩ := checkStmt_each hc
   have htb : Γ.lookup row = none ∧ typedStmts p.funcs Rt true tr ((row, t) :: Γ) body = true := by
-    rcases hxt with ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ <;> subst e <;> rw [← hE.1 x] at hx <;>
+    rcases hxt with ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ <;> subst e <;> rw [← hE.1 x] at hx <;>
       · simp only [typedStmt, hx] at ht
         split at ht
         · rename_i hc; simpa using hc
         · cases ht
-  obtain ⟨tx, htx⟩ : ∃ tx, c.env.types.lookup x = some tx := by rcases hxt with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> exact ⟨_, h⟩
+  obtain ⟨tx, htx⟩ : ∃ tx, c.env.types.lookup x = some tx := by rcases hxt with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> exact ⟨_, h⟩
   obtain ⟨rx, hrx⟩ := Option.isSome_iff_exists.mp (hE.2.2.1 x (by rw [htx]; rfl))
   obtain ⟨cg', hd, inner, bk, ctx, b2, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ := loopIter_ok _ _ _ _ _ _ _ _ _ hl
   subst a10
@@ -419,9 +420,9 @@ theorem body_each (hW : World p S A) (hL : SpecEach p S A g) {s : St} {ty : Nat 
     obtain ⟨l, hl1, hle⟩ := hb i (by simp [refs])
     show SRes s ty c cs fr frs Rt false b' _ ((getObj i >>= fun ob => eachTurns g i 0 ob.elems.size row body) s)
     rw [bind_ok_run (getObj_run (objLev_lt hl1))]
-    have hrowt : ((t = .S ∨ t = .B) ∧ ty i ≠ .SF) ∨ (t = .F ∧ ty i = .SF) := by
-      rcases hxt with ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩ <;> rw [h] at htx <;> cases htx <;>
-        have hi := (hval.2 i (by simp [refs])).2 <;> simp [e, hi, leadTy]
+    have hrowt : ((leadTy t = heldTy (ty i) ∧ t ≠ .F) ∧ ty i ≠ .SF) ∨ (t = .F ∧ ty i = .SF) := by
+      rcases hxt with ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩ | ⟨h, e⟩ <;> rw [h] at htx <;> cases htx <;>
+        have hi := (hval.2 i (by simp [refs])).2 <;> simp [e, hi, leadTy, heldTy]
     have h := hL i 0 s.heap[i]!.elems.size s ty { c with env := { c.env with region := hd } } cs fr frs row t rx body Γ Rt tr
       cg' bk inner b2 (ctx.1.foldl joined hd) b' (run_head hrun hE a1 a2) (envOK_region hE a1).1 htb.1
       hrowt hcl ⟨l, hl1, hle⟩ htb.2 a6 hchk
@@ -577,6 +578,9 @@ theorem stmt_step (hW : World p S A) (hX : SpecExpr p S A g) (hC : SpecCall p S 
     | callsoff sid f args => exact body_callsoff hC hrun0 hE ht hc hgb hT
     | put sid x k e => exact body_put hX hrun0 hE ht hc hgb hT
     | task sid body x t => exact body_task hB hrun0 hne hE ht hc hgb
+    | insx sid x e => exact body_insx hX hrun0 hE ht hc hgb hT
+    | setix sid x e => exact body_setix hX hrun0 hE ht hc hgb hT
+    | setx sid x e => exact body_setx hX hrun0 hE ht hc hgb hT
     | failoff sid => exact body_failoff hrun0 hc
     | usefs sid x => exact body_usefs hFs hrun0 hE ht hc
   rw [step_run]

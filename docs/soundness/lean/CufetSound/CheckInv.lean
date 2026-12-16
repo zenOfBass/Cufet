@@ -103,6 +103,12 @@ theorem checkStmt_put {g : Nat} {env env' : Env} {sid : Nat} {x : String} {k : N
       | none => b' = b) :=
   checkStmt_store h
 
+theorem checkStmt_task {g : Nat} {env env' : Env} {sid : Nat} {body : List Stmt} {x : String} {t : Ty} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.task sid body x t) b = .ok (env', b')) :
+    checkTask g env body b = .ok ((), b') ∧ env' = defEnv env x t (some (.E env.d)) := by
+  obtain ⟨_, b1, h1, h2⟩ := bind_ok h
+  cases h2; exact ⟨h1, rfl⟩
+
 theorem checkStmt_insitem {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
     (h : checkStmt (g + 1) env (.insitem sid x e) b = .ok (env', b')) :
     ∃ t b1, regionE env (.item x) b = .ok (t, b1) ∧ storeInto env sid t e b1 = .ok ((), b') ∧ env' = env := by

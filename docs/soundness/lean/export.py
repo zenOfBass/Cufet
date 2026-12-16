@@ -1,15 +1,17 @@
 """Writes the model's programs, and the model's verdicts on them, for the Lean checker to compare.
 
-    python export.py COUNT SEED [tight] [boxes] [recursion] [loops] [tries] [closures] [passing] [maps] [tasks] [forward] > cases.txt
-    python export.py witnesses [closures] [passing] [maps] [tasks] [forward] > cases.txt
+    python export.py COUNT SEED [tight] [boxes] [recursion] [loops] [tries] [closures] [passing] [maps] [tasks] [text] [forward] > cases.txt
+    python export.py witnesses [closures] [passing] [maps] [tasks] [text] [forward] > cases.txt
 
 One case per line: `(case PROG OK ANN SAFE PLAIN)`, where OK is whether checker B accepts PROG,
-ANN the store annotations it gives (`(sid ov)`, ov a depth or `n`), SAFE whether every run of PROG
+ANN the store annotations it gives (`(sid ov)`, ov a depth or `n`, and where it copies a text, `(sid ov k)`
+or `(sid ov home)`), SAFE whether every run of PROG
 with those annotations reaches no freed object, and PLAIN the same with none. The core language,
 the search with no words: series of number and series of series; with `boxes`, its objects too,
 with `recursion` functions that call themselves, and with `loops` and `tries` While, For each, Stop,
-Skip and Try, with `closures` function values, with `passing` failures passed off, and with
-`maps` maps from number to series of number, for `difftest`; with `tasks`, tasks, for `diffteststage`. `witnesses`
+Skip and Try, with `closures` function values, with `passing` failures passed off, with `maps`
+maps from number to series of number, and with `tasks` tasks, for `difftest`; with `text`, which needs
+`forward`, text and series of text, for `diffteststage`. `witnesses`
 writes the directed programs of `witnesses.py` that these words can write, which reach the rules
 random programs do not. All run on the runtime of 0.29.0, or with `forward` on the one since, where a
 series grows in its own arena: then a case begins `(home` in place of `(case`.
@@ -81,6 +83,8 @@ def lam(e):
 
 def stmt(s):
     k, sid = s[0], s[1]
+    if k in ('ins', 'seti') and SCOPE.get(s[2]) == 'SX' or k == 'set' and SCOPE.get(s[2]) == 'X':
+        return '(%sx %d %s %s)' % (k, sid, s[2], expr(s[3]))     # a text's store is a statement of its own
     if k == 'def' and s[4][0] == 'lam' and len(s[4]) == 4:
         out = '(deflam %d %s %s)' % (sid, s[2], lam(s[4]))
         SCOPE[s[2]] = 'F'
@@ -134,8 +138,10 @@ def prog(p):
 
 
 def ann_text(ann):
-    return '(' + ' '.join('(%d %s)' % (sid, 'n' if a['ov'] is None else a['ov'])
-                          for sid, a in sorted(ann.items())) + ')'
+    def one(sid, a):
+        ov = 'n' if a['ov'] is None else a['ov']
+        return '(%d %s)' % (sid, ov) if a.get('copy') is None else '(%d %s %s)' % (sid, ov, a['copy'])
+    return '(' + ' '.join(one(sid, a) for sid, a in sorted(ann.items())) + ')'
 
 
 TYPES = ('S', 'SS', 'B', 'SB', 'C')     # and with `closures`, F and SF
@@ -173,7 +179,7 @@ def directed():
 
 def main():
     global TYPES
-    words = ('tight', 'boxes', 'recursion', 'loops', 'tries', 'closures', 'passing', 'maps', 'tasks', 'forward', 'witnesses')
+    words = ('tight', 'boxes', 'recursion', 'loops', 'tries', 'closures', 'passing', 'maps', 'tasks', 'text', 'forward', 'witnesses')
     args = [a for a in sys.argv[1:] if a not in words]
     search.TIGHT = 'tight' in sys.argv
     search.BOXES = 'boxes' in sys.argv
@@ -183,6 +189,10 @@ def main():
     count = int(args[0]) if args else 1000
     seed = int(args[1]) if len(args) > 1 else 1
     regions.HOME = 'forward' if 'forward' in sys.argv else None
+    if 'text' in sys.argv:
+        assert 'forward' in sys.argv, 'text is modelled on the runtime that forwards: add `forward`'
+        search.TEXT = True
+        TYPES += ('X', 'SX')
     if 'tasks' in sys.argv:
         search.TASKS = True
     if 'maps' in sys.argv:

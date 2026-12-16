@@ -1706,6 +1706,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
                 env.region[s[2]] = ('E', env.slot[s[2]])
             elif r is not None:
                 env.region[s[2]] = r
+                ann.pop(sid, None)           # an earlier pass may have copied it, before it knew enough
         elif k == 'set':
             r = region(s[3])
             if r is not None:

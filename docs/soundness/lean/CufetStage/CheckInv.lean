@@ -109,6 +109,120 @@ theorem checkStmt_task {g : Nat} {env env' : Env} {sid : Nat} {body : List Stmt}
   obtain ⟨_, b1, h1, h2⟩ := bind_ok h
   cases h2; exact ⟨h1, rfl⟩
 
+theorem setAnn_fixed {sid : Nat} {ov : Option Nat} {b b' : BSt} {A : Ann} (hf : b.fixed = some A)
+    (h : setAnn sid ov b = .ok ((), b')) : A.ov.lookup sid = some ov := by
+  unfold setAnn at h
+  obtain ⟨s, b1, h1, h2⟩ := bind_ok h
+  rw [get_run] at h1; cases h1
+  rw [hf] at h2
+  dsimp only at h2
+  cases hb : (A.ov.lookup sid == some ov) with
+  | true => exact beq_iff_eq.mp hb
+  | false =>
+    rw [hb] at h2
+    simp only [Bool.false_eq_true, ↓reduceIte] at h2
+    exact (reject_ok h2).elim
+
+theorem setCopy_fixed {sid : Nat} {to : Option Dest} {b b' : BSt} {A : Ann} (hf : b.fixed = some A)
+    (h : setCopy sid to b = .ok ((), b')) : A.cp.lookup sid = some to := by
+  unfold setCopy at h
+  obtain ⟨s, b1, h1, h2⟩ := bind_ok h
+  rw [get_run] at h1; cases h1
+  rw [hf] at h2
+  dsimp only at h2
+  split at h2
+  · rename_i hb; exact beq_iff_eq.mp hb
+  · cases h2
+
+/-- B35, as it held. -/
+theorem storeText_ok {env : Env} {sid : Nat} {t : Option Reg} {e : Expr} {b b' : BSt} {u : Unit}
+    (h : storeText env sid t e b = .ok (u, b')) :
+    ∃ r b1, regionE env e b = .ok (some r, b1) ∧ Grows b1 b' ∧ Top b1 b' ∧
+      ((∃ k, t = some (.E k) ∧ ∀ A, b.fixed = some A → A.ov.lookup sid = some (some k) ∧
+          A.cp.lookup sid = some (if r.ub > k then some (.depth k) else none)) ∨
+       (b.home = true ∧ t.isSome ∧ ∀ A, b.fixed = some A → A.cp.lookup sid = some (some .home))) := by
+  unfold storeText at h
+  obtain ⟨r, b1, h1, h⟩ := bind_ok h
+  have g1 := g_regionE env e b r b1 h1
+  have far : ∀ r, regionE env e b = .ok (some r, b1) → t.isSome → (do
+      if (← get).home then (do setAnn sid (some 0); setCopy sid (some .home)) else reject : CM Unit) b1 = .ok (u, b') →
+      ∃ r b1, regionE env e b = .ok (some r, b1) ∧ Grows b1 b' ∧ Top b1 b' ∧
+      ((∃ k, t = some (.E k) ∧ ∀ A, b.fixed = some A → A.ov.lookup sid = some (some k) ∧
+          A.cp.lookup sid = some (if r.ub > k then some (.depth k) else none)) ∨
+       (b.home = true ∧ t.isSome ∧ ∀ A, b.fixed = some A → A.cp.lookup sid = some (some .home))) := by
+    intro r h1 ht h
+    obtain ⟨s, b0, h0, h⟩ := bind_ok h
+    rw [get_run] at h0; cases h0
+    split at h
+    · rename_i hh
+      obtain ⟨_, b2, h2, h3⟩ := bind_ok h
+      have g2 := g_setAnn _ _ _ _ _ h2
+      refine ⟨r, b1, h1, g2.trans (g_setCopy _ _ _ _ _ h3), (q_setAnn _ _ _ _ _ h2).top.trans (q_setCopy _ _ _ _ _ h3).top,
+        Or.inr ⟨by rw [← g1.2.2.2.2.2.2.2.1]; exact hh, ht, fun A hA => setCopy_fixed (by rw [(g1.trans g2).2.2.1]; exact hA) h3⟩⟩
+    · cases h
+  cases r with
+  | none => cases h
+  | some r =>
+    cases t with
+    | none => cases h
+    | some tr =>
+      cases tr with
+      | E k =>
+        obtain ⟨_, b2, h2, h3⟩ := bind_ok h
+        have g2 := g_setAnn _ _ _ _ _ h2
+        exact ⟨r, b1, h1, g2.trans (g_setCopy _ _ _ _ _ h3), (q_setAnn _ _ _ _ _ h2).top.trans (q_setCopy _ _ _ _ _ h3).top,
+          Or.inl ⟨k, rfl, fun A hA => ⟨setAnn_fixed (by rw [g1.2.2.1]; exact hA) h2,
+            setCopy_fixed (by rw [(g1.trans g2).2.2.1]; exact hA) h3⟩⟩⟩
+      | M _ => exact far r h1 rfl h
+      | A _ => exact far r h1 rfl h
+      | B _ => exact far r h1 rfl h
+      | F _ _ _ _ => exact far r h1 rfl h
+
+/-- B36, as it held. -/
+theorem setText_ok {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
+    (h : setText env sid x e b = .ok (env', b')) :
+    ∃ r b1 sl, regionE env e b = .ok (some r, b1) ∧ Grows b1 b' ∧ Top b1 b' ∧ env.slot.lookup x = some sl ∧
+      ((sl < r.ub ∧ env' = setEnv env x (some (.E sl)) ∧ ∀ A, b.fixed = some A → A.cp.lookup sid = some (some (.depth sl))) ∨
+       (r.ub ≤ sl ∧ env' = setEnv env x (some r) ∧ ∀ A, b.fixed = some A → A.cp.lookup sid = some none)) := by
+  unfold setText at h
+  obtain ⟨r, b1, h1, h⟩ := bind_ok h
+  have g1 := g_regionE env e b r b1 h1
+  cases r with
+  | none => cases h
+  | some r =>
+    cases hs : env.slot.lookup x with
+    | none => rw [hs] at h; cases h
+    | some sl =>
+      rw [hs] at h
+      by_cases hub : r.ub > sl
+      · simp only [hub, ↓reduceIte] at h
+        obtain ⟨_, b2, h2, h⟩ := bind_ok h
+        obtain ⟨_, b3, h3, h⟩ := bind_ok h
+        cases h
+        have g2 := g_setAnn _ _ _ _ _ h2
+        exact ⟨r, b1, sl, h1, g2.trans (g_setCopy _ _ _ _ _ h3), (q_setAnn _ _ _ _ _ h2).top.trans (q_setCopy _ _ _ _ _ h3).top, rfl,
+          Or.inl ⟨hub, rfl, fun A hA => setCopy_fixed (by rw [(g1.trans g2).2.2.1]; exact hA) h3⟩⟩
+      · simp only [hub, ↓reduceIte] at h
+        obtain ⟨_, b3, h3, h⟩ := bind_ok h
+        cases h
+        exact ⟨r, b1, sl, h1, g_setCopy _ _ _ _ _ h3, (q_setCopy _ _ _ _ _ h3).top, rfl,
+          Or.inr ⟨by omega, rfl, fun A hA => setCopy_fixed (by rw [g1.2.2.1]; exact hA) h3⟩⟩
+
+theorem checkStmt_insx {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.insx sid x e) b = .ok (env', b')) :
+    storeText env sid (env.region.lookup x) e b = .ok ((), b') ∧ env' = env := by
+  obtain ⟨_, b1, h1, h2⟩ := bind_ok h
+  cases h2; exact ⟨h1, rfl⟩
+
+theorem checkStmt_setix {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.setix sid x e) b = .ok (env', b')) :
+    storeText env sid (env.region.lookup x) e b = .ok ((), b') ∧ env' = env := by
+  obtain ⟨_, b1, h1, h2⟩ := bind_ok h
+  cases h2; exact ⟨h1, rfl⟩
+
+theorem checkStmt_setx {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.setx sid x e) b = .ok (env', b')) : setText env sid x e b = .ok (env', b') := h
+
 theorem checkStmt_insitem {g : Nat} {env env' : Env} {sid : Nat} {x : String} {e : Expr} {b b' : BSt}
     (h : checkStmt (g + 1) env (.insitem sid x e) b = .ok (env', b')) :
     ∃ t b1, regionE env (.item x) b = .ok (t, b1) ∧ storeInto env sid t e b1 = .ok ((), b') ∧ env' = env := by

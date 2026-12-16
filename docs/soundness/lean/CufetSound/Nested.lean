@@ -1,4 +1,4 @@
-import CufetSound.Loops
+import CufetSound.Task
 /-
 Lemma 4 for the statements that hold statements, and for the ways out of them: `If`, a rabbit, a
 loop, a Try, a `Stop`, a `Skip` and a call that may fail. Then one statement of any kind.
@@ -576,6 +576,7 @@ theorem stmt_step (hW : World p S A) (hX : SpecExpr p S A g) (hC : SpecCall p S 
     | usef sid f => exact body_usef hF hrun0 hE ht hc hT
     | callsoff sid f args => exact body_callsoff hC hrun0 hE ht hc hgb hT
     | put sid x k e => exact body_put hX hrun0 hE ht hc hgb hT
+    | task sid body x t => exact body_task hB hrun0 hne hE ht hc hgb
     | failoff sid => exact body_failoff hrun0 hc
     | usefs sid x => exact body_usefs hFs hrun0 hE ht hc
   rw [step_run]

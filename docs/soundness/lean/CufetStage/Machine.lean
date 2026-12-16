@@ -192,7 +192,7 @@ def modifyObj (i : Nat) (f : Obj → Obj) : M Unit :=
   modify fun s => { s with heap := s.heap.modify i f }
 
 def annOf (s : St) (sid : Nat) : Option Nat :=
-  ((s.ann.lookup sid).bind id)
+  ((s.ann.ov.lookup sid).bind id)
 
 /-- A store into `o` grows it: its buffer moves to its header's arena, on the runtime that has it so;
 else to where the annotation points, or to the top. -/
@@ -307,6 +307,21 @@ def copyV : Nat → Nat → Val → M Val
   | g + 1, a, .box v => do pure (.box (← copyV g a v))
   | g + 1, a, .crate v => do pure (.crate (← copyV g a v))
   | _ + 1, _, v => pure v
+
+/-- A text on its way into `o`, or into a name, copied first where its store says. -/
+def copyTo (sid : Nat) (v o : Val) : M Val := do
+  let s ← get
+  match (s.ann.cp.lookup sid).bind id with
+  | some (.depth k) => do
+    match s.stack[(← frame).base + k]? with
+    | some a => copyV (deepFuel s) a v
+    | none => throw .halt
+  | some .home => match o with
+    | .obj i => do
+      let ob ← getObj i
+      copyV (deepFuel s) ob.hdr v
+    | _ => throw .halt
+  | none => pure v
 
 /-- Every name of a scope, its value copied into `a`. -/
 def copyNames (g a : Nat) : List (String × Val) → M (List (String × Val))
@@ -579,6 +594,24 @@ mutual
         let v' ← copyV (deepFuel (← get)) below v
         popFreed
         defineName x v'
+      | .insx sid x e => do
+        let v ← evalE g e
+        let o ← chk (← lookup x)
+        let v' ← copyTo sid v o
+        grow sid o
+        append o v'
+      | .setix sid x e => do
+        let v ← evalE g e
+        let o ← chk (← lookup x)
+        let _ ← firstElem o
+        let v' ← copyTo sid v o
+        match o with
+        | .obj i => modifyObj i fun ob => { ob with elems := ob.elems.set! 0 v' }
+        | _ => throw .halt
+      | .setx sid x e => do
+        let v ← evalE g e
+        let v' ← copyTo sid v .none
+        assign x v'
       | .failoff _ => do
         if (← choose) then throw .failed else pure ())
       let s' ← get

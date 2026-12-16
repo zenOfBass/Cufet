@@ -45,6 +45,8 @@ def ty : SExp → Option Ty
   | .atom "F" => some .F
   | .atom "SF" => some .SF
   | .atom "MS" => some .MS
+  | .atom "X" => some .X
+  | .atom "SX" => some .SX
   | _ => none
 
 def name : SExp → Option String
@@ -111,6 +113,9 @@ mutual
     | .list [.atom "callsoff", sid, f, args] => do pure (.callsoff (← num sid) (← name f) (← names args))
     | .list [.atom "put", sid, x, k, e] => do pure (.put (← num sid) (← name x) (← num k) (← expr e))
     | .list [.atom "task", sid, b, x, t] => do pure (.task (← num sid) (← body b) (← name x) (← ty t))
+    | .list [.atom "insx", sid, x, e] => do pure (.insx (← num sid) (← name x) (← expr e))
+    | .list [.atom "setix", sid, x, e] => do pure (.setix (← num sid) (← name x) (← expr e))
+    | .list [.atom "setx", sid, x, e] => do pure (.setx (← num sid) (← name x) (← expr e))
     | .list [.atom "failoff", sid] => do pure (.failoff (← num sid))
     | .list [.atom "usefs", sid, x] => do pure (.usefs (← num sid) (← name x))
     | _ => none
@@ -141,16 +146,24 @@ def bool : SExp → Option Bool
   | .atom "false" => some false
   | _ => none
 
-def annEntry : SExp → Option (Nat × Option Nat)
-  | .list [sid, .atom "n"] => do pure ((← num sid), none)
-  | .list [sid, k] => do pure ((← num sid), some (← num k))
+/-- A store's annotations, as the model has them: where it grows, and where its text is copied. -/
+abbrev Note := Nat × Option Nat × Option Dest
+
+def annEntry : SExp → Option Note
+  | .list [sid, ov] => do pure ((← num sid), (← depth ov), none)
+  | .list [sid, ov, .atom "home"] => do pure ((← num sid), (← depth ov), some .home)
+  | .list [sid, ov, k] => do pure ((← num sid), (← depth ov), some (.depth (← num k)))
   | _ => none
+where
+  depth : SExp → Option (Option Nat)
+    | .atom "n" => some none
+    | k => (num k).map some
 
 structure Case where
   home : Bool
   prog : Prog
   ok : Bool
-  ann : Ann
+  ann : List Note
   safe : Bool
   plain : Bool
 

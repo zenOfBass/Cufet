@@ -480,6 +480,24 @@ LEGAL['a task that reads what it captured and gives a series back'] = ([], [
     ('use', next(n), 'rows'),
 ])
 
+# Text is never refused: each kept further out than it was made is copied there (B35, B36).
+LEGAL['a text kept outside its rabbit, by a name, a series and a loop'] = ([], [
+    ('def', next(n), 'kept', 'SX', ('new', 'SX')),
+    ('def', next(n), 'last', 'X', ('new', 'X')),
+    ('rabbit', next(n), [
+        ('def', next(n), 'found', 'SX', ('new', 'SX')),
+        ('ins', next(n), 'found', ('new', 'X')),
+        ('each', next(n), 'row', 'found', [
+            ('ins', next(n), 'kept', ('var', 'row')),
+            ('set', next(n), 'last', ('var', 'row')),
+            ('seti', next(n), 'kept', ('var', 'last')),
+        ]),
+    ]),
+    ('use', next(n), 'kept'),
+    ('use', next(n), 'last'),
+])
+FORWARD |= {'a text kept outside its rabbit, by a name, a series and a loop'}
+
 # A failure passed off out of a rabbit in the function: that rabbit is freed, the caller's Try catches it.
 LEGAL['a failure passed off out of a rabbit, after a store into the argument'] = (
     [('h0', [('p', SS)], None, [

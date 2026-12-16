@@ -373,7 +373,7 @@ A task runs on a thread of its own, in an arena of its own (`EmitLaunchTask`). W
 | | Construct | Rule |
 |---|---|---|
 | B32 | `Have rabbit start a task: … Done.` | Its body is checked as a function's whose every name is its own copy, made at its top: `here(0)`. A function value keeps its region. A task may not change what it captured (the language's rule, which the core keeps). |
-| B33 | a cast, inside a task, of a function value it captured | Refused if the function may store into what it captured, or may be a parameter handed in. |
+| B33 | a function value a task captured, cast, kept in a series or handed on inside the task | Refused if the function may store into what it captured, or may be a parameter handed in. |
 | B34 | `the awaited result of t`, `(the delivery from c) but void is v` | `here(d)`: a copy made here. |
 
 B33 is the env: a function the task captured shares what it captured with the thread that made it, so a store through it would come from the task's thread, and what it stored, made in the task's arena, would be gone when the task ends.

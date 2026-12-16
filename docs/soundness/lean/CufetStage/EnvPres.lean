@@ -198,6 +198,30 @@ theorem typedStmt_task {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' :
   · cases h
 
 omit [Cert] in
+theorem typedStmt_insx {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String} {e : Expr}
+    (h : typedStmt fs Rt lp tr Γ (.insx sid x e) = some Γ') : Γ.lookup x = some .SX ∧ typeE fs Γ e = some .X ∧ Γ' = Γ := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc; cases h; exact ⟨hc.1, hc.2, rfl⟩
+  · cases h
+
+omit [Cert] in
+theorem typedStmt_setix {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String} {e : Expr}
+    (h : typedStmt fs Rt lp tr Γ (.setix sid x e) = some Γ') : Γ.lookup x = some .SX ∧ typeE fs Γ e = some .X ∧ Γ' = Γ := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc; cases h; exact ⟨hc.1, hc.2, rfl⟩
+  · cases h
+
+omit [Cert] in
+theorem typedStmt_setx {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String} {e : Expr}
+    (h : typedStmt fs Rt lp tr Γ (.setx sid x e) = some Γ') : Γ.lookup x = some .X ∧ typeE fs Γ e = some .X ∧ Γ' = Γ := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc; cases h; exact ⟨hc.1, hc.2, rfl⟩
+  · cases h
+
+omit [Cert] in
 theorem typedStmt_callf {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {f x : String}
     (h : typedStmt fs R lp tr Γ (.callf sid f x) = some Γ') :
     Γ.lookup f = some .F ∧ Γ.lookup x = some .SS ∧ Γ' = Γ := by
@@ -353,6 +377,17 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
         obtain ⟨_, e'⟩ := checkStmt_task h
         subst e'
         exact envOK_define hE hx rfl
+      | insx sid x e =>
+        obtain ⟨_, _, hΓ⟩ := typedStmt_insx ht
+        subst hΓ; obtain ⟨_, e'⟩ := checkStmt_insx h; subst e'; exact ⟨hE, Stable.refl _⟩
+      | setix sid x e =>
+        obtain ⟨_, _, hΓ⟩ := typedStmt_setix ht
+        subst hΓ; obtain ⟨_, e'⟩ := checkStmt_setix h; subst e'; exact ⟨hE, Stable.refl _⟩
+      | setx sid x e =>
+        obtain ⟨_, _, hΓ⟩ := typedStmt_setx ht
+        subst hΓ
+        obtain ⟨_, _, _, _, _, _, _, hc⟩ := setText_ok (checkStmt_setx h)
+        rcases hc with ⟨_, e', _⟩ | ⟨_, e', _⟩ <;> subst e' <;> exact envOK_set hE
       | failoff sid =>
         simp only [typedStmt] at ht
         cases ht; obtain ⟨_, _, _, e'⟩ := checkStmt_failoff h; subst e'; exact ⟨hE, Stable.refl _⟩

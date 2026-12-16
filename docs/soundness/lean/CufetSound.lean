@@ -27,5 +27,7 @@ import CufetSound.ExprCall
 import CufetSound.Stmt
 import CufetSound.Exits
 import CufetSound.Loops
+import CufetSound.Copy
+import CufetSound.Task
 import CufetSound.Nested
 import CufetSound.Theorem

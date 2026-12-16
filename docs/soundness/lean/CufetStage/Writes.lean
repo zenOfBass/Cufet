@@ -107,7 +107,7 @@ number no deeper than `i`; or, if it holds functions, a function that stores int
 its env and captures no deeper. -/
 def Fits (s : St) (ty : Nat → Ty) (i : Nat) (v : Val) : Prop :=
   (ty i = .S → NoRef v) ∧
-  (∀ j, j ∈ refs v → j < s.heap.size ∧ (ty i ≠ .SF → ty j = .S) ∧
+  (∀ j, j ∈ refs v → j < s.heap.size ∧ (ty i ≠ .SF → ty j = heldTy (ty i)) ∧
     ∀ l, objLev s i = some l → ∃ l', objLev s j = some l' ∧ l' ≤ l) ∧
   (ty i ≠ .SF → plainV v) ∧ (ty i = .SF → valOK s ty .F v ∧ Kept v)
 

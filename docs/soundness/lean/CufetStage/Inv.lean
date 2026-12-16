@@ -116,6 +116,12 @@ def Kept [Cert] (v : Val) : Prop :=
   ∀ caps body env vs, v = .clo caps body env (mkCaps vs) → ∃ T, Cert.ok caps body T ∧
     ∀ (k : Nat) w, k + 1 ∈ T → vs[k]? = some w → False
 
+/-- The type of what an object of type `T` holds leads to: text for a series of text, series of number
+for every other that holds anything but functions. -/
+def heldTy : Ty → Ty
+  | .SX => .X
+  | _ => .S
+
 def keys (sc : List (String × Val)) : List String := sc.map (·.1)
 
 /-- The ghost of a frame: the checker's environment at the point the frame has reached, the
@@ -136,14 +142,14 @@ def ArenaOK (s : St) : Prop :=
   (∀ a (h : a < s.arenas.size), s.arenas[a].freed = false ↔ a ∈ s.stack.toList)
 
 /-- W1 (a buffer is in its header's arena), W2 and W2′ (what a series holds leads to series of
-number no deeper; what a series of functions holds, to its env and captures no deeper), with the
+number, or text, no deeper; what a series of functions holds, to its env and captures no deeper), with the
 heap's typing. -/
 def HeapOK [Cert] (s : St) (ty : Nat → Ty) : Prop :=
   ∀ i (h : i < s.heap.size),
     s.heap[i].buf = s.heap[i].hdr ∧ s.heap[i].hdr < s.arenas.size ∧
     (ty i = .S → ∀ e, e ∈ s.heap[i].elems.toList → NoRef e) ∧
     (∀ e, e ∈ s.heap[i].elems.toList → ∀ j, j ∈ refs e →
-      j < s.heap.size ∧ (ty i ≠ .SF → ty j = .S) ∧ ∀ l, objLev s i = some l → ∃ l', objLev s j = some l' ∧ l' ≤ l) ∧
+      j < s.heap.size ∧ (ty i ≠ .SF → ty j = heldTy (ty i)) ∧ ∀ l, objLev s i = some l → ∃ l', objLev s j = some l' ∧ l' ≤ l) ∧
     (∀ e, e ∈ s.heap[i].elems.toList → (ty i ≠ .SF → plainV e) ∧ (ty i = .SF → valOK s ty .F e ∧ Kept e))
 
 /-- W9, for what a function was called with: each thing a function value stores into is at its base

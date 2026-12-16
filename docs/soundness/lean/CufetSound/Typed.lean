@@ -83,6 +83,12 @@ def capsOK (Γ : Ctx) (caps : List (String × Ty)) : Bool :=
   distinctNames ("q" :: caps.map (·.1)) &&
   caps.all fun (x, t) => Γ.lookup x == some t && t != .F && t != .SF
 
+/-- A task's last statement gives `_given` what the task gives back, of type `t`. -/
+def givesBack (body : List Stmt) (t : Ty) : Bool :=
+  match body.getLast? with
+  | some (.define _ y t' _) => y == given && t' == t
+  | _ => false
+
 mutual
   /-- `lp`: inside a loop of this function, where `Stop` and `Skip` may be; `tr`: inside the body
   of a Try of this function, where a call may fail. -/
@@ -145,6 +151,9 @@ mutual
       | some fn => if !isMethod fn.name && argsTyped Γ fn.params args then some Γ else none
       | none => none
     | .failoff _ => some Γ
+    | .task _ body x t =>
+      if (Γ.lookup x).isNone && t != .F && t != .SF && givesBack body t && typedStmts fs none false false Γ body
+      then some ((x, t) :: Γ) else none
     | .put _ x _ e => if Γ.lookup x == some .MS && typeE fs Γ e == some .S then some Γ else none
     | .usefs _ x => if Γ.lookup x == some .SF then some Γ else none
 end

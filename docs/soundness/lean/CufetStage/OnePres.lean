@@ -138,6 +138,8 @@ theorem n_plain (g : Nat) (env : Env) : ∀ st, plain st = true → NearM env.re
   | callsoff sid f args =>
     exact NearM.bind (QuietM.near (q_callB env f args)) (fun _ => NearM.bind (QuietM.near q_mayPass) (fun _ => QuietM.near (QuietM.pure _)))
   | task sid body x t => exact NearM.bind (QuietM.near (q_checkTask g env body)) (fun _ => QuietM.near (QuietM.pure _))
+  | insx sid x e | setix sid x e => exact NearM.bind (n_storeText env _ _ e) (fun _ => QuietM.near (QuietM.pure _))
+  | setx sid x e => exact n_setText env _ x e
   | failoff sid => exact NearM.bind (QuietM.near q_mayPass) (fun _ => QuietM.near (QuietM.pure _))
   | setf sid x e | setin sid x e =>
     exact NearM.bind (n_setField env x e) (fun _ => NearM.bind (QuietM.near (q_markOne x)) (fun _ => QuietM.near (QuietM.pure _)))
@@ -251,6 +253,18 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
     obtain ⟨_, e'⟩ := checkStmt_task h
     subst e'
     exact oneOK_define hE hx hO
+  | insx sid x e => obtain ⟨_, e'⟩ := checkStmt_insx h; subst e'; exact hO
+  | setix sid x e => obtain ⟨_, e'⟩ := checkStmt_setix h; subst e'; exact hO
+  | setx sid x e =>
+    -- `one` is a box, so it is not the text this sets
+    obtain ⟨hΓx, _, _⟩ := typedStmt_setx ht
+    obtain ⟨_, _, _, _, _, _, _, hc⟩ := setText_ok (checkStmt_setx h)
+    by_cases hm : b.method = true
+    · have hx : x ≠ "one" := by
+        intro e; subst e
+        have := (hO hm).1; rw [← hE.1 "one", hΓx] at this; cases this
+      rcases hc with ⟨_, e', _⟩ | ⟨_, e', _⟩ <;> subst e' <;> exact oneOK_setEnv hx hO
+    · intro hm'; exact absurd hm' hm
   | failoff sid => obtain ⟨_, _, _, e'⟩ := checkStmt_failoff h; subst e'; exact hO
   | deflam sid x caps body =>
     obtain ⟨hx, _, _, _⟩ := typedStmt_deflam ht
@@ -503,13 +517,13 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
       | each sid row x body =>
         obtain ⟨t, hx, hl⟩ := checkStmt_each h
         have htb : Γ.lookup row = none ∧ typedStmts fs Rt true tr ((row, t) :: Γ) body = true := by
-          rcases hx with ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ <;> subst e <;> rw [← hE.1 x] at hx <;>
+          rcases hx with ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ | ⟨hx, e⟩ <;> subst e <;> rw [← hE.1 x] at hx <;>
             · simp only [typedStmt, hx] at ht
               split at ht
               · rename_i hc; simpa using hc
               · cases ht
         have hr : ((env.region.lookup x).map (rowReg t)).isSome := by
-          have := hE.2.2.1 x (by rcases hx with ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ <;> rw [hx] <;> rfl)
+          have := hE.2.2.1 x (by rcases hx with ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ <;> rw [hx] <;> rfl)
           simpa using this
         exact IL 30 true tr env env.region body (some (row, t, (env.region.lookup x).map (rowReg t))) Γ ((row, t) :: Γ) b env' b' hme hO hRc hE ⟨rfl, htb.1, hr⟩ hS hf htb.2 hset hl
       | tryf sid body handler =>
