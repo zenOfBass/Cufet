@@ -66,7 +66,8 @@ class Gen:
         self.passing = False      # or in a function that may fail, outside any Try
         self.readonly = frozenset()   # inside a task: the names it captured, which it may only read
         self.lamdepth = 0             # how many functions with no name the code being made is inside
-        self.in_handler = 0           # how many exception handlers the code being made is inside
+        self.in_handler = 0           # how many exception handlers the code being made is inside,
+                                      # of the task it is in, if it is in one
 
     def fresh_sid(self):
         self.sid += 1
@@ -413,12 +414,12 @@ class Gen:
             elif k == 'task':
                 T = r.choice(['S', 'SS'])
                 m = r.randint(1, max(1, n - 1))
-                saved = self.readonly
-                self.readonly = frozenset(scope) | saved
+                saved, handling = self.readonly, self.in_handler
+                self.readonly, self.in_handler = frozenset(scope) | saved, 0   # it may capture nothing
                 tbody, after = self.body(m, scope, funcs, None, nest + 1)
                 self.in_try = self.passing = False
                 given = self.expr(T, after, funcs)
-                self.readonly = saved
+                self.readonly, self.in_handler = saved, handling
                 if given is None:
                     continue
                 x = self.fresh_name()

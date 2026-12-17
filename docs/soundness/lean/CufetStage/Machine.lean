@@ -95,6 +95,9 @@ inductive Stop where
   | ret (v : Val) -- a Return on its way out
   | leave (stop : Bool) -- `Stop.` or `Skip.` on its way to its loop
   | failed        -- a failure on its way to its Try, or out of its function
+  /-- An exception on its way to its Try. Out of a method, what the method had left in `one` by then,
+  which is the caller's own box in the language. -/
+  | raised (one : Option Val)
   deriving Repr, Inhabited
 
 abbrev M := EStateM Stop St
@@ -197,6 +200,17 @@ def newObj : M Val := do
 
 def modifyObj (i : Nat) (f : Obj → Obj) : M Unit :=
   modify fun s => { s with heap := s.heap.modify i f }
+
+/-- A new text in the arena on top, that says `n`. -/
+def newText (n : Nat) : M Val := do
+  let o ← newObj
+  match o with
+  | .obj i => modifyObj i fun ob => { ob with text := n }
+  | _ => pure ()
+  pure o
+
+/-- What the message of an exception says: not what any key does. -/
+def message : Nat := 1000
 
 def annOf (s : St) (sid : Nat) : Option Nat :=
   ((s.ann.ov.lookup sid).bind id)
@@ -407,6 +421,12 @@ def recvOut (fn : Func) : M (Option Val) :=
     | [] => pure none
   else pure none
 
+/-- What a method left in its receiver, put in the caller's name for it. -/
+def putBack (args : List String) (o : Option Val) : M Unit :=
+  match args, o with
+  | a :: _, some v => assign a v
+  | _, _ => pure ()
+
 mutual
   def evalE : Nat → Expr → M Val
     | 0, _ => throw .halt
@@ -457,12 +477,7 @@ mutual
       let v ← lookup f
       let a ← lookup x
       castF g v a
-    | _ + 1, .newk n => do
-      let o ← newObj
-      match o with
-      | .obj i => modifyObj i fun ob => { ob with text := n }
-      | _ => pure ()
-      pure o
+    | _ + 1, .newk n => newText n
     | g + 1, .entryt x key e => do
       let o ← chk (← lookup x)
       let want ← textOf (← evalE g key)
@@ -510,6 +525,7 @@ mutual
         tryCatch (do runBlock g fn.body; let o ← recvOut fn; popFrame; pure (Val.none, o)) fun
           | .ret v => do let o ← recvOut fn; popFrame; pure (v, o)
           | .failed => do popFrame; throw .failed        -- passed off: it leaves the function
+          | .raised _ => do trimScopes 1; let o ← recvOut fn; popFrame; throw (.raised o)
           | e => throw e
 
   /-- A function value cast on `a`: its env is read, and its body run on `a` and what it captured. What
@@ -611,10 +627,10 @@ mutual
         | _ => throw .halt
       | .callm _ f args => do
         let vs ← lookupAll args
-        let r ← callF g f vs
-        match args, r.2 with
-        | a :: _, some v => assign a v
-        | _, _ => pure ()
+        let r ← tryCatch (callF g f vs) fun
+          | .raised o => do putBack args o; throw (.raised none)
+          | e => throw e
+        putBack args r.2
       | .loop _ body => loopTurns g 3 body
       | .each _ row key whole x body => do
         match (← chk (← lookup x)) with
@@ -678,6 +694,7 @@ mutual
         -- a task is left by its end alone: a `Return`, a `Stop` or a failure in one is not a program
         tryCatch (runBlock g body) fun
           | .freed => throw .freed
+          | .raised _ => do popFrame; popFreed; throw (.raised none)  -- the task ends, and raises where it is
           | _ => throw .halt
         let v ← lookup given
         popFrame
@@ -751,6 +768,19 @@ mutual
         let v ← evalE g e
         let v' ← copyTo sid v .none
         assign x v'
+      | .raise _ => do
+        if (← choose) then throw (.raised none) else pure ()
+      | .tryx _ m body handler sup => do
+        let n := (← frame).scopes.length
+        tryCatch (do pushScope; runBlock g body; popScope) fun
+          | .raised _ => do
+            trimScopes n
+            let v ← newText message
+            pushRow [(m, v)]
+            runBlock g handler
+            popScope
+            if sup then pure () else throw (.raised none)
+          | e => throw e
       | .failoff _ => do
         if (← choose) then throw .failed else pure ())
       let s' ← get

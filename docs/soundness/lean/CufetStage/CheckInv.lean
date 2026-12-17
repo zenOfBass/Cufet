@@ -24,15 +24,27 @@ theorem checkBody_ok {g : Nat} {env env' : Env} {body : List Stmt} {b b' : BSt}
   rw [pure_run] at h2; cases h2
   exact ⟨after, h1, rfl⟩
 
+/-- The checker's state once the regions `r` are recorded as a point that may raise. -/
+def recd (r : List (String × Reg)) (b : BSt) : BSt :=
+  { b with xtries := match b.xtries with
+    | pts :: rest => (pts ++ [r]) :: rest
+    | [] => [] }
+
+theorem recordRaise_run (r : List (String × Reg)) (b : BSt) : recordRaise r b = .ok ((), recd r b) := rfl
+
 theorem checkStmts_nil {g : Nat} {env env' : Env} {b b' : BSt}
-    (h : checkStmts (g + 1) env [] b = .ok (env', b')) : env' = env ∧ b' = b := by
+    (h : checkStmts (g + 1) env [] b = .ok (env', b')) : env' = env ∧ b' = recd env.region b := by
   unfold checkStmts at h
+  obtain ⟨_, b1, h1, h⟩ := bind_ok h
+  rw [recordRaise_run] at h1; cases h1
   rw [pure_run] at h; cases h; exact ⟨rfl, rfl⟩
 
 theorem checkStmts_cons {g : Nat} {env env' : Env} {st : Stmt} {rest : List Stmt} {b b' : BSt}
     (h : checkStmts (g + 1) env (st :: rest) b = .ok (env', b')) :
-    ∃ e1 b1, checkStmt g env st b = .ok (e1, b1) ∧ checkStmts g e1 rest b1 = .ok (env', b') := by
+    ∃ e1 b1, checkStmt g env st (recd env.region b) = .ok (e1, b1) ∧ checkStmts g e1 rest b1 = .ok (env', b') := by
   unfold checkStmts at h
+  obtain ⟨_, b0, h0, h⟩ := bind_ok h
+  rw [recordRaise_run] at h0; cases h0
   obtain ⟨e1, b1, h1, h2⟩ := bind_ok h
   exact ⟨e1, b1, h1, h2⟩
 
@@ -463,7 +475,12 @@ theorem callMB_ok {env env' : Env} {f : String} {args : List String} {b b' : BSt
       exact ⟨fn, sm, rfl, rfl, bh, b1, h0, h2, h4⟩
 
 theorem checkStmt_callm {g : Nat} {env env' : Env} {sid : Nat} {f : String} {args : List String} {b b' : BSt}
-    (h : checkStmt (g + 1) env (.callm sid f args) b = .ok (env', b')) : callMB env f args b = .ok (env', b') := h
+    (h : checkStmt (g + 1) env (.callm sid f args) b = .ok (env', b')) :
+    ∃ b1, callMB env f args b = .ok (env', b1) ∧ b' = recd env'.region b1 := by
+  obtain ⟨e1, b1, h1, h⟩ := bind_ok h
+  obtain ⟨_, b2, h2, h⟩ := bind_ok h
+  rw [recordRaise_run] at h2; cases h2
+  cases h; exact ⟨b1, h1, rfl⟩
 
 theorem checkStmt_deflam {g : Nat} {env env' : Env} {sid : Nat} {x : String} {caps : List (String × Ty)}
     {body : List Stmt} {b b' : BSt} (h : checkStmt (g + 1) env (.deflam sid x caps body) b = .ok (env', b')) :
@@ -500,6 +517,11 @@ theorem checkStmt_useg {g : Nat} {env env' : Env} {sid : Nat} {f : String} {b b'
     castB env (env.region.lookup f) (some (.E env.d)) b = .ok ((), b') ∧ env' = env := by
   obtain ⟨_, b1, h1, h2⟩ := bind_ok h
   cases h2; exact ⟨h1, rfl⟩
+
+theorem checkStmt_raise {g : Nat} {env env' : Env} {sid : Nat} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.raise sid) b = .ok (env', b')) : env' = env ∧ b' = b := by
+  simp only [checkStmt] at h
+  rw [pure_run] at h; cases h; exact ⟨rfl, rfl⟩
 
 theorem checkStmt_usefs {g : Nat} {env env' : Env} {sid : Nat} {x : String} {b b' : BSt}
     (h : checkStmt (g + 1) env (.usefs sid x) b = .ok (env', b')) : env' = env ∧ b' = b := by

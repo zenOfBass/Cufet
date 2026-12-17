@@ -50,7 +50,7 @@ theorem RetPost_trans {s s1 s2 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List F
 
 theorem errS_halt {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
     {Rt : Option Ty} {sm : Bool} {b' : BSt} : ErrS s ty c cs fr frs Rt sm b' .halt s' :=
-  ⟨by simp, fun v h => (by cases h), fun _ h => (by cases h), fun h => by cases h⟩
+  ⟨by simp, fun v h => (by cases h), fun _ h => (by cases h), fun h => (by cases h), fun _ h => by cases h⟩
 
 omit [Cert] in
 theorem top_ne {α : Type} {sub : α → α → Prop} {l l' : List α} (h : TopLe sub l l') (hl : l ≠ []) : l' ≠ [] := by
@@ -80,7 +80,7 @@ theorem fails_mono {b b' : BSt} (h : Top b b') {R : RegMap} (hl : fails b R) : f
   rotate_left
   · have h1 := h.2.1
     rw [h0] at h1
-    refine Or.inr ⟨?_, by rw [h.2.2]; exact hp⟩
+    refine Or.inr ⟨?_, by rw [h.2.2.1]; exact hp⟩
     cases hb : b'.tries with
     | nil => rfl
     | cons _ _ => rw [hb] at h1; exact h1.elim
@@ -90,11 +90,36 @@ theorem fails_mono {b b' : BSt} (h : Top b b') {R : RegMap} (hl : fails b R) : f
   | nil => rw [hb] at h1; exact h1.elim
   | cons p' r' => rw [hb] at h1; exact Or.inl ⟨p', r', hb, h1.2 R hR⟩
 
+omit [Cert] in
+theorem raises_mono {b b' : BSt} (h : Top b b') {R : RegMap} (hl : raises b R) : raises b' R := by
+  have h1 := h.2.2.2
+  rcases hl with h0 | ⟨p, rest, hp, hR⟩
+  · rw [h0] at h1
+    cases hb : b'.xtries with
+    | nil => exact Or.inl hb
+    | cons _ _ => rw [hb] at h1; exact h1.elim
+  · rw [hp] at h1
+    cases hb : b'.xtries with
+    | nil => exact Or.inl hb
+    | cons p' r' => rw [hb] at h1; exact Or.inr ⟨p', r', hb, h1.2 R hR⟩
+
+omit [Cert] in
+theorem RaiseHere.mono {c : FC} {b b' : BSt} (h : RaiseHere c b) (ht : Top b b') : RaiseHere c b' :=
+  ⟨raises_mono ht h.1, h.2⟩
+
+omit [Cert] in
+theorem raises_recd (R : RegMap) (b : BSt) : raises (recd R b) R := by
+  unfold recd
+  cases h : b.xtries with
+  | nil => exact Or.inl rfl
+  | cons p rest => exact Or.inr ⟨p ++ [R], rest, rfl, by simp⟩
+
 theorem errS_mono {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
     {Rt : Option Ty} {sm : Bool} {b1 b' : BSt} {e : Stop} (h : Top b1 b') (hx : ErrS s ty c cs fr frs Rt sm b1 e s') :
     ErrS s ty c cs fr frs Rt sm b' e s' :=
   ⟨hx.1, hx.2.1, fun st he => by obtain ⟨R, h1, h2⟩ := hx.2.2.1 st he; exact ⟨R, leaves_mono h h1, h2⟩,
-    fun he => by obtain ⟨R, h1, h2⟩ := hx.2.2.2 he; exact ⟨R, fails_mono h h1, h2⟩⟩
+    fun he => by obtain ⟨R, h1, h2⟩ := hx.2.2.2.1 he; exact ⟨R, fails_mono h h1, h2⟩,
+    fun o he => by obtain ⟨R, h1, h2⟩ := hx.2.2.2.2 o he; exact ⟨R, raises_mono h h1, h2⟩⟩
 
 theorem errS_weak {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
     {Rt : Option Ty} {b' : BSt} {e : Stop} (hx : ErrS s ty c cs fr frs Rt true b' e s') :
@@ -104,8 +129,11 @@ theorem errS_weak {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Fr
       obtain ⟨R, h1, fr', E, a, b, c, d, _⟩ := hx.2.2.1 st he
       exact ⟨R, h1, fr', E, a, b, c, d, fun h => by cases h⟩,
     fun he => by
-      obtain ⟨R, h1, fr', E, a, b, c, d, _⟩ := hx.2.2.2 he
-      exact ⟨R, h1, fr', E, a, b, c, d, fun h => by cases h⟩⟩
+      obtain ⟨R, h1, fr', E, a, b, c, d, _⟩ := hx.2.2.2.1 he
+      exact ⟨R, h1, fr', E, a, b, c, d, fun h => by cases h⟩,
+    fun o he => by
+      obtain ⟨R, h1, h2, fr', E, a, b, c, d, _⟩ := hx.2.2.2.2 o he
+      exact ⟨R, h1, h2, fr', E, a, b, c, d, fun h => by cases h⟩⟩
 
 theorem top_ge {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
     (hi : Inv s ty (c :: cs)) (hfr : s.frames = fr :: frs) : fr.base + 1 ≤ s.stack.size := by
@@ -136,8 +164,11 @@ theorem errS_trans {s s1 s2 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List FC} 
       obtain ⟨R, h1, h2⟩ := h.2.2.1 st he
       exact ⟨R, h1, left_trans hx hk hst hfa hb hkeys hlen hS hsm h2⟩,
     fun he => by
-      obtain ⟨R, h1, h2⟩ := h.2.2.2 he
-      exact ⟨R, h1, left_trans hx hk hst hfa hb hkeys hlen hS hsm h2⟩⟩
+      obtain ⟨R, h1, h2⟩ := h.2.2.2.1 he
+      exact ⟨R, h1, left_trans hx hk hst hfa hb hkeys hlen hS hsm h2⟩,
+    fun o he => by
+      obtain ⟨R, h1, h3, h2⟩ := h.2.2.2.2 o he
+      exact ⟨R, h1, h3, left_trans hx hk hst hfa hb hkeys hlen hS hsm h2⟩⟩
 
 theorem block_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecBlock p S A 0 := by
   intro s ty c cs fr frs body Γ Rt lp tr cg b env' b' _ _ _ _ _ _ _ _ _ _ _ _ _ _
@@ -159,6 +190,14 @@ theorem block_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
       rfl, rfl, Keeps_refl s _⟩
   | cons st rest =>
     obtain ⟨e1, b1, h1, h2⟩ := checkStmts_cons hc
+    -- the regions here recorded, as a point that may raise (B44)
+    have hz : RaiseHere c (recd c.env.region b) := ⟨raises_recd _ _, fun h => (hO h).2.2⟩
+    have hrc : RecOK c.meth c.O (recd c.env.region b) := hrc.recd (fun h => (hO h).2.2)
+    have hgb : GoodB p S A (recd c.env.region b) := hgb
+    have hm : (recd c.env.region b).method = c.meth := hm
+    have hlp : lp = true → (recd c.env.region b).loops ≠ [] := hlp
+    have htr : tr = true → (recd c.env.region b).tries ≠ [] := htr
+    generalize recd c.env.region b = b at *
     simp only [typedStmts] at ht
     cases hst : typedStmt p.funcs Rt lp tr Γ st with
     | none => rw [hst] at ht; cases ht
@@ -172,7 +211,7 @@ theorem block_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
       have hEnv := (env_checks p.funcs Rt lp tr cg).2.2 c.env Γ st Γ1 b e1 b1 hE
         (by rw [hgb.2.1]; exact hW.noEmpty) hgb.1 hst h1
       have hset1 : b1.setone = true → c.O = true := fun h => hset (hg2.2.2.2.2.2.1.2 h)
-      have hs1 := hT s ty c cs fr frs st Γ Γ1 Rt lp tr cg b e1 b1 hrun hne hE hst h1 hgb hT1 hR1 hO hm hset1 hlp htr hrc
+      have hs1 := hT s ty c cs fr frs st Γ Γ1 Rt lp tr cg b e1 b1 hrun hne hE hst h1 hgb hT1 hR1 hO hm hset1 hlp htr hrc hz
       obtain ⟨hO1, hrc1⟩ := (one_checks p.funcs Rt c.O c.meth cg).2.2.1 lp tr c.env Γ st Γ1 b e1 b1 hm hO hrc hE
         (by rw [hgb.2.1]; exact hW.noEmpty) hgb.1 hst hset1 h1
       have ht1 := (t_checks cg).2.2.1 c.env st b e1 b1 h1

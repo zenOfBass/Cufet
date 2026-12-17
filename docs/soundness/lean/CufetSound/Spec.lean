@@ -26,23 +26,24 @@ structure Certd (p : Prog) (S : List (String × Summary)) (A : Ann) (fn : Func) 
   body : ∃ cg b0 envE bb, GoodB p S A b0 ∧ b0.method = isMethod fn.name ∧ b0.pass = fallible fn.name ∧ b0.loops = [] ∧ b0.tries = [] ∧
     checkStmts cg (paramEnv fn) fn.body b0 = .ok (envE, bb) ∧
     (∀ i, i ∈ bb.stores → i ∈ sm.stores) ∧ RetLe bb.ret sm.ret ∧ (bb.setone = true → sm.setone = true) ∧
-    (∀ i, i ∈ bb.deep → i ∈ sm.deep)
+    (∀ i, i ∈ bb.deep → i ∈ sm.deep) ∧ (∀ i, i ∈ bb.casts → i ∈ sm.casts)
 
 /-- What the theorem assumes of the program: every function keeps to its summary, and what the
-certificate says of a function with no name is that it does too, storing into `T` alone. -/
+certificate says of a function with no name is that it does too. -/
 structure World (p : Prog) (S : List (String × Summary)) (A : Ann) : Prop where
   cert : ∀ fn sm, fn ∈ p.funcs → S.lookup fn.name = some sm → Certd p S A fn sm
   noEmpty : NoEmptyB S
-  lam : ∀ caps body T, Cert.ok caps body T ↔ ((∀ c, c ∈ caps → c.2 ≠ .F) ∧
-    ∃ sm, sm.stores = T ∧ Certd p S A (lamFn caps body) sm)
+  lam : ∀ caps body sm, Cert.ok caps body sm ↔ Certd p S A (lamFn caps body) sm
 
-/-- The parameters the checker has recorded as stored into, and as cast below the top, are in the
-function's summary. -/
-def Within (b : BSt) (c : FC) : Prop := (∀ i, i ∈ b.stores → i ∈ c.T) ∧ (∀ i, i ∈ b.deep → i ∈ c.D)
+/-- The parameters the checker has recorded as stored into, and as cast, below the top or at it, are in
+the function's summary. -/
+def Within (b : BSt) (c : FC) : Prop := (∀ i, i ∈ b.stores → i ∈ c.T) ∧ (∀ i, i ∈ b.deep → i ∈ c.D) ∧
+  (∀ i, i ∈ b.casts → i ∈ c.K)
 
 omit [Cert] in
 theorem Within.back {b b' : BSt} {c : FC} (h : Within b' c) (hg : Grows b b') : Within b c :=
-  ⟨fun i hi => h.1 i (hg.2.2.2.1 i hi), fun i hi => h.2 i (hg.2.2.2.2.2.2.1 i hi)⟩
+  ⟨fun i hi => h.1 i (hg.2.2.2.1 i hi), fun i hi => h.2.1 i (hg.2.2.2.2.2.2.1 i hi),
+    fun i hi => h.2.2 i (hg.2.2.2.2.2.2.2.2.2 i hi)⟩
 
 /-- A method's receiver as the method leaves it: `one` holds a box no deeper than the frame's base,
 and, if the summary says the method never sets it, leading only where the caller's box did. -/
@@ -137,7 +138,7 @@ def ArgsFit (s : St) (ty : Nat → Ty) (fn : Func) (sm : Summary) (vs : List Val
   (∀ i v, vs[i]? = some v → (∃ q, fn.params[i]? = some q ∧ valOK s ty q.2 v) ∧
       ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ s.stack.size - 1 ∧
         (i ∈ sm.stores → l = s.stack.size - 1)) ∧
-  FnArgs s (s.stack.size - 1) sm.deep vs
+  FnArgs s (s.stack.size - 1) sm.casts sm.deep vs
 
 /-- What a call of `fn` on `vs` leaves. -/
 def CallPost (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fn : Func) (sm : Summary) (vs : List Val)
@@ -162,17 +163,26 @@ def SpecCall (g : Nat) : Prop :=
     | .ok r s' => CallPost s ty c cs fn sm vs r s'
     | .error e s' => ErrFn s ty c cs fn.name e s'
 
-/-- Each thing the function value `v`, cast on `a`, stores into is on top. -/
-def CastFit (s : St) (v a : Val) : Prop :=
-  ∀ caps body env vs, v = .clo caps body env (mkCaps vs) → ∃ T, Cert.ok caps body T ∧
-    ∀ k w, k ∈ T → (a :: vs)[k]? = some w → ∀ j, j ∈ refs w → objLev s j = some (s.stack.size - 1)
+/-- Each thing the function value `v`, cast on `a`, stores into is on top, as is each that a function it
+captured and casts stores into (B24, B42); and `R` is true of what its summary says it gives back. -/
+def CastFit (s : St) (v a : Val) (R : Option RetSum → List Val → Prop) : Prop :=
+  ∀ caps body env vs, v = .clo caps body env (mkCaps vs) → ∃ sm, Cert.ok caps body sm ∧
+    (0 ∈ sm.stores → AtLev s (s.stack.size - 1) a) ∧
+    StoV (AtLev s (s.stack.size - 1)) (fun _ => False) sm 0 (mkCaps vs) ∧ R sm.ret vs
+
+/-- What a cast leaves, and gives back: a series of number, or nothing, as some summary `R` is true of says. -/
+def CastPost (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (a : Val) (R : Option RetSum → List Val → Prop)
+    (r : Val) (s' : St) : Prop :=
+  ∃ ty', Extends s ty ty' ∧ Inv s' ty' (c :: cs) ∧ s'.frames = s.frames ∧
+    s'.stack = s.stack ∧ s'.funcs = s.funcs ∧ s'.fix = s.fix ∧ Keeps s s' s.stack.size ∧
+    valOK s' ty' .S r ∧ (refs r = [] ∨ ∃ ret vs, R ret vs ∧ retClaim s' (s.stack.size - 1) (a :: vs) ret r)
 
 /-- B24: a function value cast. -/
 def SpecCast (g : Nat) : Prop :=
-  ∀ s ty c cs fr frs v a, Run p A s ty c cs fr frs → valOK s ty .F v → Live s v → valOK s ty .SS a → Live s a →
-    CastFit s v a →
+  ∀ s ty c cs fr frs v a R, Run p A s ty c cs fr frs → valOK s ty .F v → Live s v → valOK s ty .SS a → Live s a →
+    CastFit s v a R →
     match castF g v a s with
-    | .ok _ s' => Same s ty c cs s'
+    | .ok r s' => CastPost s ty c cs a R r s'
     | .error e s' => ErrE e s'
 
 /-- Functions that store into nothing they captured, each cast on a new series. -/

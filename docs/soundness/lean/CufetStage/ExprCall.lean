@@ -360,7 +360,10 @@ theorem call_value {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
   refine ⟨vs, hvs, ?_⟩
   have hcall := hC s ty c cs fr frs f fn sm vs ⟨hi, hfr, hfu, han⟩ hfn hsm hfit
   cases hcf : callF g f vs s with
-  | error e s' => rw [hcf, hname] at hcall; exact hcall
+  | error e s' =>
+    rw [hcf] at hcall
+    have h := hcall.toFn
+    rw [hname] at h; exact h
   | ok rv s' =>
     rw [hcf] at hcall
     show PostE s ty c cs r t.e rv.1 s'
@@ -496,9 +499,6 @@ omit [Cert] in
 theorem pure_ok_inv {α : Type} {a a' : α} {b b' : BSt} (h : (pure a : CM α) b = .ok (a', b')) : a' = a ∧ b' = b := by
   rw [pure_run] at h; cases h; exact ⟨rfl, rfl⟩
 
-theorem errX_of_errE {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {b' : BSt} {e : Stop} (h : ErrE e s') :
-    ErrX s ty c cs b' e s' := Or.inl h
-
 theorem postE_trans {s s1 s2 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List FC} {r : Option Reg} {et : ETy} {v : Val}
     (hx : Extends s ty ty1) (hst : s1.stack = s.stack) (hf : s1.frames = s.frames) (hfu : s1.funcs = s.funcs)
     (hfi : s1.fix = s.fix) (hk : Keeps s s1 s.stack.size) (h : PostE s1 ty1 c cs r et v s2) :
@@ -533,9 +533,10 @@ theorem evalE_call {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
   cases hcf : callF g f vs s with
   | error e s' =>
     rw [bind_err_run hcf]; rw [hcf] at h
-    rcases h with h | ⟨h1, h2, h3⟩
+    rcases h with h | ⟨h1, h2, h3⟩ | h
     · exact Or.inl h
-    · exact Or.inr ⟨h1, hfail h2, h3⟩
+    · exact Or.inr (Or.inl ⟨h1, hfail h2, h3⟩)
+    · exact Or.inr (Or.inr h)
   | ok rv s' => rw [bind_ok_run hcf]; rw [hcf] at h; exact h
 
 omit [Cert] in
@@ -648,13 +649,14 @@ theorem getObj_at {s : St} {i : Nat} (hi : i < s.heap.size) : getObj i s = .ok s
 theorem errX_trans {s s1 s2 : St} {ty ty1 : Nat → Ty} {c : FC} {cs : List FC} {b' : BSt} {e : Stop}
     (hx : Extends s ty ty1) (hst : s1.stack = s.stack) (hf : s1.frames = s.frames) (hfu : s1.funcs = s.funcs)
     (hfi : s1.fix = s.fix) (hk : Keeps s s1 s.stack.size) (h : ErrX s1 ty1 c cs b' e s2) : ErrX s ty c cs b' e s2 := by
-  rcases h with h | ⟨h3, h4, h5⟩
+  rcases h with h | ⟨h3, h4, h5⟩ | ⟨h3, h5⟩
   · exact Or.inl h
-  · exact Or.inr ⟨h3, h4, Same.trans hx hst hf hfu hfi hk h5⟩
+  · exact Or.inr (Or.inl ⟨h3, h4, Same.trans hx hst hf hfu hfi hk h5⟩)
+  · exact Or.inr (Or.inr ⟨h3, Same.trans hx hst hf hfu hfi hk h5⟩)
 
 theorem errX_mono {s s1 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {b1 b' : BSt} {e : Stop} (ht : Top b1 b')
     (h : ErrX s ty c cs b1 e s1) : ErrX s ty c cs b' e s1 :=
-  h.imp id fun ⟨h1, h2, h3⟩ => ⟨h1, fails_mono ht h2, h3⟩
+  h.imp id (Or.imp (fun ⟨h1, h2, h3⟩ => ⟨h1, fails_mono ht h2, h3⟩) id)
 
 omit [Cert] in
 /-- B43: a part of what a function value gives back is true of each thing the result leads to. -/
@@ -794,6 +796,24 @@ theorem castFit_of {s : St} {ty : Nat → Ty} {fr : Frame} {c : FC} {top : Nat} 
   subst htop
   exact ⟨sm, hok, fun h => ha (h1 (h0 h)), hs, fun i w hw j hj => refs_clo hw hj, hr⟩
 
+/-- A new text: made on top, and exactly there. -/
+theorem newText_post {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame} {n : Nat}
+    (hi : Inv s ty (c :: cs)) (hfr : s.frames = fr :: frs) :
+    newText n s = .ok (.obj s.heap.size) (upd (allocd s) s.heap.size fun ob => { ob with text := n }) ∧
+      PostE s ty c cs (some (.E c.env.d)) .X (.obj s.heap.size) (upd (allocd s) s.heap.size fun ob => { ob with text := n }) := by
+  obtain ⟨h1, ty1, hx, hi1, hf1, hs1, hfu1, han1, hk1, hcl, hv, hl⟩ := evalE_new (g := 0) hi hfr .X rfl (by simp)
+  constructor
+  · have h1 : newObj s = .ok (.obj s.heap.size) (allocd s) := h1
+    show EStateM.bind newObj _ s = _
+    unfold EStateM.bind
+    rw [h1]; rfl
+  have hsl := SameLev_upd (allocd s) s.heap.size (f := fun ob => { ob with text := n }) (fun _ => rfl)
+  refine ⟨ty1, hx, ⟨hi1.1, HeapOK_upd hi1.2.1 (fun _ => ⟨rfl, rfl⟩) (fun _ _ h => Or.inl h) (fun hi => (hi1.2.1 _ hi).2.2.2.2.2),
+    hi1.2.2.1, hi1.2.2.2.1, FramesOK_congr hsl _ _ _ hi1.2.2.2.2⟩, hf1, hs1, hfu1, han1,
+    Keeps_trans hk1 (Keeps_of_sameLev hsl _), fun fr' frs' e => ⟨fun j hj => ?_, trivial⟩,
+    ⟨hv.1, fun j hj => by rw [hsl.1]; exact hv.2 j hj⟩, fun j hj => by obtain ⟨l, h⟩ := hl j hj; exact ⟨l, by rw [hsl.2]; exact h⟩⟩
+  rw [hsl.2]; exact (hcl fr' frs' e).1 j hj
+
 theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     (hX : SpecExpr p S A g) (hC : SpecCall p S A g) (hV : SpecCast p A g) : SpecExpr p S A (g + 1) := by
   intro s ty c cs fr frs e Γ et r b b' hrun hE ht hr hgb hT
@@ -873,7 +893,7 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     rw [bind_ok_run (lookup_run hfr hv), bind_ok_run (lookup_run hfr ha), erf]
     have hspec := hV s ty c cs fr frs v a _ hrun hval (live_of_bound hb) haval (live_of_bound hab) hfit
     cases hc : castF g v a s with
-    | error e1 s1 => rw [hc] at hspec; exact Or.inl hspec
+    | error e1 s1 => rw [hc] at hspec; exact hspec.imp id Or.inr
     | ok w s1 =>
       rw [hc] at hspec
       exact cast_claim hi hfr (live_of_bound hb) (live_of_bound hab) hacl hspec
@@ -881,19 +901,9 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
     obtain ⟨e1, _⟩ := pure_ok_inv (a := (some (Reg.E c.env.d) : Option Reg)) hr
     subst e1
     simp only [typeE, Option.some.injEq] at ht; subst ht
-    obtain ⟨h1, ty1, hx, hi1, hf1, hs1, hfu1, han1, hk1, hcl, hv, hl⟩ := evalE_new (g := g) hi hfr .X rfl (by simp)
-    have h2 : evalE (g + 1) (.newk n) s = .ok (.obj s.heap.size) (upd (allocd s) s.heap.size fun ob => { ob with text := n }) := by
-      have h1 : newObj s = .ok (.obj s.heap.size) (allocd s) := h1
-      show EStateM.bind newObj _ s = _
-      unfold EStateM.bind
-      rw [h1]; rfl
-    rw [h2]
-    have hsl := SameLev_upd (allocd s) s.heap.size (f := fun ob => { ob with text := n }) (fun _ => rfl)
-    refine ⟨ty1, hx, ⟨hi1.1, HeapOK_upd hi1.2.1 (fun _ => ⟨rfl, rfl⟩) (fun _ _ h => Or.inl h) (fun hi => (hi1.2.1 _ hi).2.2.2.2.2),
-      hi1.2.2.1, hi1.2.2.2.1, FramesOK_congr hsl _ _ _ hi1.2.2.2.2⟩, hf1, hs1, hfu1, han1,
-      Keeps_trans hk1 (Keeps_of_sameLev hsl _), fun fr' frs' e => ⟨fun j hj => ?_, trivial⟩,
-      ⟨hv.1, fun j hj => by rw [hsl.1]; exact hv.2 j hj⟩, fun j hj => by obtain ⟨l, h⟩ := hl j hj; exact ⟨l, by rw [hsl.2]; exact h⟩⟩
-    rw [hsl.2]; exact (hcl fr' frs' e).1 j hj
+    obtain ⟨h1, h2⟩ := newText_post (n := n) hi hfr
+    rw [show evalE (g + 1) (.newk n) s = newText n s from rfl, h1]
+    exact h2
   | entryt x key e =>
     obtain ⟨hΓx, htk, hte, het⟩ := typeE_entryt ht
     subst het
@@ -1182,7 +1192,9 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
       exact postE_join hfr (Or.inl rfl) h
     | error e1 s1 =>
       rw [bind_err_run hcf]; rw [hcf] at h
-      rcases h with h | ⟨h, _, ty1, hx, hi1, hf1, hs1, hfu1, han1, hk1⟩
+      rcases h with h | ⟨h, _, ty1, hx, hi1, hf1, hs1, hfu1, han1, hk1⟩ | ⟨⟨o, h⟩, h2⟩
+      rotate_right
+      · subst h; exact Or.inr (Or.inr ⟨⟨o, rfl⟩, h2⟩)
       · have e2 : e1 = .halt := h
         subst e2; exact Or.inl rfl
       · subst h
@@ -1197,9 +1209,7 @@ theorem expr_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat}
           exact postE_join hfr (Or.inr rfl) (postE_trans hx hs1 hf1 hfu1 han1 hk1 hspec)
         | error e2 s2 =>
           rw [hev] at hspec
-          rcases hspec with h | ⟨h3, h4, h5⟩
-          · exact Or.inl h
-          · exact Or.inr ⟨h3, h4, Same.trans hx hs1 hf1 hfu1 han1 hk1 h5⟩
+          exact errX_trans hx hs1 hf1 hfu1 han1 hk1 hspec
   | newbox e =>
     obtain ⟨t, u, hfu, ht', het⟩ := typeE_newbox ht
     subst het

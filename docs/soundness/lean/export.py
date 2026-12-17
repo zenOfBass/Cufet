@@ -1,7 +1,7 @@
 """Writes the model's programs, and the model's verdicts on them, for the Lean checker to compare.
 
-    python export.py COUNT SEED [tight] [boxes] [recursion] [loops] [tries] [closures] [passing] [maps] [tasks] [text] [shapes] [mapshapes] [fnshapes] [forward] > cases.txt
-    python export.py witnesses [closures] [passing] [maps] [tasks] [text] [shapes] [mapshapes] [fnshapes] [forward] > cases.txt
+    python export.py COUNT SEED [tight] [boxes] [recursion] [loops] [tries] [closures] [passing] [maps] [tasks] [text] [shapes] [mapshapes] [fnshapes] [exceptions] [forward] > cases.txt
+    python export.py witnesses [closures] [passing] [maps] [tasks] [text] [shapes] [mapshapes] [fnshapes] [exceptions] [forward] > cases.txt
 
 One case per line: `(case PROG OK ANN SAFE PLAIN)`, where OK is whether checker B accepts PROG,
 ANN the store annotations it gives (`(sid ov)`, ov a depth or `n`, and where it copies a text, `(sid ov k)`
@@ -13,7 +13,8 @@ Skip and Try, with `closures` function values, with `passing` failures passed of
 maps from number to series of number, with `tasks` tasks, and with `text`, which needs `forward`, text
 and series of text, with `shapes` nodes, with `maps` too pouches, and with `closures` too holders, for
 `difftest`; with `mapshapes`, which brings `maps`, maps of maps, with `boxes` too maps of boxes, and
-with `text` too maps keyed by text, for `diffteststage`. `witnesses`
+with `text` too maps keyed by text, with `fnshapes`, which needs `closures`, function values of other
+shapes, and with `exceptions` raises, and Try with a handler for what it catches, for `diffteststage`. `witnesses`
 writes the directed programs of `witnesses.py`, and of TEXT_KEYED here, that these words can write, which reach the rules
 random programs do not. All run on the runtime of 0.29.0, or with `forward` on the one since, where a
 series grows in its own arena: then a case begins `(home` in place of `(case`.
@@ -45,6 +46,8 @@ def expr(e):
         return '(call %s (%s))' % (e[1], ' '.join(e[2]))
     if k in ('newbox', 'newcrate') and len(e) == 2:
         return '(%s %s)' % (k, expr(e[1]))
+    if k == 'msg':
+        return '(var %s)' % MESSAGES[-1]        # the innermost handler's, which names it
     if k == 'castg':
         return '(castg %s %s)' % (e[1], e[2])
     if k == 'newk':
@@ -74,6 +77,7 @@ def expr(e):
 
 # The type of each name in scope: what a function with no name captures is written with its type.
 SCOPE = {}
+MESSAGES = []
 
 
 def body(b, given=()):
@@ -121,6 +125,14 @@ def stmt(s):
         return '(eachm %d %s %s %s)' % (sid, s[2], s[3], body(s[4], given))
     if k == 'useg':
         return '(useg %d %s)' % (sid, s[2])
+    if k == 'raise':
+        return '(raise %d)' % sid
+    if k == 'tryx':
+        tried = body(s[2])
+        MESSAGES.append('_message%d' % sid)
+        out = '(tryx %d %s %s %s %s)' % (sid, MESSAGES[-1], tried, body(s[3], [(MESSAGES[-1], 'X')]), 'true' if s[4] else 'false')
+        MESSAGES.pop()
+        return out
     if k == 'putt':
         return '(putt %d %s %s %s)' % (sid, s[2], expr(s[3]), expr(s[4]))
     if k == 'remk':
@@ -232,7 +244,7 @@ def directed():
 
 def main():
     global TYPES
-    words = ('tight', 'boxes', 'recursion', 'loops', 'tries', 'closures', 'passing', 'maps', 'tasks', 'text', 'shapes', 'mapshapes', 'fnshapes', 'forward', 'witnesses')
+    words = ('tight', 'boxes', 'recursion', 'loops', 'tries', 'closures', 'passing', 'maps', 'tasks', 'text', 'shapes', 'mapshapes', 'fnshapes', 'exceptions', 'forward', 'witnesses')
     args = [a for a in sys.argv[1:] if a not in words]
     search.TIGHT = 'tight' in sys.argv
     search.BOXES = 'boxes' in sys.argv
@@ -262,6 +274,8 @@ def main():
     if 'closures' in sys.argv:
         search.CLOSURES = True
         TYPES += ('F', 'SF')
+    if 'exceptions' in sys.argv:
+        regions.EXCEPTIONS = search.EXCEPTIONS = True
     if 'fnshapes' in sys.argv:
         assert 'closures' in sys.argv, 'fnshapes needs closures'
         regions.FNSHAPES = search.FNSHAPES = True

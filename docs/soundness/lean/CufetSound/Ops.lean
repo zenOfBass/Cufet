@@ -69,7 +69,7 @@ theorem place_below {s : St} {base : Nat} {args : List Val} {w : Val} {jw lw : N
     have e : l1 = lw := Option.some.inj (hl1.symm.trans hlw)
     exact ⟨i, hi, w', j0, hw', hj0, l, l2, hl, hl2, by omega⟩
 
-  | .F _ _ _ b, h => place_below hw hlw he b h
+  | .F _ _ _ b _, h => place_below hw hlw he b h
 
 theorem claim_below {s : St} {base : Nat} {args : List Val} {w : Val} {jw lw : Nat}
     (hw : jw ∈ refs w) (hlw : objLev s jw = some lw) {e : Val} (hp : plainV e)
@@ -79,11 +79,14 @@ theorem claim_below {s : St} {base : Nat} {args : List Val} {w : Val} {jw lw : N
 
 /-- A function value that stores into nothing it captured is one nothing need be known of. -/
 theorem fnOK_kept {s : St} {ty : Nat → Ty} {base : Nat} {args : List Val} {v : Val} (hv : valOK s ty .F v)
-    (hk : Kept v) : fnOK s base args true [] [] v := by
-  rcases hv with h | ⟨caps, body, env, vs, e, _⟩
+    (hk : Kept v) : fnOK s base args true [] [] [.any] v := by
+  rcases hv with h | h
   · exact Or.inl h.1
-  · obtain ⟨T, hT, h0⟩ := hk caps body env _ e
-    exact Or.inr ⟨caps, body, env, vs, T, e, hT, Or.inr ⟨fun _ => rfl, fun k w hk hw => (h0 k w hk hw).elim⟩⟩
+  · obtain ⟨caps, body, env, vs, e, _⟩ := cloV_iff.mp h
+    subst e
+    unfold Kept at hk
+    obtain ⟨sm, hok, hk⟩ := hk
+    exact Or.inr ⟨caps, body, env, vs, sm, rfl, hok, Or.inr (Or.inr ⟨fun _ => rfl, stoV_kept sm _ 0 hk, Or.inl (by simp)⟩)⟩
 
 /-- B27: what is read out of a series of functions. -/
 theorem claim_belowF {s : St} {ty : Nat → Ty} {base : Nat} {args : List Val} {w : Val} {jw lw : Nat}

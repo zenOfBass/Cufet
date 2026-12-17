@@ -37,7 +37,7 @@ theorem distinctNames_nodup : ∀ (l : List String), distinctNames l = true → 
     intro hm; have := h.1; simp [hm] at this
 
 /-- The region of the parameter at `i`: `param(i)`, and for a function value, one not known here. -/
-def parReg (t : Ty) (i : Nat) : Reg := if t = .F then .F true [] [i] (.A i) else .A i
+def parReg (t : Ty) (i : Nat) : Reg := if t = .F then .F true [] [i] (.A i) [.any] else .A i
 
 omit [Cert] in
 /-- A parameter: its position, the value passed there, and its region. -/
@@ -65,7 +65,7 @@ theorem param_lookup (x : String) (t : Ty) : ∀ (k : Nat) (ps : List (String ×
 /-- The frame a call pushes, with its ghost: the callee's parameters, given `vs`. -/
 def calleeFC (fn : Func) (vs : List Val) (sm : Summary) : FC :=
   { env := paramEnv fn, args := vs, T := sm.stores, R := sm.ret, meth := isMethod fn.name, O := sm.setone,
-    D := sm.deep }
+    D := sm.deep, K := sm.casts }
 
 def calleeFrame (top : Nat) (fn : Func) (vs : List Val) : Frame :=
   { base := top, scopes := [(fn.params.map (·.1)).zip vs] }
@@ -74,7 +74,7 @@ theorem frameOK_callee {s : St} {ty : Nat → Ty} {fn : Func} {vs : List Val} {s
     (hdist : distinctNames (fn.params.map (·.1)) = true) (hlen : vs.length = fn.params.length)
     (hv : ∀ i v, vs[i]? = some v → (∃ q, fn.params[i]? = some q ∧ valOK s ty q.2 v) ∧
       ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ top ∧ (i ∈ sm.stores → l = top))
-    (hfn : FnArgs s top sm.deep vs) :
+    (hfn : FnArgs s top sm.casts sm.deep vs) :
     FrameOK s ty (calleeFrame top fn vs) (calleeFC fn vs sm) top := by
   have hnd := distinctNames_nodup _ hdist
   have hkeys : ([(fn.params.map (·.1)).zip vs].map keys).flatten = fn.params.map (·.1) := by
@@ -109,10 +109,10 @@ theorem frameOK_callee {s : St} {ty : Nat → Ty} {fn : Func} {vs : List Val} {s
       · subst hF
         simp only [↓reduceIte]
         refine ⟨hpl, ?_⟩
-        rcases hval with h | ⟨caps, body, env, ws, e, _⟩
+        rcases hval with h | h
         · exact Or.inl h.1
-        · obtain ⟨T, hT, _⟩ := hfn i v' hvi caps body env ws e
-          exact Or.inr ⟨caps, body, env, ws, T, e, hT, Or.inl ⟨rfl, i, by simp, hvi⟩⟩
+        · obtain ⟨caps, body, env, ws, e, ⟨sm', hok⟩, _⟩ := cloV_iff.mp h
+          exact Or.inr ⟨caps, body, env, ws, sm', e, hok, Or.inr (Or.inl ⟨rfl, ⟨i, by simp, hvi⟩, by simp⟩)⟩
       · simp only [hF, ↓reduceIte]
         exact ⟨hpl, (valOK_out hF hval).1⟩
   · intro i v hv' j hj
@@ -160,11 +160,11 @@ theorem certd_of {p : Prog} {S : List (String × Summary)} {A : Ann} {fn : Func}
     rw [hb] at hc
     obtain ⟨envE, bb⟩ := r
     simp only [Bool.and_eq_true, beq_iff_eq] at hc
-    obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hc
+    obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := hc
     have hgas : gasB = 99999 + 1 := rfl
     rw [hgas] at hb
     obtain ⟨after, hcs, _⟩ := checkBody_ok hb
-    refine ⟨99999, _, after, bb, ?_, ?_, ?_, ?_, ?_, hcs, ?_, ?_, ?_, ?_⟩
+    refine ⟨99999, _, after, bb, ?_, ?_, ?_, ?_, ?_, hcs, ?_, ?_, ?_, ?_, ?_⟩
     · exact ⟨rfl, rfl, rfl, rfl⟩
     · rfl
     · rfl
@@ -176,6 +176,7 @@ theorem certd_of {p : Prog} {S : List (String × Summary)} {A : Ann} {fn : Func}
       rw [h1] at this; exact this
     · intro h; rw [h] at h3; simpa using h3
     · intro i hi; rw [← h4]; exact mem_union_right _ _ _ hi
+    · intro i hi; rw [← h5]; exact mem_union_right _ _ _ hi
 
 omit [Cert] in
 theorem array_eq_of_take {a b : Array Nat} {n : Nat} (ha : a.size = n) (hb : b.size = n)
@@ -343,7 +344,7 @@ theorem fn_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (h
       · cases (‹Ty›) with
         | F => exact Or.inl ⟨trivial, rfl⟩
         | _ => exact ⟨trivial, fun j hj => by simp [refs] at hj⟩
-      · intro _ _ _ _ e; cases e
+      · show Kept Val.none; unfold Kept; trivial
       · exact retClaim_noObj rfl _
     | error e s2 =>
       rw [hrb] at hres
@@ -428,10 +429,11 @@ theorem Same.refl {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} (hi : Inv s
   ⟨ty, Extends_refl s ty, hi, rfl, rfl, rfl, rfl, Keeps_refl s _⟩
 
 /-- What casting `v` on `a` runs, once `v` has been read. -/
-def castBody (g : Nat) (v a : Val) : M Unit :=
+def castBody (g : Nat) (v a : Val) : M Val :=
   match v with
   | .clo caps body _ vals => do
-    let _ ← enterF g (lamFn caps body) (a :: capsOf vals)
+    let r ← enterF g (lamFn caps body) (a :: capsOf vals)
+    pure (if (lamRet body).isSome then r.1 else .none)
   | _ => throw .halt
 
 omit [Cert] in
@@ -442,13 +444,26 @@ theorem castF_run {g : Nat} {v a : Val} {s : St} (h : deep (deepFuel s) v s = .o
   simp only [get, getThe, MonadStateOf.get, EStateM.get]
   rw [h]
 
+theorem sto_plain {P Q : Val → Prop} {v : Val} (h : plainV v) : Sto P Q v := by
+  cases v <;> first | (unfold Sto; trivial) | exact h.elim
+
+theorem kept_plain {v : Val} (h : plainV v) : Kept v := by
+  cases v <;> first | (unfold Kept; trivial) | exact h.elim
+
+omit [Cert] in
+theorem lamRet_S {body : List Stmt} (h : (lamRet body).isSome = true) : lamRet body = some .S := by
+  unfold lamRet at h ⊢
+  split at h
+  · rfl
+  · cases h
+
 /-- B24: a function value's body runs as a call's does, on its argument and what it captured. -/
 theorem cast_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (hW : World p S A)
     (hF : SpecFn p S A g) : SpecCast p A (g + 1) := by
-  intro s ty c cs fr frs v a hrun hval hlive haval halive hfit
+  intro s ty c cs fr frs v a R hrun hval hlive haval halive hfit
   have hdeep : deep (deepFuel s) v s = .ok () s := deep_live hrun.1.1 hrun.1.2.1 _ _ hlive
   rw [castF_run hdeep]
-  rcases hval with h | ⟨caps, body, env, vs, hv, _, _, hlen, hcaps⟩
+  rcases hval with h | h
   · cases v with
     | clo _ _ _ _ => exact h.1.elim
     | none => exact rfl
@@ -457,11 +472,13 @@ theorem cast_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} 
     | box _ => exact rfl
     | crate _ => exact rfl
     | cap _ _ => exact rfl
-  · obtain ⟨T, hT, hat⟩ := hfit caps body env vs hv
-    obtain ⟨_, sm, hsT, hcd⟩ := (hW.lam caps body T).mp hT
+  · obtain ⟨caps, body, env, vs, hv, _, _, hlen, hcaps⟩ := cloV_iff.mp h
+    obtain ⟨sm, hok, hat, hsto, hR⟩ := hfit caps body env vs hv
+    have hcd := (hW.lam caps body sm).mp hok
     subst hv
     simp only [castBody]
     rw [capsOf_mkCaps]
+    have hst := (stoV_mk sm vs 0).mp hsto
     have top : ∀ {j l : Nat}, objLev s j = some l → l ≤ s.stack.size - 1 := by
       intro j l hl
       have := objLev_le_top (L := s.stack.toList) rfl hl
@@ -477,8 +494,7 @@ theorem cast_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} 
             have hi : i < caps.length := by
               have := (List.getElem?_eq_some_iff.mp hw).1; omega
             have hc : caps[i]? = some caps[i] := by simp [hi]
-            obtain ⟨h1, h2, h3⟩ := hcaps i _ w hc hw
-            exact ⟨caps[i], by simp [lamFn], valOK_plain h1 h2 h3⟩
+            exact ⟨caps[i], by simp [lamFn], hcaps i _ w hc hw⟩
         refine ⟨hty, fun j hj => ?_⟩
         have hl : ∃ l, objLev s j = some l := by
           cases i with
@@ -486,26 +502,27 @@ theorem cast_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} 
           | succ i => simp at hw; exact hlive j (refs_clo hw hj)
         obtain ⟨l, hl⟩ := hl
         refine ⟨l, hl, top hl, fun his => ?_⟩
-        have := hat i w (by rw [← hsT]; exact his) hw j hj
+        have : objLev s j = some (s.stack.size - 1) := by
+          cases i with
+          | zero => simp at hw; subst hw; exact hat his j hj
+          | succ i => simp at hw; exact (hst i w hw).1 (by rw [Nat.zero_add]; exact his) j hj
         rw [hl] at this; exact Option.some.inj this
-      · intro i w hw caps' body' env' vs' ew
-        exfalso
+      · intro i w hw
         cases i with
         | zero =>
           simp at hw; subst hw
-          have := (valOK_out (by simp) haval).1
-          rw [ew] at this; exact this
+          have hp := (valOK_out (by simp) haval).1
+          exact ⟨fun _ => sto_plain hp, fun _ => kept_plain hp⟩
         | succ i =>
           simp at hw
-          have hi : i < caps.length := by
-            have := (List.getElem?_eq_some_iff.mp hw).1; omega
-          have := (hcaps i caps[i] w (by simp [hi]) hw).2.1
-          rw [ew] at this; exact this
+          obtain ⟨_, h2, h3⟩ := hst i w hw
+          rw [Nat.zero_add] at h2 h3
+          exact ⟨h2, h3⟩
     have h := hF s ty c cs fr frs (lamFn caps body) sm (a :: vs) hrun hcd hfitA
     cases he : enterF g (lamFn caps body) (a :: vs) s with
     | error e1 s1 =>
       rw [he] at h
-      show (match (enterF g (lamFn caps body) (a :: vs) >>= fun _ => pure () : M Unit) s with
+      show (match (enterF g (lamFn caps body) (a :: vs) >>= fun r => pure (if (lamRet body).isSome then r.1 else .none) : M Val) s with
         | .ok _ s' => _ | .error e s' => _)
       rw [bind_err_run he]
       rcases h with h | ⟨_, h, _⟩
@@ -513,11 +530,23 @@ theorem cast_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} 
       · simp [lamFn, fallible] at h
     | ok r s1 =>
       rw [he] at h
-      show (match (enterF g (lamFn caps body) (a :: vs) >>= fun _ => pure () : M Unit) s with
+      show (match (enterF g (lamFn caps body) (a :: vs) >>= fun r => pure (if (lamRet body).isSome then r.1 else .none) : M Val) s with
         | .ok _ s' => _ | .error e s' => _)
       rw [bind_ok_run he]
-      obtain ⟨ty', h1, h2, h3, h4, h5, h6, h7, _⟩ := h
-      exact ⟨ty', h1, h2, h3, h4, h5, h6, h7⟩
+      obtain ⟨ty', h1, h2, h3, h4, h5, h6, h7, h8, h9, _⟩ := h
+      show CastPost s ty c cs a R (if (lamRet body).isSome then r.1 else .none) s1
+      refine ⟨ty', h1, h2, h3, h4, h5, h6, h7, ?_, ?_⟩
+      · by_cases hr : (lamRet body).isSome = true
+        · simp only [hr, ↓reduceIte]; exact (h8 .S (lamRet_S hr)).1
+        · simp only [hr, Bool.false_eq_true, ↓reduceIte]; exact ⟨trivial, fun j hj => by cases hj⟩
+      · by_cases hr : (lamRet body).isSome = true
+        · simp only [hr, ↓reduceIte]; exact Or.inr ⟨sm.ret, vs, hR, h9⟩
+        · simp only [hr, Bool.false_eq_true, ↓reduceIte]; exact Or.inl rfl
+
+theorem CastPost.same {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {a r : Val} {R : Option RetSum → List Val → Prop}
+    (h : CastPost s ty c cs a R r s') : Same s ty c cs s' := by
+  obtain ⟨ty', h1, h2, h3, h4, h5, h6, h7, _⟩ := h
+  exact ⟨ty', h1, h2, h3, h4, h5, h6, h7⟩
 
 /-- A new series of series, made on top. -/
 theorem fresh_run {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} (hi : Inv s ty (c :: cs))
@@ -554,14 +583,13 @@ theorem castAll_step {p : Prog} {A : Ann} {g : Nat}
     have hk1 := Keeps_allocd s s.stack.size
     have hrun1 : Run p A (allocd s) ty1 c cs fr frs := ⟨i1, hrun.2.1, hrun.2.2.1, hrun.2.2.2⟩
     obtain ⟨hv, hl, hkept⟩ := hvs v List.mem_cons_self
-    have hspec := hC (allocd s) ty1 c cs fr frs v (.obj s.heap.size) hrun1 (valOK_move hk1.1 x1 hv)
+    have hspec := hC (allocd s) ty1 c cs fr frs v (.obj s.heap.size) (fun _ _ => True) hrun1 (valOK_move hk1.1 x1 hv)
       (live_keeps hk1 hl) hva hla (by
         intro caps body env ws e
-        obtain ⟨T, hT, h0⟩ := hkept caps body env _ e
-        refine ⟨T, hT, fun k w hk hw j hj => ?_⟩
-        cases k with
-        | succ k => exact (h0 k w hk (by simpa using hw)).elim
-        | zero => simp at hw; subst hw; simp [refs] at hj; subst hj; exact hlev)
+        rw [e] at hkept
+        unfold Kept at hkept
+        obtain ⟨sm, hok, h0⟩ := hkept
+        exact ⟨sm, hok, fun _ j hj => by simp [refs] at hj; subst hj; exact hlev, stoV_kept sm _ 0 h0, trivial⟩)
     show (match (newObj >>= fun a => castF g v a >>= fun _ => castAll g rest : M Unit) s with
       | .ok _ s' => Same s ty c cs s'
       | .error e s' => ErrE e s')
@@ -570,7 +598,7 @@ theorem castAll_step {p : Prog} {A : Ann} {g : Nat}
     | error e s2 => rw [bind_err_run hc]; rw [hc] at hspec; exact hspec
     | ok u s2 =>
       rw [bind_ok_run hc]; rw [hc] at hspec
-      obtain ⟨ty2, x2, i2, f2, st2, fu2, fi2, k2⟩ := Same.trans (s1 := allocd s) x1 rfl rfl rfl rfl hk1 hspec
+      obtain ⟨ty2, x2, i2, f2, st2, fu2, fi2, k2⟩ := Same.trans (s1 := allocd s) x1 rfl rfl rfl rfl hk1 hspec.same
       have h := hL s2 ty2 c cs fr frs rest ⟨i2, f2.trans hrun.2.1, fu2.trans hrun.2.2.1, fi2.trans hrun.2.2.2⟩
         (fun w hw => by
           obtain ⟨a1, a2, a3⟩ := hvs w (List.mem_cons_of_mem _ hw)

@@ -250,15 +250,17 @@ theorem copyV_ok {a la : Nat} : ∀ (g : Nat) (path : List Nat) (s : St) (ty : N
           refine ⟨ty1, g1, x1, hh1, fun hS => ⟨hp1, hn1 (hit.1 hS).2⟩,
             fun j hj => ⟨(hr1 j hj).1, fun _ => (hr1 j hj).2.1, la, (hr1 j hj).2.2, Nat.le_refl _⟩, fun _ => hp1, fun hF => ?_⟩
           have hn : refs e = [] := by
-            rcases (hit.2.2.2 hF).1 with h | ⟨_, _, _, _, e1, _⟩
+            rcases (hit.2.2.2 hF).1 with h | h
             · exact h.2
-            · subst e1; exact hp.elim
+            · obtain ⟨_, _, _, _, e1, _⟩ := cloV_iff.mp h
+              subst e1; exact hp.elim
           exact ⟨Or.inl ⟨hp1, hn1 hn⟩, kept_plain hp1⟩
       by_cases hF : T = .SF
       · have hit' : ItemOK s ty la T e := by rcases h2 with h | h; exact absurd hF h; exact h
-        rcases (hit.2.2.2 hF).1 with h | ⟨caps, body, env, vs, e1, _⟩
+        rcases (hit.2.2.2 hF).1 with h | h
         · exact plain h.1 (fun j hj => by rw [h.2] at hj; cases hj)
-        · subst e1
+        · obtain ⟨caps, body, env, vs, e1, _⟩ := cloV_iff.mp h
+          subst e1
           cases g with
           | zero => rfl
           | succ g => exact ⟨ty, Grown.refl s, Extends_refl s ty, hh, hit'⟩
@@ -328,9 +330,10 @@ theorem copyNames_ok {a la g : Nat} {types : String → Option Ty} : ∀ (l : Li
           by_cases hF : t = .F
           · subst hF
             have hn : refs v = [] := by
-              rcases hval with h | ⟨_, _, _, _, e, _⟩
+              rcases hval with h | h
               · exact h.2
-              · subst e; exact hp.elim
+              · obtain ⟨_, _, _, _, e, _⟩ := cloV_iff.mp h
+                subst e; exact hp.elim
             exact ⟨.S, fun j hj => (by rw [hn] at hj; cases hj), fun h => absurd rfl h, fun _ => hn⟩
           · exact ⟨leadTy t, (valOK_out hF hval).2, fun _ => rfl, fun h => absurd h hF⟩
         obtain ⟨T, hr, hT1, hT2⟩ := hT
@@ -349,9 +352,10 @@ theorem copyNames_ok {a la g : Nat} {types : String → Option Ty} : ∀ (l : Li
           | F => rfl
           | _ => exact absurd hval.1 hp
         subst hF
-        rcases hval with h | ⟨caps, body, env, vs, e, _⟩
+        rcases hval with h | h
         · exact absurd h.1 hp
-        · subst e
+        · obtain ⟨caps, body, env, vs, e, _⟩ := cloV_iff.mp h
+          subst e
           cases g with
           | zero => rfl
           | succ g => exact ⟨ty, Grown.refl s, Extends_refl s ty, hh, Or.inr ⟨hp, rfl⟩⟩

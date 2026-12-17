@@ -319,8 +319,8 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
         | none => rw [hst] at ht; cases ht
         | some Γ1 =>
           rw [hst] at ht
-          obtain ⟨hE1, hs1⟩ := IT env Γ st Γ1 b e1 b1 hE hS hf hst h1
-          have hg := (g_checks cg).2.2.1 env st b e1 b1 h1
+          obtain ⟨hE1, hs1⟩ := IT env Γ st Γ1 (recd env.region b) e1 b1 hE hS hf hst h1
+          have hg := (g_checks cg).2.2.1 env st _ e1 b1 h1
           obtain ⟨Γ', hE', hs'⟩ := IS e1 Γ1 rest b1 env' b' hE1 (by rw [hg.2.1]; exact hS)
             (by rw [hg.1]; exact hf) ht h2
           exact ⟨Γ', hE', hs1.trans hs'⟩
@@ -481,7 +481,8 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
         split at ht
         · split at ht
           · cases ht
-            obtain ⟨fn, sm, _, _, bh, b1, _, h1, _⟩ := callMB_ok (checkStmt_callm h)
+            obtain ⟨b0, h0, _⟩ := checkStmt_callm h
+            obtain ⟨fn, sm, _, _, bh, b1, _, h1, _⟩ := callMB_ok h0
             cases hs : sm.setone with
             | false =>
               rw [hs] at h1; simp only [Bool.false_eq_true, ↓reduceIte] at h1
@@ -504,15 +505,28 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
         simp only [typedStmt] at ht
         split at ht
         · cases ht
-          obtain ⟨_, hd, _, _, ctx, _, hk, _, _, _, _, _, _, _, _, e'⟩ := loopIter_ok _ _ _ _ _ _ _ _ _ (checkStmt_loop h)
+          obtain ⟨_, hd, _, _, ctx, _, hk, _, _, _, _, _, _, _, _, _, e'⟩ := loopIter_ok _ _ _ _ _ _ _ _ _ (checkStmt_loop h)
           subst e'; exact envOK_region hE (hk.trans (keys_foldl _ _))
         · cases ht
       | each sid row key whole x body =>
         obtain ⟨t, tx, hx, hv, hl⟩ := checkStmt_each h
         obtain ⟨hΓ, _⟩ := typedStmt_each (by rw [hE.1 x]; exact hx) hv ht
         subst hΓ
-        obtain ⟨_, hd, _, _, ctx, _, hk, _, _, _, _, _, _, _, _, e'⟩ := loopIter_ok _ _ _ _ _ _ _ _ _ hl
+        obtain ⟨_, hd, _, _, ctx, _, hk, _, _, _, _, _, _, _, _, _, e'⟩ := loopIter_ok _ _ _ _ _ _ _ _ _ hl
         subst e'; exact envOK_region hE (hk.trans (keys_foldl _ _))
+      | raise sid =>
+        simp only [typedStmt] at ht
+        cases ht; obtain ⟨e', _⟩ := checkStmt_raise h; subst e'; exact ⟨hE, Stable.refl _⟩
+      | tryx sid m body handler sup =>
+        simp only [typedStmt] at ht
+        split at ht
+        · cases ht
+          obtain ⟨be, he, _, _, _, _, _, _, _, _, _, e'⟩ := checkStmt_tryx h
+          subst e'
+          cases sup
+          · exact envOK_region hE (keys_tryBody _ _)
+          · exact envOK_region hE (keys_tryEnd _ _ _)
+        · cases ht
       | tryf sid body handler =>
         simp only [typedStmt] at ht
         split at ht

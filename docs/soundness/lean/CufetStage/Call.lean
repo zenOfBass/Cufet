@@ -164,8 +164,9 @@ theorem certd_of {p : Prog} {S : List (String × Summary)} {A : Ann} {fn : Func}
     have hgas : gasB = 99999 + 1 := rfl
     rw [hgas] at hb
     obtain ⟨after, hcs, _⟩ := checkBody_ok hb
-    refine ⟨99999, _, after, bb, ?_, ?_, ?_, ?_, ?_, hcs, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨99999, _, after, bb, ?_, ?_, ?_, ?_, ?_, ?_, hcs, ?_, ?_, ?_, ?_, ?_⟩
     · exact ⟨rfl, rfl, rfl, rfl⟩
+    · rfl
     · rfl
     · rfl
     · rfl
@@ -208,6 +209,7 @@ theorem enterF_run {g : Nat} {vs : List Val} {s : St} {fn : Func} (hfl : ¬ s.fr
         (fun (e : Stop) => match e with
           | Stop.ret v => (do let o ← recvOut fn; popFrame; pure (v, o) : M (Val × Option Val))
           | Stop.failed => (do popFrame; throw Stop.failed : M (Val × Option Val))
+          | Stop.raised _ => (do trimScopes 1; let o ← recvOut fn; popFrame; throw (.raised o) : M (Val × Option Val))
           | e => throw e) : M (Val × Option Val))
         { s with frames := calleeFrame (s.stack.size - 1) fn vs :: s.frames } := by
   simp only [enterF, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, hfl, ↓reduceIte]
@@ -277,6 +279,25 @@ omit [Cert] in
 theorem sameLev_of {s s' : St} (hh : s'.heap = s.heap) (hs : s'.stack = s.stack) : SameLev s s' :=
   ⟨by rw [hh], fun j => by unfold objLev; rw [hh, hs]⟩
 
+omit [Cert] in
+theorem trimScopes_run {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) (n : Nat) :
+    trimScopes n s = .ok () (cut s fr frs n) := by
+  show EStateM.bind frame (fun fr => setFrame { fr with scopes := fr.scopes.drop (fr.scopes.length - n) }) s = _
+  unfold EStateM.bind
+  rw [frame_run hfr]
+  show EStateM.Result.ok () { s with frames := match s.frames with
+    | _ :: rest => _ :: rest
+    | [] => _ } = _
+  rw [hfr]; rfl
+
+omit [Cert] in
+theorem cut_self {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) {n : Nat}
+    (hn : fr.scopes.length = n) : cut s fr frs n = s := by
+  subst hn
+  unfold cut
+  simp only [Nat.sub_self, List.drop_zero]
+  rw [← hfr]
+
 theorem fn_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (hW : World p S A)
     (hB : SpecBlock p S A g) : SpecFn p S A (g + 1) := by
   intro s ty c cs fr frs fn sm vs hrun hcd hfit
@@ -297,10 +318,10 @@ theorem fn_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (h
       refine ⟨⟨hi.1, hi.2.1, hi.2.2.1, hi.2.2.2.1, ⟨FrameOK_congr hsl1 hfc, ?_⟩⟩, rfl, hfu, han⟩
       have h := hi.2.2.2.2
       exact FramesOK_congr hsl1 _ _ _ h
-    obtain ⟨cg, b0, after, bb, hgb0, hmb, hps0, hlp0, htr0, hcs, hst, hret, hso, hdp⟩ := hcd.body
+    obtain ⟨cg, b0, after, bb, hgb0, hmb, hps0, hlp0, htr0, hxt0, hcs, hst, hret, hso, hdp⟩ := hcd.body
     have hO0 : OneOK (isMethod fn.name) sm.setone (paramEnv fn) := oneOK_param hcd.recv
     have hrc0 : RecOK (isMethod fn.name) sm.setone b0 := fun _ _ =>
-      ⟨fun _ h => (by rw [hlp0] at h; cases h), fun _ h => by rw [htr0] at h; cases h⟩
+      ⟨fun _ h => (by rw [hlp0] at h; cases h), fun _ h => (by rw [htr0] at h; cases h), fun _ h => by rw [hxt0] at h; cases h⟩
     have hres := hB _ ty (calleeFC fn vs sm) (c :: cs) (calleeFrame (s.stack.size - 1) fn vs) s.frames fn.body
       fn.params fn.ret false false cg b0 after bb hrun1 (by simp [calleeFrame])
       (envOK_param fn) hcd.typedF hcs hgb0 ⟨hst, hdp⟩ hret hO0 hmb hso (fun h => by cases h) (fun h => by cases h)
@@ -348,7 +369,7 @@ theorem fn_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (h
       · exact retClaim_noObj rfl _
     | error e s2 =>
       rw [hrb] at hres
-      obtain ⟨hne, hretp, hlv, hfl⟩ := hres
+      obtain ⟨hne, hretp, hlv, hfl, hrz⟩ := hres
       have htop := (t_checks cg).2.1 _ _ _ _ _ hcs
       cases e with
       | freed => exact absurd rfl hne
@@ -364,10 +385,10 @@ theorem fn_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (h
         have hmay : fallible fn.name = true := by
           rcases hfails with ⟨p1, r1, hp, _⟩ | ⟨_, hp⟩
           · have := htop.2.1; rw [hp, htr0] at this; exact this.elim
-          · rw [← hps0, ← htop.2.2]; exact hp
+          · rw [← hps0, ← htop.2.2.1]; exact hp
         rw [bind_err_run hrb]
-        show ErrFn s ty c cs fn.name .failed { s2 with frames := s2.frames.drop 1 }
-        refine Or.inr ⟨rfl, hmay, ty', hx, ?_, by simp [hf'], hst2, hfu2, han2, hk2⟩
+        show ErrCall s ty c cs fn sm vs .failed { s2 with frames := s2.frames.drop 1 }
+        refine Or.inr (Or.inl ⟨rfl, hmay, ty', hx, ?_, by simp [hf'], hst2, hfu2, han2, hk2⟩)
         obtain ⟨a2, h2, o2, z2, fs2⟩ := hi2
         rw [hf2] at fs2
         have hst2' : s2.stack = s.stack := hst2
@@ -378,6 +399,46 @@ theorem fn_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (h
         have := FramesOK_congr (s := cut s2 fr' s.frames 1) (s' := { s2 with frames := s2.frames.drop 1 }) (sameLev_of rfl rfl) _ _ _ fs2.2
         rw [hb2] at this
         simpa [calleeFrame, hst2'] using this
+      | raised o0 =>
+        -- raised (B44): every rabbit of its it left is gone, and a method's receiver is as it had it
+        obtain ⟨R, _, hone, fr', E, hf', ⟨ty', fr2, hx, hi2, hf2, hb2, _, _, hst2, hfu2, han2, hk2⟩, hS, hER, _⟩ := hrz o0 rfl
+        rw [bind_err_run hrb]
+        have hst2' : s2.stack = s.stack := hst2
+        have hrecv : ∃ o, recvOut fn (cut s2 fr' s.frames 1) = .ok o (cut s2 fr' s.frames 1) ∧
+            RecvRes fn sm vs (cut s2 fr' s.frames 1) ty' (s.stack.size - 1) o := by
+          cases hmeth : isMethod fn.name with
+          | false => exact ⟨none, recvOut_none hmeth _, And.intro (fun _ => rfl) (fun h => by rw [hmeth] at h; cases h)⟩
+          | true =>
+            obtain ⟨hfo2, _⟩ := frameOK_of_inv hi2 hf2
+            obtain ⟨ht1, hsl1', _⟩ := hO0 hmeth
+            have ht2 : E.types.lookup "one" = some .B := by rw [(hS.2 "one" (by show ((paramEnv fn).slot.lookup "one").isSome; rw [hsl1']; rfl)).2]; exact ht1
+            obtain ⟨w, hw, hval, hw3, hcl⟩ := name_facts hfo2 ht2
+            refine ⟨some w, recvOut_some hmeth hcd.recv hf2 hw, And.intro (fun h => by rw [hmeth] at h; cases h)
+              (fun _ => ⟨w, rfl, hval, ?_, ?_⟩)⟩
+            · intro j hj; obtain ⟨l, hl, hle⟩ := hw3 j hj; exact ⟨l, hl, by
+                have e : (cut s2 fr' s.frames (calleeFrame (s.stack.size - 1) fn vs).scopes.length).stack = s.stack := hst2
+                rw [e] at hle; exact hle⟩
+            · intro hO j hj
+              have hr := hER "one" (by rw [ht2]; rfl)
+              have hcl' : claim _ fr2.base vs (E.region.lookup "one") w := hcl
+              rw [hr, hone hmeth hO] at hcl'
+              exact hcl'.1 j hj
+        obtain ⟨o, hro, hrr⟩ := hrecv
+        show (match (trimScopes 1 >>= fun _ => recvOut fn >>= fun o => popFrame >>= fun _ => throw (.raised o) : M (Val × Option Val)) s2 with
+          | .ok r s' => _
+          | .error e s' => ErrCall s ty c cs fn sm vs e s')
+        rw [bind_ok_run (trimScopes_run hf' 1), bind_ok_run hro, bind_ok_run (popFrame_run _)]
+        refine Or.inr (Or.inr ⟨o, rfl, ty', hx, ?_, by simp [cut], hst2, hfu2, han2, hk2, hrr⟩)
+        obtain ⟨a2, h2, o2, z2, fs2⟩ := hi2
+        rw [hf2] at fs2
+        have e3 : ({ cut s2 fr' s.frames 1 with frames := (cut s2 fr' s.frames 1).frames.drop 1 } : St).frames = s.frames := by simp [cut]
+        refine ⟨a2, h2, o2, z2, ?_⟩
+        rw [e3]
+        have := FramesOK_congr (s := cut s2 fr' s.frames 1) (s' := { cut s2 fr' s.frames 1 with frames := (cut s2 fr' s.frames 1).frames.drop 1 }) (sameLev_of rfl rfl) _ _ _ fs2.2
+        rw [hb2] at this
+        have e4 : (cut s2 fr' s.frames 1).stack = s.stack := hst2
+        rw [show (calleeFrame (s.stack.size - 1) fn vs).base = (cut s2 fr' s.frames 1).stack.size - 1 from by rw [e4]; rfl] at this
+        exact this
       | ret v =>
         rw [bind_err_run hrb]
         obtain ⟨ty', fr'', hx, a2, h2, o2, f2, fs2, t2, p2, tk2, ar2, rc2, vt2, fu2, an2, ke2, rv2⟩ := hretp v rfl
@@ -407,6 +468,13 @@ theorem fn_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (h
           have := FramesOK_congr hsl3 _ _ _ fs2
           simpa [hst2] using this
         · rw [show s.stack.size = s.stack.size - 1 + 1 by omega]; exact ke2
+
+theorem ErrCall.toFn {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fn : Func} {sm : Summary} {vs : List Val} {e : Stop}
+    (h : ErrCall s ty c cs fn sm vs e s') : ErrFn s ty c cs fn.name e s' := by
+  rcases h with h | h | ⟨o, e1, ty', h1, h2, h3, h4, h5, h6, h7, _⟩
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+  · exact Or.inr (Or.inr ⟨⟨o, e1⟩, ty', h1, h2, h3, h4, h5, h6, h7⟩)
 
 theorem call_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} (hW : World p S A)
     (hF : SpecFn p S A g) : SpecCall p S A (g + 1) := by
@@ -466,12 +534,12 @@ theorem cast_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} 
   rcases hval with h | h
   · cases v with
     | clo _ _ _ _ => exact h.1.elim
-    | none => exact rfl
-    | num => exact rfl
-    | obj _ => exact rfl
-    | box _ => exact rfl
-    | crate _ => exact rfl
-    | cap _ _ => exact rfl
+    | none => exact Or.inl rfl
+    | num => exact Or.inl rfl
+    | obj _ => exact Or.inl rfl
+    | box _ => exact Or.inl rfl
+    | crate _ => exact Or.inl rfl
+    | cap _ _ => exact Or.inl rfl
   · obtain ⟨caps, body, env, vs, hv, _, _, hlen, hcaps⟩ := cloV_iff.mp h
     obtain ⟨sm, hok, hat, hsto, hR⟩ := hfit caps body env vs hv
     have hcd := (hW.lam caps body sm).mp hok
@@ -525,9 +593,10 @@ theorem cast_step {p : Prog} {S : List (String × Summary)} {A : Ann} {g : Nat} 
       show (match (enterF g (lamFn caps body) (a :: vs) >>= fun r => pure (if (lamRet body).isSome then r.1 else .none) : M Val) s with
         | .ok _ s' => _ | .error e s' => _)
       rw [bind_err_run he]
-      rcases h with h | ⟨_, h, _⟩
-      · exact h
+      rcases h.toFn with h | ⟨_, h, _⟩ | h
+      · exact Or.inl h
       · simp [lamFn, fallible] at h
+      · exact Or.inr h
     | ok r s1 =>
       rw [he] at h
       show (match (enterF g (lamFn caps body) (a :: vs) >>= fun r => pure (if (lamRet body).isSome then r.1 else .none) : M Val) s with
@@ -592,10 +661,10 @@ theorem castAll_step {p : Prog} {A : Ann} {g : Nat}
         exact ⟨sm, hok, fun _ j hj => by simp [refs] at hj; subst hj; exact hlev, stoV_kept sm _ 0 h0, trivial⟩)
     show (match (newObj >>= fun a => castF g v a >>= fun _ => castAll g rest : M Unit) s with
       | .ok _ s' => Same s ty c cs s'
-      | .error e s' => ErrE e s')
+      | .error e s' => ErrC s ty c cs e s')
     rw [bind_ok_run h1]
     cases hc : castF g v (.obj s.heap.size) (allocd s) with
-    | error e s2 => rw [bind_err_run hc]; rw [hc] at hspec; exact hspec
+    | error e s2 => rw [bind_err_run hc]; rw [hc] at hspec; exact hspec.imp id (fun h => ⟨h.1, Same.trans (s1 := allocd s) x1 rfl rfl rfl rfl hk1 h.2⟩)
     | ok u s2 =>
       rw [bind_ok_run hc]; rw [hc] at hspec
       obtain ⟨ty2, x2, i2, f2, st2, fu2, fi2, k2⟩ := Same.trans (s1 := allocd s) x1 rfl rfl rfl rfl hk1 hspec.same
@@ -604,7 +673,7 @@ theorem castAll_step {p : Prog} {A : Ann} {g : Nat}
           obtain ⟨a1, a2, a3⟩ := hvs w (List.mem_cons_of_mem _ hw)
           exact ⟨valOK_move k2.1 x2 a1, live_keeps k2 a2, a3⟩)
       cases hr : castAll g rest s2 with
-      | error e s3 => rw [hr] at h; exact h
+      | error e s3 => rw [hr] at h; exact h.imp id (fun h => ⟨h.1, Same.trans x2 st2 f2 fu2 fi2 k2 h.2⟩)
       | ok u3 s3 => rw [hr] at h; exact Same.trans x2 st2 f2 fu2 fi2 k2 h
 
 end Cufet

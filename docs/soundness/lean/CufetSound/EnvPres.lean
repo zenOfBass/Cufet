@@ -162,7 +162,7 @@ theorem envOK_region {env : Env} {Γ : Ctx} {X : RegMap} (hE : EnvOK env Γ) (hk
 omit [Cert] in
 theorem typedStmt_deflam {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String}
     {caps : List (String × Ty)} {body : List Stmt} (h : typedStmt fs R lp tr Γ (.deflam sid x caps body) = some Γ') :
-    Γ.lookup x = none ∧ capsOK Γ caps = true ∧ typedStmts fs none false false (("q", .SS) :: caps) body = true ∧
+    Γ.lookup x = none ∧ capsOK Γ caps = true ∧ typedStmts fs (lamRet body) false false (("q", .SS) :: caps) body = true ∧
       Γ' = (x, .F) :: Γ := by
   simp only [typedStmt] at h
   split at h
@@ -175,7 +175,7 @@ theorem typedStmt_deflam {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ'
 omit [Cert] in
 theorem typedStmt_retlam {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat}
     {caps : List (String × Ty)} {body : List Stmt} (h : typedStmt fs R lp tr Γ (.retlam sid caps body) = some Γ') :
-    R = some .F ∧ capsOK Γ caps = true ∧ typedStmts fs none false false (("q", .SS) :: caps) body = true ∧ Γ' = Γ := by
+    R = some .F ∧ capsOK Γ caps = true ∧ typedStmts fs (lamRet body) false false (("q", .SS) :: caps) body = true ∧ Γ' = Γ := by
   simp only [typedStmt] at h
   split at h
   · rename_i hc
@@ -266,6 +266,14 @@ theorem typedStmt_callf {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' 
 omit [Cert] in
 theorem typedStmt_usef {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {f : String}
     (h : typedStmt fs R lp tr Γ (.usef sid f) = some Γ') : Γ.lookup f = some .F ∧ Γ' = Γ := by
+  simp only [typedStmt] at h
+  split at h
+  · rename_i hc; cases h; exact ⟨by simpa using hc, rfl⟩
+  · cases h
+
+omit [Cert] in
+theorem typedStmt_useg {fs : List Func} {R : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {f : String}
+    (h : typedStmt fs R lp tr Γ (.useg sid f) = some Γ') : Γ.lookup f = some .F ∧ Γ' = Γ := by
   simp only [typedStmt] at h
   split at h
   · rename_i hc; cases h; exact ⟨by simpa using hc, rfl⟩
@@ -515,13 +523,13 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
       | deflam sid x caps body =>
         obtain ⟨hx, _, _, hΓ⟩ := typedStmt_deflam ht
         subst hΓ
-        obtain ⟨T, _, e'⟩ := checkStmt_deflam h
+        obtain ⟨T, _, _, _, e'⟩ := checkStmt_deflam h
         subst e'
         exact envOK_define hE hx rfl
       | retlam sid caps body =>
         obtain ⟨_, _, _, hΓ⟩ := typedStmt_retlam ht
         subst hΓ
-        obtain ⟨_, _, _, _, e', _⟩ := checkStmt_retlam h
+        obtain ⟨_, _, _, _, _, _, e', _⟩ := checkStmt_retlam h
         subst e'; exact ⟨hE, Stable.refl _⟩
       | callf sid f x =>
         obtain ⟨_, _, hΓ⟩ := typedStmt_callf ht
@@ -529,6 +537,9 @@ theorem env_checks (fs : List Func) (Rt : Option Ty) (lp tr : Bool) : ∀ cg : N
       | usef sid f =>
         obtain ⟨_, hΓ⟩ := typedStmt_usef ht
         subst hΓ; obtain ⟨_, e'⟩ := checkStmt_usef h; subst e'; exact ⟨hE, Stable.refl _⟩
+      | useg sid f =>
+        obtain ⟨_, hΓ⟩ := typedStmt_useg ht
+        subst hΓ; obtain ⟨_, e'⟩ := checkStmt_useg h; subst e'; exact ⟨hE, Stable.refl _⟩
       | usefs sid x =>
         obtain ⟨_, hΓ⟩ := typedStmt_usefs ht
         subst hΓ; obtain ⟨e', _⟩ := checkStmt_usefs h; subst e'; exact ⟨hE, Stable.refl _⟩

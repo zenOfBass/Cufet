@@ -1,6 +1,6 @@
 import CufetSound.Syntax
 /-
-Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B41: `check_B` and `_B_body` of
+Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B43: `check_B` and `_B_body` of
 `regions.py` on the programs the search writes with the words `Syntax.lean` names, giving the same
 verdict and the same store annotations, on either runtime (`home`).
 -/
@@ -14,6 +14,23 @@ inductive Spot where
   | lost
   deriving DecidableEq, Repr, Inhabited
 
+/-- A part of what a function value may give back (B43): made where it is cast, or no deeper; its
+argument, or reached through it; a capture, where that was when the function was made, or reached
+through one; or anything, for a function nothing is known of. -/
+inductive Piece where
+  | here
+  | below
+  | arg
+  | under
+  | at (k : Nat)
+  | within (k : Nat)
+  | par (i : Nat)
+  | pars (ps : List Nat)
+  | any
+  /-- Not a part: it may give back something it captured, or casts one it captured that may (B33). -/
+  | shares
+  deriving DecidableEq, Repr, Inhabited
+
 /-- A region, a claim about the level of a series relative to the frame's base `b`. -/
 inductive Reg where
   | E (k : Nat)         -- here(k): exactly b + k
@@ -22,21 +39,22 @@ inductive Reg where
   | B (ps : List Nat)   -- under(P): no deeper than one of the parameters in P (sorted, no repeats)
   /-- A function value: whether it may store into its argument, where each capture it may store into
   was when it was made, which of this function's parameters it may be, and where its env is, joined
-  with what it captured (`B []` when it captured nothing). The model keeps the functions it may be,
-  and reads these four things from them. -/
-  | F (arg : Bool) (spots : List Spot) (pars : List Nat) (base : Reg)
+  with what it captured (`B []` when it captured nothing); and the parts of what it gives back. Where
+  it casts a function it captured, what that one may store into and may be is among its own (B42). The
+  model keeps the functions it may be, and reads these things from them. -/
+  | F (arg : Bool) (spots : List Spot) (pars : List Nat) (base : Reg) (res : List Piece)
   deriving DecidableEq, Repr, Inhabited
 
 def Reg.ub : Reg → Nat
   | .E k => k
   | .M k => k
-  | .F _ _ _ b => b.ub
+  | .F _ _ _ b _ => b.ub
   | _ => 0
 
 def Reg.weaken : Reg → Reg
   | .E k => .M k
   | .A i => .B [i]
-  | .F a sp ps b => .F a sp ps b.weaken
+  | .F a sp ps b res => .F a sp ps b.weaken res
   | r => r
 
 /-- The sorted union of two sorted lists without repeats. -/
@@ -53,7 +71,7 @@ def params : Reg → Option (List Nat)
   | .B ps => some ps
   | _ => none
 
-def joinSpots (a b : List Spot) : List Spot := a ++ b.filter fun s => !a.contains s
+def joinSpots {α : Type} [BEq α] (a b : List α) : List α := a ++ b.filter fun s => !a.contains s
 
 /-- The join of two regions, as they say where a thing is. -/
 def joinP (r1 r2 : Reg) : Reg :=
@@ -72,14 +90,14 @@ a function value that may not be cast. -/
 def joinR (r1 r2 : Reg) : Reg :=
   if r1 = r2 then r1 else
   match r1, r2 with
-  | .F a sp ps b, .F a' sp' ps' b' => .F (a || a') (joinSpots sp sp') (union ps ps') (joinB b b')
-  | .F _ _ _ _, _ => .F true [.lost] [] (joinP r1 r2)
-  | _, .F _ _ _ _ => .F true [.lost] [] (joinP r1 r2)
+  | .F a sp ps b res, .F a' sp' ps' b' res' => .F (a || a') (joinSpots sp sp') (union ps ps') (joinB b b') (joinSpots res res')
+  | .F _ _ _ _ _, _ => .F true [.lost] [] (joinP r1 r2) [.any]
+  | _, .F _ _ _ _ _ => .F true [.lost] [] (joinP r1 r2) [.any]
   | _, _ => joinP r1 r2
 
 /-- Where what a region speaks of is, forgetting what a function value does. -/
 def Reg.place : Reg → Reg
-  | .F _ _ _ b => if b = .B [] then .M 0 else b
+  | .F _ _ _ b _ => if b = .B [] then .M 0 else b
   | r => r
 
 def join : Option Reg → Option Reg → Option Reg
@@ -111,6 +129,8 @@ structure Summary where
   setone : Bool := false
   /-- The function parameters it casts below its top, keeps, or hands on so. -/
   deep : List Nat := []
+  /-- The function parameters it casts, or hands to a function. -/
+  casts : List Nat := []
   deriving DecidableEq, Repr, Inhabited
 
 structure Env where
@@ -136,7 +156,8 @@ structure BSt where
   /-- For each Try being checked, innermost first: the regions at each point its body may fail. -/
   tries : List (List (List (String × Reg))) := []
   deep : List Nat := []
-  /-- The body checked is a function's with no name, which may not cast or make one. -/
+  casts : List Nat := []
+  /-- The body checked is a function's with no name, which may not cast a series of them. -/
   inLam : Bool := false
   /-- The body checked is a function's that may fail: outside any Try, a failure may be passed off. -/
   pass : Bool := false
@@ -168,6 +189,10 @@ def addMut (i : Nat) : CM Unit :=
 def addDeep (ps : List Nat) : CM Unit :=
   modify fun s => { s with deep := union s.deep ps }
 
+/-- The function parameters among `ps` are cast, or handed to a function. -/
+def addCasts (ps : List Nat) : CM Unit :=
+  modify fun s => { s with casts := union s.casts ps }
+
 /-- A store the function being cast may make into what has region `r`: exactly here, or, at this
 function's top, one of its own parameters, which it then stores into too. -/
 def exactlyHere (env : Env) : Option Reg → CM Unit
@@ -196,29 +221,37 @@ def deepHere (env : Env) (ps : List Nat) : CM Unit :=
   if env.d > 0 then addDeep ps else pure ()
 
 /-- B24: the function value with region `f` cast on what has region `arg`. -/
-def castB (env : Env) (f arg : Option Reg) : CM Unit := do
-  if (← get).inLam then reject else
+def castB (env : Env) (f arg : Option Reg) : CM Unit :=
   match f with
-  | some (.F a sp ps _) => do
+  | some (.F a sp ps _ _) => do
     argHere env a arg
     judgeSpots env sp
     deepHere env ps
+    addCasts ps
   | _ => reject
 
 /-- B25: a function value kept where nothing follows it, in a series or handed back, may not store
-into what it captured. Any other value may. -/
+into what it captured, nor cast one it captured that gives back what that captured (B33). Any other
+value may. -/
 def letGo : Reg → CM Unit
-  | .F _ sp ps _ => if sp = [] then addDeep ps else reject
+  | .F _ sp ps _ res => if sp = [] ∧ .shares ∉ res then addDeep ps else reject
+  | _ => pure ()
+
+/-- B26 and B42: a function value cast below the top of the function it is handed to or captured by, or
+kept there, may not store into what it captured. -/
+def letDeep : Reg → CM Unit
+  | .F _ sp ps _ _ => if sp = [] then addDeep ps else reject
   | _ => pure ()
 
 /-- B26: a function value with region `f` handed to a function, as though cast here; `deep` says the
 function casts it below its top. -/
 def handOne (env : Env) (deep : Bool) (f : Option Reg) : CM Unit :=
   match f with
-  | some (.F a sp pars b) => do
-    (if deep then letGo (.F a sp pars b) else pure () : CM Unit)
+  | some (.F a sp pars b res) => do
+    (if deep then letDeep (.F a sp pars b res) else pure () : CM Unit)
     deepHere env pars
     judgeSpots env sp
+    addCasts pars
   | _ => reject
 
 /-- The same for each argument of a call that is a function value; `deep` are the parameters the
@@ -254,12 +287,12 @@ def joinArgs (env : Env) (args : List String) : List Nat → Option (Option Reg)
     pure (join ((env.region.lookup a).map fun r => r.place.weaken) rest)
 
 /-- B27: a function value this function knows nothing of, but where it is. -/
-def unknownF (b : Reg) : Reg := .F true [] [] b
+def unknownF (b : Reg) : Reg := .F true [] [] b [.any]
 
 /-- A call's result that is a function value: one not known here, even where it is an argument's
 region that says where it is. -/
 def asFn (env : Env) : Option Reg → Option Reg
-  | some (.F _ _ _ b) => some (unknownF b)
+  | some (.F _ _ _ b _) => some (unknownF b)
   | some b => some (unknownF b)
   | none => some (unknownF (.M env.d))
 
@@ -336,6 +369,29 @@ def mayPass : CM Unit := do
   let s ← get
   if s.tries = [] ∧ s.pass = true then pure () else reject
 
+/-- Where a part of what a function value gives back is: the function cast here on what has region
+`arg`, its env in `base`. -/
+def Piece.reg (d : Nat) (arg base : Reg) : Piece → Reg
+  | .here => .E d
+  | .below => .M d
+  | .arg => arg
+  | .under => arg.weaken
+  | .at k => .E k
+  | .within k => .M k
+  | .par i => .A i
+  | .pars ps => .B ps
+  | .any | .shares => .M (max d (max arg.ub base.ub))
+
+/-- B43: what a function value gives back, cast on what has region `arg`. -/
+def castRes (env : Env) (f arg : Option Reg) : Option Reg :=
+  let arg := arg.getD (.M 0)
+  match f with
+  | some (.F _ _ _ b res) => some (match res.filter (· ≠ .shares) with
+    | p :: ps => ps.foldl (fun r q => joinR r (q.reg env.d arg b)) (p.reg env.d arg b)
+    | [] => .M (max env.d (max arg.ub b.ub)))
+  | some r => some (.M (max env.d (max arg.ub r.ub)))
+  | none => some (.M (max env.d arg.ub))
+
 /-- B1, B2, B9: the region of a value. -/
 def regionE (env : Env) : Expr → CM (Option Reg)
   | .num => pure none
@@ -374,6 +430,9 @@ def regionE (env : Env) : Expr → CM (Option Reg)
     let r ← callB env f args
     let r' ← regionE env e
     pure (join r r')
+  | .castg f x => do
+    castB env (env.region.lookup f) (env.region.lookup x)
+    pure (castRes env (env.region.lookup f) (env.region.lookup x))
   -- B31: an element of the map, or the default
   | .entry x _ e => do
     let r ← regionE env e
@@ -493,14 +552,78 @@ def spotOf : Option Reg → Spot
   | some (.A i) => .par i
   | _ => .lost
 
-/-- B23: the region of a function with no name made here, capturing `caps` and storing into `T`
-(0 is its argument, `i + 1` its `i`-th capture). -/
-def lamReg (env : Env) (caps : List (String × Ty)) (T : List Nat) : Reg :=
-  let at_ (x : String × Ty) := env.region.lookup x.1
-  .F (T.contains 0)
-    ((T.filter (· ≠ 0)).foldl (fun acc i => joinSpots acc [spotOf ((caps[i - 1]?).bind at_)]) [])
-    []
-    (if caps.isEmpty then .B [] else caps.foldl (fun r x => joinB r ((at_ x).getD (.B []))) (.E env.d))
+/-- Where a captured value is, its env if it is a function. -/
+def capBase : Option Reg → Reg
+  | some (.F _ _ _ b _) => b
+  | some r => r
+  | none => .B []
+
+/-- What a captured function value may store into that it captured, and which parameters it may be. -/
+def capSpots : Option Reg → List Spot
+  | some (.F _ sp _ _ _) => sp
+  | _ => []
+
+def capPars : Option Reg → List Nat
+  | some (.F _ _ ps _ _) => ps
+  | _ => []
+
+/-- What gives a capture back, or something reached through it: where the capture is now. -/
+def pieceOf : Option Reg → Piece
+  | some (.E k) => .at k
+  | some (.M k) => .within k
+  | some (.A i) => .par i
+  | some (.B ps) => .pars ps
+  | _ => .any
+
+/-- The parts of what a function with no name gives back, by what its Returns do (B9). -/
+def piecesOf (at_ : Nat → Option Reg) : Option RetSum → List Piece
+  | some .fresh => [.here]
+  | none | some .m0 => [.below]
+  | some (.reg (.A 0)) => [.arg]
+  | some (.reg (.A (i + 1))) => [pieceOf (at_ i)]
+  | some (.reg (.B ps)) => ps.map fun
+    | 0 => .under
+    | i + 1 => pieceOf ((at_ i).map Reg.weaken)
+  | some (.reg _) => [.below]
+
+/-- B33: whether what it gives back may be something it captured. -/
+def givesCapture (caps : List (String × Ty)) : Option RetSum → Bool
+  | some .m0 => !caps.isEmpty
+  | some (.reg (.A (_ + 1))) => true
+  | some (.reg (.B ps)) => ps.any (· ≠ 0)
+  | _ => false
+
+/-- B33: whether a captured function value may give back what that one captured. -/
+def capShares : Option Reg → Bool
+  | some (.F _ _ _ _ res) => res.contains .shares
+  | _ => false
+
+/-- B23: the region of a function with no name made here, capturing `caps`, with what its body was
+found to do (0 is its argument, `i + 1` its `i`-th capture). B42: what a function it captured and casts
+stores into, and may be, is among its own. -/
+def lamRegAt (env : Env) (caps : List (String × Ty)) (T : Summary) (at_ : Nat → Option Reg) : Reg :=
+  let fns := (T.casts ++ T.deep).filter (· ≠ 0)
+  .F (T.stores.contains 0)
+    (fns.foldl (fun acc i => joinSpots acc (capSpots (at_ (i - 1))))
+      ((T.stores.filter (· ≠ 0)).foldl (fun acc i => joinSpots acc [spotOf (at_ (i - 1))]) []))
+    (fns.foldl (fun acc i => union acc (capPars (at_ (i - 1)))) [])
+    (if caps.isEmpty then .B [] else caps.foldl (fun r x => joinB r (capBase (env.region.lookup x.1))) (.E env.d))
+    (piecesOf at_ T.ret ++ if givesCapture caps T.ret || fns.any (fun i => capShares (at_ (i - 1))) then [.shares] else [])
+
+/-- The same, each capture's region the one its name has here. -/
+def lamReg (env : Env) (caps : List (String × Ty)) (T : Summary) : Reg :=
+  lamRegAt env caps T fun i => (caps[i]?).bind fun x => env.region.lookup x.1
+
+/-- B42: a captured function that the one made here casts below its top, keeps, or hands on so, may
+store into nothing it captured. -/
+def lamDeep (env : Env) (caps : List (String × Ty)) : List Nat → CM Unit
+  | [] => pure ()
+  | i :: is => do
+    (if i = 0 then pure () else
+      match (caps[i - 1]?).bind fun x => env.region.lookup x.1 with
+      | some r => letDeep r
+      | none => pure () : CM Unit)
+    lamDeep env caps is
 
 /-- B21: after a Try, each name has the join of the body's end and the handler's. -/
 def tryEnd (env bodyEnv handlerEnv : Env) : Env :=
@@ -532,7 +655,7 @@ def dropNew (before after : Env) : Env :=
 is one not known here, which may be that parameter. -/
 def paramRegions : Nat → List (String × Ty) → List (String × Reg)
   | _, [] => []
-  | k, (x, t) :: ps => (x, if t = .F then .F true [] [k] (.A k) else .A k) :: paramRegions (k + 1) ps
+  | k, (x, t) :: ps => (x, if t = .F then .F true [] [k] (.A k) [.any] else .A k) :: paramRegions (k + 1) ps
 
 def paramEnv (fn : Func) : Env :=
   { slot := fn.params.map (·.1, 0), region := paramRegions 0 fn.params, types := fn.params, d := 0 }
@@ -542,11 +665,21 @@ def lamBSt (s : BSt) : BSt :=
   { funcs := s.funcs, summaries := s.summaries, ann := s.ann, ret := none, stores := [], fixed := s.fixed,
     inLam := true, home := s.home }
 
+/-- A part of what a captured function gives back, cast in a task: one said by where it is in the frame
+around the task is not known there. -/
+def Piece.inTask : Piece → Piece
+  | .here => .here
+  | .below => .below
+  | .arg => .arg
+  | .under => .under
+  | _ => .any
+
 /-- The region of a name in a task (B32): its own copy, made at the task's top; a function value, not
-copied, is still where it was. One that may store into what it captured, or may be a parameter handed
-in, is not to be cast, kept or handed on (B33): in the task it is one that may not be. -/
+copied, is still where it was. One that may store into what it captured, or give any of it back, or may
+be a parameter handed in, is not to be cast, kept or handed on (B33): in the task it is one that may not be. -/
 def taskReg : Reg → Reg
-  | .F a sp ps b => .F a (if sp = [] ∧ ps = [] then [] else [.lost]) [] (if b = .B [] then .B [] else .M b.ub)
+  | .F a sp ps b res => .F a (if sp = [] ∧ ps = [] ∧ .shares ∉ res then [] else [.lost]) [] (if b = .B [] then .B [] else .M b.ub)
+    (res.map Piece.inTask)
   | _ => .E 0
 
 /-- B32: the body of a task is checked as a function's, each name it sees a copy of its own. -/
@@ -651,10 +784,12 @@ mutual
         pure (tryEnd env bodyEnv handlerEnv)
       | .deflam _ x caps body => do
         let T ← checkLam g caps body
+        lamDeep env caps T.deep
         pure { env with slot := put env.slot x env.d, types := put env.types x .F,
                         region := put env.region x (lamReg env caps T) }
       | .retlam _ caps body => do
         let T ← checkLam g caps body
+        lamDeep env caps T.deep
         let r := lamReg env caps T
         letGo r
         let norm := match r.place with
@@ -667,6 +802,9 @@ mutual
         castB env (env.region.lookup f) (env.region.lookup x)
         pure env
       | .usef _ f => do
+        castB env (env.region.lookup f) (some (.E env.d))
+        pure env
+      | .useg _ f => do
         castB env (env.region.lookup f) (some (.E env.d))
         pure env
       | .usefs _ _ => do
@@ -705,17 +843,16 @@ mutual
         pure env
 
   /-- B23: the body of a function with no name, checked as a function given its argument and what it
-  captures: which of them it stores into. -/
-  def checkLam : Nat → List (String × Ty) → List Stmt → CM (List Nat)
+  captures: which of them it stores into, which it casts, and what it gives back. -/
+  def checkLam : Nat → List (String × Ty) → List Stmt → CM Summary
     | 0, _, _ => reject
     | g + 1, caps, body => do
       let s ← get
-      if s.inLam then reject else do
       set (lamBSt s)
       let _ ← checkBody g (paramEnv (lamFn caps body)) body
       let b ← get
       set { s with ann := b.ann }
-      pure b.stores
+      pure { ret := b.ret, stores := b.stores, setone := b.setone, deep := b.deep, casts := b.casts }
 
   def checkTask : Nat → Env → List Stmt → CM Unit
     | 0, _, _ => reject
@@ -757,7 +894,7 @@ def certifyFn (home : Bool) (p : Prog) (S : List (String × Summary)) (ann : Ann
   | some sm =>
     match checkBody gasB (paramEnv fn) fn.body { bst0 home p S ann with method := isMethod fn.name, pass := fallible fn.name } with
     | .ok (_, b) => joinRet sm.ret b.ret == sm.ret && union sm.stores b.stores == sm.stores &&
-        (!b.setone || sm.setone) && union sm.deep b.deep == sm.deep
+        (!b.setone || sm.setone) && union sm.deep b.deep == sm.deep && union sm.casts b.casts == sm.casts
     | .error _ => false
 
 /-- The certificate: with every function's summary `S` and every store's annotation `ann` given,
@@ -779,18 +916,19 @@ def fixpoint (home : Bool) (p : Prog) : Option (List (String × Summary) × Ann)
       let mut done := false
       for _ in [0:30] do
         let env : Env := paramEnv fn
-        modify fun s => { s with ret := none, stores := [], setone := false, deep := [], method := isMethod fn.name, pass := fallible fn.name }
+        modify fun s => { s with ret := none, stores := [], setone := false, deep := [], casts := [], method := isMethod fn.name, pass := fallible fn.name }
         let _ ← checkBody gasB env fn.body
         let s ← get
         let some was := s.summaries.lookup fn.name | reject
         let grown : Summary := { ret := joinRet was.ret s.ret, stores := union was.stores s.stores,
-                                 setone := was.setone || s.setone, deep := union was.deep s.deep }
+                                 setone := was.setone || s.setone, deep := union was.deep s.deep,
+                                 casts := union was.casts s.casts }
         if grown = was then
           done := true
           break
         modify fun s => { s with summaries := put s.summaries fn.name grown }
       if !done then reject
-    modify fun s => { s with ret := none, stores := [], setone := false, deep := [], method := false, pass := false }
+    modify fun s => { s with ret := none, stores := [], setone := false, deep := [], casts := [], method := false, pass := false }
     let _ ← checkBody gasB { slot := [], region := [], types := [], d := 0 } p.main
   match go.run { funcs := [], summaries := [], ann := {}, ret := none, stores := [], home := home } with
   | .ok ((), s) => some (s.summaries, s.ann)

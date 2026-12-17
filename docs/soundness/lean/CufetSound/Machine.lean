@@ -453,6 +453,10 @@ mutual
           | none => throw .halt
         | none => evalE g e
       | _ => throw .halt
+    | g + 1, .castg f x => do
+      let v ← lookup f
+      let a ← lookup x
+      castF g v a
     | _ + 1, .newk n => do
       let o ← newObj
       match o with
@@ -508,14 +512,16 @@ mutual
           | .failed => do popFrame; throw .failed        -- passed off: it leaves the function
           | e => throw e
 
-  /-- A function value cast on `a`: its env is read, and its body run on `a` and what it captured. -/
-  def castF : Nat → Val → Val → M Unit
+  /-- A function value cast on `a`: its env is read, and its body run on `a` and what it captured. What
+  it gives back, if it is one that does. -/
+  def castF : Nat → Val → Val → M Val
     | 0, _, _ => throw .halt
     | g + 1, f, a => do
       deep (deepFuel (← get)) f
       match f with
       | .clo caps body _ vals => do
-        let _ ← enterF g (lamFn caps body) (a :: capsOf vals)
+        let r ← enterF g (lamFn caps body) (a :: capsOf vals)
+        pure (if (lamRet body).isSome then r.1 else .none)
       | _ => throw .halt
 
   /-- Each of `fs` cast on a new series. -/
@@ -524,7 +530,7 @@ mutual
     | _ + 1, [] => pure ()
     | g + 1, f :: rest => do
       let a ← newObj
-      castF g f a
+      let _ ← castF g f a
       castAll g rest
 
   def runBlock : Nat → List Stmt → M Unit
@@ -634,11 +640,16 @@ mutual
       | .callf _ f x => do
         let v ← lookup f
         let a ← lookup x
-        castF g v a
+        let _ ← castF g v a
       | .usef _ f => do
         let v ← lookup f
         let a ← newObj
-        castF g v a
+        let _ ← castF g v a
+      | .useg _ f => do
+        let v ← lookup f
+        let a ← newObj
+        let r ← castF g v a
+        deep (deepFuel (← get)) r
       | .usefs _ x => do
         match (← chk (← lookup x)) with
         | .obj i => castAll g (← getObj i).elems.toList

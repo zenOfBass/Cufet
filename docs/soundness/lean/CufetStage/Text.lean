@@ -224,7 +224,8 @@ theorem body_insx (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.insx sid x e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.insx sid x e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.insx sid x e) s) := by
   obtain ⟨hΓx, hte, _⟩ := typedStmt_insx ht
   obtain ⟨hst, henv⟩ := checkStmt_insx hc
@@ -279,7 +280,7 @@ theorem body_insx (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     | crate u => exact nonobj (.crate u) (fun _ h => by cases h)
     | clo a1 b1 u u' => exact nonobj (.clo a1 b1 u u') (fun _ h => by cases h)
     | cap u u' => exact nonobj (.cap u u') (fun _ h => by cases h)
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 htop hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz htop hspec
 
 theorem body_setix (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {x : String} {e : Expr} {Γ Γ' : Ctx}
@@ -287,7 +288,8 @@ theorem body_setix (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.setix sid x e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.setix sid x e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.setix sid x e) s) := by
   obtain ⟨hΓx, hte, _⟩ := typedStmt_setix ht
   obtain ⟨hst, henv⟩ := checkStmt_setix hc
@@ -343,7 +345,7 @@ theorem body_setix (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     | crate u => exact nonobj (.crate u) (fun _ h => by cases h)
     | clo a1 b1 u u' => exact nonobj (.clo a1 b1 u u') (fun _ h => by cases h)
     | cap u u' => exact nonobj (.cap u u') (fun _ h => by cases h)
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 htop hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz htop hspec
 
 /-- B36: a text given to a name: copied to the name's level when it may be deeper, and then exactly
 there. -/
@@ -353,7 +355,8 @@ theorem body_setx (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.setx sid x e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.setx sid x e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.setx sid x e) s) := by
   obtain ⟨hΓx, hte, _⟩ := typedStmt_setx ht
   have htx : c.env.types.lookup x = some .X := by rw [← hE.1 x]; exact hΓx
@@ -412,7 +415,7 @@ theorem body_setx (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
       refine give s1 ty1 v r ⟨hx1, hi1, hfr1, hs1, hfu1, han1, hk1, hve⟩ (fun j hj => ?_) hcl1 he
       obtain ⟨l, hl, hle⟩ := claim_le (argsOK_of_frameOK hf) r hcl1 j hj
       exact ⟨l, hl, by omega⟩
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 htop hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz htop hspec
 
 omit [Cert] in
 theorem typedStmt_putt {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String} {key e : Expr}
@@ -449,7 +452,8 @@ theorem body_putt (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.putt sid x key e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.putt sid x key e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.putt sid x key e) s) := by
   obtain ⟨hΓx, htk, hte⟩ := typedStmt_putt ht
   obtain ⟨kr, b1, t, b2, hkr, hreg, hst, hcp, henv⟩ := checkStmt_putt hc
@@ -475,7 +479,7 @@ theorem body_putt (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
         | _ => throw .halt) s)
   apply res_bind
   rotate_left
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 ((te.trans hsub.2).trans t3) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz ((te.trans hsub.2).trans t3) hspec
   intro k s1 hv
   rw [hv] at hspec
   obtain ⟨ty1, hx1, hi1, hf1, hs1, hfu1, han1, hk1, hclk, hvk, hlk⟩ := hspec
@@ -484,7 +488,7 @@ theorem body_putt (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
   apply res_bind
   rotate_left
   · intro e1 s2 hv; rw [hv] at hspec
-    exact errS_of_errX hrun.2.1 (hsub.2.trans t3) (errX_trans hx1 hs1 hf1 hfu1 han1 hk1 hspec)
+    exact errS_of_errX hrun.2.1 hz (hsub.2.trans t3) (errX_trans hx1 hs1 hf1 hfu1 han1 hk1 hspec)
   intro v s2 hv
   rw [hv] at hspec
   obtain ⟨ty2, hx2, hi2, hf2, hs2, hfu2, han2, hk2, hclv, hve, _⟩ := hspec
@@ -641,7 +645,8 @@ theorem body_remt (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.remt sid x key) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.remt sid x key) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.remt sid x key) s) := by
   obtain ⟨hΓx, htk⟩ := typedStmt_remt ht
   obtain ⟨kr, hkr, henv⟩ := checkStmt_remt hc
@@ -659,7 +664,7 @@ theorem body_remt (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
   rw [bind_ok_run (lookup_run hrun.2.1 hw), bind_ok_run (chk_alive hrun.1.1 hrun.1.2.1 (live_of_bound hb))]
   apply res_bind
   rotate_left
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 (Top.refl _) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz (Top.refl _) hspec
   intro k s1 hv
   rw [hv] at hspec
   obtain ⟨ty1, hx1, hi1, hf1, hs1, hfu1, han1, hk1, _, _, hlive⟩ := hspec

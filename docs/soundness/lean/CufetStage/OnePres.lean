@@ -81,12 +81,13 @@ theorem oneOK_define {m O : Bool} {env : Env} {Γ : Ctx} {x : String} {t : Ty} {
 
 /-- The statements with no statements in them that record nothing. -/
 def plain : Stmt → Bool
-  | .rabbit .. | .ite .. | .loop .. | .each .. | .tryf .. | .stop _ | .skip _ | .fail _ => false
+  | .rabbit .. | .ite .. | .loop .. | .each .. | .tryf .. | .stop _ | .skip _ | .fail _ | .tryx .. => false
   | _ => true
 
 omit [Cert] in
-theorem n_plain (g : Nat) (env : Env) : ∀ st, plain st = true → NearM env.region (checkStmt (g + 1) env st) := by
-  intro st hp
+theorem n_plain (g : Nat) (env : Env) : ∀ st, plain st = true → (∀ sid f args, st ≠ .callm sid f args) →
+    NearM env.region (checkStmt (g + 1) env st) := by
+  intro st hp hcm
   unfold checkStmt
   cases st with
   | define sid x t e =>
@@ -172,7 +173,9 @@ theorem n_plain (g : Nat) (env : Env) : ∀ st, plain st = true → NearM env.re
     split
     · exact NearM.bind (n_storeInto _ _ _ _) (fun _ => QuietM.near (QuietM.pure _))
     · exact QuietM.near (QuietM.pure _)
-  | callm sid f args => exact QuietM.near (q_callMB env f args)
+  | callm sid f args => exact absurd rfl (hcm sid f args)
+  | raise sid => exact QuietM.near (QuietM.pure _)
+  | tryx sid m body handler sup => cases hp
   | deflam sid x caps body => exact NearM.bind (QuietM.near (q_checkLam g caps body)) (fun _ => NearM.bind (QuietM.near (q_lamDeep env caps _)) (fun _ => QuietM.near (QuietM.pure _)))
   | retlam sid caps body =>
     exact NearM.bind (QuietM.near (q_checkLam g caps body)) (fun _ => NearM.bind (QuietM.near (q_lamDeep env caps _)) (fun _ =>
@@ -245,8 +248,10 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
       · intro hm'; exact absurd hm' hm
     · exact oneOK_setEnv hx hO
   | callm sid f args =>
-    obtain ⟨fn, sm, _, _, bh, b1, h0, h1, h2⟩ := callMB_ok (checkStmt_callm h)
-    have g2 := g_checkMut env' args _ b1 () b' h2
+    obtain ⟨bc, hc, eb⟩ := checkStmt_callm h
+    obtain ⟨fn, sm, _, _, bh, b1, h0, h1, h2⟩ := callMB_ok hc
+    have g2 : Grows b1 b' := (g_checkMut env' args _ b1 () bc h2).trans
+      (by rw [eb]; exact g_recordRaise _ _ _ _ (recordRaise_run _ _))
     cases hs : sm.setone with
     | false =>
       rw [hs] at h1; simp only [Bool.false_eq_true, ↓reduceIte] at h1
@@ -303,6 +308,8 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
   | usef sid f => obtain ⟨_, e'⟩ := checkStmt_usef h; subst e'; exact hO
   | useg sid f => obtain ⟨_, e'⟩ := checkStmt_useg h; subst e'; exact hO
   | usefs sid x => obtain ⟨e', _⟩ := checkStmt_usefs h; subst e'; exact hO
+  | raise sid => obtain ⟨e', _⟩ := checkStmt_raise h; subst e'; exact hO
+  | tryx sid m body handler sup => cases hp
   | rabbit sid body => cases hp
   | ite sid yes no => cases hp
   | loop sid body => cases hp
@@ -316,15 +323,16 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
 def RecOK (m O : Bool) (b : BSt) : Prop :=
   m = true → O = false →
     (∀ p, p ∈ b.loops → ∀ R, R ∈ p.1 ∨ R ∈ p.2 → R.lookup "one" = some (.A 0)) ∧
-    (∀ pts, pts ∈ b.tries → ∀ R, R ∈ pts → R.lookup "one" = some (.A 0))
+    (∀ pts, pts ∈ b.tries → ∀ R, R ∈ pts → R.lookup "one" = some (.A 0)) ∧
+    (∀ pts, pts ∈ b.xtries → ∀ R, R ∈ pts → R.lookup "one" = some (.A 0))
 
 omit [Cert] in
 theorem RecOK.near {m O : Bool} {R : RegMap} {b b' : BSt} (hn : Near R b b')
     (hR : m = true → O = false → R.lookup "one" = some (.A 0)) (h : RecOK m O b) : RecOK m O b' := by
   intro hm hO
-  obtain ⟨h1, h2, _⟩ := hn
-  obtain ⟨h3, h4⟩ := h hm hO
-  refine ⟨by rw [h1]; exact h3, ?_⟩
+  obtain ⟨h1, h2, _, hx⟩ := hn
+  obtain ⟨h3, h4, h5⟩ := h hm hO
+  refine ⟨by rw [h1]; exact h3, ?_, by rw [hx]; exact h5⟩
   revert h2 h4
   cases b.tries <;> cases b'.tries <;> intro h2 h4 pts hp X hX
   · cases hp
@@ -336,6 +344,25 @@ theorem RecOK.near {m O : Bool} {R : RegMap} {b b' : BSt} (hn : Near R b b')
       · exact h4 _ List.mem_cons_self X h
       · rw [h]; exact hR hm hO
     · exact h4 pts (by rw [← h2.1]; exact List.mem_cons_of_mem _ e) X hX
+
+omit [Cert] in
+theorem RecOK.recd {m O : Bool} {R : RegMap} {b : BSt} (h : RecOK m O b)
+    (hR : m = true → O = false → R.lookup "one" = some (.A 0)) : RecOK m O (recd R b) := by
+  intro hm hO
+  obtain ⟨h3, h4, h5⟩ := h hm hO
+  refine ⟨h3, h4, ?_⟩
+  intro p hp X hX
+  simp only [Cufet.recd] at hp
+  cases hl : b.xtries with
+  | nil => rw [hl] at hp; cases hp
+  | cons q rest =>
+    rw [hl] at hp h5
+    rcases List.mem_cons.mp hp with e | e
+    · subst e
+      rcases List.mem_append.mp hX with hX | hX
+      · exact h5 q List.mem_cons_self X hX
+      · simp at hX; subst hX; exact hR hm hO
+    · exact h5 p (List.mem_cons_of_mem _ e) X hX
 
 omit [Cert] in
 theorem joined_one {a b : RegMap} (ha : a.lookup "one" = some (.A 0)) (hb : b.lookup "one" = some (.A 0)) :
@@ -456,24 +483,33 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
       · simp only [dropNew, lookup_keep, hk, ↓reduceIte]; exact c' hO'
     · intro lp tr env Γ body b env' b' hme hO hRc hE hS hf ht hset h
       cases body with
-      | nil => obtain ⟨e, e2⟩ := checkStmts_nil h; subst e; subst e2; exact ⟨hO, hRc⟩
+      | nil => obtain ⟨e, e2⟩ := checkStmts_nil h; subst e; subst e2; exact ⟨hO, hRc.recd (fun hm => (hO hm).2.2)⟩
       | cons st rest =>
         obtain ⟨e1, b1, h1, h2⟩ := checkStmts_cons h
+        have hRc0 : RecOK m O (recd env.region b) := hRc.recd (fun hm => (hO hm).2.2)
         simp only [typedStmts] at ht
         cases hst : typedStmt fs Rt lp tr Γ st with
         | none => rw [hst] at ht; cases ht
         | some Γ1 =>
           rw [hst] at ht
-          have hg := (g_checks cg).2.2.1 env st b e1 b1 h1
+          have hg := (g_checks cg).2.2.1 env st _ e1 b1 h1
           have hg2 := (g_checks cg).2.1 e1 rest b1 env' b' h2
-          obtain ⟨hO1, hR1⟩ := IT lp tr env Γ st Γ1 b e1 b1 hme hO hRc hE hS hf hst (fun h => hset (hg2.2.2.2.2.2.1.2 h)) h1
-          have hE1 := ((env_checks fs Rt lp tr cg).2.2 env Γ st Γ1 b e1 b1 hE hS hf hst h1).1
+          obtain ⟨hO1, hR1⟩ := IT lp tr env Γ st Γ1 (recd env.region b) e1 b1 hme hO hRc0 hE hS hf hst (fun h => hset (hg2.2.2.2.2.2.1.2 h)) h1
+          have hE1 := ((env_checks fs Rt lp tr cg).2.2 env Γ st Γ1 (recd env.region b) e1 b1 hE hS hf hst h1).1
           exact IS lp tr e1 Γ1 rest b1 env' b' (hg.2.2.2.2.2.1.1.trans hme) hO1 hR1 hE1 (by rw [hg.2.1]; exact hS)
             (by rw [hg.1]; exact hf) ht hset h2
     · intro lp tr env Γ st Γ' b env' b' hme hO hRc hE hS hf ht hset h
       by_cases hp : plain st = true
       · subst hme
-        exact ⟨one_plain hp hO hE ht hset h, RecOK.near (n_plain cg env st hp _ _ _ h) (fun hm => (hO hm).2.2) hRc⟩
+        have hO' := one_plain hp hO hE ht hset h
+        refine ⟨hO', ?_⟩
+        by_cases hcm : ∃ sid f args, st = .callm sid f args
+        · obtain ⟨sid, f, args, e⟩ := hcm
+          subst e
+          obtain ⟨b1, h1, e⟩ := checkStmt_callm h
+          subst e
+          exact (RecOK.near (QuietM.near (q_callMB env f args) _ _ _ h1) (fun hm => (hO hm).2.2) hRc).recd (fun hm => (hO' hm).2.2)
+        · exact RecOK.near (n_plain cg env st hp (fun a b c e => hcm ⟨a, b, c, e⟩) _ _ _ h) (fun hm => (hO hm).2.2) hRc
       cases st with
       | rabbit sid body =>
         have htb : typedStmts fs Rt lp tr Γ body = true := by
@@ -532,8 +568,8 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
           | pts :: rest => (pts ++ [env.region]) :: rest
           | [] => [] }) := rfl
         rw [e] at h1; cases h1
-        refine ⟨hO, fun hm hO' => ⟨(hRc hm hO').1, ?_⟩⟩
-        have hold := (hRc hm hO').2
+        refine ⟨hO, fun hm hO' => ⟨(hRc hm hO').1, ?_, (hRc hm hO').2.2⟩⟩
+        have hold := (hRc hm hO').2.1
         have h1 := (hO hm).2.2 hO'
         intro p hp R hR
         cases hl : b.tries with
@@ -571,14 +607,15 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
           ⟨(hRc hm hO').1, fun p hp R hR => by
             rcases List.mem_cons.mp hp with e | e
             · subst e; cases hR
-            · exact (hRc hm hO').2 p e R hR⟩
+            · exact (hRc hm hO').2.1 p e R hR, (hRc hm hO').2.2⟩
         obtain ⟨hb, hR2⟩ := IB lp true env Γ body { b with tries := [] :: b.tries } be b2 hme hO hR1 hE hS hf hty.1
           (fun h => hset (g2.2.2.2.2.2.1.2 (by rw [e3]; exact h))) h1
         have hR3 : RecOK m O b3 := fun hm hO' => by
           rw [e3]
-          exact ⟨(hR2 hm hO').1, fun p hp R hR => (hR2 hm hO').2 p (by rw [e2]; exact List.mem_cons_of_mem _ hp) R hR⟩
+          exact ⟨(hR2 hm hO').1, fun p hp R hR => (hR2 hm hO').2.1 p (by rw [e2]; exact List.mem_cons_of_mem _ hp) R hR,
+            (hR2 hm hO').2.2⟩
         have hpts : m = true → O = false → (pts.foldl joined env.region).lookup "one" = some (.A 0) := fun hm hO' =>
-          foldl_one _ _ ((hO hm).2.2 hO') (fun R hR => (hR2 hm hO').2 pts (by rw [e2]; exact List.mem_cons_self) R hR)
+          foldl_one _ _ ((hO hm).2.2 hO') (fun R hR => (hR2 hm hO').2.1 pts (by rw [e2]; exact List.mem_cons_self) R hR)
         obtain ⟨hh, hR4⟩ := IB lp tr { env with region := pts.foldl joined env.region } Γ handler b3 he b'
           (by rw [e3]; exact g1.2.2.2.2.2.1.1.trans hme) (oneOK_region hO hpts) hR3 (envOK_region hE (keys_foldl _ _)).1
           (by rw [e3]; show NoEmptyB b2.summaries; rw [g1.2.1]; exact hS)
@@ -589,6 +626,45 @@ theorem one_checks (fs : List Func) (Rt : Option Ty) (O m : Bool) : ∀ cg : Nat
         refine ⟨a, b2, fun hO' => ?_⟩
         rw [tryEnd_lookup, c hO', (hb hm).2.2 hO', (hh hm).2.2 hO']
         simp [joinR]
+      | tryx sid mm body handler sup =>
+        have hty : Γ.lookup mm = none ∧ typedStmts fs Rt lp tr Γ body = true ∧ typedStmts fs Rt lp tr ((mm, .X) :: Γ) handler = true := by
+          simp only [typedStmt] at ht; split at ht
+          · rename_i hc; simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at hc; exact ⟨hc.1.1, hc.1.2, hc.2⟩
+          · cases ht
+        obtain ⟨be, he, b1, pts, b2, b3, e1, h1, e2, e3, h2, e'⟩ := checkStmt_tryx h
+        subst e'; subst e1
+        have g1 := (g_checks cg).1 _ _ _ _ _ h1
+        have g2 := (g_checks cg).1 _ _ _ _ _ h2
+        have hR1 : RecOK m O { b with xtries := [] :: b.xtries } := fun hm hO' =>
+          ⟨(hRc hm hO').1, (hRc hm hO').2.1, fun p hp R hR => by
+            rcases List.mem_cons.mp hp with e | e
+            · subst e; cases hR
+            · exact (hRc hm hO').2.2 p e R hR⟩
+        obtain ⟨hb, hR2⟩ := IB lp tr env Γ body { b with xtries := [] :: b.xtries } be b2 hme hO hR1 hE hS hf hty.2.1
+          (fun h => hset (g2.2.2.2.2.2.1.2 (by rw [e3]; exact h))) h1
+        have hR3 : RecOK m O b3 := fun hm hO' => by
+          rw [e3]
+          exact ⟨(hR2 hm hO').1, (hR2 hm hO').2.1,
+            fun p hp R hR => (hR2 hm hO').2.2 p (by rw [e2]; exact List.mem_cons_of_mem _ hp) R hR⟩
+        have hpts : m = true → O = false → (pts.foldl joined env.region).lookup "one" = some (.A 0) := fun hm hO' =>
+          foldl_one _ _ ((hO hm).2.2 hO') (fun R hR => (hR2 hm hO').2.2 pts (by rw [e2]; exact List.mem_cons_self) R hR)
+        obtain ⟨hEr, hOr, _⟩ := withRow_ok (Γb := (mm, .X) :: Γ) (envOK_region hE (keys_foldl pts env.region)).1 (oneOK_region hO hpts)
+          (rows := [(mm, .X, some (.E env.d))]) ⟨hty.1, rfl, rfl⟩
+        obtain ⟨hh, hR4⟩ := IB lp tr _ _ handler b3 he b'
+          (by rw [e3]; exact g1.2.2.2.2.2.1.1.trans hme) hOr hR3 hEr
+          (by rw [e3]; show NoEmptyB b2.summaries; rw [g1.2.1]; exact hS)
+          (by rw [e3]; exact g1.1.trans hf) hty.2.2 hset h2
+        refine ⟨?_, hR4⟩
+        intro hm
+        obtain ⟨a, b2, c⟩ := hO hm
+        cases sup
+        · refine ⟨a, b2, fun hO' => ?_⟩
+          show (tryBody env be).region.lookup "one" = _
+          rw [tryBody_lookup, c hO', (hb hm).2.2 hO']; rfl
+        · refine ⟨a, b2, fun hO' => ?_⟩
+          show (tryEnd env be he).region.lookup "one" = _
+          rw [tryEnd_lookup, c hO', (hb hm).2.2 hO', (hh hm).2.2 hO']
+          simp [joinR]
       | _ => exact absurd rfl hp
     · intro n lp tr env head body row Γ Γb b env' b' hme hO hRc hE hrow hS hf ht hset h
       cases n with

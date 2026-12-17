@@ -130,6 +130,8 @@ mutual
     | .list [.atom "stop", sid] => do pure (.stop (← num sid))
     | .list [.atom "skip", sid] => do pure (.skip (← num sid))
     | .list [.atom "fail", sid] => do pure (.fail (← num sid))
+    | .list [.atom "raise", sid] => do pure (.raise (← num sid))
+    | .list [.atom "tryx", sid, m, a, b, sup] => do pure (.tryx (← num sid) (← name m) (← body a) (← body b) (sup matches .atom "true"))
     | .list [.atom "try", sid, a, b] => do pure (.tryf (← num sid) (← body a) (← body b))
     | .list [.atom "deflam", sid, x, caps, b] => do pure (.deflam (← num sid) (← name x) (← params' caps) (← body b))
     | .list [.atom "retlam", sid, caps, b] => do pure (.retlam (← num sid) (← params' caps) (← body b))

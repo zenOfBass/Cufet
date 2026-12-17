@@ -109,6 +109,11 @@ inductive Stmt where
   | putt (sid : Nat) (x : String) (key e : Expr)          -- In x, the entry for key becomes e., x keyed by text
   | remk (sid : Nat) (x : String) (k : Nat)               -- Remove k from x.
   | remt (sid : Nat) (x : String) (key : Expr)            -- Remove key from x., x keyed by text
+  | raise (sid : Nat)                                     -- Cast raising on (), which may raise (the run decides)
+  /-- Try to: ... Done. In case of exception: ... Done. `m` names the message of the exception in the
+  handler, where the language writes `the message of the exception`; `sup`: the handler ends with
+  `Suppress the exception.`, and one that does not raises it again at its end. -/
+  | tryx (sid : Nat) (m : String) (body handler : List Stmt) (sup : Bool)
   | failoff (sid : Nat)                                   -- a call that may fail, its failure passed off
   deriving Repr, Inhabited
 

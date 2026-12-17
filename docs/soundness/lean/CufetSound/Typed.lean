@@ -112,6 +112,7 @@ def typeE (fs : List Func) (Γ : Ctx) : Expr → Option ETy
     | some t => if typeE fs Γ e == some t.e then some t.e else none
     | none => none
   | .newk _ => some .X
+  | .castg g x => if Γ.lookup g == some .F && Γ.lookup x == some .SS then some .S else none
   | .entryt x key e => if Γ.lookup x == some .MT && typeE fs Γ key == some .X && typeE fs Γ e == some .S then some .S else none
   | .off f args => do
     let fn ← fs.find? (·.name == f)
@@ -135,10 +136,10 @@ def distinctNames : List String → Bool
   | x :: rest => !rest.contains x && distinctNames rest
 
 /-- What a function with no name captures: names in scope, none twice nor called `q`, of any type but
-a function's or a series of them. -/
+a series of functions. -/
 def capsOK (Γ : Ctx) (caps : List (String × Ty)) : Bool :=
   distinctNames ("q" :: caps.map (·.1)) &&
-  caps.all fun (x, t) => Γ.lookup x == some t && t != .F && t != .SF
+  caps.all fun (x, t) => Γ.lookup x == some t && t != .SF
 
 /-- A task's last statement gives `_given` what the task gives back, of type `t`. -/
 def givesBack (body : List Stmt) (t : Ty) : Bool :=
@@ -205,13 +206,13 @@ mutual
     | .tryf _ body handler =>
       if typedStmts fs R lp true Γ body && typedStmts fs R lp tr Γ handler then some Γ else none
     | .deflam _ x caps body =>
-      if (Γ.lookup x).isNone && capsOK Γ caps && typedStmts fs none false false (("q", .SS) :: caps) body
+      if (Γ.lookup x).isNone && capsOK Γ caps && typedStmts fs (lamRet body) false false (("q", .SS) :: caps) body
       then some ((x, .F) :: Γ) else none
     | .retlam _ caps body =>
-      if R == some .F && capsOK Γ caps && typedStmts fs none false false (("q", .SS) :: caps) body
+      if R == some .F && capsOK Γ caps && typedStmts fs (lamRet body) false false (("q", .SS) :: caps) body
       then some Γ else none
     | .callf _ f x => if Γ.lookup f == some .F && Γ.lookup x == some .SS then some Γ else none
-    | .usef _ f => if Γ.lookup f == some .F then some Γ else none
+    | .usef _ f | .useg _ f => if Γ.lookup f == some .F then some Γ else none
     | .callsoff _ f args => match fs.find? (·.name == f) with
       | some fn => if !isMethod fn.name && argsTyped Γ fn.params args then some Γ else none
       | none => none

@@ -18,7 +18,7 @@ def SpecLoop (p : Prog) (S : List (String × Summary)) (A : Ann) (g : Nat) : Pro
     Chk p S A c true tr bk bk' → Into inner.region c.env.region →
     (∀ R, leaves bk' false R → Into R c.env.region) →
     SameKeys c.env.region X → Into c.env.region X → (∀ R, leaves bk' true R → Into R X) →
-    (∀ R, fails bk' R → fails b' R) →
+    ((∀ R, fails bk' R → fails b' R) ∧ ∀ R, raises bk' R → raises b' R) →
     SRes s ty c cs fr frs Rt true b' { c.env with region := X } (loopTurns g n body s)
 
 /-- The turns of a For each, from the `k`-th of the series `i`: its row is checked with the region
@@ -33,7 +33,7 @@ def SpecEach (p : Prog) (S : List (String × Summary)) (A : Ann) (g : Nat) : Pro
     Chk p S A c true tr bk bk' → Into inner.region c.env.region →
     (∀ R, leaves bk' false R → Into R c.env.region) →
     SameKeys c.env.region X → Into c.env.region X → (∀ R, leaves bk' true R → Into R X) →
-    (∀ R, fails bk' R → fails b' R) →
+    ((∀ R, fails bk' R → fails b' R) ∧ ∀ R, raises bk' R → raises b' R) →
     SRes s ty c cs fr frs Rt true b' { c.env with region := X } (eachTurns g i k n row key whole body s)
 
 theorem loop_zero : SpecLoop p S A 0 := by
@@ -52,10 +52,12 @@ theorem loop_end {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame}
 
 /-- An exit that the loop does not catch, recorded or not where the loop's own are. -/
 theorem errS_through {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
-    {Rt : Option Ty} {bk b' : BSt} {e : Stop} (hl : ∀ st, e ≠ .leave st) (hf : ∀ R, fails bk R → fails b' R)
+    {Rt : Option Ty} {bk b' : BSt} {e : Stop} (hl : ∀ st, e ≠ .leave st) 
+    (hf : (∀ R, fails bk R → fails b' R) ∧ ∀ R, raises bk R → raises b' R)
     (h : ErrS s ty c cs fr frs Rt true bk e s') : ErrS s ty c cs fr frs Rt true b' e s' :=
   ⟨h.1, h.2.1, fun st he => absurd he (hl st),
-    fun he => by obtain ⟨R, h1, h2⟩ := h.2.2.2 he; exact ⟨R, hf R h1, h2⟩⟩
+    fun he => (by obtain ⟨R, h1, h2⟩ := h.2.2.2.1 he; exact ⟨R, hf.1 R h1, h2⟩),
+    fun o he => by obtain ⟨R, h1, h2⟩ := h.2.2.2.2 o he; exact ⟨R, hf.2 R h1, h2⟩⟩
 
 omit [Cert] in
 theorem scoped_true {g : Nat} {body : List Stmt} (s : St) :
@@ -139,6 +141,9 @@ theorem loop_step (hW : World p S A) (hB : SpecBlock p S A g) (hL : SpecLoop p S
       exact errS_through (fun _ h => by cases h) hfail hblk
     | failed =>
       rw [bind_err_run (e := .failed) (s1 := s1) (by rw [tryCatch_run, scoped_true, hX]; rfl)]
+      exact errS_through (fun _ h => by cases h) hfail hblk
+    | raised o =>
+      rw [bind_err_run (e := .raised o) (s1 := s1) (by rw [tryCatch_run, scoped_true, hX]; rfl)]
       exact errS_through (fun _ h => by cases h) hfail hblk
 
 /-- A claim about a value no deeper than the top outlives whatever keeps the levels there were. -/
@@ -339,6 +344,9 @@ theorem each_step (hW : World p S A) (hB : SpecBlock p S A g) (hL : SpecEach p S
       exact errS_through (fun _ h => by cases h) hfail hblk
     | failed =>
       rw [bind_err_run (e := .failed) (s1 := s3) (by rw [tryCatch_run, bind_err_run hX]; rfl)]
+      exact errS_through (fun _ h => by cases h) hfail hblk
+    | raised o =>
+      rw [bind_err_run (e := .raised o) (s1 := s3) (by rw [tryCatch_run, bind_err_run hX]; rfl)]
       exact errS_through (fun _ h => by cases h) hfail hblk
 
 end Cufet

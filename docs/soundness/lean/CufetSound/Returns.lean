@@ -36,10 +36,10 @@ theorem retClaim_of_claim {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s
     | M k => intro j hj; obtain ⟨l, hl, _⟩ := h j hj; exact ⟨l, hl⟩
     | A i => exact h
     | B ps => exact h
-    | F a sp ps b => intro j hj; obtain ⟨l, hl, _⟩ := place_le ha (.F a sp ps b) h j hj; exact ⟨l, hl⟩
+    | F a sp ps b res => intro j hj; obtain ⟨l, hl, _⟩ := place_le ha (.F a sp ps b res) h j hj; exact ⟨l, hl⟩
   intro r h
   cases r with
-  | F a sp ps b =>
+  | F a sp ps b res =>
     show retClaim s base args (some (normP (if b = .B [] then .M 0 else b))) v
     by_cases e : b = .B []
     · simp only [e, ↓reduceIte]
@@ -63,7 +63,7 @@ theorem retClaim_live {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s bas
   | some (.reg (.B ps)), h, j, hj => by obtain ⟨_, _, _, _, _, _, l, _, hl, _⟩ := h j hj; exact ⟨l, hl⟩
   | some (.reg (.E _)), h, j, hj => h j hj
   | some (.reg (.M _)), h, j, hj => h j hj
-  | some (.reg (.F _ _ _ _)), h, j, hj => h j hj
+  | some (.reg (.F _ _ _ _ _)), h, j, hj => h j hj
 
 omit [Cert] in
 theorem retClaim_m0 {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val}
@@ -80,7 +80,7 @@ theorem retClaim_noObj {s : St} {base : Nat} {args : List Val} {v : Val} (h : re
   | some (.reg (.B _)) => by intro j hj; rw [h] at hj; cases hj
   | some (.reg (.E _)) => by intro j hj; rw [h] at hj; cases hj
   | some (.reg (.M _)) => by intro j hj; rw [h] at hj; cases hj
-  | some (.reg (.F _ _ _ _)) => by intro j hj; rw [h] at hj; cases hj
+  | some (.reg (.F _ _ _ _ _)) => by intro j hj; rw [h] at hj; cases hj
 
 omit [Cert] in
 /-- A parameter claim, read as `reg`, is a region's claim. -/
@@ -91,7 +91,7 @@ theorem retClaim_reg {s : St} {base : Nat} {args : List Val} {v : Val} {x : Reg}
   | B ps => exact h
   | E k => simp [params] at hx
   | M k => simp [params] at hx
-  | F _ _ _ _ => simp [params] at hx
+  | F _ _ _ _ _ => simp [params] at hx
 
 omit [Cert] in
 theorem retClaim_joinRet {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val}
@@ -182,7 +182,7 @@ theorem retClaim_merged {s : St} {base : Nat} {args : List Val} {L : List Nat} {
     intro j hj
     obtain ⟨l, hl⟩ := h j hj
     exact ⟨fold L.length l, by rw [objLev_merged hs hnd, hl]; rfl⟩
-  | some (.reg (.F _ _ _ _)), h => by
+  | some (.reg (.F _ _ _ _ _)), h => by
     intro j hj
     obtain ⟨l, hl⟩ := h j hj
     exact ⟨fold L.length l, by rw [objLev_merged hs hnd, hl]; rfl⟩

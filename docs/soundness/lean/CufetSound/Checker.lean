@@ -23,16 +23,16 @@ def Grows (b b' : BSt) : Prop :=
   b'.funcs = b.funcs ∧ b'.summaries = b.summaries ∧ b'.fixed = b.fixed ∧
   (∀ i, i ∈ b.stores → i ∈ b'.stores) ∧ RetLe b.ret b'.ret ∧
   (b'.method = b.method ∧ (b.setone = true → b'.setone = true)) ∧
-  (∀ i, i ∈ b.deep → i ∈ b'.deep) ∧ b'.home = b.home ∧ b'.inLam = b.inLam
+  (∀ i, i ∈ b.deep → i ∈ b'.deep) ∧ b'.home = b.home ∧ b'.inLam = b.inLam ∧ (∀ i, i ∈ b.casts → i ∈ b'.casts)
 
 theorem Grows.refl (b : BSt) : Grows b b :=
-  ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+  ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem Grows.trans {a b c : BSt} (h1 : Grows a b) (h2 : Grows b c) : Grows a c := by
-  obtain ⟨a1, a2, a3, a4, a5, ⟨a6, a7⟩, a8, a9, a10⟩ := h1
-  obtain ⟨b1, b2, b3, b4, b5, ⟨b6, b7⟩, b8, b9, b10⟩ := h2
+  obtain ⟨a1, a2, a3, a4, a5, ⟨a6, a7⟩, a8, a9, a10, a11⟩ := h1
+  obtain ⟨b1, b2, b3, b4, b5, ⟨b6, b7⟩, b8, b9, b10, b11⟩ := h2
   exact ⟨b1.trans a1, b2.trans a2, b3.trans a3, fun i h => b4 i (a4 i h), a5.trans b5, ⟨b6.trans a6, fun h => b7 (a7 h)⟩,
-    fun i h => b8 i (a8 i h), b9.trans a9, b10.trans a10⟩
+    fun i h => b8 i (a8 i h), b9.trans a9, b10.trans a10, fun i h => b11 i (a11 i h)⟩
 
 /-- A checker computation all of whose successful runs grow its state. -/
 def GrowsM {α : Type} (m : CM α) : Prop := ∀ b a b', m b = .ok (a, b') → Grows b b'
@@ -75,7 +75,7 @@ theorem g_modify {f : BSt → BSt} (h : ∀ b, Grows b (f b)) : GrowsM (modify f
 theorem g_addMut (i : Nat) : GrowsM (addMut i) := by
   apply g_modify
   intro b
-  exact ⟨rfl, rfl, rfl, fun j hj => mem_union_left _ _ _ hj, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, fun j hj => mem_union_left _ _ _ hj, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem g_setAnn (sid : Nat) (ov : Option Nat) : GrowsM (setAnn sid ov) := by
   unfold setAnn
@@ -86,7 +86,7 @@ theorem g_setAnn (sid : Nat) (ov : Option Nat) : GrowsM (setAnn sid ov) := by
     · exact GrowsM.pure _
     · exact GrowsM.reject
   · apply g_modify
-    intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+    intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem g_setCopy (sid : Nat) (to : Option Dest) : GrowsM (setCopy sid to) := by
   unfold setCopy
@@ -97,12 +97,17 @@ theorem g_setCopy (sid : Nat) (to : Option Dest) : GrowsM (setCopy sid to) := by
     · exact GrowsM.pure _
     · exact GrowsM.reject
   · apply g_modify
-    intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+    intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem g_addDeep (ps : List Nat) : GrowsM (addDeep ps) := by
   apply g_modify
   intro b
-  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ hj => mem_union_left _ _ _ hj, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ hj => mem_union_left _ _ _ hj, rfl, rfl, fun _ h => h⟩
+
+theorem g_addCasts (ps : List Nat) : GrowsM (addCasts ps) := by
+  apply g_modify
+  intro b
+  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ hj => mem_union_left _ _ _ hj⟩
 
 theorem g_exactlyHere (env : Env) (r : Option Reg) : GrowsM (exactlyHere env r) := by
   unfold exactlyHere
@@ -131,13 +136,10 @@ theorem g_deepHere (env : Env) (ps : List Nat) : GrowsM (deepHere env ps) := by
 
 theorem g_castB (env : Env) (f arg : Option Reg) : GrowsM (castB env f arg) := by
   unfold castB
-  apply GrowsM.bind GrowsM.get
-  intro b
   split
+  · exact GrowsM.bind (g_argHere env _ _) (fun _ => GrowsM.bind (g_judgeSpots env _) (fun _ =>
+      GrowsM.bind (g_deepHere env _) (fun _ => g_addCasts _)))
   · exact GrowsM.reject
-  · split
-    · exact GrowsM.bind (g_argHere env _ _) (fun _ => GrowsM.bind (g_judgeSpots env _) (fun _ => g_deepHere env _))
-    · exact GrowsM.reject
 
 theorem g_letGo (r : Reg) : GrowsM (letGo r) := by
   unfold letGo
@@ -147,12 +149,32 @@ theorem g_letGo (r : Reg) : GrowsM (letGo r) := by
     · exact GrowsM.reject
   · exact GrowsM.pure _
 
+theorem g_letDeep (r : Reg) : GrowsM (letDeep r) := by
+  unfold letDeep
+  split
+  · split
+    · exact g_addDeep _
+    · exact GrowsM.reject
+  · exact GrowsM.pure _
+
+theorem g_lamDeep (env : Env) (caps : List (String × Ty)) : ∀ is, GrowsM (lamDeep env caps is)
+  | [] => by unfold lamDeep; exact GrowsM.pure _
+  | i :: is => by
+    unfold lamDeep
+    refine GrowsM.bind ?_ (fun _ => g_lamDeep env caps is)
+    split
+    · exact GrowsM.pure _
+    · split
+      · exact g_letDeep _
+      · exact GrowsM.pure _
+
 theorem g_handOne (env : Env) (deep : Bool) (f : Option Reg) : GrowsM (handOne env deep f) := by
   unfold handOne
   split
-  · refine GrowsM.bind ?_ (fun _ => GrowsM.bind (g_deepHere env _) (fun _ => g_judgeSpots env _))
+  · refine GrowsM.bind ?_ (fun _ => GrowsM.bind (g_deepHere env _) (fun _ =>
+      GrowsM.bind (g_judgeSpots env _) (fun _ => g_addCasts _)))
     split
-    · exact g_letGo _
+    · exact g_letDeep _
     · exact GrowsM.pure _
   · exact GrowsM.reject
 
@@ -201,7 +223,7 @@ theorem g_regionOf (env : Env) (x : String) : GrowsM (regionOf env x) := by
   · exact GrowsM.pure _
 
 theorem g_recordFail (r : List (String × Reg)) : GrowsM (recordFail r) := by
-  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem g_mayFail (env : Env) (f : String) : GrowsM (mayFail env f) := by
   unfold mayFail
@@ -241,12 +263,13 @@ theorem g_regionE (env : Env) : ∀ e : Expr, GrowsM (regionE env e)
   | .entry x k e => GrowsM.bind (g_regionE env e) (fun _ => GrowsM.pure _)
   | .itemf x => GrowsM.pure _
   | .newk n => GrowsM.pure _
+  | .castg f x => GrowsM.bind (g_castB env _ _) (fun _ => GrowsM.pure _)
   | .entryt x k e => GrowsM.bind (g_regionE env k) (fun _ => GrowsM.bind (g_regionE env e) (fun _ => GrowsM.pure _))
   | .entryf x k e => GrowsM.bind (g_regionE env e) (fun _ => GrowsM.pure _)
   | .orelse f args e => GrowsM.bind (g_callB env f args) (fun _ => GrowsM.bind (g_regionE env e) (fun _ => GrowsM.pure _))
 
 theorem g_setone_mark : GrowsM (modify fun s : BSt => { s with setone := true } : CM Unit) := by
-  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun _ => rfl⟩, fun _ h => h, rfl, rfl⟩
+  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun _ => rfl⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem g_checkRecv (env : Env) (recv : String) : GrowsM (checkRecv env recv) := by
   unfold checkRecv
@@ -344,16 +367,16 @@ theorem g_setText (env : Env) (sid : Nat) (x : String) (e : Expr) : GrowsM (setT
 theorem g_ret (r : RetSum) : GrowsM (modify fun s : BSt => { s with ret := joinRet s.ret (some r) } : CM Unit) := by
   apply g_modify
   intro b
-  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.joinRet_left _ _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.joinRet_left _ _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem g_recordLeave (stop : Bool) (r : List (String × Reg)) : GrowsM (recordLeave stop r) := by
-  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem g_pushLoop : GrowsM pushLoop := by
-  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem g_pushTry : GrowsM pushTry := by
-  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+  apply g_modify; intro b; exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem popLoop_run (b : BSt) : popLoop b = .ok (b.loops.headD ([], []), { b with loops := b.loops.tail }) := rfl
 
@@ -361,11 +384,11 @@ theorem popTry_run (b : BSt) : popTry b = .ok (b.tries.headD [], { b with tries 
 
 theorem g_popLoop : GrowsM popLoop := by
   intro b a b' h; rw [popLoop_run] at h; cases h
-  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem g_popTry : GrowsM popTry := by
   intro b a b' h; rw [popTry_run] at h; cases h
-  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem g_rowTy (env : Env) (x : String) : GrowsM (rowTy env x) := by
   unfold rowTy; split
@@ -382,9 +405,10 @@ theorem g_rowTy (env : Env) (x : String) : GrowsM (rowTy env x) := by
 
 /-- What checking a function with no name is: its body, checked as a function's from a state of its
 own, gives what it stores into; nothing it records is left but its annotations. -/
-theorem checkLam_ok {g : Nat} {caps : List (String × Ty)} {body : List Stmt} {b b' : BSt} {T : List Nat}
+theorem checkLam_ok {g : Nat} {caps : List (String × Ty)} {body : List Stmt} {b b' : BSt} {T : Summary}
     (h : checkLam g caps body b = .ok (T, b')) :
-    ∃ cg env1 b1, checkBody cg (paramEnv (lamFn caps body)) body (lamBSt b) = .ok (env1, b1) ∧ T = b1.stores ∧
+    ∃ cg env1 b1, checkBody cg (paramEnv (lamFn caps body)) body (lamBSt b) = .ok (env1, b1) ∧
+      T = { ret := b1.ret, stores := b1.stores, setone := b1.setone, deep := b1.deep, casts := b1.casts } ∧
       b' = { b with ann := b1.ann } := by
   cases g with
   | zero => unfold checkLam at h; cases h
@@ -392,17 +416,15 @@ theorem checkLam_ok {g : Nat} {caps : List (String × Ty)} {body : List Stmt} {b
     unfold checkLam at h
     obtain ⟨s, b0, h0, h⟩ := bind_ok h
     cases h0
-    split at h
-    · cases h
-    · obtain ⟨_, b1, h1, h⟩ := bind_ok h
-      cases h1
-      obtain ⟨env1, b2, h2, h⟩ := bind_ok h
-      obtain ⟨_, b3, h3, h⟩ := bind_ok h
-      cases h3
-      obtain ⟨_, b4, h4, h⟩ := bind_ok h
-      cases h4
-      cases h
-      exact ⟨g, env1, b2, h2, rfl, rfl⟩
+    obtain ⟨_, b1, h1, h⟩ := bind_ok h
+    cases h1
+    obtain ⟨env1, b2, h2, h⟩ := bind_ok h
+    obtain ⟨_, b3, h3, h⟩ := bind_ok h
+    cases h3
+    obtain ⟨_, b4, h4, h⟩ := bind_ok h
+    cases h4
+    cases h
+    exact ⟨g, env1, b2, h2, rfl, rfl⟩
 
 /-- What checking a task is: its body, from a state of its own, nothing it records left but its
 annotations. -/
@@ -427,13 +449,13 @@ theorem g_checkTask (g : Nat) (env : Env) (body : List Stmt) : GrowsM (checkTask
   intro b T b' h
   obtain ⟨_, _, _, _, e⟩ := checkTask_ok h
   subst e
-  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem g_checkLam (g : Nat) (caps : List (String × Ty)) (body : List Stmt) : GrowsM (checkLam g caps body) := by
   intro b T b' h
   obtain ⟨_, _, _, _, _, e⟩ := checkLam_ok h
   subst e
-  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, fun _ h => h, RetLe.refl _, ⟨rfl, fun h => h⟩, fun _ h => h, rfl, rfl, fun _ h => h⟩
 
 theorem g_checks : ∀ g : Nat,
     (∀ env body, GrowsM (checkBody g env body)) ∧
@@ -552,12 +574,13 @@ theorem g_checks : ∀ g : Nat,
       | tryf sid body handler =>
         exact GrowsM.bind g_pushTry (fun _ => GrowsM.bind (hB _ _) (fun _ => GrowsM.bind g_popTry (fun _ =>
           GrowsM.bind (hB _ _) (fun _ => GrowsM.pure _))))
-      | deflam sid x caps body => exact GrowsM.bind (g_checkLam g caps body) (fun _ => GrowsM.pure _)
+      | deflam sid x caps body => exact GrowsM.bind (g_checkLam g caps body) (fun _ => GrowsM.bind (g_lamDeep env caps _) (fun _ => GrowsM.pure _))
       | retlam sid caps body =>
-        exact GrowsM.bind (g_checkLam g caps body) (fun _ => GrowsM.bind (g_letGo _) (fun _ =>
-          GrowsM.bind (g_ret _) (fun _ => GrowsM.pure _)))
+        exact GrowsM.bind (g_checkLam g caps body) (fun _ => GrowsM.bind (g_lamDeep env caps _) (fun _ => GrowsM.bind (g_letGo _) (fun _ =>
+          GrowsM.bind (g_ret _) (fun _ => GrowsM.pure _))))
       | callf sid f x => exact GrowsM.bind (g_castB env _ _) (fun _ => GrowsM.pure _)
       | usef sid f => exact GrowsM.bind (g_castB env _ _) (fun _ => GrowsM.pure _)
+      | useg sid f => exact GrowsM.bind (g_castB env _ _) (fun _ => GrowsM.pure _)
       | usefs sid x =>
         refine GrowsM.bind GrowsM.get (fun _ => ?_)
         split
@@ -643,6 +666,11 @@ theorem q_addDeep (ps : List Nat) : QuietM (addDeep ps) := by
   intro b
   exact ⟨rfl, rfl, rfl⟩
 
+theorem q_addCasts (ps : List Nat) : QuietM (addCasts ps) := by
+  apply q_modify
+  intro b
+  exact ⟨rfl, rfl, rfl⟩
+
 theorem q_exactlyHere (env : Env) (r : Option Reg) : QuietM (exactlyHere env r) := by
   unfold exactlyHere
   split
@@ -670,13 +698,10 @@ theorem q_deepHere (env : Env) (ps : List Nat) : QuietM (deepHere env ps) := by
 
 theorem q_castB (env : Env) (f arg : Option Reg) : QuietM (castB env f arg) := by
   unfold castB
-  apply QuietM.bind QuietM.get
-  intro b
   split
+  · exact QuietM.bind (q_argHere env _ _) (fun _ => QuietM.bind (q_judgeSpots env _) (fun _ =>
+      QuietM.bind (q_deepHere env _) (fun _ => q_addCasts _)))
   · exact QuietM.reject
-  · split
-    · exact QuietM.bind (q_argHere env _ _) (fun _ => QuietM.bind (q_judgeSpots env _) (fun _ => q_deepHere env _))
-    · exact QuietM.reject
 
 theorem q_letGo (r : Reg) : QuietM (letGo r) := by
   unfold letGo
@@ -686,12 +711,32 @@ theorem q_letGo (r : Reg) : QuietM (letGo r) := by
     · exact QuietM.reject
   · exact QuietM.pure _
 
+theorem q_letDeep (r : Reg) : QuietM (letDeep r) := by
+  unfold letDeep
+  split
+  · split
+    · exact q_addDeep _
+    · exact QuietM.reject
+  · exact QuietM.pure _
+
+theorem q_lamDeep (env : Env) (caps : List (String × Ty)) : ∀ is, QuietM (lamDeep env caps is)
+  | [] => by unfold lamDeep; exact QuietM.pure _
+  | i :: is => by
+    unfold lamDeep
+    refine QuietM.bind ?_ (fun _ => q_lamDeep env caps is)
+    split
+    · exact QuietM.pure _
+    · split
+      · exact q_letDeep _
+      · exact QuietM.pure _
+
 theorem q_handOne (env : Env) (deep : Bool) (f : Option Reg) : QuietM (handOne env deep f) := by
   unfold handOne
   split
-  · refine QuietM.bind ?_ (fun _ => QuietM.bind (q_deepHere env _) (fun _ => q_judgeSpots env _))
+  · refine QuietM.bind ?_ (fun _ => QuietM.bind (q_deepHere env _) (fun _ =>
+      QuietM.bind (q_judgeSpots env _) (fun _ => q_addCasts _)))
     split
-    · exact q_letGo _
+    · exact q_letDeep _
     · exact QuietM.pure _
   · exact QuietM.reject
 
@@ -898,6 +943,7 @@ theorem n_regionE (env : Env) : ∀ e : Expr, NearM env.region (regionE env e)
   | .entry x k e => NearM.bind (n_regionE env e) (fun _ => QuietM.near (QuietM.pure _))
   | .itemf x => QuietM.near (QuietM.pure _)
   | .newk n => QuietM.near (QuietM.pure _)
+  | .castg f x => NearM.bind (QuietM.near (q_castB env _ _)) (fun _ => QuietM.near (QuietM.pure _))
   | .entryt x k e => NearM.bind (n_regionE env k) (fun _ => NearM.bind (n_regionE env e) (fun _ => QuietM.near (QuietM.pure _)))
   | .entryf x k e => NearM.bind (n_regionE env e) (fun _ => QuietM.near (QuietM.pure _))
   | .orelse f args e =>
@@ -1202,12 +1248,13 @@ theorem t_checks : ∀ g : Nat,
         obtain ⟨pts, b3, h3, h⟩ := bind_ok h
         obtain ⟨he, b4, h4, h⟩ := bind_ok h
         exact (try_bracket (hB _ _) h1 h2 h3).2.2.2.trans ((hB _ _ _ _ _ h4).trans (TopM.pure _ _ _ _ h))
-      | deflam sid x caps body => exact TopM.bind (QuietM.top (q_checkLam g caps body)) (fun _ => TopM.pure _)
+      | deflam sid x caps body => exact TopM.bind (QuietM.top (q_checkLam g caps body)) (fun _ => TopM.bind (QuietM.top (q_lamDeep env caps _)) (fun _ => TopM.pure _))
       | retlam sid caps body =>
-        exact TopM.bind (QuietM.top (q_checkLam g caps body)) (fun _ => TopM.bind (QuietM.top (q_letGo _)) (fun _ =>
-          TopM.bind (QuietM.top (q_ret _)) (fun _ => TopM.pure _)))
+        exact TopM.bind (QuietM.top (q_checkLam g caps body)) (fun _ => TopM.bind (QuietM.top (q_lamDeep env caps _)) (fun _ =>
+          TopM.bind (QuietM.top (q_letGo _)) (fun _ => TopM.bind (QuietM.top (q_ret _)) (fun _ => TopM.pure _))))
       | callf sid f x => exact TopM.bind (QuietM.top (q_castB env _ _)) (fun _ => TopM.pure _)
       | usef sid f => exact TopM.bind (QuietM.top (q_castB env _ _)) (fun _ => TopM.pure _)
+      | useg sid f => exact TopM.bind (QuietM.top (q_castB env _ _)) (fun _ => TopM.pure _)
       | usefs sid x =>
         refine TopM.bind (QuietM.top QuietM.get) (fun _ => ?_)
         split

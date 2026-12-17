@@ -21,25 +21,6 @@ structure Chk (p : Prog) (S : List (String × Summary)) (A : Ann) (c : FC) (lp t
   rc : RecOK c.meth c.O b
 
 omit [Cert] in
-theorem trimScopes_run {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) (n : Nat) :
-    trimScopes n s = .ok () (cut s fr frs n) := by
-  show EStateM.bind frame (fun fr => setFrame { fr with scopes := fr.scopes.drop (fr.scopes.length - n) }) s = _
-  unfold EStateM.bind
-  rw [frame_run hfr]
-  show EStateM.Result.ok () { s with frames := match s.frames with
-    | _ :: rest => _ :: rest
-    | [] => _ } = _
-  rw [hfr]; rfl
-
-omit [Cert] in
-theorem cut_self {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) {n : Nat}
-    (hn : fr.scopes.length = n) : cut s fr frs n = s := by
-  subst hn
-  unfold cut
-  simp only [Nat.sub_self, List.drop_zero]
-  rw [← hfr]
-
-omit [Cert] in
 theorem pushRow_run {s : St} {fr : Frame} {frs : List Frame} (hfr : s.frames = fr :: frs) (sc : List (String × Val)) :
     pushRow sc s = .ok () { s with frames := { fr with scopes := sc :: fr.scopes } :: frs } := by
   show EStateM.bind frame (fun fr => setFrame { fr with scopes := sc :: fr.scopes }) s = _
@@ -152,7 +133,9 @@ theorem errS_pop {s sq s3 : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : 
     fun st he => by
       obtain ⟨R, h1, h2⟩ := h.2.2.1 st he; exact ⟨R, h1, left_pop hsl hst hfa hf hW h2⟩,
     fun he => by
-      obtain ⟨R, h1, h2⟩ := h.2.2.2 he; exact ⟨R, h1, left_pop hsl hst hfa hf hW h2⟩⟩
+      obtain ⟨R, h1, h2⟩ := h.2.2.2.1 he; exact ⟨R, h1, left_pop hsl hst hfa hf hW h2⟩,
+    fun o he => by
+      obtain ⟨R, h1, h3, h2⟩ := h.2.2.2.2 o he; exact ⟨R, h1, h3, left_pop hsl hst hfa hf hW h2⟩⟩
 
 /-- A block run in a scope of its own: the frame is as it was, less the names the block defined,
 however the block is left. -/
