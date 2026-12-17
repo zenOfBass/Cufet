@@ -131,18 +131,46 @@ theorem valOK_out {s : St} {ty : Nat → Ty} {t : Ty} (ht : t ≠ .F) {v : Val} 
   | MB => exact h
   | MT => exact h
 
+mutual
+theorem cloV_lt {s : St} {ty : Nat → Ty} : ∀ v : Val, cloV s.heap.size ty v → ∀ j, j ∈ refs v → j < s.heap.size
+  | .clo caps body env vals, h, j, hj => by
+    unfold cloV at h
+    rcases List.mem_append.mp hj with hj | hj
+    · exact (h.2.1 j hj).1
+    · exact capsV_lt vals caps h.2.2 j hj
+  | .none, h, _, _ => by unfold cloV at h; exact h.elim
+  | .num, h, _, _ => by unfold cloV at h; exact h.elim
+  | .obj _, h, _, _ => by unfold cloV at h; exact h.elim
+  | .box _, h, _, _ => by unfold cloV at h; exact h.elim
+  | .crate _, h, _, _ => by unfold cloV at h; exact h.elim
+  | .cap _ _, h, _, _ => by unfold cloV at h; exact h.elim
+
+theorem capsV_lt {s : St} {ty : Nat → Ty} : ∀ (v : Val) (caps : List (String × Ty)), capsV s.heap.size ty caps v →
+    ∀ j, j ∈ refs v → j < s.heap.size
+  | .cap w rest, c :: cs, h, j, hj => by
+    unfold capsV at h
+    rcases List.mem_append.mp hj with hj | hj
+    · rcases h.1 with ⟨_, h | h⟩ | ⟨_, _, h⟩
+      · rw [h.2] at hj; cases hj
+      · exact cloV_lt w h j hj
+      · exact (h j hj).1
+    · exact capsV_lt rest cs h.2 j hj
+  | .none, _, _, _, hj => by cases hj
+  | .num, _, _, _, hj => by cases hj
+  | .obj _, c, h, _, _ => by cases c <;> (unfold capsV at h; exact h.elim)
+  | .box _, c, h, _, _ => by cases c <;> (unfold capsV at h; exact h.elim)
+  | .crate _, c, h, _, _ => by cases c <;> (unfold capsV at h; exact h.elim)
+  | .clo _ _ _ _, c, h, _, _ => by cases c <;> (unfold capsV at h; exact h.elim)
+  | .cap _ _, [], h, _, _ => by unfold capsV at h; exact h.elim
+end
+
 theorem valOK_lt {s : St} {ty : Nat → Ty} {t : Ty} {v : Val} (h : valOK s ty t v) : ∀ j, j ∈ refs v → j < s.heap.size := by
   intro j hj
   by_cases ht : t = .F
   · subst ht
-    rcases h with h | ⟨caps, body, env, vs, e, _, he, hl, hc⟩
+    rcases h with h | h
     · rw [h.2] at hj; cases hj
-    · subst e
-      rcases List.mem_append.mp hj with h | h
-      · exact (he j h).1
-      · obtain ⟨k, w, hk, hw⟩ := mem_mkCaps vs j h
-        have hi : k < caps.length := by have := (List.getElem?_eq_some_iff.mp hk).1; omega
-        exact ((hc k caps[k] w (by simp [hi]) hk).2.2 j hw).1
+    · exact cloV_lt v h j hj
   · exact ((valOK_out ht h).2 j hj).1
 
 omit [Cert] in

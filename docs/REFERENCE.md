@@ -2668,7 +2668,23 @@ State data.
 State tally.
 ```
 
-The task holds its own copy, so the change would never be seen, and two tasks doing it at once would race. Send the result back through a channel, or `return` it from a named task. A change nothing outside reads is allowed, and `cufet build` warns about it. A task in an automatic rabbit may change what it uses. A name the task defines itself is its own:
+The task holds its own copy, so the change would never be seen, and two tasks doing it at once would race. Send the result back through a channel, or `return` it from a named task. A change nothing outside reads is allowed, and `cufet build` warns about it. A task in an automatic rabbit may change what it uses.
+
+A function crosses into a task as itself, not as a copy, so it still holds the very things it captured. A task may use one that only reads them, or that gives back something it makes, but not one that changes them, nor one that hands one of them back:
+
+```cufet-refused
+Define scores as a series of number with (1, 2, 3).
+Define all-scores as a function given (the number least): Return scores. Done.
+Pull a rabbit.
+    Have rabbit start a task:            ← refused: 'all-scores' gives back 'scores'
+        Insert 4 into (cast all-scores on (0)).
+    Done.
+Done.
+```
+
+Cast the function before the task and use what it gives back, which the task gets its own copy of.
+
+A name the task defines itself is its own:
 
 ```cufet
 Define step as 5.

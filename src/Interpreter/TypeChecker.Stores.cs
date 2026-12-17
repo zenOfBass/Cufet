@@ -31,12 +31,17 @@ public sealed class StoreSummary
     internal bool UsesConstants { get; set; }
     /// <summary>Read as a value: cast where nothing says which function it is.</summary>
     internal bool IsValue { get; set; }
-    /// <summary>For a function with no name: the first name it captured that its body may change,
-    /// or null. Such a function shares what it captured wherever it goes, into a task too.</summary>
-    internal string? ChangesCaptured { get; set; }
+    /// <summary>For a function that captures: the names it captured that it may change, by its own hand
+    /// or through a function it casts or hands on. Such a function shares what it captured wherever
+    /// it goes, into a task too.</summary>
+    internal SortedSet<string> Changed { get; } = new(StringComparer.Ordinal);
+    /// <summary>The first of those, or null.</summary>
+    internal string? ChangesCaptured => Changed.Min;
     /// <summary>The names that lead to a container it captured, by the place each has in a pair, and the
     /// key each is known by (O2).</summary>
     internal SortedDictionary<int, SortedDictionary<string, string>> CapturedAs { get; } = [];
+    /// <summary>Those of them that hold a function.</summary>
+    internal HashSet<string> CapturedFunctions { get; } = [];
     /// <summary>Function parameters the body casts inside a rabbit of its own, or keeps, or hands
     /// to something that does. A function that stores may not be passed for one of these.</summary>
     internal HashSet<int> Wild { get; } = [];
@@ -157,6 +162,8 @@ public sealed partial class TypeChecker
         public HashSet<int> Reached = [];
         public HashSet<int> HandedBack = [];
         public bool UsesConstants;
+        /// <summary>The names this body reads that can lead to a container.</summary>
+        public HashSet<string> Leading = new(StringComparer.Ordinal);
         /// <summary>As last traced: where each of its names comes from, and what each holds.</summary>
         public Dictionary<string, HashSet<int>>? Locals;
         public Dictionary<string, HashSet<int>>? Holds;
@@ -249,7 +256,10 @@ public sealed partial class TypeChecker
             foreach (var name in NamesIn(body).Order(StringComparer.Ordinal))
                 if (captured.TryGetValue(name, out int place) && TryLookup(name, out var info)
                     && LeadsToContainer(info!.Type) && DepthKey(name) is { } key)
+                {
                     NoteCapturedAs(summary, place, name, key);
+                    if (info.Type is FunctionType) summary.CapturedFunctions.Add(name);
+                }
         }
         return _storeFrame = new StoreFrame
         {
@@ -280,6 +290,9 @@ public sealed partial class TypeChecker
 
     private T NoteConstantUse<T>(string name, T result)
     {
+        // For every body around this one too: a name of theirs may be read only in here.
+        if (_storeFrame != null && !_storeFrame.Leading.Contains(name) && TryLookup(name, out var read) && LeadsToContainer(read!.Type))
+            for (var around = _storeFrame; around != null; around = around.Parent) around.Leading.Add(name);
         if (_storeFrame != null && TryLookup(name, out var info) && info!.Shared && !info.IsParameter && HoldsConstant(info))
             for (var frame = _storeFrame; frame != null; frame = frame.Parent) frame.UsesConstants = true;
         return result;
@@ -364,7 +377,10 @@ public sealed partial class TypeChecker
     {
         if (frame.Traced) return;
         frame.Traced = true;
-        if (frame.Stores.Count == 0 && frame.Calls.Count == 0 && frame.HomeCopies.Count == 0 && frame.Returns.Count == 0) return;
+        // One that captured something is traced whatever it does: what a name of its own leads to
+        // says whether a change to it is a change to something captured.
+        if (frame.Stores.Count == 0 && frame.Calls.Count == 0 && frame.HomeCopies.Count == 0 && frame.Returns.Count == 0
+            && (frame.Summary == null || frame.Captured.Count == 0)) return;
         var outerLookups = _traceLookups;
         var outerFrame = _traceFrame;
         _traceFrame = frame;
@@ -922,6 +938,68 @@ public sealed partial class TypeChecker
             ? StoreVerdict.Pair : StoreVerdict.Refused;
     }
 
+    /// <summary>A place outside a body that something can be changed in: not a constant.</summary>
+    private static bool IsShared(int place) => IsOuter(place) && place != ConstantIndex;
+
+    /// <summary>What a body changes of what it captured, beyond the names it changes by hand: through a
+    /// function it casts or hands on, and through a name of its own that leads there.</summary>
+    private bool GrowChanged(StoreFrame frame, StoreSummary own)
+    {
+        if (frame.Captured.Count == 0) return false;
+        bool grew = false;
+        Trace(frame);
+        var locals = frame.Locals ?? [];
+        foreach (var call in frame.Calls)
+            foreach (var other in call.Passes.Select(pass => pass.Function).Prepend(call.Callee))
+                if (!ReferenceEquals(other, own))
+                    foreach (var name in other.Changed)
+                        // One written in this body may change a name of this body's own, which is nobody
+                        // else's, unless that name leads to something captured.
+                        if (!ReferenceEquals(other.DefinedIn, frame) || frame.Captured.ContainsKey(name))
+                            grew |= own.Changed.Add(name);
+                        else if (locals.TryGetValue(name, out var its) && frame.Leading.Contains(name) && its.Any(IsShared))
+                            grew |= own.Changed.Add(NameAt(own, its) ?? name);
+        foreach (var name in locals.Keys.Order(StringComparer.Ordinal))
+        {
+            if (frame.Captured.ContainsKey(name) || frame.ParamIdx.ContainsKey(name) || !frame.Leading.Contains(name)) continue;
+            var held = frame.Holds != null && frame.Holds.TryGetValue(name, out var inside) ? inside : [];
+            var reached = locals[name].Any(IsShared) && TaskCaptures.MayMutateInPlace(frame.Body, name) ? locals[name]
+                        : held.Any(IsShared) && TaskCaptures.MayMutateWithin(frame.Body, name) ? held : null;
+            if (reached == null) continue;
+            grew |= own.Changed.Add(NameAt(own, reached) ?? name);
+        }
+        return grew;
+    }
+
+    /// <summary>The name a function captured that what it hands back may lead to, or null; "" when
+    /// nothing says which.</summary>
+    private static string? GivesCaptured(StoreSummary function)
+    {
+        return function.Reaches.Any(IsShared) ? NameAt(function, function.Reaches) ?? "" : null;
+    }
+
+    /// <summary>A name a function captured that is at one of these places: what holds the value, rather
+    /// than a function that hands it back.</summary>
+    private static string? NameAt(StoreSummary function, HashSet<int> places)
+    {
+        var names = places.Where(IsShared).Order()
+            .SelectMany(place => function.CapturedAs.TryGetValue(place, out var at) ? at.Keys.AsEnumerable() : []).ToList();
+        return names.FirstOrDefault(name => !function.CapturedFunctions.Contains(name)) ?? names.FirstOrDefault();
+    }
+
+    // Each function a task uses that was made outside it, and that the program names.
+    private readonly List<(StoreSummary Stores, string Name, int Line, int Column)> _taskUses = [];
+
+    /// <summary>A function value crosses into a task as itself, sharing what it captured: one that
+    /// changes any of that, or gives it back for the task to change, may not be used there (B33).</summary>
+    private static TypeException UsedInTask(string name, string does, string so, int line, int column, string hint) =>
+        TypeError(
+            $"this task uses '{name}', a function that {does} from outside the task",
+            $"A function value crosses into a task as itself, sharing what it captured with the thread that made it — so {so}",
+            line, column,
+            $"use '{name}' inside a task",
+            hint);
+
     private void CheckStoresAtCalls(bool judge)
     {
         try
@@ -949,6 +1027,7 @@ public sealed partial class TypeChecker
                 foreach (var frame in _storeFrames)
                 {
                     if (frame.Summary is not { } summary) continue;
+                    changed |= GrowChanged(frame, summary);
                     if (frame.Returns.Count > 0)
                     {
                         Trace(frame);
@@ -994,6 +1073,16 @@ public sealed partial class TypeChecker
                         "keep it where nothing can follow it",
                         "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.");
 
+            foreach (var (stores, name, line, column) in _taskUses)
+                if (stores.ChangesCaptured is { } changedName)
+                    throw UsedInTask(name, $"changes '{changedName}'",
+                        "the change would come from another thread", line, column,
+                        "Make the change outside the task, from what the task sends back or returns.");
+                else if (GivesCaptured(stores) is { } given)
+                    throw UsedInTask(name, given == "" ? "gives back something" : $"gives back '{given}'",
+                        "the task would hold the very value the other thread has, and a change to it would race", line, column,
+                        $"Cast '{name}' before the task and use what it gives back, which the task gets its own copy of.");
+
             foreach (var call in _callNotes)
             {
                 foreach (var (source, target) in PairsOf(call.Callee))
@@ -1010,6 +1099,7 @@ public sealed partial class TypeChecker
             _callNotes.Clear();
             _functionValues.Clear();
             _parameterValues.Clear();
+            _taskUses.Clear();
             _depthStarts.Clear();
             _depthBounds.Clear();
             _splitFields.Clear();

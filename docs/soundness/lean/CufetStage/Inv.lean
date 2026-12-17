@@ -34,10 +34,11 @@ def refs : Val → List Nat
   | _ => []
 
 /-- What the certificate says of a function with no name: that capturing `caps`, with this body, it
-is typed and checked, and stores into nothing but `T` (0 its argument, `k + 1` its `k`-th capture).
+is typed and checked, and does nothing but what the summary says (0 is its argument, `k + 1` its `k`-th
+capture).
 Every invariant below speaks of one certificate, so it is a class: there is one for the program. -/
 class Cert where
-  ok : List (String × Ty) → List Stmt → List Nat → Prop
+  ok : List (String × Ty) → List Stmt → Summary → Prop
   /-- The runtime: whether a series grows in its own arena. -/
   home : Bool
 
@@ -59,7 +60,7 @@ def place (s : St) (base : Nat) (args : List Val) : Reg → Val → Prop
   | .A i, v => ∀ j, j ∈ refs v → ∃ w, args[i]? = some w ∧ j ∈ refs w
   | .B ps, v => ∀ j, j ∈ refs v → ∃ i, i ∈ ps ∧ ∃ w j', args[i]? = some w ∧ j' ∈ refs w ∧
       ∃ l l', objLev s j = some l ∧ objLev s j' = some l' ∧ l ≤ l'
-  | .F _ _ _ b, v => place s base args b v
+  | .F _ _ _ b _, v => place s base args b v
 
 /-- Where a spot says a captured value is. -/
 def spotOK (s : St) (base : Nat) (args : List Val) : Spot → Val → Prop
@@ -67,17 +68,73 @@ def spotOK (s : St) (base : Nat) (args : List Val) : Spot → Val → Prop
   | .par i, w => place s base args (.A i) w
   | .lost, _ => True
 
+mutual
+/-- A function value that stores into nothing it captured, itself or through one it casts: the only kind a
+series or a caller gets. -/
+def Kept [Cert] : Val → Prop
+  | .clo caps body _ vals => ∃ sm, Cert.ok caps body sm ∧ KeptV sm 0 vals
+  | _ => True
+
+/-- The same of what it captured, from the `k`-th on. -/
+def KeptV [Cert] (sm : Summary) : Nat → Val → Prop
+  | k, .cap v rest => (k + 1 ∈ sm.stores → False) ∧ (k + 1 ∈ sm.casts → Kept v) ∧ (k + 1 ∈ sm.deep → Kept v) ∧
+      KeptV sm (k + 1) rest
+  | _, _ => True
+end
+
+mutual
+/-- W8 and B42: each capture a function value may store into is as `P` says; so is each that a function
+it captured and casts may store into, unless that one is of those `Q` knows; and one it casts below its
+top, keeps or hands on so stores into nothing it captured. -/
+def Sto [Cert] (P Q : Val → Prop) : Val → Prop
+  | .clo caps body env vals => Q (.clo caps body env vals) ∨ ∃ sm, Cert.ok caps body sm ∧ StoV P Q sm 0 vals
+  | _ => True
+
+def StoV [Cert] (P Q : Val → Prop) (sm : Summary) : Nat → Val → Prop
+  | k, .cap v rest => (k + 1 ∈ sm.stores → P v) ∧ (k + 1 ∈ sm.casts → Sto P Q v) ∧ (k + 1 ∈ sm.deep → Kept v) ∧
+      StoV P Q sm (k + 1) rest
+  | _, _ => True
+end
+
+/-- The region a part of a result says, when it is one fixed as the function was made. -/
+def Piece.fixed : Piece → Option Reg
+  | .at k => some (.E k)
+  | .within k => some (.M k)
+  | .par i => some (.A i)
+  | .pars ps => some (.B ps)
+  | _ => none
+
+/-- B43: what a function value that captured `vs` gives back, by its summary, is among the parts `res`. -/
+def ResOK (s : St) (base : Nat) (args : List Val) (res : List Piece) (ret : Option RetSum) (vs : List Val) : Prop :=
+  .any ∈ res ∨ match ret with
+  | none => True
+  | some .fresh => .here ∈ res
+  | some (.reg (.A 0)) => .arg ∈ res
+  | some (.reg (.A (i + 1))) => ∃ p, p ∈ res ∧ ∃ r, p.fixed = some r ∧ ∀ w, vs[i]? = some w → place s base args r w
+  | some (.reg (.B ps)) => (0 ∈ ps → .under ∈ res) ∧
+      ∀ i, i + 1 ∈ ps → ∃ p, p ∈ res ∧ ∃ r, p.fixed = some r ∧ r.weaken = r ∧ ∀ w, vs[i]? = some w → place s base args r w
+  | _ => .below ∈ res
+
+/-- A value that is one of this function's parameters, of those in `ps`. -/
+def IsPar (args : List Val) (ps : List Nat) (v : Val) : Prop := ∃ i, i ∈ ps ∧ args[i]? = some v
+
+/-- A value some spot of `sp` is true of. -/
+def AtSpot (s : St) (base : Nat) (args : List Val) (sp : List Spot) (w : Val) : Prop :=
+  ∃ p, p ∈ sp ∧ spotOK s base args p w
+
 /-- W8 and W9, for a name that may hold a function value: one of this function's parameters, or one
-whose stores are as the region says. -/
-def fnOK [Cert] (s : St) (base : Nat) (args : List Val) (a : Bool) (sp : List Spot) (ps : List Nat) (v : Val) : Prop :=
-  plainV v ∨ ∃ caps body env vs T, v = .clo caps body env (mkCaps vs) ∧ Cert.ok caps body T ∧
-    ((a = true ∧ ∃ i, i ∈ ps ∧ args[i]? = some v) ∨
-     (0 ∈ T → a = true) ∧
-       ∀ k w, k + 1 ∈ T → vs[k]? = some w → ∃ p, p ∈ sp ∧ spotOK s base args p w)
+whose stores, and what it gives back, are as the region says. One said to be lost may not be cast, and
+nothing is said of it. -/
+def fnOK [Cert] (s : St) (base : Nat) (args : List Val) (a : Bool) (sp : List Spot) (ps : List Nat) (res : List Piece)
+    (v : Val) : Prop :=
+  plainV v ∨ ∃ caps body env vs sm, v = .clo caps body env (mkCaps vs) ∧ Cert.ok caps body sm ∧
+    (.lost ∈ sp ∨ (a = true ∧ IsPar args ps v ∧ .any ∈ res) ∨
+     (0 ∈ sm.stores → a = true) ∧ StoV (AtSpot s base args sp) (IsPar args ps) sm 0 (mkCaps vs) ∧
+       ResOK s base args res sm.ret vs)
 
 /-- What a region claims of what a value is: no function value, or one whose stores it knows. -/
 def kind [Cert] (s : St) (base : Nat) (args : List Val) : Reg → Val → Prop
-  | .F a sp ps _, v => fnOK s base args a sp ps v
+  | .F a sp ps _ res, v => fnOK s base args a sp ps res v
   | _, v => plainV v
 
 /-- A value that leads nowhere and is no function. -/
@@ -96,27 +153,27 @@ def leadTy : Ty → Ty
   | .P => .MS
   | t => t
 
-/-- A value a function captured, of type `t`, which is not a function's. -/
-def capOK (s : St) (ty : Nat → Ty) (t : Ty) (w : Val) : Prop :=
-  t ≠ .F ∧ plainV w ∧ ∀ j, j ∈ refs w → j < s.heap.size ∧ ty j = leadTy t
-
+mutual
 /-- A function value: certified, its env an object of no contents, and what it captured of the types
-it was written to capture. -/
-def cloOK [Cert] (s : St) (ty : Nat → Ty) (v : Val) : Prop :=
-  ∃ caps body env vs, v = .clo caps body env (mkCaps vs) ∧ (∃ T, Cert.ok caps body T) ∧
-    (∀ j, j ∈ refs env → j < s.heap.size ∧ ty j = .F) ∧ vs.length = caps.length ∧
-    ∀ (k : Nat) (b : String × Ty) (w : Val), caps[k]? = some b → vs[k]? = some w → capOK s ty b.2 w
+it was written to capture, a function value among them too. -/
+def cloV [Cert] (n : Nat) (ty : Nat → Ty) : Val → Prop
+  | .clo caps body env vals => (∃ sm, Cert.ok caps body sm) ∧ (∀ j, j ∈ refs env → j < n ∧ ty j = .F) ∧
+      capsV n ty caps vals
+  | _ => False
+
+def capsV [Cert] (n : Nat) (ty : Nat → Ty) : List (String × Ty) → Val → Prop
+  | [], .none => True
+  | c :: cs, .cap w rest =>
+    ((c.2 = .F ∧ (NoRef w ∨ cloV n ty w)) ∨ (c.2 ≠ .F ∧ plainV w ∧ ∀ j, j ∈ refs w → j < n ∧ ty j = leadTy c.2)) ∧
+      capsV n ty cs rest
+  | _, _ => False
+end
 
 /-- A value of type `t`: it leads to series of the type `t` leads to, or to none. -/
 def valOK [Cert] (s : St) (ty : Nat → Ty) (t : Ty) (v : Val) : Prop :=
   match t with
-  | .F => NoRef v ∨ cloOK s ty v
+  | .F => NoRef v ∨ cloV s.heap.size ty v
   | t => plainV v ∧ ∀ j, j ∈ refs v → j < s.heap.size ∧ ty j = leadTy t
-
-/-- A function value that stores into nothing it captured: the only kind a series or a caller gets. -/
-def Kept [Cert] (v : Val) : Prop :=
-  ∀ caps body env vs, v = .clo caps body env (mkCaps vs) → ∃ T, Cert.ok caps body T ∧
-    ∀ (k : Nat) w, k + 1 ∈ T → vs[k]? = some w → False
 
 /-- The type of what an object of type `T` holds leads to: text for a series of text, series of nodes
 for a series of nodes, whose items each lead to one, series of number for every other that holds anything but functions. -/
@@ -140,6 +197,8 @@ structure FC where
   O : Bool := false
   /-- The function parameters its summary says it casts below its top, keeps, or hands on so. -/
   D : List Nat := []
+  /-- And those it casts, or hands to a function. -/
+  K : List Nat := []
 
 def ArenaOK (s : St) : Prop :=
   (∀ a, a ∈ s.stack.toList → a < s.arenas.size) ∧ s.stack.toList.Nodup ∧
@@ -162,13 +221,14 @@ def HeapOK [Cert] (s : St) (ty : Nat → Ty) : Prop :=
     (∀ e, e ∈ s.heap[i].elems.toList → (ty i ≠ .SF → plainV e) ∧ (ty i = .SF → valOK s ty .F e ∧ Kept e)) ∧
     KeysAt s ty i s.heap[i].tkeys.toList
 
-/-- W9, for what a function was called with: each thing a function value stores into is at its base
-exactly, and one it casts below its top stores into nothing it captured. -/
-def FnArgs [Cert] (s : St) (base : Nat) (D : List Nat) (args : List Val) : Prop :=
-  ∀ (i : Nat) (v : Val), args[i]? = some v → ∀ caps body env vs, v = .clo caps body env (mkCaps vs) →
-    ∃ T, Cert.ok caps body T ∧
-      (∀ k w, k + 1 ∈ T → vs[k]? = some w → ∀ j, j ∈ refs w → objLev s j = some base) ∧
-      (i ∈ D → ∀ (k : Nat) w, k + 1 ∈ T → vs[k]? = some w → False)
+/-- Each thing a value leads to is at level `l` exactly. -/
+def AtLev (s : St) (l : Nat) (w : Val) : Prop := ∀ j, j ∈ refs w → objLev s j = some l
+
+/-- W9, for what a function was called with: each thing a function value it casts stores into is at its
+base exactly, and one it casts below its top stores into nothing it captured. -/
+def FnArgs [Cert] (s : St) (base : Nat) (K D : List Nat) (args : List Val) : Prop :=
+  ∀ (i : Nat) (v : Val), args[i]? = some v →
+    (i ∈ K → Sto (AtLev s base) (fun _ => False) v) ∧ (i ∈ D → Kept v)
 
 /-- One frame, whose depth ends at `top`: W3, W4, W5, and its names matching the checker's. -/
 def FrameOK [Cert] (s : St) (ty : Nat → Ty) (fr : Frame) (c : FC) (top : Nat) : Prop :=
@@ -183,7 +243,7 @@ def FrameOK [Cert] (s : St) (ty : Nat → Ty) (fr : Frame) (c : FC) (top : Nat) 
     claim s fr.base c.args (c.env.region.lookup x) v) ∧
   (∀ i v, c.args[i]? = some v → ∀ j, j ∈ refs v →
     ∃ l, objLev s j = some l ∧ l ≤ fr.base ∧ (i ∈ c.T → l = fr.base)) ∧
-  FnArgs s fr.base c.D c.args
+  FnArgs s fr.base c.K c.D c.args
 
 /-- Every frame, the running one first, each ending where the one above it starts. -/
 def FramesOK [Cert] (s : St) (ty : Nat → Ty) : List Frame → List FC → Nat → Prop

@@ -173,12 +173,13 @@ theorem n_plain (g : Nat) (env : Env) : ∀ st, plain st = true → NearM env.re
     · exact NearM.bind (n_storeInto _ _ _ _) (fun _ => QuietM.near (QuietM.pure _))
     · exact QuietM.near (QuietM.pure _)
   | callm sid f args => exact QuietM.near (q_callMB env f args)
-  | deflam sid x caps body => exact NearM.bind (QuietM.near (q_checkLam g caps body)) (fun _ => QuietM.near (QuietM.pure _))
+  | deflam sid x caps body => exact NearM.bind (QuietM.near (q_checkLam g caps body)) (fun _ => NearM.bind (QuietM.near (q_lamDeep env caps _)) (fun _ => QuietM.near (QuietM.pure _)))
   | retlam sid caps body =>
-    exact NearM.bind (QuietM.near (q_checkLam g caps body)) (fun _ => NearM.bind (QuietM.near (q_letGo _)) (fun _ =>
-      NearM.bind (QuietM.near (q_ret _)) (fun _ => QuietM.near (QuietM.pure _))))
+    exact NearM.bind (QuietM.near (q_checkLam g caps body)) (fun _ => NearM.bind (QuietM.near (q_lamDeep env caps _)) (fun _ =>
+      NearM.bind (QuietM.near (q_letGo _)) (fun _ => NearM.bind (QuietM.near (q_ret _)) (fun _ => QuietM.near (QuietM.pure _)))))
   | callf sid f x => exact NearM.bind (QuietM.near (q_castB env _ _)) (fun _ => QuietM.near (QuietM.pure _))
   | usef sid f => exact NearM.bind (QuietM.near (q_castB env _ _)) (fun _ => QuietM.near (QuietM.pure _))
+  | useg sid f => exact NearM.bind (QuietM.near (q_castB env _ _)) (fun _ => QuietM.near (QuietM.pure _))
   | usefs sid x =>
     refine NearM.bind (QuietM.near QuietM.get) (fun _ => ?_)
     split
@@ -294,12 +295,13 @@ theorem one_plain {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {O : Bool} {c
   | failoff sid => obtain ⟨_, _, _, e'⟩ := checkStmt_failoff h; subst e'; exact hO
   | deflam sid x caps body =>
     obtain ⟨hx, _, _, _⟩ := typedStmt_deflam ht
-    obtain ⟨T, _, e'⟩ := checkStmt_deflam h
+    obtain ⟨T, _, _, _, e'⟩ := checkStmt_deflam h
     subst e'
     exact oneOK_define hE hx hO
-  | retlam sid caps body => obtain ⟨_, _, _, _, e', _⟩ := checkStmt_retlam h; subst e'; exact hO
+  | retlam sid caps body => obtain ⟨_, _, _, _, _, _, e', _⟩ := checkStmt_retlam h; subst e'; exact hO
   | callf sid f x => obtain ⟨_, e'⟩ := checkStmt_callf h; subst e'; exact hO
   | usef sid f => obtain ⟨_, e'⟩ := checkStmt_usef h; subst e'; exact hO
+  | useg sid f => obtain ⟨_, e'⟩ := checkStmt_useg h; subst e'; exact hO
   | usefs sid x => obtain ⟨e', _⟩ := checkStmt_usefs h; subst e'; exact hO
   | rabbit sid body => cases hp
   | ite sid yes no => cases hp

@@ -113,7 +113,12 @@ Pull a book on collections.
         the map from text to fact uses-constants,
         the map from number to fact frame-constants,
         the map from text to fact value-functions,
-        the map from text to text changes-captured,
+        the map from text to series of text changes-captured,
+        the map from text to fact captured-functions,
+        the map from text to fact leading,
+        the map from text to text shared-locals,
+        the map from text to text shared-inside,
+        the series of function-value task-uses,
         the map from text to fact getter-reads,
         the map from text to fact loose,
         the series of copied-store copied-stores).
@@ -167,7 +172,12 @@ Pull a book on collections.
             the uses-constants a map from text to fact,
             the frame-constants a map from number to fact,
             the value-functions a map from text to fact,
-            the changes-captured a map from text to text,
+            the changes-captured a map from text to series of text,
+            the captured-functions a map from text to fact,
+            the leading a map from text to fact,
+            the shared-locals a map from text to text,
+            the shared-inside a map from text to text,
+            the task-uses a series of function-value,
             the getter-reads a map from text to fact,
             the loose a map from text to fact,
             the copied-stores a series of copied-store }.
@@ -323,6 +333,17 @@ Pull a book on collections.
         If one's store-now is 0, return.
         Define found as cast one's look-up on (name).
         If found is void, return.
+        // For every body around this one too: a name of theirs may be read only in here.
+        If (the entry for "{one's store-now}\t{name}" in one's stores's leading) is void:
+            If cast one's leads-to-container on (found's shape):
+                Define reading as one's store-now.
+                While reading is greater than 0, repeat:
+                    In one's stores's leading, the entry for "{reading}\t{name}" becomes true.
+                    Define around as item reading of one's stores's frames.
+                    The reading becomes around's parent.
+                Done.
+            Done.
+        Done.
         If cast is-shared on (found) is false or found's parameter, return.
         If cast one's holds-constant on (found) is false, return.
         Define index as one's store-now.
@@ -453,6 +474,129 @@ Pull a book on collections.
         Return counted.
     Done.
 
+    // ── What a function changes of what it captured, and gives back of it ──
+
+    /// A place outside a body that something can be changed in: not a constant.
+    Bind fact to is-shared-place, given (the number place):
+        Return cast is-outer on (place) and place is not cast constant-place.
+    Done.
+
+    /// The first name a function captured that its body, or a function it casts, may change; or "".
+    Bind text to first-changed unto checker, given (the text stored-as):
+        For each name in the entry for stored-as in one's stores's changes-captured but void is a series of text, repeat:
+            Return name.
+        Done.
+        Return "".
+    Done.
+
+    /// Writes down that a function may change a name it captured; whether that was news. Kept in
+    /// ordinal order, as C# keeps them, so the first named in a refusal is the same.
+    Bind fact to add-changed unto checker, given (the text stored-as, the text name):
+        Define kept as the entry for stored-as in one's stores's changes-captured but void is a series of text.
+        For each known-name in kept, repeat:
+            If known-name is name, return false.
+        Done.
+        Define grown as a series of text.
+        For each known-name in kept, repeat: Insert known-name into grown. Done.
+        Insert name into grown.
+        In one's stores's changes-captured, the entry for stored-as becomes cast sorted-ordinally on (grown).
+        Return true.
+    Done.
+
+    /// A name a function captured that is at one of these places: what holds the value, rather than a
+    /// function that hands it back; or "".
+    Bind text to name-at unto checker, given (the text stored-as, the series of number places):
+        Define handing-back as "".
+        For each place in cast places-in-order on (places), repeat:
+            If cast is-shared-place on (place):
+                Define there as a series of text.
+                For each noted-name in the entry for stored-as in one's stores's captured-as but void is a series of captured-note, repeat:
+                    If noted-name's place is place, insert noted-name's name into there.
+                Done.
+                For each name in cast sorted-ordinally on (there), repeat:
+                    If (the entry for "{stored-as}\t{name}" in one's stores's captured-functions) is void, return name.
+                    If handing-back is "", the handing-back becomes name.
+                Done.
+            Done.
+        Done.
+        Return handing-back.
+    Done.
+
+    /// A name of a body's own that leads to something captured, or, with `inside`, holds it: which.
+    Bind void to note-shared-local unto checker, given (the number index, the text name, the series of number places, the fact inside):
+        Define frame as item index of one's stores's frames.
+        Define shared-key as "{index}\t{name}".
+        If (the entry for shared-key in one's stores's leading) is void, return.
+        If (the entry for name in frame's captured) is not void or (the entry for name in frame's positions) is not void, return.
+        Define leads-out as false.
+        For each place in places, repeat:
+            If cast is-shared-place on (place), the leads-out becomes true.
+        Done.
+        If leads-out is false, return.
+        Define called as cast one's name-at on (frame's summary, places).
+        If called is "", the called becomes name.
+        If inside, in one's stores's shared-inside, the entry for shared-key becomes called.
+        Otherwise, in one's stores's shared-locals, the entry for shared-key becomes called.
+    Done.
+
+    /// What a body changes of what it captured, beyond the names it changes by hand: through a function
+    /// it casts or hands on, and through a name of its own that leads there. Whether that was news.
+    Bind fact to grow-changed unto checker, given (the number index):
+        Define frame as item index of one's stores's frames.
+        If the size of frame's captured is 0, return false.
+        Define own as frame's summary.
+        Define grew as false.
+        Cast one's trace-frame on (index).
+        For each call-index in frame's calls, repeat:
+            Define noted as item call-index of one's stores's calls.
+            Define others as a series with (noted's callee).
+            For each handing in noted's passes, repeat: Insert handing's handed into others. Done.
+            For each other in others, repeat:
+                If other is not own:
+                    For each name in the entry for other in one's stores's changes-captured but void is a series of text, repeat:
+                        // One written in this body may change a name of this body's own, which is nobody
+                        // else's, unless that name leads to something captured.
+                        If cast one's written-in on (other) is not index or (the entry for name in frame's captured) is not void:
+                            If cast one's add-changed on (own, name), the grew becomes true.
+                        Done.
+                        Otherwise:
+                            Define led as the entry for "{index}\t{name}" in one's stores's shared-locals but void is "".
+                            If led is not "":
+                                If cast one's add-changed on (own, led), the grew becomes true.
+                            Done.
+                        Done.
+                    Done.
+                Done.
+            Done.
+        Done.
+        Define front as "{index}\t".
+        Define found as a series of text.
+        For each pair in one's stores's shared-locals, repeat:
+            If the key of pair starts with front:
+                Define name as item 2 of (the key of pair split by "\t").
+                If cast may-mutate-in-place on (frame's body, name), insert (the value of pair) into found.
+            Done.
+        Done.
+        For each pair in one's stores's shared-inside, repeat:
+            If the key of pair starts with front:
+                Define name as item 2 of (the key of pair split by "\t").
+                If cast may-mutate-within on (frame's body, name), insert (the value of pair) into found.
+            Done.
+        Done.
+        For each name in found, repeat:
+            If cast one's add-changed on (own, name), the grew becomes true.
+        Done.
+        Return grew.
+    Done.
+
+    /// Whether what a function hands back may lead to something it captured.
+    Bind fact to gives-captured unto checker, given (the text stored-as):
+        For each place in cast one's places-of on (stored-as, one's stores's reaches), repeat:
+            If cast is-shared-place on (place), return true.
+        Done.
+        Return false.
+    Done.
+
     /// Begins a body. `summary` is the key its pairs go under, or "" for a body no cast can ask;
     /// `parameters` is a list of `[<type> <name>]`; `reached` is what `captured-names` gave, or
     /// an empty map for a body that captures nothing. Gives back the frame to go back to.
@@ -513,6 +657,7 @@ Pull a book on collections.
                         Define found as cast one's look-up on (the key of pair).
                         If found is not void:
                             If cast one's leads-to-container on (found's shape):
+                                If found's shape's kind is "FunctionType", in one's stores's captured-functions, the entry for "{summary}\t{the key of pair}" becomes true.
                                 Cast one's note-captured-as on (summary, captured-place-of, the key of pair, cast one's depth-key on (the key of pair)).
                             Done.
                         Done.
@@ -550,7 +695,10 @@ Pull a book on collections.
         If (the entry for index in one's stores's traced) is not void, return.
         In one's stores's traced, the entry for index becomes true.
         Define frame as item index of one's stores's frames.
-        If the number of frame's stores is 0 and the number of frame's calls is 0 and the number of frame's copies is 0 and the number of frame's given-back is 0, return.
+        // One that captured something is traced whatever it does: what a name of its own leads to says
+        // whether a change to it is a change to something captured.
+        Define following as frame's summary is not "" and the size of frame's captured is greater than 0.
+        If following is false and the number of frame's stores is 0 and the number of frame's calls is 0 and the number of frame's copies is 0 and the number of frame's given-back is 0, return.
         // Traced again at the end, once what the functions it casts store is known (O2) — by then
         // the names a body written inside another reached are out of scope, so what they were is
         // kept the first time.
@@ -614,6 +762,14 @@ Pull a book on collections.
                 If (the entry for held-name in holds) is void, in holds, the entry for held-name becomes a series of number.
             Done.
             Define locals as cast one's local-depths on (gathered, frame's positions, frame's referenced, frame's captured, true, index, holds, split-names).
+            If following:
+                For each pair in locals, repeat:
+                    Cast one's note-shared-local on (index, the key of pair, the value of pair, false).
+                Done.
+                For each pair in holds, repeat:
+                    Cast one's note-shared-local on (index, the key of pair, the value of pair, true).
+                Done.
+            Done.
             For each store in frame's stores, repeat:
                 For each place in cast one's reach-of on (store's value, frame's positions, frame's referenced, locals, frame's captured, holds), repeat:
                     Insert place into store's sources.
@@ -1553,8 +1709,8 @@ Pull a book on collections.
         Done.
         // A function with no name that changes what it captured, handed to one that casts it in a
         // task: the race of SOUNDNESS §8, reached through a parameter (2026-12-11, as in C#).
-        Define changes as the entry for handing's handed in one's stores's changes-captured.
-        If changes is not void and cast one's is-tasked on (noted's callee, handing's slot):
+        Define changes as cast one's first-changed on (handing's handed).
+        If changes is not "" and cast one's is-tasked on (noted's callee, handing's slot):
             Return a failure (cast refusal-of on (
                 "this function changes '{changes}', which it captured, and it is handed to something that may cast it in a task",
                 "It is handed to {noted's display}, which casts the function it is given inside a task, or keeps it, or has no body to read. A function value crosses into a task as itself, sharing what it captured, so the change would come from another thread",
@@ -1747,6 +1903,9 @@ Pull a book on collections.
             Done.
             For each frame-index in one's stores's closed, repeat:
                 Define frame as item frame-index of one's stores's frames.
+                If frame's summary is not "":
+                    If cast one's grow-changed on (frame-index), the changed becomes true.
+                Done.
                 If frame's summary is not "" and the number of frame's given-back is greater than 0:
                     Cast one's trace-frame on (frame-index).
                     Define kept-reaches as the entry for frame's summary in one's stores's reaches.
@@ -1813,8 +1972,8 @@ Pull a book on collections.
                         noticed's line, "keep it where nothing can follow it",
                         "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.")).
                 Done.
-                Define changes as the entry for noticed's stored-as in one's stores's changes-captured.
-                If changes is not void:
+                Define changes as cast one's first-changed on (noticed's stored-as).
+                If changes is not "":
                     Define naming as "'{noticed's name}'".
                     If noticed's name is "this function", the naming becomes noticed's name.
                     Return a failure (cast refusal-of on (
@@ -1826,6 +1985,29 @@ Pull a book on collections.
             Done.
         Done.
 
+        // A function value crosses into a task as itself, sharing what it captured: one that changes any
+        // of that, or gives it back for the task to change, may not be used there (B33).
+        For each noticed in one's stores's task-uses, repeat:
+            Define changes as cast one's first-changed on (noticed's stored-as).
+            If changes is not "":
+                Return a failure (cast refusal-of on (
+                    "this task uses '{noticed's name}', a function that changes '{changes}' from outside the task",
+                    "A function value crosses into a task as itself, sharing what it captured with the thread that made it — so the change would come from another thread",
+                    noticed's line, "use '{noticed's name}' inside a task",
+                    "Make the change outside the task, from what the task sends back or returns.")).
+            Done.
+            If cast one's gives-captured on (noticed's stored-as):
+                Define led-to as cast one's name-at on (noticed's stored-as, cast one's places-of on (noticed's stored-as, one's stores's reaches)).
+                Define giving as "gives back something".
+                If led-to is not "", the giving becomes "gives back '{led-to}'".
+                Return a failure (cast refusal-of on (
+                    "this task uses '{noticed's name}', a function that {giving} from outside the task",
+                    "A function value crosses into a task as itself, sharing what it captured with the thread that made it — so the task would hold the very value the other thread has, and a change to it would race",
+                    noticed's line, "use '{noticed's name}' inside a task",
+                    "Cast '{noticed's name}' before the task and use what it gives back, which the task gets its own copy of.")).
+            Done.
+        Done.
+
         For each noted in one's stores's calls, repeat:
             If cast one's stores-anything on (noted's callee):
                 For each one-pair in cast one's pairs-of on (noted's callee), repeat:
@@ -1833,7 +2015,7 @@ Pull a book on collections.
                 Done.
             Done.
             For each handing in noted's passes, repeat:
-                If cast one's stores-anything on (handing's handed) or (the entry for handing's handed in one's stores's changes-captured) is not void:
+                If cast one's stores-anything on (handing's handed) or cast one's first-changed on (handing's handed) is not "":
                     Cast one's refuse-at-pass on (noted, handing) or pass the failure off.
                 Done.
             Done.

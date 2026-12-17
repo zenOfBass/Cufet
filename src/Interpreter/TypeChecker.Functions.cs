@@ -466,6 +466,10 @@ public sealed partial class TypeChecker
             TryLookup(bind.Name, out var ownInfo) && ownInfo!.Type is FunctionType ownType ? ownType.Stores : null,
             bind.Body, bind.Parameters.Select(p => (p.Name, (CufetType?)ResolveParamType(p.Type))), false,
             isNested ? CapturedNames(saved.V) : null);
+        // One written inside another shares what it captured just as a function with no name does.
+        if (storeFrame.Summary is { } ownStores && storeFrame.Captured.Count > 0)
+            ownStores.Changed.UnionWith(ChangedThrough(bind.Body, bind.Parameters.Select(p => p.Name))
+                                        .Where(storeFrame.Captured.ContainsKey));
 
         try
         {
@@ -613,7 +617,8 @@ public sealed partial class TypeChecker
         _overloadBodyIsFallible   = false; // nested lambdas are standalone, not part of the overload
         // Made before the body is checked, and given to the type afterwards: a function value
         // carries what it stores exactly as a named one does.
-        var lambdaStores = new StoreSummary { IsValue = true, ChangesCaptured = ChangedThrough(lambda) };
+        var lambdaStores = new StoreSummary { IsValue = true };
+        lambdaStores.Changed.UnionWith(ChangedThrough(lambda.Body, lambda.Parameters.Select(p => p.Name)));
         var storeFrame = OpenStoreFrame(
             lambdaStores, lambda.Body, lambda.Parameters.Select(p => (p.Name, (CufetType?)ResolveParamType(p.Type))), false,
             CapturedNames(saved.V));

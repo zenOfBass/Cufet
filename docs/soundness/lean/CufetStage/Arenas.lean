@@ -126,7 +126,7 @@ theorem place_move {s s' : St} {base : Nat} {args : List Val} {v : Val} (hv : St
   | .B ps, h => fun j hj => by
     obtain ⟨i, hi, w, j', hw, hj', l, l', h1, h2, hle⟩ := h j hj
     exact ⟨i, hi, w, j', hw, hj', l, l', hv j hj l h1, ha i w hw j' hj' l' h2, hle⟩
-  | .F _ _ _ b, h => place_move hv ha b h
+  | .F _ _ _ b _, h => place_move hv ha b h
 
 omit [Cert] in
 theorem spotOK_move {s s' : St} {base : Nat} {args : List Val} {v : Val} (hv : Stays s s' v)
@@ -135,6 +135,160 @@ theorem spotOK_move {s s' : St} {base : Nat} {args : List Val} {v : Val} (hv : S
   | .par _, h => h
   | .lost, _ => trivial
 
+mutual
+/-- What `P` and `Q` say may be said more weakly, of everything the value leads to. -/
+theorem sto_mono {P P' Q Q' : Val → Prop} : ∀ v : Val, (∀ w, (∀ j, j ∈ refs w → j ∈ refs v) → P w → P' w) →
+    (∀ w, (∀ j, j ∈ refs w → j ∈ refs v) → Q w → Sto P' Q' w) → Sto P Q v → Sto P' Q' v
+  | .clo caps body env vals, hP, hQ, h => by
+    unfold Sto at h
+    rcases h with h | ⟨sm, hok, h⟩
+    · exact hQ _ (fun _ h => h) h
+    · unfold Sto
+      exact Or.inr ⟨sm, hok, stoV_mono sm vals 0 (fun w hw => hP w (fun j hj => List.mem_append_right _ (hw j hj)))
+        (fun w hw => hQ w (fun j hj => List.mem_append_right _ (hw j hj))) h⟩
+  | .none, _, _, _ => by unfold Sto; trivial
+  | .num, _, _, _ => by unfold Sto; trivial
+  | .obj _, _, _, _ => by unfold Sto; trivial
+  | .box _, _, _, _ => by unfold Sto; trivial
+  | .crate _, _, _, _ => by unfold Sto; trivial
+  | .cap _ _, _, _, _ => by unfold Sto; trivial
+
+theorem stoV_mono {P P' Q Q' : Val → Prop} (sm : Summary) : ∀ (v : Val) (k : Nat),
+    (∀ w, (∀ j, j ∈ refs w → j ∈ refs v) → P w → P' w) →
+    (∀ w, (∀ j, j ∈ refs w → j ∈ refs v) → Q w → Sto P' Q' w) → StoV P Q sm k v → StoV P' Q' sm k v
+  | .cap u rest, k, hP, hQ, h => by
+    unfold StoV at h ⊢
+    obtain ⟨h1, h2, h3, h4⟩ := h
+    have hl : ∀ (w : Val), (∀ j, j ∈ refs w → j ∈ refs u) → ∀ j, j ∈ refs w → j ∈ refs (.cap u rest) :=
+      fun w hw j hj => List.mem_append_left _ (hw j hj)
+    have hr : ∀ (w : Val), (∀ j, j ∈ refs w → j ∈ refs rest) → ∀ j, j ∈ refs w → j ∈ refs (.cap u rest) :=
+      fun w hw j hj => List.mem_append_right _ (hw j hj)
+    exact ⟨fun hk => hP u (hl u (fun _ h => h)) (h1 hk),
+      fun hk => sto_mono u (fun w hw => hP w (hl w hw)) (fun w hw => hQ w (hl w hw)) (h2 hk), h3,
+      stoV_mono sm rest (k + 1) (fun w hw => hP w (hr w hw)) (fun w hw => hQ w (hr w hw)) h4⟩
+  | .none, _, _, _, _ => by unfold StoV; trivial
+  | .num, _, _, _, _ => by unfold StoV; trivial
+  | .obj _, _, _, _, _ => by unfold StoV; trivial
+  | .box _, _, _, _, _ => by unfold StoV; trivial
+  | .crate _, _, _, _, _ => by unfold StoV; trivial
+  | .clo _ _ _ _, _, _, _, _ => by unfold StoV; trivial
+end
+
+mutual
+/-- A function value that stores into nothing it captured keeps to anything. -/
+theorem sto_kept {P Q : Val → Prop} : ∀ v : Val, Kept v → Sto P Q v
+  | .clo caps body env vals, h => by
+    unfold Kept at h
+    obtain ⟨sm, hok, h⟩ := h
+    unfold Sto
+    exact Or.inr ⟨sm, hok, stoV_kept sm vals 0 h⟩
+  | .none, _ => by unfold Sto; trivial
+  | .num, _ => by unfold Sto; trivial
+  | .obj _, _ => by unfold Sto; trivial
+  | .box _, _ => by unfold Sto; trivial
+  | .crate _, _ => by unfold Sto; trivial
+  | .cap _ _, _ => by unfold Sto; trivial
+
+theorem stoV_kept {P Q : Val → Prop} (sm : Summary) : ∀ (v : Val) (k : Nat), KeptV sm k v → StoV P Q sm k v
+  | .cap u rest, k, h => by
+    unfold KeptV at h
+    obtain ⟨h1, h2, h3, h4⟩ := h
+    unfold StoV
+    exact ⟨fun hk => (h1 hk).elim, fun hk => sto_kept u (h2 hk), h3, stoV_kept sm rest (k + 1) h4⟩
+  | .none, _, _ => by unfold StoV; trivial
+  | .num, _, _ => by unfold StoV; trivial
+  | .obj _, _, _ => by unfold StoV; trivial
+  | .box _, _, _ => by unfold StoV; trivial
+  | .crate _, _, _ => by unfold StoV; trivial
+  | .clo _ _ _ _, _, _ => by unfold StoV; trivial
+end
+
+mutual
+/-- One whose stores keep to nothing at all stores into nothing it captured. -/
+theorem kept_sto : ∀ v : Val, Sto (fun _ => False) (fun w => Kept w) v → Kept v
+  | .clo caps body env vals, h => by
+    unfold Sto at h
+    rcases h with h | ⟨sm, hok, h⟩
+    · exact h
+    · unfold Kept; exact ⟨sm, hok, keptV_sto sm vals 0 h⟩
+  | .none, _ => by unfold Kept; trivial
+  | .num, _ => by unfold Kept; trivial
+  | .obj _, _ => by unfold Kept; trivial
+  | .box _, _ => by unfold Kept; trivial
+  | .crate _, _ => by unfold Kept; trivial
+  | .cap _ _, _ => by unfold Kept; trivial
+
+theorem keptV_sto (sm : Summary) : ∀ (v : Val) (k : Nat), StoV (fun _ => False) (fun w => Kept w) sm k v → KeptV sm k v
+  | .cap u rest, k, h => by
+    unfold StoV at h
+    obtain ⟨h1, h2, h3, h4⟩ := h
+    unfold KeptV
+    exact ⟨h1, fun hk => kept_sto u (h2 hk), h3, keptV_sto sm rest (k + 1) h4⟩
+  | .none, _, _ => by unfold KeptV; trivial
+  | .num, _, _ => by unfold KeptV; trivial
+  | .obj _, _, _ => by unfold KeptV; trivial
+  | .box _, _, _ => by unfold KeptV; trivial
+  | .crate _, _, _ => by unfold KeptV; trivial
+  | .clo _ _ _ _, _, _ => by unfold KeptV; trivial
+end
+
+/-- The captures of a function value, one by one. -/
+theorem stoV_mk {P Q : Val → Prop} (sm : Summary) : ∀ (vs : List Val) (k : Nat), StoV P Q sm k (mkCaps vs) ↔
+    ∀ (i : Nat) (w : Val), vs[i]? = some w → (k + i + 1 ∈ sm.stores → P w) ∧ (k + i + 1 ∈ sm.casts → Sto P Q w) ∧
+      (k + i + 1 ∈ sm.deep → Kept w)
+  | [], k => by simp [mkCaps, StoV]
+  | v :: vs, k => by
+    show StoV P Q sm k (.cap v (mkCaps vs)) ↔ _
+    unfold StoV
+    rw [stoV_mk sm vs (k + 1)]
+    constructor
+    · rintro ⟨h1, h2, h3, h4⟩ i w hw
+      cases i with
+      | zero => simp at hw; subst hw; exact ⟨h1, h2, h3⟩
+      | succ i =>
+        have := h4 i w (by simpa using hw)
+        rw [show k + 1 + i = k + (i + 1) by omega] at this
+        exact this
+    · intro h
+      obtain ⟨h1, h2, h3⟩ := h 0 v (by simp)
+      refine ⟨h1, h2, h3, fun i w hw => ?_⟩
+      have := h (i + 1) w (by simpa using hw)
+      rw [show k + 1 + i = k + (i + 1) by omega]
+      exact this
+
+/-- A parameter is no less one where nothing but levels has moved. -/
+theorem sto_par {P : Val → Prop} {args : List Val} {ps : List Nat} {v : Val} (h : IsPar args ps v) :
+    Sto P (IsPar args ps) v := by
+  cases v <;> unfold Sto <;> first | trivial | exact Or.inl h
+
+omit [Cert] in
+theorem atSpot_move {s s' : St} {base : Nat} {args : List Val} {sp : List Spot} {v : Val} (hv : Stays s s' v)
+    (ha : ∀ (i : Nat) w, args[i]? = some w → Stays s s' w) (h : AtSpot s base args sp v) : AtSpot s' base args sp v := by
+  obtain ⟨p, hp, h⟩ := h; exact ⟨p, hp, spotOK_move hv ha p h⟩
+
+omit [Cert] in
+theorem resOK_move {s s' : St} {base : Nat} {args : List Val} {res : List Piece} {ret : Option RetSum} {vs : List Val}
+    (hv : ∀ (i : Nat) w, vs[i]? = some w → Stays s s' w) (ha : ∀ (i : Nat) w, args[i]? = some w → Stays s s' w)
+    (h : ResOK s base args res ret vs) : ResOK s' base args res ret vs := by
+  rcases h with h | h
+  · exact Or.inl h
+  · right
+    match ret, h with
+    | none, _ => trivial
+    | some .fresh, h => exact h
+    | some .m0, h => exact h
+    | some (.reg (.E _)), h => exact h
+    | some (.reg (.M _)), h => exact h
+    | some (.reg (.F _ _ _ _ _)), h => exact h
+    | some (.reg (.A 0)), h => exact h
+    | some (.reg (.A (i + 1))), h =>
+      obtain ⟨p, hp, r, hr, h⟩ := h
+      exact ⟨p, hp, r, hr, fun w hw => place_move (hv i w hw) ha r (h w hw)⟩
+    | some (.reg (.B ps)), h =>
+      refine ⟨h.1, fun i hi => ?_⟩
+      obtain ⟨p, hp, r, hr, hw', h⟩ := h.2 i hi
+      exact ⟨p, hp, r, hr, hw', fun w hw => place_move (hv i w hw) ha r (h w hw)⟩
+
 theorem claim_move {s s' : St} {base : Nat} {args : List Val} {v : Val} (hv : Stays s s' v)
     (ha : ∀ (i : Nat) w, args[i]? = some w → Stays s s' w) : ∀ r, claim s base args r v → claim s' base args r v
   | none, h => h
@@ -142,20 +296,50 @@ theorem claim_move {s s' : St} {base : Nat} {args : List Val} {v : Val} (hv : St
   | some (.M k), h => ⟨place_move hv ha _ h.1, h.2⟩
   | some (.A i), h => ⟨place_move hv ha _ h.1, h.2⟩
   | some (.B ps), h => ⟨place_move hv ha _ h.1, h.2⟩
-  | some (.F a sp ps b), h => by
+  | some (.F a sp ps b res), h => by
     refine ⟨place_move hv ha _ h.1, ?_⟩
-    rcases h.2 with hp | ⟨caps, body, env, vs, T, e, hT, hk | ⟨h0, hs⟩⟩
+    rcases h.2 with hp | ⟨caps, body, env, vs, sm, e, hT, hk | hk | ⟨h0, hs, hres⟩⟩
     · exact Or.inl hp
-    · exact Or.inr ⟨caps, body, env, vs, T, e, hT, Or.inl hk⟩
-    · refine Or.inr ⟨caps, body, env, vs, T, e, hT, Or.inr ⟨h0, ?_⟩⟩
-      intro k w hk hw
-      obtain ⟨p, hp, h⟩ := hs k w hk hw
-      exact ⟨p, hp, spotOK_move (fun j hj => hv j (by rw [e]; exact refs_clo hw hj)) ha p h⟩
+    · exact Or.inr ⟨caps, body, env, vs, sm, e, hT, Or.inl hk⟩
+    · exact Or.inr ⟨caps, body, env, vs, sm, e, hT, Or.inr (Or.inl hk)⟩
+    · subst e
+      refine Or.inr ⟨caps, body, env, vs, sm, rfl, hT, Or.inr (Or.inr ⟨h0, ?_, ?_⟩)⟩
+      · exact stoV_mono sm _ 0 (fun w hw => atSpot_move (fun j hj => hv j (List.mem_append_right _ (hw j hj))) ha)
+          (fun w _ h => sto_par h) hs
+      · exact resOK_move (fun i w hw j hj => hv j (refs_clo hw hj)) ha hres
 
-omit [Cert] in
-theorem capOK_move {s s' : St} {ty ty' : Nat → Ty} (hk : s.heap.size ≤ s'.heap.size) (hty : Extends s ty ty')
-    {t : Ty} {w : Val} (h : capOK s ty t w) : capOK s' ty' t w :=
-  ⟨h.1, h.2.1, fun j hj => by obtain ⟨a, b⟩ := h.2.2 j hj; exact ⟨by omega, by rw [hty j a]; exact b⟩⟩
+mutual
+theorem cloV_move {s s' : St} {ty ty' : Nat → Ty} (hk : s.heap.size ≤ s'.heap.size) (hty : Extends s ty ty') :
+    ∀ v : Val, cloV s.heap.size ty v → cloV s'.heap.size ty' v
+  | .clo caps body env vals, h => by
+    unfold cloV at h ⊢
+    exact ⟨h.1, fun j hj => by obtain ⟨a, b⟩ := h.2.1 j hj; exact ⟨by omega, by rw [hty j a]; exact b⟩,
+      capsV_move hk hty vals caps h.2.2⟩
+  | .none, h => by unfold cloV at h; exact h.elim
+  | .num, h => by unfold cloV at h; exact h.elim
+  | .obj _, h => by unfold cloV at h; exact h.elim
+  | .box _, h => by unfold cloV at h; exact h.elim
+  | .crate _, h => by unfold cloV at h; exact h.elim
+  | .cap _ _, h => by unfold cloV at h; exact h.elim
+
+theorem capsV_move {s s' : St} {ty ty' : Nat → Ty} (hk : s.heap.size ≤ s'.heap.size) (hty : Extends s ty ty') :
+    ∀ (v : Val) (caps : List (String × Ty)), capsV s.heap.size ty caps v → capsV s'.heap.size ty' caps v
+  | .cap w rest, c :: cs, h => by
+    unfold capsV at h ⊢
+    refine ⟨?_, capsV_move hk hty rest cs h.2⟩
+    rcases h.1 with ⟨e, h | h⟩ | ⟨e, hp, h⟩
+    · exact Or.inl ⟨e, Or.inl h⟩
+    · exact Or.inl ⟨e, Or.inr (cloV_move hk hty w h)⟩
+    · exact Or.inr ⟨e, hp, fun j hj => by obtain ⟨a, b⟩ := h j hj; exact ⟨by omega, by rw [hty j a]; exact b⟩⟩
+  | .none, [], _ => by unfold capsV; trivial
+  | .none, _ :: _, h => by unfold capsV at h; exact h.elim
+  | .num, c, h => by cases c <;> (unfold capsV at h; exact h.elim)
+  | .obj _, c, h => by cases c <;> (unfold capsV at h; exact h.elim)
+  | .box _, c, h => by cases c <;> (unfold capsV at h; exact h.elim)
+  | .crate _, c, h => by cases c <;> (unfold capsV at h; exact h.elim)
+  | .clo _ _ _ _, c, h => by cases c <;> (unfold capsV at h; exact h.elim)
+  | .cap _ _, [], h => by unfold capsV at h; exact h.elim
+end
 
 theorem valOK_move {s s' : St} {ty ty' : Nat → Ty} (hk : s.heap.size ≤ s'.heap.size) (hty : Extends s ty ty')
     {t : Ty} {v : Val} (h : valOK s ty t v) : valOK s' ty' t v := by
@@ -163,33 +347,70 @@ theorem valOK_move {s s' : St} {ty ty' : Nat → Ty} (hk : s.heap.size ≤ s'.he
       plainV v ∧ ∀ j, j ∈ refs v → j < s'.heap.size ∧ ty' j = leadTy t := fun h =>
     ⟨h.1, fun j hj => by obtain ⟨a, b⟩ := h.2 j hj; exact ⟨by omega, by rw [hty j a]; exact b⟩⟩
   cases t with
-  | F =>
-    rcases h with h | ⟨caps, body, env, vs, e, hT, he, hl, hc⟩
-    · exact Or.inl h
-    · exact Or.inr ⟨caps, body, env, vs, e, hT,
-        fun j hj => by obtain ⟨a, b⟩ := he j hj; exact ⟨by omega, by rw [hty j a]; exact b⟩, hl,
-        fun k b w h1 h2 => capOK_move hk hty (hc k b w h1 h2)⟩
-  | S => exact other h
-  | SS => exact other h
-  | B => exact other h
-  | SB => exact other h
-  | C => exact other h
-  | SF => exact other h
-  | MS => exact other h
-  | X => exact other h
-  | SX => exact other h
-  | T => exact other h
-  | ST => exact other h
-  | P => exact other h
-  | MM => exact other h
-  | MB => exact other h
-  | MT => exact other h
+  | F => exact h.imp id (cloV_move hk hty v)
+  | _ => exact other h
 
-theorem FnArgs_move {s s' : St} {base : Nat} {D : List Nat} {args : List Val}
-    (ha : ∀ (i : Nat) w, args[i]? = some w → Stays s s' w) (h : FnArgs s base D args) : FnArgs s' base D args := by
-  intro i v hv caps body env vs e
-  obtain ⟨T, hT, h1, h2⟩ := h i v hv caps body env vs e
-  exact ⟨T, hT, fun k w hk hw j hj => ha i v hv j (by rw [e]; exact refs_clo hw hj) _ (h1 k w hk hw j hj), h2⟩
+theorem capsV_iff {s : St} {ty : Nat → Ty} : ∀ (caps : List (String × Ty)) (vals : Val), capsV s.heap.size ty caps vals ↔
+    ∃ vs, vals = mkCaps vs ∧ vs.length = caps.length ∧
+      ∀ (k : Nat) (b : String × Ty) (w : Val), caps[k]? = some b → vs[k]? = some w → valOK s ty b.2 w
+  | [], vals => by
+    constructor
+    · intro h
+      cases vals <;> unfold capsV at h <;> first | exact h.elim | exact ⟨[], rfl, rfl, fun k b w h => by simp at h⟩
+    · rintro ⟨vs, e, hl, _⟩
+      have : vs = [] := List.eq_nil_of_length_eq_zero (by simpa using hl)
+      subst this; subst e; unfold mkCaps capsV; trivial
+  | c :: cs, vals => by
+    have one : ∀ w : Val, ((c.2 = .F ∧ (NoRef w ∨ cloV s.heap.size ty w)) ∨
+        (c.2 ≠ .F ∧ plainV w ∧ ∀ j, j ∈ refs w → j < s.heap.size ∧ ty j = leadTy c.2)) ↔ valOK s ty c.2 w := by
+      intro w
+      obtain ⟨n, t⟩ := c
+      cases t <;> simp [valOK]
+    constructor
+    · intro h
+      cases vals with
+      | cap w rest =>
+        unfold capsV at h
+        obtain ⟨vs, e, hl, hv⟩ := (capsV_iff cs rest).mp h.2
+        refine ⟨w :: vs, by rw [e]; rfl, by simp [hl], fun k b u hb hu => ?_⟩
+        cases k with
+        | zero => simp at hb hu; subst hb; subst hu; exact (one _).mp h.1
+        | succ k => exact hv k b u (by simpa using hb) (by simpa using hu)
+      | _ => unfold capsV at h; exact h.elim
+    · rintro ⟨vs, e, hl, hv⟩
+      cases vs with
+      | nil => simp at hl
+      | cons w vs =>
+        subst e
+        show capsV s.heap.size ty (c :: cs) (.cap w (mkCaps vs))
+        unfold capsV
+        exact ⟨(one w).mpr (hv 0 c w (by simp) (by simp)), (capsV_iff cs _).mpr ⟨vs, rfl, by simpa using hl,
+          fun k b u hb hu => hv (k + 1) b u (by simpa using hb) (by simpa using hu)⟩⟩
+
+/-- A function value, taken apart. -/
+theorem cloV_iff {s : St} {ty : Nat → Ty} {v : Val} : cloV s.heap.size ty v ↔
+    ∃ caps body env vs, v = .clo caps body env (mkCaps vs) ∧ (∃ sm, Cert.ok caps body sm) ∧
+      (∀ j, j ∈ refs env → j < s.heap.size ∧ ty j = .F) ∧ vs.length = caps.length ∧
+      ∀ (k : Nat) (b : String × Ty) (w : Val), caps[k]? = some b → vs[k]? = some w → valOK s ty b.2 w := by
+  constructor
+  · intro h
+    cases v with
+    | clo caps body env vals =>
+      unfold cloV at h
+      obtain ⟨vs, e, hl, hv⟩ := (capsV_iff caps vals).mp h.2.2
+      subst e
+      exact ⟨caps, body, env, vs, rfl, h.1, h.2.1, hl, hv⟩
+    | _ => unfold cloV at h; exact h.elim
+  · rintro ⟨caps, body, env, vs, e, h1, h2, h3, h4⟩
+    subst e
+    unfold cloV
+    exact ⟨h1, h2, (capsV_iff caps _).mpr ⟨vs, rfl, h3, h4⟩⟩
+
+theorem FnArgs_move {s s' : St} {base : Nat} {K D : List Nat} {args : List Val}
+    (ha : ∀ (i : Nat) w, args[i]? = some w → Stays s s' w) (h : FnArgs s base K D args) : FnArgs s' base K D args := by
+  intro i v hv
+  obtain ⟨h1, h2⟩ := h i v hv
+  exact ⟨fun hk => sto_mono v (fun w hw hl j hj => ha i v hv j (hw j hj) _ (hl j hj)) (fun _ _ h => h.elim) (h1 hk), h2⟩
 
 omit [Cert] in
 /-- Text keys stay as W2 has them where what was there has not moved. -/
@@ -258,7 +479,7 @@ theorem HeapOK_pushed {s : St} {ty : Nat → Ty} (hh : HeapOK s ty) : HeapOK (pu
   have hs := SameLev_pushed hh
   intro i hi
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hh i hi
-  refine ⟨h1, ?_, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht => ⟨valOK_move (Nat.le_refl _) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩, keysAt_same (s := s) (Nat.le_refl _) (fun _ _ => rfl) (fun j _ => (SameLev_pushed hh).2 j) hi h6⟩
+  refine ⟨h1, ?_, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht => ⟨valOK_move (s := s) (s' := pushed s) (Nat.le_refl _) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩, keysAt_same (s := s) (Nat.le_refl _) (fun _ _ => rfl) (fun j _ => (SameLev_pushed hh).2 j) hi h6⟩
   · show s.heap[i].hdr < (s.arenas.push {}).size
     rw [Array.size_push]; omega
   · intro e he j hj
@@ -428,7 +649,7 @@ theorem HeapOK_popped {s : St} {ty : Nat → Ty} {L : List Nat} {t : Nat} (hs : 
     (htL : t ∉ L) (hh : HeapOK s ty) : HeapOK (popped s) ty := by
   intro i hi
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hh i hi
-  refine ⟨h1, ?_, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht => ⟨valOK_move (Nat.le_refl _) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩, ?_⟩
+  refine ⟨h1, ?_, h3, ?_, fun e he => ⟨(h5 e he).1, fun ht => ⟨valOK_move (s := s) (s' := popped s) (Nat.le_refl _) (fun _ _ => rfl) ((h5 e he).2 ht).1, ((h5 e he).2 ht).2⟩⟩, ?_⟩
   · show s.heap[i].hdr < (s.arenas.modify _ _).size
     rw [Array.size_modify]; exact h2
   · intro e he j hj

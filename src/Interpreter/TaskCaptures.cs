@@ -202,11 +202,17 @@ public static class TaskCaptures
             Visit(prop.GetValue(node));
     }
 
-    public static bool MayMutate(object? node, string name)
+    /// <summary>The same, for something the name's value HOLDS, and not for that value itself.</summary>
+    public static bool MayMutateWithin(object? node, string name) => MayMutate(node, name, within: true);
+
+    /// <summary>The same, when giving the NAME another value is no change to what it led to.</summary>
+    public static bool MayMutateInPlace(object? node, string name) => MayMutate(node, name, rebinding: false);
+
+    public static bool MayMutate(object? node, string name, bool within = false, bool rebinding = true)
     {
         bool Touches(IExpression? e)
         {
-            if (e == null) return false;
+            if (e == null || within && e is VariableReference) return false;
             var refs = new HashSet<string>();
             CollectRefsDefs(e, refs, new HashSet<string>());
             return refs.Contains(name);
@@ -246,7 +252,7 @@ public static class TaskCaptures
         {
             case null: return false;
             // Rebinding the capture: the interpreter would rebind the ENCLOSING binding.
-            case BecomesStatement b when b.Name == name: return true;
+            case BecomesStatement b when !within && rebinding && b.Name == name: return true;
             case SeriesInsertStatement s          when Touches(s.Series):  return true;
             case SeriesRemoveAtStatement s     when Touches(s.Series):  return true;
             case SeriesRemoveValueStatement s  when Touches(s.Series):  return true;
@@ -288,7 +294,7 @@ public static class TaskCaptures
                     // extra refusal only costs a clean error. Descending into everything in the AST
                     // namespace is the safe direction.
                     if (val.GetType().Namespace == typeof(IStatement).Namespace
-                        && MayMutate(val, name)) found = true;
+                        && MayMutate(val, name, within, rebinding)) found = true;
                     break;
             }
         }

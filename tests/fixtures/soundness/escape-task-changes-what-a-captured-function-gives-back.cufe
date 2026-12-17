@@ -1,0 +1,18 @@
+/*  EXPECTED: REJECTED at type-check, identically by both backends.
+    A task casts a function it captured, which gives back a series it captured, and changes it.
+
+    The function changes nothing, and the task names nothing of the other thread's: what it is
+    handed back is the series itself, so both threads grow it at once. Compiled, inserts were lost
+    (docs/SOUNDNESS.md B33). */
+
+Pull a rabbit.
+    Define keep as a series of number.
+    Define g as a function given (the number q): Return keep. Done.
+    Have rabbit start a task as tk:
+        Define its as cast g on (1).
+        Insert 7 into its.
+        Return 1.
+    Done.
+    Define got as the awaited result of tk.
+    State keep.
+Done.

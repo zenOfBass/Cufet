@@ -1168,10 +1168,56 @@ def storers(r):
     return [lam for lam in r[1] if stores_captured(lam)]
 
 
+def shares(lam):
+    """Whether a function with no name may give back something it captured, or casts one it captured that
+    may: what it hands back, or changes, can then be another thread's (B33)."""
+    if len(lam) <= 3:
+        return False
+    ret, caps = lam[3], lam[2]
+    if ret == 'M0':
+        return bool(caps)                    # joined over its Returns: one of them may be a capture
+    if ret not in (None, 'F') and any(i >= 1 for i in ([ret[1]] if ret[0] == 'A' else ret[1])):
+        return True
+    return any(caps[i - 1][1] is not None and caps[i - 1][1][0] == 'L' and any(shares(g) for g in caps[i - 1][1][1])
+               for i in lam[4])
+
+
 def reaches(lam, ids):
     """Whether a function with no name is one of `ids`, or captured one that is, however far in."""
     return lam[0] in ids or any(c[1] is not None and c[1][0] == 'L' and any(reaches(g, ids) for g in c[1][1])
                                 for c in lam[2])
+
+
+def digest(r):
+    """All that is ever asked of a region. Two function values may differ only in how often one is
+    wrapped in another, `f` becoming a function that captured `f`, turn after turn of a loop: compared
+    whole, that never settles."""
+    if r is None or r[0] != 'L':
+        return r
+    ids, argument, stored, gives = set(), False, set(), set()
+
+    def walk(lam, stores):
+        ids.add(lam[0])
+        casts = lam[4] if len(lam) > 4 else ()
+        for i in lam[1]:
+            if i >= 1 and stores:
+                stored.add(digest(lam[2][i - 1][1]))
+        for i, (_, g) in enumerate(lam[2]):
+            if g is not None and g[0] == 'L':
+                for inner in g[1]:
+                    walk(inner, stores and i + 1 in casts)
+
+    for lam in r[1]:
+        argument = argument or 0 in lam[1]
+        walk(lam, True)
+        ret = lam[3] if len(lam) > 3 else None
+        if ret in (None, 'F', 'M0'):
+            gives.add(ret)
+        else:
+            for i in ([ret[1]] if ret[0] == 'A' else ret[1]):
+                gives.add((ret[0], 'q' if i == 0 else digest(lam[2][i - 1][1])))
+    return ('L', frozenset(ids), argument, frozenset(stored), frozenset(gives), any(shares(lam) for lam in r[1]),
+            r[2], r[3], r[4])
 
 
 def join(r1, r2):
@@ -1284,6 +1330,10 @@ def _B_body(body, env, funcs, summaries, ann, st):
                     for lam2 in storers(g):
                         judge_caps(lam2)
 
+    def shared_in(r):
+        """B33: a function the task captured that may give back what that function captured."""
+        return any(shares(lam) and reaches(lam, st['in_task']) for lam in r[1])
+
     def cast(r, arg):
         """Cast the function value `r` on something whose region is `arg`."""
         if st.get('in_lambda') and not FNSHAPES:
@@ -1293,7 +1343,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
             # A function the task captured shares its env with the thread that made it: one that
             # stores into what it captured, or may be a parameter handed in, would store across. One
             # the task wrote itself is its own.
-            if any(reaches(lam, st['in_task']) for lam in storers(r)) or r[4]:
+            if any(reaches(lam, st['in_task']) for lam in storers(r)) or r[4] or shared_in(r):
                 raise Reject()
         for lam in r[1]:
             if 0 in lam[1] and MUTANT != 'lambda-arg-unchecked':
@@ -1308,6 +1358,8 @@ def _B_body(body, env, funcs, summaries, ann, st):
         """A function value kept where nothing follows it: in a series, or handed back."""
         if storers(r) and MUTANT != 'storer-kept':
             raise Reject()
+        if any(shares(lam) for lam in r[1]):
+            raise Reject()                   # B33: what it changes may be what another gives back
         if st.get('in_task') and r[4] and MUTANT != 'task-keeps-parameter':
             raise Reject()                   # B33: one it captured that may store is not kept either
         st['fdeep'].update(r[4])
@@ -1318,7 +1370,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
             if T != 'F':
                 continue
             r = env.region[args[j]]
-            if st.get('in_task') and (any(reaches(lam, st['in_task']) for lam in storers(r)) or r[4]) and MUTANT != 'task-hands-storer':
+            if st.get('in_task') and (any(reaches(lam, st['in_task']) for lam in storers(r)) or r[4] or shared_in(r)) and MUTANT != 'task-hands-storer':
                 raise Reject()               # B33: nor handed to a function, which may cast it
             if j in fdeep:
                 if storers(r) and MUTANT != 'handover-deep-unchecked':
@@ -1609,7 +1661,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
             after = joined(head, inner.region)
             for skipped in ctx['skips'] if MUTANT != 'skip-not-joined' else ():
                 after = joined(after, skipped)
-            if after == head:
+            if {x: digest(r) for x, r in after.items()} == {x: digest(r) for x, r in head.items()}:
                 break
             head = after
         else:

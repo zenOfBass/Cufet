@@ -345,6 +345,17 @@ Pull a book on collections.
         If nested, the reached-names becomes cast one's captured-names on (saved).
         Define store-around as cast one's open-store-frame on (storing-as, false, cast field-of on (statement, 4),
             cast field-of on (statement, 3), false, reached-names).
+        // One written inside another shares what it captured just as a function with no name does.
+        If storing-as is not "":
+            Define opened as item (one's store-now) of one's stores's frames.
+            If the size of opened's captured is greater than 0:
+                For each changed in cast one's changed-through on (cast field-of on (statement, 3), cast field-of on (statement, 4)), repeat:
+                    If (the entry for changed in opened's captured) is not void:
+                        Define news as cast one's add-changed on (storing-as, changed).
+                    Done.
+                Done.
+            Done.
+        Done.
         Cast one's check-block on (cast field-of on (statement, 4)) or pass the failure off.
         Cast one's close-store-frame on (store-around).
         The one's recording-stash becomes earlier-recording.
@@ -473,9 +484,8 @@ Pull a book on collections.
         // function is kept where nothing follows it.
         Cast one's note-lambda-value on (storing-as, at-row, at-column).
         // What it changes of what it captured goes wherever it goes, into a task too (SOUNDNESS §8).
-        Define changed as cast one's changed-through on (said).
-        If changed is not "":
-            In one's stores's changes-captured, the entry for storing-as becomes changed.
+        For each changed in cast one's changed-through on (cast field-of on (said, 1), body), repeat:
+            Define news as cast one's add-changed on (storing-as, changed).
         Done.
 
         Define inferred as item (the number of one's expected-returns) of one's expected-returns.

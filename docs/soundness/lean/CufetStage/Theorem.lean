@@ -1,7 +1,7 @@
 import CufetStage.Nested
 /-
 The theorem of docs/SOUNDNESS.md, section 6, with objects of every shape, recursion, loops, function
-values, maps of every shape, tasks, text and failures, passed off to a caller too: a typed program that checker B
+values of every shape, maps of every shape, tasks, text and failures, passed off to a caller too: a typed program that checker B
 accepts, run with the annotations it gives, never reaches a freed object, whatever its choices and
 whether growth moves a buffer or not, on the runtime of 0.29.0 and on the one where a series grows in
 its own arena alike.
@@ -20,7 +20,7 @@ theorem call_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecCall
   exact Or.inl rfl
 
 theorem cast_zero (p : Prog) (A : Ann) : SpecCast p A 0 := by
-  intro s ty c cs fr frs v a _ _ _ _ _ _
+  intro s ty c cs fr frs v a R _ _ _ _ _ _
   show ErrE .halt s
   exact rfl
 
@@ -47,7 +47,7 @@ theorem specs {p : Prog} {S : List (String × Summary)} {A : Ann} (hW : World p 
       block_zero p S A, loop_zero, each_zero⟩
   | g + 1 => by
     have h := specs hW g
-    exact ⟨expr_step h.expr h.call, fn_step hW h.block, call_step hW h.fn, cast_step hW h.fn,
+    exact ⟨expr_step h.expr h.call h.cast, fn_step hW h.block, call_step hW h.fn, cast_step hW h.fn,
       castAll_step h.cast h.castAll, stmt_step hW h.expr h.call h.block h.loop h.each h.cast h.castAll,
       block_step hW h.stmt h.block, loop_step hW h.block h.loop, each_step hW h.block h.each⟩
 
@@ -76,9 +76,8 @@ theorem mem_of_lookup {β : Type} : ∀ (l : List (String × β)) (x : String) (
 
 /-- What the certificate says of a function with no name, which is what every invariant means by it. -/
 def lamOK (home : Bool) (p : Prog) (S : List (String × Summary)) (A : Ann) (caps : List (String × Ty))
-    (body : List Stmt) (T : List Nat) : Prop :=
-  (∀ c, c ∈ caps → c.2 ≠ .F) ∧ ∃ sm, sm.stores = T ∧
-    @Certd ⟨fun _ _ _ => True, home⟩ p S A (lamFn caps body) sm
+    (body : List Stmt) (sm : Summary) : Prop :=
+  @Certd ⟨fun _ _ _ => True, home⟩ p S A (lamFn caps body) sm
 
 /-- What the certificate and the typing give: every function certified and typed, and the main
 program checked. -/
@@ -100,9 +99,8 @@ theorem world_of {home : Bool} {p : Prog} {S : List (String × Summary)} {A : An
   · intro caps body T
     -- whether a function keeps to its summary does not turn on what its values are claimed to be
     constructor
-    · rintro ⟨h1, sm, h2, h3, h4, h5, h6⟩; exact ⟨h1, sm, h2, h3, h4, h5, h6⟩
-    · rintro ⟨h1, sm, h2, h3, h4, h5, h6⟩
-      exact ⟨h1, sm, h2, @Certd.mk ⟨fun _ _ _ => True, home⟩ p S A _ sm h3 h4 h5 h6⟩
+    · rintro ⟨h3, h4, h5, h6⟩; exact ⟨h3, h4, h5, h6⟩
+    · rintro ⟨h3, h4, h5, h6⟩; exact @Certd.mk ⟨fun _ _ _ => True, home⟩ p S A _ T h3 h4 h5 h6
   · cases hb : checkBody gasB emptyEnv p.main (bst0 home p S A) with
     | error u => rw [hb] at hM; cases hM
     | ok r => exact ⟨r.1, r.2, rfl⟩
@@ -155,10 +153,10 @@ theorem sound (home : Bool) (p : Prog) (ann : Ann) (choices : Array Bool) (reall
   obtain ⟨after, hcs, _⟩ := checkBody_ok hmain
   have hBl := (specs hW gas0).block
   have hrun : Run p ann (initSt home p ann choices realloc) (fun _ => .S)
-      { env := emptyEnv, args := [], T := b0.stores, R := b0.ret, O := b0.setone, D := b0.deep } [] { base := 0, scopes := [[]] } [] :=
+      { env := emptyEnv, args := [], T := b0.stores, R := b0.ret, O := b0.setone, D := b0.deep, K := b0.casts } [] { base := 0, scopes := [[]] } [] :=
     ⟨inv_init home p ann choices realloc _ rfl rfl, rfl, rfl, rfl⟩
   have hres := hBl _ _ _ [] _ [] p.main [] none false false 99999 (bst0 home p S ann) after b0 hrun (by simp) envOK_empty htm hcs
-    ⟨rfl, rfl, rfl, rfl⟩ ⟨fun _ h => h, fun _ h => h⟩ (RetLe.refl _) (fun h => by cases h) rfl (fun h => h)
+    ⟨rfl, rfl, rfl, rfl⟩ ⟨fun _ h => h, fun _ h => h, fun _ h => h⟩ (RetLe.refl _) (fun h => by cases h) rfl (fun h => h)
     (fun h => by cases h) (fun h => by cases h) (fun h => by cases h)
   rw [run_eq]
   cases h : runBlock gas0 p.main (initSt home p ann choices realloc) with

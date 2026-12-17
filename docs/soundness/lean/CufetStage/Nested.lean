@@ -570,10 +570,11 @@ theorem stmt_step (hW : World p S A) (hX : SpecExpr p S A g) (hC : SpecCall p S 
     | skip sid => exact body_skip hrun0 ht hc hk
     | fail sid => exact body_fail hrun0 ht hc hk
     | tryf sid body handler => exact body_tryf hW hB hrun0 hE ht hc hk
-    | deflam sid x caps body => exact body_deflam hW hrun0 hne hE ht hc hgb
+    | deflam sid x caps body => exact body_deflam hW hrun0 hne hE ht hc hgb hT
     | retlam sid caps body => exact body_retlam hW hrun0 hE ht hc hgb hT hR hO
     | callf sid f x => exact body_callf hF hrun0 hE ht hc hT
     | usef sid f => exact body_usef hF hrun0 hE ht hc hT
+    | useg sid f => exact body_useg hF hrun0 hE ht hc hT
     | callsoff sid f args => exact body_callsoff hC hrun0 hE ht hc hgb hT
     | put sid x k e => exact body_put hX hrun0 hE ht hc hgb hT
     | task sid body x t => exact body_task hB hrun0 hne hE ht hc hgb

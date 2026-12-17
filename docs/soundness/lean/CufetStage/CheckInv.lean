@@ -467,19 +467,21 @@ theorem checkStmt_callm {g : Nat} {env env' : Env} {sid : Nat} {f : String} {arg
 
 theorem checkStmt_deflam {g : Nat} {env env' : Env} {sid : Nat} {x : String} {caps : List (String × Ty)}
     {body : List Stmt} {b b' : BSt} (h : checkStmt (g + 1) env (.deflam sid x caps body) b = .ok (env', b')) :
-    ∃ T, checkLam g caps body b = .ok (T, b') ∧ env' = defEnv env x .F (some (lamReg env caps T)) := by
+    ∃ T b1, checkLam g caps body b = .ok (T, b1) ∧ lamDeep env caps T.deep b1 = .ok ((), b') ∧ env' = defEnv env x .F (some (lamReg env caps T)) := by
   obtain ⟨T, b1, h1, h2⟩ := bind_ok h
-  cases h2; exact ⟨T, h1, rfl⟩
+  obtain ⟨_, b2, h3, h2⟩ := bind_ok h2
+  cases h2; exact ⟨T, b1, h1, h3, rfl⟩
 
 theorem checkStmt_retlam {g : Nat} {env env' : Env} {sid : Nat} {caps : List (String × Ty)}
     {body : List Stmt} {b b' : BSt} (h : checkStmt (g + 1) env (.retlam sid caps body) b = .ok (env', b')) :
-    ∃ T b1 b2, checkLam g caps body b = .ok (T, b1) ∧ env' = env ∧ letGo (lamReg env caps T) b1 = .ok ((), b2) ∧
+    ∃ T b0 b1 b2, checkLam g caps body b = .ok (T, b0) ∧ lamDeep env caps T.deep b0 = .ok ((), b1) ∧ env' = env ∧ letGo (lamReg env caps T) b1 = .ok ((), b2) ∧
       b' = { b2 with ret := joinRet b2.ret (some (norm (lamReg env caps T))) } := by
-  obtain ⟨T, b1, h1, h2⟩ := bind_ok h
+  obtain ⟨T, b0, h1, h2⟩ := bind_ok h
+  obtain ⟨_, b1, h0, h2⟩ := bind_ok h2
   obtain ⟨_, b2, h3, h2⟩ := bind_ok h2
   obtain ⟨_, b3, h4, h5⟩ := bind_ok h2
   cases h4; cases h5
-  exact ⟨T, b1, b2, h1, rfl, h3, rfl⟩
+  exact ⟨T, b0, b1, b2, h1, h0, rfl, h3, rfl⟩
 
 theorem checkStmt_callf {g : Nat} {env env' : Env} {sid : Nat} {f x : String} {b b' : BSt}
     (h : checkStmt (g + 1) env (.callf sid f x) b = .ok (env', b')) :
@@ -489,6 +491,12 @@ theorem checkStmt_callf {g : Nat} {env env' : Env} {sid : Nat} {f x : String} {b
 
 theorem checkStmt_usef {g : Nat} {env env' : Env} {sid : Nat} {f : String} {b b' : BSt}
     (h : checkStmt (g + 1) env (.usef sid f) b = .ok (env', b')) :
+    castB env (env.region.lookup f) (some (.E env.d)) b = .ok ((), b') ∧ env' = env := by
+  obtain ⟨_, b1, h1, h2⟩ := bind_ok h
+  cases h2; exact ⟨h1, rfl⟩
+
+theorem checkStmt_useg {g : Nat} {env env' : Env} {sid : Nat} {f : String} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.useg sid f) b = .ok (env', b')) :
     castB env (env.region.lookup f) (some (.E env.d)) b = .ok ((), b') ∧ env' = env := by
   obtain ⟨_, b1, h1, h2⟩ := bind_ok h
   cases h2; exact ⟨h1, rfl⟩

@@ -19,14 +19,14 @@ theorem place_noObj {s : St} {base : Nat} {args : List Val} {v : Val} (h : refs 
   | .M k => by intro j hj; rw [h] at hj; cases hj
   | .A i => by intro j hj; rw [h] at hj; cases hj
   | .B ps => by intro j hj; rw [h] at hj; cases hj
-  | .F _ _ _ b => place_noObj h b
+  | .F _ _ _ b _ => place_noObj h b
 
 theorem kind_plain {s : St} {base : Nat} {args : List Val} {v : Val} (h : plainV v) : ∀ r, kind s base args r v
   | .E _ => h
   | .M _ => h
   | .A _ => h
   | .B _ => h
-  | .F _ _ _ _ => Or.inl h
+  | .F _ _ _ _ _ => Or.inl h
 
 theorem claim_noObj {s : St} {base : Nat} {args : List Val} {v : Val} (h : NoRef v) :
     ∀ r, claim s base args r v
@@ -48,7 +48,7 @@ theorem place_le {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base arg
     obtain ⟨l0, hl0, hle0⟩ := ha i w hw j' hj'
     have e : l0 = l' := Option.some.inj (hl0.symm.trans hl')
     exact ⟨l, hl, by simp [Reg.ub]; omega⟩
-  | .F _ _ _ b, h, j, hj => place_le ha b h j hj
+  | .F _ _ _ b _, h, j, hj => place_le ha b h j hj
 
 theorem claim_le {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val} (r : Reg)
     (h : claim s base args (some r) v) : ∀ j, j ∈ refs v → ∃ l, objLev s j = some l ∧ l ≤ base + r.ub :=
@@ -65,7 +65,7 @@ theorem place_weaken {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base
     obtain ⟨l, hl, _⟩ := ha i w hw j hjw
     exact ⟨i, by simp, w, j, hw, hjw, l, l, hl, hl, Nat.le_refl _⟩
   | .B ps, h => h
-  | .F _ _ _ b, h => place_weaken ha b h
+  | .F _ _ _ b _, h => place_weaken ha b h
 
 theorem claim_weaken {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val}
     (r : Reg) (h : claim s base args (some r) v) : claim s base args (some r.weaken) v :=
@@ -121,7 +121,7 @@ theorem place_params {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base
   | B qs => simp [params] at hp; subst hp; exact h
   | E k => simp [params] at hp
   | M k => simp [params] at hp
-  | F _ _ _ _ => simp [params] at hp
+  | F _ _ _ _ _ => simp [params] at hp
 
 omit [Cert] in
 theorem place_joinP {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val}
@@ -175,7 +175,7 @@ theorem place_joinB {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base 
     · simp only [e', ↓reduceIte]; exact place_joinP ha a b h
 
 omit [Cert] in
-theorem mem_joinSpots {a b : List Spot} {p : Spot} (h : p ∈ a ∨ p ∈ b) : p ∈ joinSpots a b := by
+theorem mem_joinSpots {α : Type} [BEq α] [LawfulBEq α] {a b : List α} {p : α} (h : p ∈ a ∨ p ∈ b) : p ∈ joinSpots a b := by
   unfold joinSpots
   by_cases hp : p ∈ a
   · exact List.mem_append_left _ hp
@@ -183,29 +183,50 @@ theorem mem_joinSpots {a b : List Spot} {p : Spot} (h : p ∈ a ∨ p ∈ b) : p
     · exact absurd h hp
     · exact List.mem_append_right _ (List.mem_filter.mpr ⟨h, by simp [hp]⟩)
 
+omit [Cert] in
+theorem resOK_wider {s : St} {base : Nat} {args : List Val} {res res' : List Piece} {ret : Option RetSum} {vs : List Val}
+    (hr : ∀ p, p ∈ res → p ∈ res') (h : ResOK s base args res ret vs) : ResOK s base args res' ret vs := by
+  rcases h with h | h
+  · exact Or.inl (hr _ h)
+  · right
+    match ret, h with
+    | none, _ => trivial
+    | some .fresh, h => exact hr _ h
+    | some .m0, h => exact hr _ h
+    | some (.reg (.E _)), h => exact hr _ h
+    | some (.reg (.M _)), h => exact hr _ h
+    | some (.reg (.F _ _ _ _ _)), h => exact hr _ h
+    | some (.reg (.A 0)), h => exact hr _ h
+    | some (.reg (.A (i + 1))), h => obtain ⟨p, hp, h⟩ := h; exact ⟨p, hr _ hp, h⟩
+    | some (.reg (.B ps)), h =>
+      exact ⟨fun h0 => hr _ (h.1 h0), fun i hi => by obtain ⟨p, hp, h⟩ := h.2 i hi; exact ⟨p, hr _ hp, h⟩⟩
+
 /-- A function value is one a region that says more allows too. -/
-theorem fnOK_wider {s : St} {base : Nat} {args : List Val} {a a' : Bool} {sp sp' : List Spot} {ps ps' : List Nat} {v : Val}
-    (h : fnOK s base args a sp ps v) (ha : a = true → a' = true) (hs : ∀ p, p ∈ sp → p ∈ sp')
-    (hp : ∀ i, i ∈ ps → i ∈ ps') : fnOK s base args a' sp' ps' v := by
-  rcases h with h | ⟨caps, body, env, vs, T, e, hT, ⟨h1, i, hi, hv⟩ | ⟨h0, h1⟩⟩
+theorem fnOK_wider {s : St} {base : Nat} {args : List Val} {a a' : Bool} {sp sp' : List Spot} {ps ps' : List Nat}
+    {res res' : List Piece} {v : Val}
+    (h : fnOK s base args a sp ps res v) (ha : a = true → a' = true) (hs : ∀ p, p ∈ sp → p ∈ sp')
+    (hp : ∀ i, i ∈ ps → i ∈ ps') (hr : ∀ p, p ∈ res → p ∈ res') : fnOK s base args a' sp' ps' res' v := by
+  rcases h with h | ⟨caps, body, env, vs, sm, e, hT, h | ⟨h1, ⟨i, hi, hv⟩, h2⟩ | ⟨h0, h1, h2⟩⟩
   · exact Or.inl h
-  · exact Or.inr ⟨caps, body, env, vs, T, e, hT, Or.inl ⟨ha h1, i, hp i hi, hv⟩⟩
-  · exact Or.inr ⟨caps, body, env, vs, T, e, hT, Or.inr ⟨fun h => ha (h0 h), fun k w hk hw => by
-      obtain ⟨p, hp', hq⟩ := h1 k w hk hw; exact ⟨p, hs p hp', hq⟩⟩⟩
+  · exact Or.inr ⟨caps, body, env, vs, sm, e, hT, Or.inl (hs _ h)⟩
+  · exact Or.inr ⟨caps, body, env, vs, sm, e, hT, Or.inr (Or.inl ⟨ha h1, ⟨i, hp i hi, hv⟩, hr _ h2⟩)⟩
+  · refine Or.inr ⟨caps, body, env, vs, sm, e, hT, Or.inr (Or.inr ⟨fun h => ha (h0 h), ?_, resOK_wider hr h2⟩)⟩
+    exact stoV_mono sm _ 0 (fun w _ ⟨p, hp', hq⟩ => ⟨p, hs p hp', hq⟩)
+      (fun w _ ⟨i, hi, hw⟩ => sto_par ⟨i, hp i hi, hw⟩) h1
 
 /-- Any function value a region allows, as one that may not be cast. -/
 theorem kind_lost {s : St} {base : Nat} {args : List Val} {r : Reg} {v : Val} (h : kind s base args r v) (b : Reg) :
-    kind s base args (.F true [.lost] [] b) v := by
-  have plain : plainV v → kind s base args (.F true [.lost] [] b) v := Or.inl
+    kind s base args (.F true [.lost] [] b [.any]) v := by
+  have plain : plainV v → kind s base args (.F true [.lost] [] b [.any]) v := Or.inl
   cases r with
   | E _ => exact plain h
   | M _ => exact plain h
   | A _ => exact plain h
   | B _ => exact plain h
-  | F a sp ps _ =>
-    rcases h with h | ⟨caps, body, env, vs, T, e, hT, _⟩
+  | F a sp ps _ res =>
+    rcases h with h | ⟨caps, body, env, vs, sm, e, hT, _⟩
     · exact plain h
-    · exact Or.inr ⟨caps, body, env, vs, T, e, hT, Or.inr ⟨fun _ => rfl, fun _ _ _ _ => ⟨.lost, by simp, trivial⟩⟩⟩
+    · exact Or.inr ⟨caps, body, env, vs, sm, e, hT, Or.inl (by simp)⟩
 
 theorem kind_joinP {s : St} {base : Nat} {args : List Val} {v : Val} (h : plainV v) (a b : Reg) :
     kind s base args (joinP a b) v := kind_plain h _
@@ -218,34 +239,34 @@ theorem claim_joinR {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base 
   · subst e; simp only [↓reduceIte]; rcases h with h | h <;> exact h
   · simp only [e, ↓reduceIte]
     have hp : place s base args (joinP a b) v := place_joinP ha a b (h.imp (·.1) (·.1))
-    have lost : claim s base args (some (.F true [.lost] [] (joinP a b))) v :=
+    have lost : claim s base args (some (.F true [.lost] [] (joinP a b) [.any])) v :=
       ⟨hp, by rcases h with h | h <;> exact kind_lost h.2 _⟩
     have flat : (plainV v) → claim s base args (some (joinP a b)) v := fun h' => ⟨hp, kind_plain h' _⟩
     cases a with
-    | F a1 sp ps b1 =>
+    | F a1 sp ps b1 res =>
       cases b with
-      | F a2 sp' ps' b2 =>
+      | F a2 sp' ps' b2 res' =>
         refine ⟨place_joinB ha b1 b2 (h.imp (·.1) (·.1)), ?_⟩
         rcases h with h | h
         · exact fnOK_wider h.2 (fun h => by simp [h]) (fun _ hp => mem_joinSpots (Or.inl hp))
-            (fun _ hi => mem_union_left _ _ _ hi)
+            (fun _ hi => mem_union_left _ _ _ hi) (fun _ hp => mem_joinSpots (Or.inl hp))
         · exact fnOK_wider h.2 (fun h => by simp [h]) (fun _ hp => mem_joinSpots (Or.inr hp))
-            (fun _ hi => mem_union_right _ _ _ hi)
+            (fun _ hi => mem_union_right _ _ _ hi) (fun _ hp => mem_joinSpots (Or.inr hp))
       | E _ => exact lost
       | M _ => exact lost
       | A _ => exact lost
       | B _ => exact lost
     | E _ => cases b with
-      | F _ _ _ _ => exact lost
+      | F _ _ _ _ _ => exact lost
       | _ => exact flat (by rcases h with h | h <;> exact h.2)
     | M _ => cases b with
-      | F _ _ _ _ => exact lost
+      | F _ _ _ _ _ => exact lost
       | _ => exact flat (by rcases h with h | h <;> exact h.2)
     | A _ => cases b with
-      | F _ _ _ _ => exact lost
+      | F _ _ _ _ _ => exact lost
       | _ => exact flat (by rcases h with h | h <;> exact h.2)
     | B _ => cases b with
-      | F _ _ _ _ => exact lost
+      | F _ _ _ _ _ => exact lost
       | _ => exact flat (by rcases h with h | h <;> exact h.2)
 
 theorem claim_joinR_left {s : St} {base : Nat} {args : List Val} (ha : ArgsOK s base args) {v : Val}

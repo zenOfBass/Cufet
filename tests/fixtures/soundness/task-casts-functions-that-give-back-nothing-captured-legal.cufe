@@ -1,0 +1,29 @@
+/*  EXPECTED: compiles, and the compiled program's output matches the interpreter's.
+    A task casts functions it captured that hand back a series: one they made, or the one they
+    were given. Neither is something they captured, so the task may change it (docs/SOUNDNESS.md
+    B33). And one made in the task gives back the task's own copy. */
+
+Pull a rabbit.
+    Define s as a series of number with (1, 2, 3).
+    Define doubled as a function given (the number q):
+        Define made as a series of number.
+        For each n in s, repeat: Insert n * q into made. Done.
+        Return made.
+    Done.
+    Define same as a function given (the series of number q): Return q. Done.
+    Define size as a function given (the number q): Return the number of s. Done.
+    Define twice as a function given (the number q): Return (cast size on (q)) * 2. Done.
+    Have rabbit start a task as t:
+        Define made as cast doubled on (2).
+        Insert 8 into made.
+        Define its as cast same on (a series of number with (4)).
+        Insert 5 into its.
+        Define own as a function given (the number q): Return s. Done.
+        State made.
+        State its.
+        State the number of (cast own on (1)).
+        Return cast twice on (1).
+    Done.
+    State the awaited result of t.
+    State s.
+Done.

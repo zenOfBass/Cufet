@@ -214,12 +214,31 @@ Pull a book on collections.
                 If owner is greater than 0, cast one's mark-tasked on (owner, carried).
                 Define held as cast one's look-up on (carried).
                 If held is not void and held's shape's kind is "FunctionType" and held's established-by's kind is "LambdaLiteral":
-                    Define changed as cast one's changed-through on (held's established-by).
-                    If changed is not "":
+                    Define maker as held's established-by.
+                    For each changed in cast one's changed-through on (cast field-of on (maker, 1), cast field-of on (maker, 2)), repeat:
                         Return a failure (cast refusal-of on ("this task uses '{carried}', a function that changes '{changed}' from outside the task",
                             "A function value crosses into a task as itself, sharing what it captured with the thread that made it — so the change would come from another thread, and what it stores would live in the task's region, gone when the task ends",
                             at-row, "use '{carried}' inside a task",
                             "Make the change outside the task, from what the task sends back or returns.")).
+                    Done.
+                Done.
+                // One that changes what it captured less plainly, or GIVES IT BACK, for the task to change:
+                // known once every body has been checked, for a function the program names; for any
+                // other, by its type alone (2026-12-16, as in C#).
+                If held is not void:
+                    If held's module is false:
+                        If held's shape's kind is "FunctionType" and cast one's is-named-function on (carried, held):
+                            Insert (a new function-value { the stored-as cast one's store-key-of on ("{carried}@{held's line}"), the name carried,
+                                the line at-row, the column cast number-of on (cast field-of on (statement, 4)) }) into one's stores's task-uses.
+                        Done.
+                        Otherwise if cast one's holds-giving-function on (held's shape, a map from text to fact):
+                            Define having as "which holds a function".
+                            If held's shape's kind is "FunctionType", the having becomes "a function".
+                            Return a failure (cast refusal-of on ("this task uses '{carried}', {having} that may give back something from outside the task",
+                                "A function value crosses into a task as itself, sharing what it captured with the thread that made it, and nothing here says which function this is — so the task could hold the very value the other thread has, and a change to it would race",
+                                at-row, "use '{carried}' inside a task",
+                                "Cast the function before the task and use what it gives back, which the task gets its own copy of.")).
+                        Done.
                     Done.
                 Done.
             Done.
@@ -413,19 +432,87 @@ Pull a book on collections.
         Return cast sorted-ordinally on (names).
     Done.
 
-    /// The first name, in ordinal order, that a function with no name captured and whose body may
-    /// change; or "".
-    Bind text to changed-through unto checker, given (the node lambda):
-        Define own as cast bound-names-of on (cast field-of on (lambda, 1)).
-        Define lambda-body as cast field-of on (lambda, 2).
-        For each name in cast one's task-captures on (lambda-body), repeat:
+    /// The names, in ordinal order, that a function captured and its body may change.
+    Bind series of text to changed-through unto checker, given (the node parameters, the node body):
+        Define own as cast bound-names-of on (parameters).
+        Define changing as a series of text.
+        For each name in cast one's task-captures on (body), repeat:
             Define its-own as false.
             For each parameter-name in own, repeat:
                 If parameter-name is name, the its-own becomes true.
             Done.
-            If its-own is false and cast may-mutate on (lambda-body, name), return name.
+            If its-own is false and cast may-mutate on (body, name), insert name into changing.
         Done.
-        Return "".
+        Return changing.
+    Done.
+
+    /// A name the program says the function of: bound by `Bind`, or defined as one with no name, and
+    /// never given another.
+    Bind fact to is-named-function unto checker, given (the text name, the binding held):
+        If held's parameter, return false.
+        Define maker as held's established-by.
+        If maker's kind is not "LambdaLiteral":
+            If maker's kind is not "VariableReference", return false.
+            If cast number-of on (cast field-of on (maker, 2)) is not 0 or cast number-of on (cast field-of on (maker, 3)) is not 0, return false.
+        Done.
+        Return cast gives-again on (one's whole-program, name) is false.
+    Done.
+
+    /// A function that hands back a container or a function, or something with one inside.
+    Bind fact to holds-giving-function unto checker, given (the node shape, the map from text to fact seen):
+        Define kind as shape's kind.
+        If kind is "FunctionType":
+            Define yielded as cast field-of on (shape, 2).
+            If cast is-nothing on (yielded), return false.
+            Return cast one's leads-to-container on (yielded).
+        Done.
+        If kind is "SeriesType" or kind is "SetType" or kind is "VoidableType" or kind is "FailureType":
+            Return cast one's holds-giving-function on (cast field-of on (shape, 1), seen).
+        Done.
+        If kind is "MapType":
+            Return cast one's holds-giving-function on (cast field-of on (shape, 1), seen)
+                or cast one's holds-giving-function on (cast field-of on (shape, 2), seen).
+        Done.
+        If kind is "RecordType":
+            For each part in (cast field-of on (shape, 1))'s children, repeat:
+                If cast one's holds-giving-function on (part, seen), return true.
+            Done.
+            For each pair in (cast field-of on (shape, 2))'s children, repeat:
+                If cast one's holds-giving-function on (cast field-of on (pair, 2), seen), return true.
+            Done.
+            Return false.
+        Done.
+        If kind is "UnionType" and cast is-open-union on (shape) is false:
+            For each member in cast union-cases on (shape), repeat:
+                If cast one's holds-giving-function on (member, seen), return true.
+            Done.
+            Return false.
+        Done.
+        If kind is "InterfaceType":
+            For each owner in cast one's conformers on (cast unquoted on (cast field-of on (shape, 1))), repeat:
+                If cast one's holds-giving-function on (cast object-type-named on (owner), seen), return true.
+            Done.
+            Return false.
+        Done.
+        If kind is "ObjectType":
+            Define named as cast unquoted on (cast field-of on (shape, 1)).
+            If cast is-filled-type on (shape), the named becomes cast filled-type-name on (shape).
+            If (the entry for named in seen) is not void, return false.
+            In seen, the entry for named becomes true.
+            Define definition as cast one's definition-of on (named).
+            If definition is void, return false.
+            For each positional in (cast field-of on (definition, 2))'s children, repeat:
+                If cast one's holds-giving-function on (cast one's resolved on (positional), seen), return true.
+            Done.
+            For each pair in (cast field-of on (definition, 3))'s children, repeat:
+                If cast one's holds-giving-function on (cast one's resolved on (cast field-of on (pair, 2)), seen), return true.
+            Done.
+            Define embedded as cast embedded-name on (definition).
+            If embedded is not "":
+                Return cast one's holds-giving-function on (cast object-type-named on (embedded), seen).
+            Done.
+        Done.
+        Return false.
     Done.
 
     /// The names of a lambda's or a function's parameters.
@@ -554,16 +641,31 @@ Pull a book on collections.
     /// `MayMutate`: the tree rebinds the name, writes into it, or hands it to a function. It
     /// over-approximates on purpose — a missed write ships a divergence, an extra one only a refusal.
     Bind fact to may-mutate, given (the node tree, the text name):
+        Return cast may-change on (tree, name, false, true).
+    Done.
+
+    /// The same, when giving the NAME another value is no change to what it led to.
+    Bind fact to may-mutate-in-place, given (the node tree, the text name):
+        Return cast may-change on (tree, name, false, false).
+    Done.
+
+    /// The same, for something the name's value HOLDS, and not for that value itself.
+    Bind fact to may-mutate-within, given (the node tree, the text name):
+        Return cast may-change on (tree, name, true, false).
+    Done.
+
+    Bind fact to may-change, given (the node tree, the text name, the fact within, the fact rebinding):
         Define kind as tree's kind.
         If kind is "atom", return false.
-        If kind is "BecomesStatement" and cast unquoted on (cast field-of on (tree, 1)) is name, return true.
+        If rebinding and kind is "BecomesStatement" and cast unquoted on (cast field-of on (tree, 1)) is name, return true.
         Define written-into as 0.
         If kind is "SeriesInsertStatement", the written-into becomes 2.
         If kind is "SeriesRemoveAtStatement" or kind is "SeriesRemoveValueStatement" or kind is "SeriesSetStatement", the written-into becomes 1.
         If kind is "MatrixSetStatement" or kind is "PossessiveSetStatement" or kind is "MapSetStatement", the written-into becomes 1.
         If kind is "RecordNamedSetStatement", the written-into becomes 2.
         If written-into is greater than 0:
-            If cast mentions-name on (cast field-of on (tree, written-into), name), return true.
+            Define target as cast field-of on (tree, written-into).
+            If (within is false or target's kind is not "VariableReference") and cast mentions-name on (target, name), return true.
         Done.
         If kind is "CastExpression" or kind is "CastStatement":
             For each argument in (cast field-of on (tree, 2))'s children, repeat:
@@ -571,7 +673,7 @@ Pull a book on collections.
             Done.
         Done.
         For each child in tree's children, repeat:
-            If cast may-mutate on (child, name), return true.
+            If cast may-change on (child, name, within, rebinding), return true.
         Done.
         Return false.
     Done.
