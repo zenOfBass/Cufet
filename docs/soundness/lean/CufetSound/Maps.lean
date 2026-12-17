@@ -114,7 +114,7 @@ claim no less than, and that the end of a turn and every `Skip` join back into u
 theorem loopIter_ok : ∀ g n env head body row b env' b',
     loopIter g n env head body row b = .ok (env', b') →
     ∃ cg hd inner bk ctx b2, SameKeys head hd ∧ Into head hd ∧ Grows b bk ∧ bk.loops = ([], []) :: b.loops ∧
-      TopLe SubL b.tries bk.tries ∧
+      TopLe SubL b.tries bk.tries ∧ TopLe SubL b.xtries bk.xtries ∧
       checkBody cg (withRow { env with region := hd } row) body bk = .ok (inner, b2) ∧
       b2.loops = ctx :: b.loops ∧ b' = { b2 with loops := b.loops } ∧
       hd = ctx.2.foldl joined (joined hd inner.region) ∧ env' = { env with region := ctx.1.foldl joined hd }
@@ -131,8 +131,8 @@ theorem loopIter_ok : ∀ g n env head body row b env' b',
     · rename_i he
       rw [pure_run] at h; cases h
       exact ⟨g, head, inner, b1, ctx, b2, SameKeys.refl _, Into.refl _, g_pushLoop _ _ _ h1, by rw [hbr.1],
-        by rw [hbr.1]; exact (Top.refl b).2.1, h2, hbr.2.1, hbr.2.2.1, he.symm, rfl⟩
-    · obtain ⟨cg, hd, inner', bk, ctx', b2', a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ :=
+        by rw [hbr.1]; exact (Top.refl b).2.1, by rw [hbr.1]; exact (Top.refl b).2.2.2, h2, hbr.2.1, hbr.2.2.1, he.symm, rfl⟩
+    · obtain ⟨cg, hd, inner', bk, ctx', b2', a1, a2, a3, a4, a5, a5x, a6, a7, a8, a9, a10⟩ :=
         loopIter_ok g n _ _ _ _ _ _ _ h
       have hg : Grows b b3 := (g_pushLoop _ _ _ h1).trans (((g_checks g).1 _ _ _ _ _ h2).trans (g_popLoop _ _ _ h3))
       have hl : b3.loops = b.loops := by rw [hbr.2.2.1]
@@ -140,7 +140,8 @@ theorem loopIter_ok : ∀ g n env head body row b env' b',
         (keys_joined _ _).trans (keys_foldl _ _)
       exact ⟨cg, hd, inner', bk, ctx', b2', hks.trans a1,
         ((into_joined_left _ _).trans (keys_foldl _ _) (into_foldl _ _)).trans a1 a2, hg.trans a3, by rw [a4, hl],
-        TopLe.trans (fun _ _ _ x y R h => y R (x R h)) hbr.2.2.2.2.1 a5, a6, by rw [a7, hl], by rw [a8, hl], a9, a10⟩
+        TopLe.trans (fun _ _ _ x y R h => y R (x R h)) hbr.2.2.2.2.1 a5,
+        TopLe.trans (fun _ _ _ x y R h => y R (x R h)) hbr.2.2.2.2.2.2 a5x, a6, by rw [a7, hl], by rw [a8, hl], a9, a10⟩
 
 omit [Cert] in
 theorem checkStmt_loop {g : Nat} {env env' : Env} {sid : Nat} {body : List Stmt} {b b' : BSt}
@@ -164,6 +165,41 @@ theorem checkStmt_each {g : Nat} {env env' : Env} {sid : Nat} {row x : String} {
   obtain ⟨t, b1, h1, h2⟩ := bind_ok h
   obtain ⟨e, tx, h3, h4⟩ := rowTy_ok h1
   subst e; exact ⟨t, tx, h3, h4, h2⟩
+
+omit [Cert] in
+theorem checkStmt_tryx {g : Nat} {env env' : Env} {sid : Nat} {m : String} {body handler : List Stmt} {sup : Bool} {b b' : BSt}
+    (h : checkStmt (g + 1) env (.tryx sid m body handler sup) b = .ok (env', b')) :
+    ∃ be he b1 pts b2 b3, b1 = { b with xtries := [] :: b.xtries } ∧ checkBody g env body b1 = .ok (be, b2) ∧
+      b2.xtries = pts :: b.xtries ∧ b3 = { b2 with xtries := b.xtries } ∧
+      checkBody g (withRow { env with region := pts.foldl joined env.region } [(m, .X, some (.E env.d))]) handler b3 = .ok (he, b') ∧
+      env' = if sup then tryEnd env be he else tryBody env be := by
+  obtain ⟨u, b1, h1, h⟩ := bind_ok h
+  obtain ⟨be, b2, h2, h⟩ := bind_ok h
+  obtain ⟨pts, b3, h3, h⟩ := bind_ok h
+  obtain ⟨he, b4, h4, h⟩ := bind_ok h
+  rw [pure_run] at h; cases h
+  have hbr := xtry_bracket ((t_checks g).1 _ _) h1 h2 h3
+  exact ⟨be, he, b1, pts, b2, b3, hbr.1, h2, hbr.2.1, hbr.2.2.1, h4, rfl⟩
+
+omit [Cert] in
+theorem tryBody_lookup (env be : Env) (x : String) :
+    (tryBody env be).region.lookup x = (env.region.lookup x).map fun v => (be.region.lookup x).getD v := by
+  unfold tryBody
+  exact lookup_map_pair env.region (fun x v => (be.region.lookup x).getD v) x
+
+omit [Cert] in
+theorem keys_tryBody (env be : Env) : SameKeys env.region (tryBody env be).region := by
+  intro x; rw [tryBody_lookup]; simp
+
+theorem into_tryBody (env be : Env) : Into be.region (tryBody env be).region := by
+  intro x hx s base args v ha h
+  rw [tryBody_lookup] at hx ⊢
+  cases hl : env.region.lookup x with
+  | none => rw [hl] at hx; cases hx
+  | some r =>
+    cases hb : be.region.lookup x with
+    | none => rw [hb] at h; exact claim_noObj h _
+    | some q => rw [hb] at h; exact h
 
 omit [Cert] in
 theorem checkStmt_tryf {g : Nat} {env env' : Env} {sid : Nat} {body handler : List Stmt} {b b' : BSt}

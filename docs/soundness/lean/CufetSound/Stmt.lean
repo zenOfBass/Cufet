@@ -73,10 +73,10 @@ def stBody (g : Nat) : Stmt → M Unit
     | _ => throw .halt
   | .callm _ f args => do
     let vs ← lookupAll args
-    let r ← callF g f vs
-    match args, r.2 with
-    | a :: _, some v => assign a v
-    | _, _ => pure ()
+    let r ← tryCatch (callF g f vs) fun
+      | .raised o => do putBack args o; throw (.raised none)
+      | e => throw e
+    putBack args r.2
   | .loop _ body => loopTurns g 3 body
   | .each _ row key whole x body => do
     match (← chk (← lookup x)) with
@@ -139,6 +139,7 @@ def stBody (g : Nat) : Stmt → M Unit
     pushFrame sc
     tryCatch (runBlock g body) fun
       | .freed => throw .freed
+      | .raised _ => do popFrame; popFreed; throw (.raised none)
       | _ => throw .halt
     let v ← lookup given
     popFrame
@@ -212,6 +213,19 @@ def stBody (g : Nat) : Stmt → M Unit
     let v ← evalE g e
     let v' ← copyTo sid v .none
     assign x v'
+  | .raise _ => do
+    if (← choose) then throw (.raised none) else pure ()
+  | .tryx _ m body handler sup => do
+    let n := (← frame).scopes.length
+    tryCatch (do pushScope; runBlock g body; popScope) fun
+      | .raised _ => do
+        trimScopes n
+        let v ← newText message
+        pushRow [(m, v)]
+        runBlock g handler
+        popScope
+        if sup then pure () else throw (.raised none)
+      | e => throw e
   | .failoff _ => do
     if (← choose) then throw .failed else pure ()
 
@@ -263,8 +277,8 @@ theorem errS_of_errE {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr :
 theorem errS_failed {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
     {Rt : Option Ty} {sm : Bool} {b' : BSt} (hfr : s.frames = fr :: frs) (hf : fails b' c.env.region)
     (h : Same s ty c cs s') : ErrS s ty c cs fr frs Rt sm b' .failed s' := by
-  refine ⟨by simp, (fun _ h => by cases h), (fun _ h => by cases h), fun _ => ⟨c.env.region, hf, fr, c.env, ?_, ?_,
-    Stable.refl _, fun _ _ => rfl, fun _ _ h => h⟩⟩
+  refine ⟨by simp, (fun _ h => by cases h), (fun _ h => by cases h), (fun _ => ⟨c.env.region, hf, fr, c.env, ?_, ?_,
+    Stable.refl _, fun _ _ => rfl, fun _ _ h => h⟩), (fun _ h => by cases h)⟩
   all_goals obtain ⟨ty1, hx, hi, hf1, hs, hfu, hfi, hk⟩ := h
   · exact hf1.trans hfr
   · have e : cut s' fr frs fr.scopes.length = s' := by
@@ -272,22 +286,46 @@ theorem errS_failed {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : 
     rw [e]
     exact ⟨ty1, fr, hx, by rw [FC_env_self c]; exact hi, hf1.trans hfr, rfl, rfl, rfl, hs, hfu, hfi, hk⟩
 
-/-- A value that gave nothing ends its statement: the run stopped, or a failure is on its way. -/
+/-- An exception begins here, or came out of a call made here: the regions recorded are those here (B44). -/
+theorem errS_raised {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
+    {Rt : Option Ty} {sm : Bool} {b' : BSt} {o : Option Val} (hfr : s.frames = fr :: frs) (hz : RaiseHere c b')
+    (h : Same s ty c cs s') : ErrS s ty c cs fr frs Rt sm b' (.raised o) s' := by
+  refine ⟨by simp, (fun _ h => by cases h), (fun _ h => by cases h), (fun h => by cases h), fun _ _ =>
+    ⟨c.env.region, hz.1, hz.2, fr, c.env, ?_, ?_, Stable.refl _, fun _ _ => rfl, fun _ _ h => h⟩⟩
+  all_goals obtain ⟨ty1, hx, hi, hf1, hs, hfu, hfi, hk⟩ := h
+  · exact hf1.trans hfr
+  · have e : cut s' fr frs fr.scopes.length = s' := by
+      unfold cut; simp only [Nat.sub_self, List.drop_zero]; rw [← hfr, ← hf1]
+    rw [e]
+    exact ⟨ty1, fr, hx, by rw [FC_env_self c]; exact hi, hf1.trans hfr, rfl, rfl, rfl, hs, hfu, hfi, hk⟩
+
+/-- A function value cast that gave nothing back ends its statement. -/
+theorem errS_of_errC {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
+    {Rt : Option Ty} {sm : Bool} {b' : BSt} {e : Stop} (hfr : s.frames = fr :: frs) (hz : RaiseHere c b')
+    (h : ErrC s ty c cs e s') : ErrS s ty c cs fr frs Rt sm b' e s' := by
+  rcases h with h | ⟨⟨o, h⟩, h1⟩
+  · exact errS_of_errE h
+  · subst h; exact errS_raised hfr hz h1
+
+/-- A value that gave nothing ends its statement: the run stopped, or a failure or an exception is on
+its way. -/
 theorem errS_of_errX {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
-    {Rt : Option Ty} {sm : Bool} {b1 b' : BSt} {e : Stop} (hfr : s.frames = fr :: frs) (ht : Top b1 b')
+    {Rt : Option Ty} {sm : Bool} {b1 b' : BSt} {e : Stop} (hfr : s.frames = fr :: frs) (hz : RaiseHere c b') (ht : Top b1 b')
     (h : ErrX s ty c cs b1 e s') : ErrS s ty c cs fr frs Rt sm b' e s' := by
-  rcases h with h | ⟨h1, h2, h3⟩
+  rcases h with h | ⟨h1, h2, h3⟩ | ⟨⟨o, h⟩, h1⟩
   · exact errS_of_errE h
   · subst h1; exact errS_mono ht (errS_failed hfr h2 h3)
+  · subst h; exact errS_raised hfr hz h1
 
 /-- A call written as a statement, however its failure is written. -/
 theorem errS_of_errFn {s s' : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
     {Rt : Option Ty} {sm : Bool} {b' : BSt} {f : String} {e : Stop} (hfr : s.frames = fr :: frs)
-    (hf : fallible f = true → fails b' c.env.region) (h : ErrFn s ty c cs f e s') :
+    (hz : RaiseHere c b') (hf : fallible f = true → fails b' c.env.region) (h : ErrFn s ty c cs f e s') :
     ErrS s ty c cs fr frs Rt sm b' e s' := by
-  rcases h with h | ⟨h1, h2, h3⟩
+  rcases h with h | ⟨h1, h2, h3⟩ | ⟨⟨o, h⟩, h1⟩
   · exact errS_of_errE h
   · subst h1; exact errS_failed hfr (hf h2) h3
+  · subst h; exact errS_raised hfr hz h1
 
 omit [Cert] in
 theorem bound_of_live {s : St} {v : Val} (h : Live s v) :
@@ -407,7 +445,8 @@ theorem body_define (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hne : fr.scopes ≠ []) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.define sid x t e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.define sid x t e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.define sid x t e) s) := by
   obtain ⟨hx, hte, _⟩ := typedStmt_define ht
   obtain ⟨r, hr, henv⟩ := checkStmt_define hc
@@ -428,7 +467,7 @@ theorem body_define (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     exact ⟨ty1, { fr with scopes := ((x, v) :: sc) :: rest }, hx1,
       ⟨hi1.1, hi1.2.1, hi1.2.2.1, hi1.2.2.2.1, FrameOK_congr hsl hnew, FramesOK_congr hsl _ _ _ hfs⟩,
       rfl, rfl, by simp [hsc], by simp [hsc], hs1, hfu1, han1, hk1⟩
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 (Top.refl _) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz (Top.refl _) hspec
 
 theorem body_set (hW : World p S A) (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {x : String} {e : Expr} {Γ Γ' : Ctx}
@@ -436,7 +475,8 @@ theorem body_set (hW : World p S A) (hX : SpecExpr p S A g) {s : St} {ty : Nat �
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.set sid x e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.set sid x e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.set sid x e) s) := by
   obtain ⟨t, hΓx, hte, _⟩ := typedStmt_set ht
   obtain ⟨r, hr, henv, hub⟩ := checkStmt_set hc
@@ -469,7 +509,7 @@ theorem body_set (hW : World p S A) (hX : SpecExpr p S A g) {s : St} {ty : Nat �
     exact ⟨ty1, { fr with scopes := scs' }, hx1,
       ⟨hi1.1, hi1.2.1, hi1.2.2.1, hi1.2.2.2.1, FrameOK_congr hsl2 hnew, FramesOK_congr hsl2 _ _ _ hfs⟩,
       rfl, rfl, by simp only [List.map_drop, hk], hlen, hs1, hfu1, han1, hk1⟩
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 (Top.refl _) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz (Top.refl _) hspec
 
 theorem body_use {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Frame} {frs : List Frame}
     {sid : Nat} {x : String} {Γ Γ' : Ctx} {Rt : Option Ty} {lp tr : Bool} {cg : Nat} {b b' : BSt} {env' : Env}
@@ -537,7 +577,8 @@ theorem body_ret (hW : World p S A) (hX : SpecExpr p S A g) {s : St} {ty : Nat �
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.ret sid e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.ret sid e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) (hR : RetLe b'.ret c.R) (hO : OneOK c.meth c.O c.env) :
+    (hT : Within b' c) (hR : RetLe b'.ret c.R) (hO : OneOK c.meth c.O c.env)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.ret sid e) s) := by
   obtain ⟨t, hRt, hte⟩ := typedStmt_ret ht
   obtain ⟨r, b1, hr, henv, _, hsome⟩ := checkStmt_ret hc
@@ -561,14 +602,14 @@ theorem body_ret (hW : World p S A) (hX : SpecExpr p S A g) {s : St} {ty : Nat �
     have hrc := hR s1 fr.base c.args v ha
       (retClaim_joinRet ha b2.ret (some (norm r')) (Or.inr (retClaim_of_claim ha r' hcl1)))
     show ErrS s ty c cs fr frs Rt false _ (.ret v) s1
-    refine ⟨by simp, fun v' hv' => ?_, (fun _ h => by cases h), (fun h => by cases h)⟩
+    refine ⟨by simp, fun v' hv' => ?_, (fun _ h => by cases h), (fun h => by cases h), (fun _ h => by cases h)⟩
     cases hv'
     refine ⟨ty1, fr, hx1, hi1.1, hi1.2.1, hi1.2.2.1, hfr1, hfs, by rw [hf.1], hi1.2.2.2.1, by rw [hs1], ha, hrc,
       ?_, hfu1, han1, Keeps_mono hk1 (top_ge hrun.1 hrun.2.1), recvOK_of_frame hf hO⟩
     intro t' ht'
     rw [hRt] at ht'; cases ht'
     exact ⟨valOK_of_valE t hve, kept_of_letGo hf hcl1 hlg hT2⟩
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 ((q_letGo r' _ _ _ hlg).top) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz ((q_letGo r' _ _ _ hlg).top) hspec
 
 /-- A call written as a statement, its failure recorded in a Try here or passed off. -/
 theorem calls_run (hC : SpecCall p S A g) {s : St} {ty : Nat → Ty} {c : FC}
@@ -577,7 +618,8 @@ theorem calls_run (hC : SpecCall p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (hfn : p.funcs.find? (·.name == f) = some fn) (hat : argsTyped Γ fn.params args = true)
     (hcb : callB c.env f args b = .ok (r, b1)) (hgb : GoodB p S A b) (hT : Within b1 c)
-    (hfail : fallible f = true → fails b' c.env.region) :
+    (hfail : fallible f = true → fails b' c.env.region)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' c.env ((lookupAll args >>= fun vs => callF g f vs >>= fun _ => pure ()) s) := by
   have hname : fn.name = f := by have := List.find?_some hfn; simpa using this
   obtain ⟨fn', sm, hfn', hsm, bh, hho, hcm, _⟩ := callB_ok hcb
@@ -593,7 +635,7 @@ theorem calls_run (hC : SpecCall p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     rw [hv] at hcall
     obtain ⟨ty1, hx1, hi1, hf1, hs1, hfu1, han1, hk1, _, _, _⟩ := hcall
     exact ⟨ty1, fr, hx1, by rw [FC_env_self c]; exact hi1, hf1.trans hrun.2.1, rfl, rfl, rfl, hs1, hfu1, han1, hk1⟩
-  · intro e1 s1 hv; rw [hv] at hcall; exact errS_of_errFn hrun.2.1 (by rw [hname]; exact hfail) hcall
+  · intro e1 s1 hv; rw [hv] at hcall; exact errS_of_errFn hrun.2.1 hz (by rw [hname]; exact hfail) hcall.toFn
 
 theorem body_calls (hC : SpecCall p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {f : String} {args : List String} {Γ Γ' : Ctx}
@@ -601,12 +643,13 @@ theorem body_calls (hC : SpecCall p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.calls sid f args) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.calls sid f args) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.calls sid f args) s) := by
   obtain ⟨fn, hfn, hat⟩ := typedStmt_calls ht
   obtain ⟨r, b1, hcb, hmf, henv⟩ := checkStmt_calls hc
   subst henv
-  exact calls_run hC hrun hE hfn hat hcb hgb (hT.back (g_mayFail _ _ _ _ _ hmf)) (fails_of_mayFail hmf)
+  exact calls_run hC hrun hE hfn hat hcb hgb (hT.back (g_mayFail _ _ _ _ _ hmf)) (fails_of_mayFail hmf) hz
 
 theorem body_callsoff (hC : SpecCall p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {f : String} {args : List String} {Γ Γ' : Ctx}
@@ -614,12 +657,13 @@ theorem body_callsoff (hC : SpecCall p S A g) {s : St} {ty : Nat → Ty} {c : FC
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.callsoff sid f args) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.callsoff sid f args) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.callsoff sid f args) s) := by
   obtain ⟨fn, hfn, hat⟩ := typedStmt_callsoff ht
   obtain ⟨r, hcb, h1, h2, henv⟩ := checkStmt_callsoff hc
   subst henv
-  exact calls_run hC hrun hE hfn hat hcb hgb hT (fun _ => Or.inr ⟨h1, h2⟩)
+  exact calls_run hC hrun hE hfn hat hcb hgb hT (fun _ => Or.inr ⟨h1, h2⟩) hz
 
 omit [Cert] in
 theorem typedStmt_ins {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String} {e : Expr}
@@ -917,7 +961,8 @@ theorem body_ins (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.ins sid x e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.ins sid x e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.ins sid x e) s) := by
   obtain ⟨t, et, hΓx, het, hte⟩ := typedStmt_ins ht
   obtain ⟨henv, hst⟩ := checkStmt_ins hc
@@ -960,7 +1005,7 @@ theorem body_ins (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     | crate u => exact nonobj (.crate u) (fun _ h => by cases h)
     | clo a1 b1 u u' => exact nonobj (.clo a1 b1 u u') (fun _ h => by cases h)
     | cap u u' => exact nonobj (.cap u u') (fun _ h => by cases h)
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 (hsub.2) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz (hsub.2) hspec
 
 theorem body_seti (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {x : String} {e : Expr} {Γ Γ' : Ctx}
@@ -968,7 +1013,8 @@ theorem body_seti (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.seti sid x e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.seti sid x e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.seti sid x e) s) := by
   obtain ⟨t, et, hΓx, het, hte⟩ := typedStmt_seti ht
   obtain ⟨henv, hst⟩ := checkStmt_seti hc
@@ -1022,7 +1068,7 @@ theorem body_seti (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     | crate u => exact nonobj (.crate u) (fun _ h => by cases h)
     | clo a1 b1 u u' => exact nonobj (.clo a1 b1 u u') (fun _ h => by cases h)
     | cap u u' => exact nonobj (.cap u u') (fun _ h => by cases h)
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 (hsub.2) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz (hsub.2) hspec
 
 omit [Cert] in
 theorem typedStmt_insitem {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {x : String} {e : Expr}
@@ -1069,7 +1115,8 @@ theorem body_put (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.put sid x k e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.put sid x k e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.put sid x k e) s) := by
   obtain ⟨tm, tv, hΓx, hmv, hte⟩ := typedStmt_put ht
   obtain ⟨henv, hst⟩ := checkStmt_put hc
@@ -1125,7 +1172,7 @@ theorem body_put (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     | crate _ => exact errS_halt
     | clo _ _ _ _ => exact errS_halt
     | cap _ _ => exact errS_halt
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 (hsub.2) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz (hsub.2) hspec
 
 /-- B39: the same through a pouch's one field. -/
 theorem body_putf (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
@@ -1134,7 +1181,8 @@ theorem body_putf (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.putf sid x k e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.putf sid x k e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.putf sid x k e) s) := by
   obtain ⟨hΓx, hte⟩ := typedStmt_putf ht
   obtain ⟨henv, hst⟩ := checkStmt_putf hc
@@ -1206,7 +1254,7 @@ theorem body_putf (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     | crate _ => exact errS_halt
     | clo _ _ _ _ => exact errS_halt
     | cap _ _ => exact errS_halt
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 (hsub.2) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz (hsub.2) hspec
 
 /-- `Insert e into item 1 of x.` The item's region is weakened, and B5 to B7 store only into a series
 exactly here or a parameter, so the checker refuses every one, but where a series grows in its own
@@ -1216,7 +1264,8 @@ theorem body_insitem (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     {b b' : BSt} {env' : Env} (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.insitem sid x e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.insitem sid x e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.insitem sid x e) s) := by
   obtain ⟨hΓx, hte⟩ := typedStmt_insitem ht
   have htx : c.env.types.lookup x = some .SS := by rw [← hE.1 x]; exact hΓx
@@ -1295,7 +1344,7 @@ theorem body_insitem (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     | crate u => exact nonobj (.crate u) (fun _ h => by cases h)
     | clo a1 b1 u u' => exact nonobj (.clo a1 b1 u u') (fun _ h => by cases h)
     | cap u u' => exact nonobj (.cap u u') (fun _ h => by cases h)
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 (hg.2) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz (hg.2) hspec
 
 omit [Cert] in
 theorem typedStmt_rabbit {fs : List Func} {Rt : Option Ty} {lp tr : Bool} {Γ Γ' : Ctx} {sid : Nat} {body : List Stmt}
@@ -1513,7 +1562,8 @@ theorem body_setf (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.setf sid x e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.setf sid x e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.setf sid x e) s) := by
   obtain ⟨tx, u, hΓx, hfu, hte⟩ := typedStmt_setf ht
   obtain ⟨r, b1, hr, henv, hub, hmk⟩ := checkStmt_setf hc
@@ -1546,7 +1596,7 @@ theorem body_setf (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     | crate _ => exact errS_halt
     | clo _ _ _ _ => exact errS_halt
     | cap _ _ => exact errS_halt
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 ((q_markOne x _ _ _ hmk).top) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz ((q_markOne x _ _ _ hmk).top) hspec
 
 theorem body_setin (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {x : String} {e : Expr} {Γ Γ' : Ctx}
@@ -1554,7 +1604,8 @@ theorem body_setin (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.setin sid x e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.setin sid x e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.setin sid x e) s) := by
   obtain ⟨hΓx, hte⟩ := typedStmt_setin ht
   obtain ⟨r, b1, hr, henv, hub, hmk⟩ := checkStmt_setin hc
@@ -1586,7 +1637,7 @@ theorem body_setin (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     | box _ => exact errS_halt
     | clo _ _ _ _ => exact errS_halt
     | cap _ _ => exact errS_halt
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 ((q_markOne x _ _ _ hmk).top) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz ((q_markOne x _ _ _ hmk).top) hspec
 
 theorem body_insf (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {x : String} {e : Expr} {Γ Γ' : Ctx}
@@ -1594,7 +1645,8 @@ theorem body_insf (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.insf sid x e) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.insf sid x e) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) :
+    (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.insf sid x e) s) := by
   obtain ⟨tx, u, et, hΓx, hfu, het, hte⟩ := typedStmt_insf ht
   obtain ⟨htF, _, _, hl1, hl2⟩ := fieldTy_lead hfu
@@ -1648,7 +1700,7 @@ theorem body_insf (hX : SpecExpr p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     | crate _ => exact errS_halt
     | clo _ _ _ _ => exact errS_halt
     | cap _ _ => exact errS_halt
-  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 (hsub.2) hspec
+  · intro e1 s1 hv; rw [hv] at hspec; exact errS_of_errX hrun.2.1 hz (hsub.2) hspec
 
 /-- A name given a value leading only where its old one did: the frame is as well formed. -/
 theorem FrameOK_assign_sub {s : St} {ty : Nat → Ty} {fr : Frame} {c : FC} {top : Nat}
@@ -1679,10 +1731,13 @@ theorem body_callm (hW : World p S A) (hC : SpecCall p S A g) {s : St} {ty : Nat
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.callm sid f args) = some Γ')
     (hc : checkStmt (cg + 1) c.env (.callm sid f args) b = .ok (env', b')) (hgb : GoodB p S A b)
-    (hT : Within b' c) (hO : OneOK c.meth c.O c.env) (hm : b.method = c.meth) :
+    (hT : Within b' c) (hO : OneOK c.meth c.O c.env) (hm : b.method = c.meth)
+    (hO' : OneOK c.meth c.O env') (hS' : Stable c.env env') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.callm sid f args) s) := by
   obtain ⟨fn, hfn, hmeth, hnf, hat⟩ := typedStmt_callm ht
-  obtain ⟨fn', sm, hfn', hsm, bh, b1, hho, h1, h2⟩ := callMB_ok (checkStmt_callm hc)
+  obtain ⟨bc, hcm, eb⟩ := checkStmt_callm hc
+  obtain ⟨fn', sm, hfn', hsm, bh, b1, hho, h1, h2⟩ := callMB_ok hcm
+  have hTc : Within bc c := by rw [eb] at hT; exact hT
   rw [hgb.1, hfn] at hfn'; cases hfn'
   rw [hgb.2.1] at hsm
   have hmem : fn ∈ p.funcs := List.mem_of_find?_eq_some hfn
@@ -1730,34 +1785,27 @@ theorem body_callm (hW : World p S A) (hC : SpecCall p S A g) {s : St} {ty : Nat
       by_cases ha : a = recv
       · subst ha; simp [setEnv, lookup_put] at h; exact absurd h.symm (hM _)
       · rw [region_setEnv c.env recv a _ ha] at h; exact h
-  have hgh : Grows bh b' := by
+  have hgh : Grows bh bc := by
     refine Grows.trans ?_ (g_checkMut _ _ _ _ _ _ h2)
     cases hs : sm.setone
     · rw [hs] at h1; simp only [Bool.false_eq_true, ↓reduceIte] at h1; exact GrowsM.pure _ _ _ _ h1
     · rw [hs] at h1; simp only [↓reduceIte] at h1; exact g_setOne _ _ _ _ _ h1
-  obtain ⟨vs, hvs, hvi, hfit⟩ := call_args hrun.1 hrun.2.1 hE hat henv1 hho hgh h2 hT
+  obtain ⟨vs, hvs, hvi, hfit⟩ := call_args hrun.1 hrun.2.1 hE hat henv1 hho hgh h2 hTc
   have hcall := hC s ty c cs fr frs f fn sm vs hrun hfn hsm hfit
-  show SRes s ty c cs fr frs Rt false b' env' ((lookupAll (recv :: rest) >>= fun vs => callF g f vs >>= fun r =>
-    match recv :: rest, r.2 with
-    | a :: _, some v => assign a v
-    | _, _ => pure ()) s)
-  rw [bind_ok_run hvs]
-  apply res_bind
-  · intro rv s1 hcf
-    rw [hcf] at hcall
-    obtain ⟨ty1, hx1, hi1, hf1, hs1, hfu1, han1, hk1, _, _, hrr⟩ := hcall
+  -- what the method left in its receiver, put back, however it was left
+  have back : ∀ (o : Option Val) (s1 : St) (ty1 : Nat → Ty), Extends s ty ty1 → Inv s1 ty1 (c :: cs) → s1.frames = s.frames →
+      s1.stack = s.stack → s1.funcs = s.funcs → s1.fix = s.fix → Keeps s s1 s.stack.size →
+      RecvRes fn sm vs s1 ty1 (s.stack.size - 1) o →
+      ∃ s2, putBack (recv :: rest) o s1 = .ok () s2 ∧ PostS s ty c cs fr frs env' s2 := by
+    intro o s1 ty1 hx1 hi1 hf1 hs1 hfu1 han1 hk1 hrr
     obtain ⟨w, hw2, hvalw, hlevw, hsubw⟩ := hrr.2 hmeth
-    show SRes s ty c cs fr frs Rt false b' env' ((match recv :: rest, rv.2 with
-      | a :: _, some v => assign a v
-      | _, _ => pure ()) s1)
-    rw [hw2]
+    subst hw2
     have hfr1 : s1.frames = fr :: frs := hf1.trans hrun.2.1
     obtain ⟨hf, hfs⟩ := frameOK_of_inv hi1 hfr1
     obtain ⟨v0, hv0, _, _, _⟩ := name_facts hf hrecvT
     have hin : recv ∈ (fr.scopes.map keys).flatten := (hf.2.2.1 recv).mp (by rw [hrecvT]; rfl)
     obtain ⟨scs', has, hk, hl⟩ := assignIn_spec fr.scopes recv w hin
-    show SRes s ty c cs fr frs Rt false b' env' (assign recv w s1)
-    rw [assign_run hfr1 has]
+    refine ⟨_, show putBack (recv :: rest) (some w) s1 = _ from assign_run hfr1 has, ?_⟩
     have hsl2 : SameLev s1 { s1 with frames := { fr with scopes := scs' } :: frs } := sameLev_of rfl rfl
     have hlen2 : scs'.length = fr.scopes.length := by have := congrArg List.length hk; simpa using this
     have hnew : FrameOK s1 ty1 { fr with scopes := scs' } { c with env := env' } (s1.stack.size - 1) := by
@@ -1776,7 +1824,34 @@ theorem body_callm (hW : World p S A) (hC : SpecCall p S A g) {s : St} {ty : Nat
     exact ⟨ty1, { fr with scopes := scs' }, hx1,
       ⟨hi1.1, hi1.2.1, hi1.2.2.1, hi1.2.2.2.1, FrameOK_congr hsl2 hnew, FramesOK_congr hsl2 _ _ _ hfs⟩,
       rfl, rfl, by simp only [List.map_drop, hk], hlen2, hs1, hfu1, han1, hk1⟩
-  · intro e1 s1 hcf; rw [hcf] at hcall; exact errS_of_errFn hrun.2.1 (fun h => by rw [hnf] at h; cases h) hcall
+  show SRes s ty c cs fr frs Rt false b' env' ((lookupAll (recv :: rest) >>= fun vs => tryCatch (callF g f vs) (fun
+      | .raised o => putBack (recv :: rest) o >>= fun _ => throw (.raised none)
+      | e => throw e) >>= fun r => putBack (recv :: rest) r.2) s)
+  rw [bind_ok_run hvs]
+  cases hcf : callF g f vs s with
+  | ok rv s1 =>
+    rw [hcf] at hcall
+    obtain ⟨ty1, hx1, hi1, hf1, hs1, hfu1, han1, hk1, _, _, hrr⟩ := hcall
+    obtain ⟨s2, h2', hp⟩ := back rv.2 s1 ty1 hx1 hi1 hf1 hs1 hfu1 han1 hk1 hrr
+    rw [bind_ok_run (a := rv) (s1 := s1) (by rw [tryCatch_run, hcf]), h2']
+    exact hp
+  | error e1 s1 =>
+    rw [hcf] at hcall
+    rcases hcall with h | ⟨_, h, _⟩ | ⟨o, h, ty1, hx1, hi1, hf1, hs1, hfu1, han1, hk1, hrr⟩
+    · subst h
+      rw [bind_err_run (e := .halt) (s1 := s1) (by rw [tryCatch_run, hcf]; rfl)]
+      exact errS_halt
+    · rw [hnf] at h; cases h
+    · subst h
+      obtain ⟨s2, h2', hp⟩ := back o s1 ty1 hx1 hi1 hf1 hs1 hfu1 han1 hk1 hrr
+      rw [bind_err_run (e := .raised none) (s1 := s2) (by
+        rw [tryCatch_run, hcf]
+        show (putBack (recv :: rest) o >>= fun _ => throw (.raised none) : M (Val × Option Val)) s1 = _
+        rw [bind_ok_run h2']; rfl)]
+      refine ⟨by simp, (fun _ h => by cases h), (fun _ h => by cases h), (fun h => by cases h), fun _ _ =>
+        ⟨env'.region, by rw [eb]; exact raises_recd _ _, fun h => (hO' h).2.2, ?_⟩⟩
+      obtain ⟨_, fr2, _, _, hf2, _, _, hl2, _⟩ := id hp
+      exact ⟨fr2, env', hf2, by rw [cut_self hf2 hl2]; exact hp, hS', fun _ _ => rfl, fun h => by cases h⟩
 
 omit [Cert] in
 /-! ### Function values -/
@@ -1908,7 +1983,7 @@ theorem lam_cert (hW : World p S A) {Γ : Ctx} {caps : List (String × Ty)} {bod
   | succ cg1 =>
     obtain ⟨after, h2, _⟩ := checkBody_ok h1
     refine (hW.lam caps body T).mpr ?_
-    refine ⟨hcap.1, hty, by simp [receiverOK, isMethod, lamFn], cg1, lamBSt b, after, b1, ?_, ?_, by simp [lamBSt, fallible, lamFn], rfl, rfl, h2, ?_⟩
+    refine ⟨hcap.1, hty, by simp [receiverOK, isMethod, lamFn], cg1, lamBSt b, after, b1, ?_, ?_, by simp [lamBSt, fallible, lamFn], rfl, rfl, rfl, h2, ?_⟩
     · exact ⟨hgb.1, hgb.2.1, hgb.2.2.1, hgb.2.2.2⟩
     · simp [lamBSt, isMethod, lamFn]
     · rw [hT]; exact ⟨fun _ h => h, RetLe.refl _, fun h => h, fun _ h => h, fun _ h => h⟩
@@ -2128,7 +2203,7 @@ theorem body_retlam (hW : World p S A) {s : St} {ty : Nat → Ty} {c : FC}
   have hrc := hR s1 fr.base c.args v ha
     (retClaim_joinRet ha b2.ret (some (norm (lamReg c.env caps T))) (Or.inr (retClaim_of_claim ha _ hcl1)))
   show ErrS s ty c cs fr frs Rt false _ (.ret v) s1
-  refine ⟨by simp, fun v' hv' => ?_, (fun _ h => by cases h), (fun h => by cases h)⟩
+  refine ⟨by simp, fun v' hv' => ?_, (fun _ h => by cases h), (fun h => by cases h), (fun _ h => by cases h)⟩
   cases hv'
   refine ⟨ty1, fr, hx1, hi1.1, hi1.2.1, hi1.2.2.1, hfr1, hfs, by rw [hf.1], hi1.2.2.2.1, by rw [hs1], ha, hrc,
     ?_, hfu1, han1, Keeps_mono hk1 (top_ge hrun.1 hrun.2.1), recvOK_of_frame hf hO⟩
@@ -2148,7 +2223,8 @@ theorem body_callf (hC : SpecCast p A g) {s : St} {ty : Nat → Ty} {c : FC}
     {Rt : Option Ty} {lp tr : Bool} {cg : Nat} {b b' : BSt} {env' : Env}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.callf sid f x) = some Γ')
-    (hc : checkStmt (cg + 1) c.env (.callf sid f x) b = .ok (env', b')) (hT : Within b' c) :
+    (hc : checkStmt (cg + 1) c.env (.callf sid f x) b = .ok (env', b')) (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.callf sid f x) s) := by
   obtain ⟨hΓf, hΓx, _⟩ := typedStmt_callf ht
   obtain ⟨hb, henv⟩ := checkStmt_callf hc
@@ -2167,14 +2243,15 @@ theorem body_callf (hC : SpecCast p A g) {s : St} {ty : Nat → Ty} {c : FC}
   | ok u s1 =>
     rw [bind_ok_run hr]; rw [hr] at hspec
     exact postS_same hrun.2.1 (Extends_refl s ty) rfl rfl rfl rfl (Keeps_refl s _) hspec.same
-  | error e s1 => rw [bind_err_run hr]; rw [hr] at hspec; exact errS_of_errE hspec
+  | error e s1 => rw [bind_err_run hr]; rw [hr] at hspec; exact errS_of_errC hrun.2.1 hz hspec
 
 theorem body_usef (hC : SpecCast p A g) {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {f : String} {Γ Γ' : Ctx}
     {Rt : Option Ty} {lp tr : Bool} {cg : Nat} {b b' : BSt} {env' : Env}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.usef sid f) = some Γ')
-    (hc : checkStmt (cg + 1) c.env (.usef sid f) b = .ok (env', b')) (hT : Within b' c) :
+    (hc : checkStmt (cg + 1) c.env (.usef sid f) b = .ok (env', b')) (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.usef sid f) s) := by
   obtain ⟨hΓf, _⟩ := typedStmt_usef ht
   obtain ⟨hb, henv⟩ := checkStmt_usef hc
@@ -2193,14 +2270,15 @@ theorem body_usef (hC : SpecCast p A g) {s : St} {ty : Nat → Ty} {c : FC}
   | ok u s1 =>
     rw [bind_ok_run hr]; rw [hr] at hspec
     exact postS_same (s1 := allocd s) hrun.2.1 x1 rfl rfl rfl rfl (Keeps_allocd s _) hspec.same
-  | error e s1 => rw [bind_err_run hr]; rw [hr] at hspec; exact errS_of_errE hspec
+  | error e s1 => rw [bind_err_run hr]; rw [hr] at hspec; exact errS_of_errC hrun.2.1 hz (hspec.imp id fun h => ⟨h.1, Same.trans (s1 := allocd s) x1 rfl rfl rfl rfl (Keeps_allocd s _) h.2⟩)
 
 theorem body_useg (hC : SpecCast p A g) {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {f : String} {Γ Γ' : Ctx}
     {Rt : Option Ty} {lp tr : Bool} {cg : Nat} {b b' : BSt} {env' : Env}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.useg sid f) = some Γ')
-    (hc : checkStmt (cg + 1) c.env (.useg sid f) b = .ok (env', b')) (hT : Within b' c) :
+    (hc : checkStmt (cg + 1) c.env (.useg sid f) b = .ok (env', b')) (hT : Within b' c)
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.useg sid f) s) := by
   obtain ⟨hΓf, _⟩ := typedStmt_useg ht
   obtain ⟨hb, henv⟩ := checkStmt_useg hc
@@ -2224,14 +2302,15 @@ theorem body_useg (hC : SpecCast p A g) {s : St} {ty : Nat → Ty} {c : FC}
     obtain ⟨ty2, hi1⟩ := hi1
     rw [bind_ok_run (rfl : (get : M St) s1 = .ok s1 s1), deep_live hi1.1 hi1.2.1 _ _ hlv]
     exact postS_same (s1 := allocd s) hrun.2.1 x1 rfl rfl rfl rfl (Keeps_allocd s _) hsame
-  | error e s1 => rw [bind_err_run hr]; rw [hr] at hspec; exact errS_of_errE hspec
+  | error e s1 => rw [bind_err_run hr]; rw [hr] at hspec; exact errS_of_errC hrun.2.1 hz (hspec.imp id fun h => ⟨h.1, Same.trans (s1 := allocd s) x1 rfl rfl rfl rfl (Keeps_allocd s _) h.2⟩)
 
 theorem body_usefs (hL : SpecCastAll p A g) {s : St} {ty : Nat → Ty} {c : FC}
     {cs : List FC} {fr : Frame} {frs : List Frame} {sid : Nat} {x : String} {Γ Γ' : Ctx}
     {Rt : Option Ty} {lp tr : Bool} {cg : Nat} {b b' : BSt} {env' : Env}
     (hrun : Run p A s ty c cs fr frs) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.usefs sid x) = some Γ')
-    (hc : checkStmt (cg + 1) c.env (.usefs sid x) b = .ok (env', b')) :
+    (hc : checkStmt (cg + 1) c.env (.usefs sid x) b = .ok (env', b'))
+    (hz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.usefs sid x) s) := by
   obtain ⟨hΓx, _⟩ := typedStmt_usefs ht
   obtain ⟨henv, _⟩ := checkStmt_usefs hc
@@ -2260,7 +2339,7 @@ theorem body_usefs (hL : SpecCastAll p A g) {s : St} {ty : Nat → Ty} {c : FC}
     | ok u s1 =>
       rw [hr] at hspec
       exact postS_same hrun.2.1 (Extends_refl s ty) rfl rfl rfl rfl (Keeps_refl s _) hspec
-    | error e s1 => rw [hr] at hspec; exact errS_of_errE hspec
+    | error e s1 => rw [hr] at hspec; exact errS_of_errC hrun.2.1 hz hspec
   | none => exact errS_halt
   | num => exact errS_halt
   | box _ => exact errS_halt

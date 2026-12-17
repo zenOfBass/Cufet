@@ -1,6 +1,6 @@
 import CufetSound.Syntax
 /-
-Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B43: `check_B` and `_B_body` of
+Checker B of docs/SOUNDNESS.md, section 5, rules B1 to B45: `check_B` and `_B_body` of
 `regions.py` on the programs the search writes with the words `Syntax.lean` names, giving the same
 verdict and the same store annotations, on either runtime (`home`).
 -/
@@ -155,6 +155,8 @@ structure BSt where
   loops : List (List (List (String × Reg)) × List (List (String × Reg))) := []
   /-- For each Try being checked, innermost first: the regions at each point its body may fail. -/
   tries : List (List (List (String × Reg))) := []
+  /-- The same for each Try with an exception handler: the regions at each point its body may raise. -/
+  xtries : List (List (List (String × Reg))) := []
   deep : List Nat := []
   casts : List Nat := []
   /-- The body checked is a function's with no name, which may not cast a series of them. -/
@@ -529,6 +531,19 @@ def popTry : CM (List (List (String × Reg))) := do
   set { s with tries := s.tries.tail }
   pure (s.tries.headD [])
 
+/-- B44: a point the innermost Try with an exception handler may be raised to from: the regions here. -/
+def recordRaise (r : List (String × Reg)) : CM Unit :=
+  modify fun s => { s with xtries := match s.xtries with
+    | pts :: rest => (pts ++ [r]) :: rest
+    | [] => [] }
+
+def pushXTry : CM Unit := modify fun s => { s with xtries := [] :: s.xtries }
+
+def popXTry : CM (List (List (String × Reg))) := do
+  let s ← get
+  set { s with xtries := s.xtries.tail }
+  pure (s.xtries.headD [])
+
 /-- What a loop over the series named `x` gives its row: its type, by the series'. -/
 def rowTy (env : Env) (x : String) : CM Ty :=
   match env.types.lookup x with
@@ -630,6 +645,10 @@ def tryEnd (env bodyEnv handlerEnv : Env) : Env :=
   { env with region := env.region.map fun (x, v) =>
       (x, joinR ((bodyEnv.region.lookup x).getD v) ((handlerEnv.region.lookup x).getD v)) }
 
+/-- B44: after a Try whose exception handler raises again, each name has its region at the body's end. -/
+def tryBody (env bodyEnv : Env) : Env :=
+  { env with region := env.region.map fun (x, v) => (x, (bodyEnv.region.lookup x).getD v) }
+
 /-- The names a loop gives its row of a container with region `r`, their types and their regions: an
 element of it (B19), and for a map keyed by text its key, one too (B40). -/
 def rowsOf (row : String) (t : Ty) (key : Option String) (r : Option Reg) : List (String × Ty × Option Reg) :=
@@ -699,10 +718,14 @@ mutual
       let after ← checkStmts g env body
       pure (dropNew env after)
 
+  /-- B44: any statement may raise, before its effects, and a block may be left by one after its last. -/
   def checkStmts : Nat → Env → List Stmt → CM Env
     | 0, _, _ => reject
-    | _ + 1, env, [] => pure env
+    | _ + 1, env, [] => do
+      recordRaise env.region
+      pure env
     | g + 1, env, s :: rest => do
+      recordRaise env.region
       let env ← checkStmt g env s
       checkStmts g env rest
 
@@ -766,7 +789,11 @@ mutual
         match env.region.lookup x with
         | some t => do storeInto env sid (some t) e; pure env
         | none => pure env
-      | .callm _ f args => callMB env f args
+      | .callm _ f args => do
+        let env ← callMB env f args
+        -- B44: it may raise after it has changed its receiver
+        recordRaise env.region
+        pure env
       | .stop _ => do recordLeave true env.region; pure env
       | .skip _ => do recordLeave false env.region; pure env
       | .fail _ => do recordFail env.region; pure env
@@ -841,6 +868,15 @@ mutual
       | .failoff _ => do
         mayPass
         pure env
+      | .raise _ => pure env
+      -- B44: the handler starts from the join of the regions before the Try and at every point its body
+      -- may raise. B45: the message is a text made here
+      | .tryx _ m body handler sup => do
+        pushXTry
+        let bodyEnv ← checkBody g env body
+        let points ← popXTry
+        let handlerEnv ← checkBody g (withRow { env with region := points.foldl joined env.region } [(m, .X, some (.E env.d))]) handler
+        pure (if sup then tryEnd env bodyEnv handlerEnv else tryBody env bodyEnv)
 
   /-- B23: the body of a function with no name, checked as a function given its argument and what it
   captures: which of them it stores into, which it casts, and what it gives back. -/

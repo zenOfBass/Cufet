@@ -31,7 +31,7 @@ State 2 + 3.
 5
 ```
 
-> **Hopper:** It did the sum! All by itself!
+> **Hopper:** It did the math! All by itself!
 
 *Hopper scurries up and puts quote marks around it:*
 
@@ -57,7 +57,7 @@ State "2 + 3".
 
 **If they chose A:**
 
-> **Grace:** It did the sum last time. But this time the sum is inside quote marks, and that changes everything.
+> **Grace:** It did the math last time. But this time the math is inside quote marks, and that changes everything.
 
 **If they chose B:**
 
@@ -181,7 +181,7 @@ What is 12 * 12?
 ### The hint ladder
 
 1. > **Grace:** Two lines in the output box means two instructions. The question, then the answer.
-2. > **Hopper:** The question is text, so it needs quote marks. The answer is a sum, so it doesn't. And "times" is the star!
+2. > **Hopper:** The question is text, so it needs quote marks. The answer is math, so it doesn't. And "times" is the star!
 3. > **Grace:** Here it is. Type it yourself:
    >
    > `State "What is 12 * 12?".`
@@ -196,7 +196,7 @@ What is 12 * 12?
 | Last line `State 12 times 12.` | `Line 2, column 10: expected '.', but found the name 'times'.` | **Hopper:** Cufet doesn't know "times" as a word. Use the star: `*`. |
 | Last line `State 12 x 12.` | `Line 2, column 10: expected '.', but found the name 'x'.` | **Grace:** In Cufet, "times" is written with a star, `*`, not an x. |
 | Last line `State 12 * 12 = 144.` | Runs, prints `true` | **Grace:** You've asked Cufet whether twelve twelves make 144, and it says that's true! Leave off the `= 144` and it will give you the number. |
-| `State "What is 12 times 12?" 12 * 12.` | `Line 1, column 30: expected '.', but found the number 12.` | **Grace:** One `State` says one thing. Give the sum a `State` of its own, on the next line. |
+| `State "What is 12 times 12?" 12 * 12.` | `Line 1, column 30: expected '.', but found the number 12.` | **Grace:** One `State` says one thing. Give `12 * 12` a `State` of its own, on the next line. |
 | No spaces: `State 12*12.` | Runs, prints `144` | **Done.** Spaces around the sign are only there to make it easy to read. |
 
 ### Before the lesson ends

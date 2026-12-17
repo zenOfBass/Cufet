@@ -38,13 +38,14 @@ theorem givesBack_last {body : List Stmt} {t : Ty} (h : givesBack body t = true)
 
 omit [Cert] in
 theorem checkStmts_last : ∀ (init : List Stmt) (g : Nat) (env env' : Env) (st : Stmt) (b b' : BSt),
-    checkStmts g env (init ++ [st]) b = .ok (env', b') → ∃ g1 e1 b1, checkStmt g1 e1 st b1 = .ok (env', b')
+    checkStmts g env (init ++ [st]) b = .ok (env', b') →
+      ∃ g1 e1 b0 b1, checkStmt g1 e1 st b0 = .ok (env', b1)
   | _, 0, _, _, _, _, _, h => (checkStmts_zero h).elim
   | [], g + 1, env, env', st, b, b', h => by
     obtain ⟨e1, b1, h1, h2⟩ := checkStmts_cons h
     cases g with
     | zero => exact (checkStmts_zero h2).elim
-    | succ g => obtain ⟨e, e'⟩ := checkStmts_nil h2; subst e; subst e'; exact ⟨_, _, _, h1⟩
+    | succ g => obtain ⟨e, e'⟩ := checkStmts_nil h2; subst e; exact ⟨_, _, _, _, h1⟩
   | _ :: init, g + 1, env, env', st, b, b', h => by
     obtain ⟨e1, b1, _, h2⟩ := checkStmts_cons h
     exact checkStmts_last init g e1 env' st b1 b' h2
@@ -211,7 +212,8 @@ theorem body_task (hB : SpecBlock p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     {Rt : Option Ty} {lp tr : Bool} {cg : Nat} {b b' : BSt} {env' : Env}
     (hrun : Run p A s ty c cs fr frs) (hne : fr.scopes ≠ []) (hE : EnvOK c.env Γ)
     (ht : typedStmt p.funcs Rt lp tr Γ (.task sid body x t) = some Γ')
-    (hc : checkStmt (cg + 1) c.env (.task sid body x t) b = .ok (env', b')) (hgb : GoodB p S A b) :
+    (hc : checkStmt (cg + 1) c.env (.task sid body x t) b = .ok (env', b')) (hgb : GoodB p S A b)
+    (hrz : RaiseHere c b') :
     SRes s ty c cs fr frs Rt false b' env' (stBody g (.task sid body x t) s) := by
   obtain ⟨hx, htF, htSF, hgives, htb, _⟩ := typedStmt_task ht
   obtain ⟨hct, henv⟩ := checkStmt_task hc
@@ -243,6 +245,7 @@ theorem body_task (hB : SpecBlock p S A g) {s : St} {ty : Nat → Ty} {c : FC}
     get >>= fun s0 => copyNames (deepFuel s0) a f.scopes.flatten >>= fun sc => pushFrame sc >>= fun _ =>
     tryCatch (runBlock g body) (fun
       | .freed => throw .freed
+      | .raised _ => popFrame >>= fun _ => popFreed >>= fun _ => throw (.raised none)
       | _ => throw .halt) >>= fun _ => lookup given >>= fun v => popFrame >>= fun _ => arenaBelow >>= fun below =>
     get >>= fun s1 => copyV (deepFuel s1) below [] v >>= fun v' => popFreed >>= fun _ => defineName x v') s)
   rw [bind_ok_run (frame_run hrun.2.1), bind_ok_run (pushArena_run s), bind_ok_run hhere,
@@ -300,17 +303,48 @@ theorem body_task (hB : SpecBlock p S A g) {s : St} {ty : Nat → Ty} {c : FC}
   cases hrb : runBlock g body { s1 with frames := { base := s.stack.size, scopes := [sc] } :: fr :: frs } with
   | error e1 s3 =>
     rw [hrb] at hres
-    have hne1 : e1 ≠ .freed := hres.1
-    have h2 : (tryCatch (runBlock g body) (fun
-        | .freed => throw .freed
-        | _ => throw .halt) : M Unit) { s1 with frames := { base := s.stack.size, scopes := [sc] } :: fr :: frs } =
-        .error .halt s3 := by
-      rw [tryCatch_run, hrb]
-      cases e1 with
-      | freed => exact absurd rfl hne1
-      | _ => rfl
-    rw [bind_err_run h2]
-    exact errS_halt
+    cases e1 with
+    | raised o =>
+      -- it raises: its frame and its arena go, and the names where it was started are as they were
+      obtain ⟨R, _, _, fr', E, hf', ⟨ty3, fr2, x3, hi3, hf3, hb3, _, _, hst3, hfu3, hfx3, hk3⟩, _, _⟩ := hres.2.2.2.2 o rfl
+      have h2 : (tryCatch (runBlock g body) (fun
+          | .freed => throw .freed
+          | .raised _ => popFrame >>= fun _ => popFreed >>= fun _ => throw (.raised none)
+          | _ => throw .halt) : M Unit) { s1 with frames := { base := s.stack.size, scopes := [sc] } :: fr :: frs } =
+          .error (.raised none) (popped { s3 with frames := fr :: frs }) := by
+        rw [tryCatch_run, hrb]
+        show (popFrame >>= fun _ => popFreed >>= fun _ => throw (.raised none) : M Unit) s3 = _
+        rw [bind_ok_run (popFrame_run s3), bind_ok_run (popFreed_run _), hf']; rfl
+      rw [bind_err_run h2]
+      have hst3' : s3.stack = (pushed s).stack := (show s3.stack = s1.stack from hst3).trans hst1
+      have hsz3 : s3.stack.size = s.stack.size + 1 := by rw [hst3', hsz]
+      have hi4 : Inv { s3 with frames := fr :: frs } ty3 ({ c with env := { c.env with d := c.env.d + 1 } } :: cs) := by
+        obtain ⟨a3, h3, o3, z3, fs3⟩ := hi3
+        rw [hf3] at fs3
+        have h := FramesOK_congr (s := cut s3 fr' (fr :: frs) 1) (s' := { s3 with frames := fr :: frs }) (sameLev_of rfl rfl) _ _ _ fs3.2
+        rw [hb3] at h
+        refine ⟨a3, h3, o3, z3, ?_⟩
+        show FramesOK _ ty3 (fr :: frs) _ (s3.stack.size - 1)
+        rw [hsz3]; exact h
+      have hpost : PostS (pushed s) ty { c with env := { c.env with d := c.env.d + 1 } } cs fr frs
+          { c.env with d := c.env.d + 1 } { s3 with frames := fr :: frs } := by
+        refine ⟨ty3, fr, Extends_trans x1 x3 g1.size, hi4, rfl, rfl, rfl, rfl, hst3',
+          (show s3.funcs = s1.funcs from hfu3).trans (hfu1.trans hrun.2.2.1.symm),
+          (show s3.fix = s1.fix from hfx3).trans (hfx1.trans hrun.2.2.2.symm), ?_⟩
+        have k1 := g1.keeps (pushed s).stack.size
+        have k2 : Keeps { s1 with frames := { base := s.stack.size, scopes := [sc] } :: fr :: frs } s3 (pushed s).stack.size := by
+          have e : ({ s1 with frames := { base := s.stack.size, scopes := [sc] } :: fr :: frs } : St).stack.size = (pushed s).stack.size := by
+            show s1.stack.size = _; rw [hst1]
+          rw [← e]; exact hk3
+        exact Keeps_trans (Keeps_trans (Keeps_trans k1 (Keeps_of_sameLev hsl2 _)) k2) (Keeps_of_sameLev (sameLev_of rfl rfl) _)
+      obtain ⟨ty6, fr6, x6, i6, f6, _, _, _, st6, fu6, fx6, k6⟩ :=
+        postS_unrabbit hrun (inner := { c.env with d := c.env.d + 1 }) (fun y sl h => hE.2.2.2 y sl h) hpost
+      have i6' : Inv (popped { s3 with frames := fr :: frs }) ty6 (c :: cs) := i6
+      exact errS_raised hrun.2.1 hrz ⟨ty6, x6, i6', hrun.2.1.symm, st6, fu6, fx6, k6⟩
+    | freed => exact absurd rfl hres.1
+    | _ =>
+      rw [bind_err_run (e := .halt) (s1 := s3) (by rw [tryCatch_run, hrb]; rfl)]
+      exact errS_halt
   | ok u s3 =>
   rw [hrb] at hres
   rw [bind_ok_run (s1 := s3) (a := ()) (by rw [tryCatch_run, hrb])]
@@ -318,7 +352,7 @@ theorem body_task (hB : SpecBlock p S A g) {s : St} {ty : Nat → Ty} {c : FC}
   -- what it gives back
   obtain ⟨init, sid', e0, hbody⟩ := givesBack_last hgives
   rw [hbody] at hcs
-  obtain ⟨g2, e2, b2, hdef⟩ := checkStmts_last init cg1 _ _ _ _ _ hcs
+  obtain ⟨g2, e2, b2, _, hdef⟩ := checkStmts_last init cg1 _ _ _ _ _ hcs
   have hgt : env1.types.lookup given = some t := by
     cases g2 with
     | zero => exact (checkStmt_zero hdef).elim

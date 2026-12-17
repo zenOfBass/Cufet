@@ -1,6 +1,6 @@
 # Soundness of the region model
 
-*Written 2026-11-13 against the checker and compiler as they stood at 0.29.0, and updated as each hole was closed and as more of the language was brought in, most recently on 2026-12-10.*
+*Written 2026-11-13 against the checker and compiler as they stood at 0.29.0, and updated as each hole was closed and as more of the language was brought in, most recently on 2026-12-16.*
 
 This document answers one question: **can a program that passes `cufet check` read memory after the `Done.` that freed it?**
 
@@ -18,7 +18,7 @@ The rest of the document is in three parts.
 
 1. **What is wrong.** Section 4 sets out the four obligations, with the programs that break each and what each does now. The programs are in [soundness/probes/](soundness/probes/).
 2. **A repaired set of rules is sound, for a core of the language.** Section 5 gives the rules, section 6 proves that a program they accept never reaches freed memory.
-3. **The proof was checked by machine as far as a search can check it.** A small executable model of the compiled runtime and of both sets of rules is in [soundness/model/](soundness/model/). Section 7 gives what it found, and section 9 what has been built from it and what is left.
+3. **The proof is checked by machine, twice.** A small executable model of the compiled runtime and of both sets of rules is in [soundness/model/](soundness/model/), and searches over it look for a program the rules accept and should not. The theorem of section 6 is also proved in Lean 4, in [soundness/lean/](soundness/lean/), so that its steps are checked by a program and not only by a reader. Section 7 gives both, and section 9 what has been built from the model and what is left.
 
 ---
 
@@ -432,6 +432,8 @@ B44 is B21 with every statement a place to fail from, since any may raise: a rai
 
 ## 6. The theorem
 
+This is the proof as a person reads it. The same theorem is proved in Lean, and section 7 says what that version states and what it leaves out (*The proof in Lean*).
+
 ### The state
 
 A state of a running program is: the stack of arenas, with levels 0 to `t`; the objects, each a series with a level, a buffer level and a list of elements; and the stack of function frames, each with its base `b`, its open rabbits, and its names. For a frame that is waiting on a call, read `d` as the depth of that call, so the frame above has base `b + d`.
@@ -665,6 +667,8 @@ A proof on paper can be wrong in the same way the rules it replaces were wrong, 
 
 `regions.py` holds a machine that follows F1 to F5, and two checkers: **A**, today's rules as section 4 describes them, and **B**, the rules of section 5. `search.py` generates random well-typed core programs, asks each checker whether it accepts, and runs every accepted program down every path of its `If`s, once with every growth reallocating and once with none. After every statement it walks everything reachable from every name in every frame. Reaching a freed object is a failure.
 
+Every search below was run again on 2026-12-16 and 17, after the fixes to the model that writing the proof in Lean brought, and the counts of programs accepted are from that run. The programs held to the real tools were not run again: those counts are of the day each was made.
+
 **The search.** Three runs of 400,000 programs each. "Tight" is a second generator that uses few names and mostly reuses them, so that statements act on each other more often.
 
 | | ordinary, seed 7 | ordinary, seed 11 | tight, seed 13 |
@@ -729,7 +733,7 @@ The real tools were held to the same programs (`against_cufet.py ... boxes`): 80
 | | loops, seed 82 | recursion, seed 92 | tries, seed 96 |
 |---|---:|---:|---:|
 | programs generated | 20,000 | 20,000 | 20,000 |
-| accepted by B | 18,440 | 17,723 | 17,935 |
+| accepted by B | 18,440 | 17,582 | 17,935 |
 | **accepted by B, and unsafe** | **0** | **0** | **0** |
 
 And everything at once, objects with both fields included:
@@ -737,12 +741,12 @@ And everything at once, objects with both fields included:
 | | ordinary, seed 7 | tight, seed 13 |
 |---|---:|---:|
 | programs generated | 60,000 | 60,000 |
-| accepted by B | 52,267 | 55,015 |
+| accepted by B | 52,002 | 54,888 |
 | **accepted by B, and unsafe** | **0** | **0** |
-| accepted by B, with an object operation | 32,521 | 32,902 |
-| accepted by B, with a loop | 44,031 | 44,787 |
-| accepted by B, with a `Try` whose body may fail | 19,682 | 20,365 |
-| accepted by B, with a function that calls itself | 22,431 | 15,477 |
+| accepted by B, with an object operation | 32,209 | 32,854 |
+| accepted by B, with a loop | 43,557 | 44,630 |
+| accepted by B, with a `Try` whose body may fail | 19,616 | 20,100 |
+| accepted by B, with a function that calls itself | 27,945 | 20,934 |
 
 Each rule removed in turn (seed 5):
 
@@ -768,7 +772,7 @@ Held to the real tools, 10,000 programs each: with loops (seed 83) the model cal
 | accepted by B, casting a function with no name | 143,430 | 162,724 |
 | accepted by B, handing a function value to a function | 11,943 | 7,301 |
 
-With everything else as well, 60,000 programs (seed 17): B accepted 47,606, none unsafe.
+With everything else as well, 60,000 programs (seed 17): B accepted 47,838, none unsafe.
 
 Each rule removed in turn (seed 5; ordinary in 20,000 programs, tight in 100,000):
 
@@ -781,8 +785,9 @@ Each rule removed in turn (seed 5; ordinary in 20,000 programs, tight in 100,000
 | B25 | a function that stores into what it captured may be kept in a series or returned | not in 20,000 | not in 100,000 |
 | B26 | such a function may be handed to one that casts it deeper or keeps it | not in 20,000 | not in 100,000 |
 | B26 | a function handed over is not judged as though cast where it is handed | not in 20,000 | not in 100,000 |
+| B27 | a call that gives back a function it was given is taken to give back only that one | not in 20,000 | not in 100,000 |
 
-The last three need a function that stores into what it captured, which few random functions are, and then a particular use of it. `witnesses.py` pins each (`storer-kept`, `handover-deep-unchecked`, `handover-captures-unchecked`), refused by B and accepted-and-unsafe without its rule, beside three legal programs B accepts. The real checker refuses all three witnesses, each for B's own reason: the function "cannot be handed on as a value", is handed "to something that may cast it in a shorter-lived region", or is handed over "inside a region, with a container from outside that region in reach". Two of the legal programs build and run clean under AddressSanitizer; the third, a function capturing nothing that stores into its argument, kept in a series, the real checker refuses (section 9).
+B25 and B26 need a function that stores into what it captured, which few random functions are, and then a particular use of it. `witnesses.py` pins each (`storer-kept`, `handover-deep-unchecked`, `handover-captures-unchecked`), refused by B and accepted-and-unsafe without its rule, beside three legal programs B accepts. The real checker refuses all three witnesses, each for B's own reason: the function "cannot be handed on as a value", is handed "to something that may cast it in a shorter-lived region", or is handed over "inside a region, with a container from outside that region in reach". Two of the legal programs build and run clean under AddressSanitizer; the third, a function capturing nothing that stores into its argument, kept in a series, the real checker refuses (section 9).
 
 Held to the real tools, 10,000 programs each: with function values (seed 113) the model called 405 unsafe, tight (seed 114) 194, and with everything else as well (seed 115) 210. `check` refused every one, for a region. How many of them were unsafe because of a function value was not measured.
 
@@ -797,7 +802,7 @@ Held to the real tools, 10,000 programs each: with function values (seed 113) th
 | accepted by B, with a call failing into a `Try` | 33,643 | 20,337 |
 | accepted by B, with `but on failure` | 28,000 | 16,234 |
 
-These ran on the runtime that forwards; 20,000 more with objects on the runtime of 0.29.0 (seed 23) gave none unsafe either. With everything else as well, 60,000 programs (seed 19): B accepted 48,042, none unsafe; run again once the generator wrote `but on failure` inside a function with no name written in a `Try` (after the fix below), 48,022, none unsafe.
+These ran on the runtime that forwards; 20,000 more with objects on the runtime of 0.29.0 (seed 23) gave none unsafe either. With everything else as well, 60,000 programs (seed 19): B accepted 48,084, none unsafe.
 
 Each rule removed in turn (tight, seed 5, 100,000 programs): without B28's join, an unsafe program is accepted at program 27,462. Without B21's join of a failing call, and without B21's join at all, none is found, as before; `witnesses.py` pins both (`call-not-a-fail-point`, `fail-not-joined`), and `fallback-not-joined` too, beside two legal programs B accepts. The real checker refuses the two new witnesses by its rule that a name is judged at the depth of its `Define`, which refuses `w` even when the default is `v` from outside. The two legal programs build and run clean under AddressSanitizer.
 
@@ -815,7 +820,7 @@ Found while writing the generator, not by the search: a function with no name wr
 | accepted by B, storing into a map | 76,306 | 63,689 |
 | accepted by B, reading an entry of a map | 96,016 | 81,386 |
 
-On the runtime of 0.29.0, 100,000 more (seed 29): B accepted 74,813, none unsafe. With everything else as well, 60,000 (seed 23): B accepted 46,728, none unsafe.
+On the runtime of 0.29.0, 100,000 more (seed 29): B accepted 74,813, none unsafe. With everything else as well, 60,000 (seed 23): B accepted 46,845, none unsafe.
 
 Each rule removed in turn (tight, seed 5, 100,000 programs): without B31's join, an unsafe program is accepted at program 27. Without B31's weakening none is found; it matters only on the runtime of 0.29.0, where an entry that is grown grows where the allocator points, and `witnesses.py` pins it (`entry-keeps-exact`) and the join too (`entry-default-not-joined`), beside two legal programs B accepts. The real checker refuses `entry-default-not-joined`, and accepts `entry-keeps-exact`, which builds and runs clean under AddressSanitizer: on the runtime as it is now an entry grows at home. One of the two legal programs did not run the same: an entry of a map from outside, stored into the same map inside a rabbit, was copied by the compiled program and shared by the interpreter. The same was true of `item 1 of x` with `x` from outside, stored anywhere outside: the copy rule took an element for something made in the rabbit. It counts an element as from no deeper than what it is read out of now. And a row of a table made in the rabbit, which was copied too, is refused now, as a call's result made there is (section 9): all the checker knows of a row is that it is no deeper than its table. That refuses a row that came from outside as well, which is safe; it is marked provisional, and ROADMAP has what would let it through. No program in the corpus, the probes, or the interpreter's and the compiler's region tests is refused by it (measured 2026-12-10).
 
@@ -830,9 +835,9 @@ Held to the real tools, 10,000 programs each: with `maps` (seed 119) the model c
 | **accepted by B, and unsafe** | **0** | **0** |
 | accepted by B, with a task | 231,697 | 231,078 |
 
-On the runtime of 0.29.0, 100,000 more (seed 29): B accepted 81,131, none unsafe. With everything else as well, 60,000 (seed 25): B accepted 47,683, none unsafe, 16,929 of them with a task.
+On the runtime of 0.29.0, 100,000 more (seed 29): B accepted 81,131, none unsafe. With everything else as well, 60,000 (seed 25): B accepted 47,637, none unsafe, 16,985 of them with a task.
 
-Each rule removed in turn (tight, seed 5, 100,000 programs): without B34, so that what a task gives back is taken to live outside every rabbit, an unsafe program is accepted at program 15,545. Without B33 none is found in 100,000; why was not looked into. `witnesses.py` pins both (`awaited-at-zero`, `task-casts-storer`), beside a legal program B accepts in which a task reads what it captured, through a function value too. The real checker refuses both witnesses; the legal program is accepted, and builds and runs the same under AddressSanitizer as interpreted.
+Each rule removed in turn (tight, seed 5, 100,000 programs): without B34, so that what a task gives back is taken to live outside every rabbit, an unsafe program is accepted at program 15,545. Without any of B33's three parts (casting such a function, handing it on, keeping it) none is found in 100,000; why was not looked into. `witnesses.py` pins all four (`awaited-at-zero`, `task-casts-storer`, `task-hands-storer`, `task-keeps-parameter`), beside a legal program B accepts in which a task reads what it captured, through a function value too. The real checker refuses both witnesses; the legal program is accepted, and builds and runs the same under AddressSanitizer as interpreted.
 
 **A hole, found while writing the rules, not by the search.** A function value crosses into a task as itself: its captures are not copied, as the task's other captures are. A task that cast a function written outside it, which stored a series into one of its captures, was accepted; the series was made in the task's arena, freed when the task ended, and the compiled program then read it: heap-use-after-free under AddressSanitizer. Closed 2026-12-10, in both checkers, by B33: a task may not cast a function it captured that changes anything it captured. The fixtures are `escape-task-casts-a-function-that-stores-into-its-capture`, `escape-task-casts-a-function-that-changes-its-capture` and `task-reads-through-a-captured-function-legal`. B33 as the checker first had it asked only of a function the task captured by name, defined as a function with no name. A function that changes only numbers or text in what it captured could still reach a task two ways, kept in a series of functions or handed in as a parameter, and race the thread that made it: not a read of freed memory, but a race on a series' buffer, which C does not define. Both are refused since 2026-12-11: such a function cannot be handed on as a value, as B25 has it for one that stores, and one handed straight to a function is refused where it is handed if that function may cast the parameter in a task, or keep it, which is B33's "may be a parameter". Neither refuses a program in the corpus. The fixtures are `escape-function-that-changes-its-capture-kept-in-a-series` and `escape-function-that-changes-its-capture-handed-to-a-task`.
 
@@ -849,7 +854,7 @@ Held to the real tools, 10,000 programs each: with `tasks` (seed 122) the model 
 | **accepted by B, and unsafe** | **0** | **0** |
 | accepted by B, copying a text | 55,118 | 32,071 |
 
-With everything else as well, 60,000 (seed 27): B accepted 48,367, none unsafe, 2,411 of them copying a text.
+With everything else as well, 60,000 (seed 27): B accepted 48,292, none unsafe, 2,396 of them copying a text.
 
 Each rule removed in turn (tight, seed 5, 20,000 programs): without B35's copy, an unsafe program is accepted at program 49; with a copy into the frame's base for a target not known exactly, in place of the target's own arena, at program 3,043; without B36's copy, at program 73.
 
@@ -870,7 +875,7 @@ The rule now is the model's: a record or an object written out lives as deep as 
 | accepted by B, with a pouch | 123,162 | 115,309 |
 | accepted by B, with a holder | 17,320 | 18,302 |
 
-With everything else as well, 30,000 (seed 31): B accepted 23,943, none unsafe.
+With everything else as well, 30,000 (seed 31): B accepted 23,903, none unsafe.
 
 Each rule removed in turn (tight, seed 5, 100,000 programs): without B14's bound on these fields, an unsafe program is accepted at program 144. Without B38's weakening none is found in 100,000; `witnesses.py` pins it (`kid-keeps-exact`), beside a tree grown in a rabbit from nodes made outside it, which B accepts and which is safe.
 
@@ -891,7 +896,7 @@ Writing the model found a fault outside what this section measures: a node put i
 | accepted by B, looping over a map | 33,221 | 30,582 |
 | accepted by B, removing a key | 51,269 | 48,468 |
 
-With everything else as well, 20,000 (seed 33): B accepted 15,811, none unsafe.
+With everything else as well, 20,000 (seed 33): B accepted 15,779, none unsafe.
 
 Each rule removed in turn (tight, seed 5, 100,000 programs): without B41's copy, an unsafe program is accepted at program 4,791, a text key made in a rabbit stored into a map made outside it. Without B40's weakening none is found in 100,000; `witnesses.py` pins it (`map-row-exact`), beside a loop over a map that B accepts and that is safe.
 
@@ -902,15 +907,15 @@ Held to the real tools, 10,000 programs each: the model called 953 unsafe as wri
 | | ordinary, seed 7 | tight, seed 13 |
 |---|---:|---:|
 | programs generated | 400,000 | 400,000 |
-| accepted by B | 326,369 | 365,188 |
+| accepted by B | 326,945 | 365,556 |
 | **accepted by B, and unsafe** | **0** | **0** |
-| accepted by B, a function value giving back | 75,688 | 83,961 |
-| accepted by B, a function inside a function | 99,773 | 101,531 |
-| accepted by B, casting a captured function | 32,618 | 31,257 |
+| accepted by B, a function value giving back | 75,816 | 84,309 |
+| accepted by B, a function inside a function | 100,029 | 101,892 |
+| accepted by B, casting a captured function | 33,047 | 32,130 |
 
-With everything else as well, 20,000 (seed 35): B accepted 16,759, none unsafe.
+With everything else as well, 20,000 (seed 35): B accepted 16,734, none unsafe.
 
-Each rule removed in turn (tight, seed 5, 100,000 programs): without B43, an unsafe program is accepted at program 31,363, a new series given back by a function value cast in a rabbit and stored into a series from outside it. Without any of B42's three parts none is found in 100,000; `witnesses.py` pins them (`captured-cast-unjudged`, `captured-deep-unchecked`, `casts-not-storers`), beside three programs B accepts that are safe.
+Each rule removed in turn (tight, seed 5, 100,000 programs): without B43, an unsafe program is accepted at program 11,115, a new series given back by a function value cast in a rabbit and stored into a series from outside it. Without any of B42's three parts none is found in 100,000; `witnesses.py` pins them (`captured-cast-unjudged`, `captured-deep-unchecked`, `casts-not-storers`), beside three programs B accepts that are safe.
 
 Held to the real tools, 10,000 programs each: the model called 396 unsafe in seed 160 and 200 in seed 161 (tight), and `check` refused every one. With everything else as well, 2,000 (seed 162): of 62 unsafe, `check` refused 58; the other 4 are safe by a copy and run the same both ways. None accepted was wrong. Holding it to the real tools found an object with a map field that would not build when the program never makes one (CHANGELOG).
 
@@ -926,13 +931,31 @@ Held to the real tools, 10,000 programs each: the model called 396 unsafe in see
 | accepted by B, raising again | 182,315 | 169,676 |
 | accepted by B, storing the message | 75,583 | 81,811 |
 
-With everything else as well, 20,000 (seed 37): B accepted 17,037, none unsafe.
+With everything else as well, 20,000 (seed 37): B accepted 17,029, none unsafe.
 
 Each rule removed in turn (tight, seed 5, 100,000 programs): without B45, an unsafe program is accepted at program 536, the message stored into a series from outside the rabbit its `Try` is in. Without any of B44's three parts none is found in 100,000; `witnesses.py` pins them (`raise-not-joined`, `raise-only-where-written`, `suppress-not-joined`), beside three programs B accepts that are safe.
 
 Held to the real tools, 10,000 programs each: the model called 217 unsafe as written in seed 170 and 131 in seed 171 (tight), and `check` refused 111 and 63; the other 106 and 68 are made safe by a copy of the message and run the same compiled as interpreted. With everything else as well, 2,000 (seed 172): of 36 unsafe, `check` refused 35, and the other is safe by a copy and runs the same both ways. None accepted was wrong.
 
-The limits of this check are the limits of a search: it covers small programs in the core language, it is not exhaustive, and it shares the model's reading of the runtime. It is evidence for the proof, not a replacement for it.
+The limits of the searches are the limits of any search: it covers small programs in the core language, it is not exhaustive, and it shares the model's reading of the runtime. It is evidence for the proof, not a replacement for it.
+
+### The proof in Lean
+
+The theorem is proved in Lean 4 (2026-12-12 to 2026-12-16), for everything section 6 covers: both runtimes, and rules B1 to B45. It is `Cufet.sound`, in [soundness/lean/CufetSound/Theorem.lean](soundness/lean/CufetSound/Theorem.lean):
+
+> A typed program that checker B accepts, run with the copies and the growth it asks for, never reaches a freed object, whatever the program's choices, and whether growth moves a buffer or not.
+
+Nothing in it is left unproved, and it rests only on Lean's own three axioms (`propext`, `Classical.choice`, `Quot.sound`). It uses no library but Lean's.
+
+What it does not say:
+
+- **It is about the model, not the compiler.** The machine and checker B are written again in Lean, and the theorem is about those. They are held to the Python model by running both on the same programs (`export.py` and `difftest`): 162,231 programs on 2026-12-16, with the same verdict and the same annotations on every one. The model is held to the real tools by the runs above.
+- **The runtime is simplified where the model's is.** A task runs to its end where it starts, rather than beside its rabbit, and an arena merged into another is taken to move its objects there in one step. That the runtime's forwarding amounts to that is proved in section 9, on paper, and not in Lean.
+- **A run has limits.** As in the Python model, a `While` takes at most three turns, a run at most 400 statements, and calls nest about forty deep. A run that meets a limit stops there and counts as safe, as one that takes an item of an empty series does. The lemma about a loop is proved for any number of turns.
+- **The program has to be typed.** Every name is declared once and holds a value of its type, which the real checker sees to before any rule about regions is asked.
+- **It is about freed memory only.** Two threads changing the same series is not a freed object, so the part of B33 that is there to stop a race is not proved (section 5, *Tasks and channels*, says which).
+
+Writing the proof found two holes in the model's checker that no search had, each a rule of section 5 that the model did not follow, or that was written too narrowly. A call that gives back a function it was given was taken to give back only that one (B27), and a function that stores into what it captured could be handed on by a task, or kept, as long as the task did not cast it itself (B33). The real checker refused both already. It also found the races of *Tasks and channels* above, which the real checker did accept. The directed programs for these are in `witnesses.py` (`result-function-known`, `task-hands-storer`, `task-keeps-parameter`), with one for `Skip` (`skip-not-joined`), which nothing had pinned.
 
 ## 8. What is not covered
 
@@ -1044,7 +1067,7 @@ Then text, O4's second half. A text, or anything else held in a region that hold
 - **The compilers**, for a store marked `-1`, copy the value into the region the target lives in, found when the program runs: a series' or a map's own arena, which its header has recorded since O3, or the program's own arena for a field of an object, which records none. A field's copy is therefore kept until the program ends.
 - **Setting an item** (`Item 1 of names becomes …`) copied nothing at all, even outside any function, where every other store copied; `text-1` is that program, and it read freed memory on the compiler written in C#. It copies as inserting does now.
 
-What is left is what no test can show: sections 6 and 8 prove the core, the arena that forwards is proved above, and O2 and O4 as built are checked by the probes, the suite and the model's random programs run against the real tools (`docs/soundness/model/against_cufet.py`), not by proof. That search's first run, on 2026-11-19, found `result-5`.
+What is left is what no test can show: section 6 proves the core, on paper and in Lean, the arena that forwards is proved above, and O2 and O4 as built are checked by the probes, the suite and the model's random programs run against the real tools (`docs/soundness/model/against_cufet.py`), not by proof. That search's first run, on 2026-11-19, found `result-5`.
 
 The model knows only the core, so the rules of the full language are searched a second way (`docs/soundness/model/fuzz_cufet.py`): random programs written straight in Cufet, with text, maps, an object with fields, a method and a getter, functions as values, closures, a series of functions and functions nested in functions, tasks (awaited, and sending through a channel), fallible functions and `Try`. Each one `check` accepts is built under AddressSanitizer and run both ways, which reports any read of freed memory on the first run, with no model to be wrong. Its runs on 2026-11-19 found no read of freed memory. They found bugs that were not about regions — in the compilers, in a task's capture check, and in a task that fails before it sends — all fixed (CHANGELOG). After the first fixes, 4,000 programs had 2,917 accepted and run clean and 1,056 refused by the region rules; with tasks and `Try` added, 1,000 more had 755 accepted and run clean.
 
@@ -1110,6 +1133,9 @@ python docs/soundness/model/against_cufet.py 10000 160 closures fnshapes   the s
 python docs/soundness/model/search.py exceptions tries text forward 400000 7   checker B over exceptions
 python docs/soundness/model/search.py exceptions tries text forward tight mutants 100000 5 raise-not-joined raise-only-where-written suppress-not-joined message-at-zero   and their four rules removed
 python docs/soundness/model/against_cufet.py 10000 170 tries text exceptions   the same, held to the real tools
+cd docs/soundness/lean; lake build                   the proof in Lean (Lean 4.36.0, through elan)
+python docs/soundness/lean/export.py 8000 1 tight boxes tries exceptions > cases.txt   programs, with the model's verdicts
+docs/soundness/lean/.lake/build/bin/difftest cases.txt   the Lean checker and machine, held to them
 python docs/soundness/model/arenas.py 12   the runtime that forwards, every sequence of its steps up to 12
 python docs/soundness/model/arenas.py mutants 8   and four runtimes that are not it, each caught
 python docs/soundness/model/fuzz_cufet.py 1000 3 6        the whole language, built under ASan in WSL, 6 at once

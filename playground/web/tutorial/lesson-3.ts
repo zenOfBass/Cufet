@@ -52,7 +52,7 @@ export const lesson3: Lesson = {
             options: ['`144`', '`answer`', '`144`, and then `144` again under it'],
             correct: 0,
             reactions: [
-                [grace('Exactly. Cufet worked out the sum, kept it, and said it when we asked.')],
+                [grace('Exactly. Cufet worked out the answer, kept it, and said it when we asked.')],
                 [grace("It would have, with quote marks. In quote marks, `\"answer\"` is text. Without them, it's a name, and Cufet says what the name stands for.")],
                 [hopper("Only one! `Define` doesn't say anything. It just keeps the answer. `State` does the saying.")],
             ],
@@ -141,6 +141,13 @@ export const lesson3: Lesson = {
             ],
             reactions: [
                 {
+                    // Play-tested: it counted as done with nothing said, and looked like a missed mistake.
+                    case: 'no period in the sentence',
+                    when: a => lastLine(a) === 'The answer is 49' && sameWords(a, FORTY_NINE) && holeForAnswer(a.code),
+                    lines: [grace("You've got it! One small thing: my sentence has a period of its own, inside the quote marks. The period at the very end is for Cufet, and it never gets said.")],
+                    done: true,
+                },
+                {
                     case: 'no name at all',
                     when: a => sameWords(a, FORTY_NINE) && !/\bDefine\b/.test(a.code),
                     lines: [grace('Right sentence, but you worked it out yourself. Keep `7 * 7` as `answer`, and let Cufet do it.')],
@@ -153,7 +160,7 @@ export const lesson3: Lesson = {
                 {
                     case: 'the sum in the quote marks',
                     when: a => words(lastLine(a)) === 'the answer is 7 7',
-                    lines: [hopper('The sum is inside the quote marks, so Cufet just says it! Keep the sum with `Define`, and put a hole in the sentence.')],
+                    lines: [hopper('The math is inside the quote marks, so Cufet just says it! Keep the answer with `Define`, and put a hole in the sentence.')],
                 },
                 {
                     case: 'only the number',

@@ -72,6 +72,7 @@ const SAMPLES = {
     'both on one line': 'State "What is 12 times 12?" 12 * 12.',
     'the hole filled in by hand': 'Define answer as 12 * 12.\nState "The answer is {169}.".',
     'thirteen in words': 'Define answer as thirteen * thirteen.\nState "The answer is {answer}.".',
+    'no period in the sentence': 'Define answer as 7 * 7.\nState "The answer is {answer}".',
     'no name at all': 'State "The answer is 49.".',
     'another name': 'Define result as 7 * 7.\nState "The answer is {result}.".',
     'the sum in the quote marks': 'State "The answer is 7 * 7.".',

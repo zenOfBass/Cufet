@@ -217,6 +217,10 @@ mutual
       | some fn => if !isMethod fn.name && argsTyped Γ fn.params args then some Γ else none
       | none => none
     | .failoff _ => some Γ
+    | .raise _ => some Γ
+    | .tryx _ m body handler _ =>
+      if (Γ.lookup m).isNone && typedStmts fs R lp tr Γ body && typedStmts fs R lp tr ((m, .X) :: Γ) handler then some Γ
+      else none
     | .insx _ x e | .setix _ x e => if Γ.lookup x == some .SX && typeE fs Γ e == some .X then some Γ else none
     | .setx _ x e => if Γ.lookup x == some .X && typeE fs Γ e == some .X then some Γ else none
     | .task _ body x t =>

@@ -43,7 +43,7 @@ export const lesson2: Lesson = {
         },
         { kind: 'write', who: 'grace', code: 'State 2 + 3.' },
         { kind: 'player-run', nudge: [grace('No quote marks this time. Go on, press Run.')] },
-        { kind: 'say', lines: [hopper('It did the sum! All by itself!')] },
+        { kind: 'say', lines: [hopper('It did the math! All by itself!')] },
         { kind: 'write', who: 'hopper', code: 'State "2 + 3".' },
         {
             kind: 'say', lines: [
@@ -56,7 +56,7 @@ export const lesson2: Lesson = {
             options: ['`5`', '`2 + 3`', '`"2 + 3"`'],
             correct: 1,
             reactions: [
-                [grace('It did the sum last time. But this time the sum is inside quote marks, and that changes everything.')],
+                [grace('It did the math last time. But this time the math is inside quote marks, and that changes everything.')],
                 [grace('Spot on. You remembered what quote marks do.')],
                 [grace("Nearly. The quote marks only show where the words start and stop. They don't get said themselves.")],
             ],
@@ -127,7 +127,7 @@ export const lesson2: Lesson = {
             done: a => sameWords(a, QUIZ) && cufetDidTheSum(a.code),
             hints: [
                 [grace('Two lines in the output box means two instructions. The question, then the answer.')],
-                [hopper("The question is text, so it needs quote marks. The answer is a sum, so it doesn't. And \"times\" is the star!")],
+                [hopper("The question is text, so it needs quote marks. The answer is math, so it doesn't. And \"times\" is the star!")],
                 [grace('Here it is. Type it yourself:', 'State "What is 12 * 12?".\nState 12 * 12.')],
             ],
             reactions: [
@@ -159,7 +159,7 @@ export const lesson2: Lesson = {
                 {
                     case: 'both on one line',
                     when: a => refusedSaying(a, "expected '.', but found the number"),
-                    lines: [grace('One `State` says one thing. Give the sum a `State` of its own, on the next line.')],
+                    lines: [grace('One `State` says one thing. Give `12 * 12` a `State` of its own, on the next line.')],
                 },
             ],
             success: [

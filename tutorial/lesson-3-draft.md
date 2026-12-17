@@ -43,7 +43,7 @@ State answer.
 
 **If they chose A:**
 
-> **Grace:** Exactly. Cufet worked out the sum, kept it, and said it when we asked.
+> **Grace:** Exactly. Cufet worked out the answer, kept it, and said it when we asked.
 
 **If they chose B:**
 
@@ -196,9 +196,10 @@ The answer is 49.
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| No period in the sentence: `State "The answer is {answer}".` | Runs, prints `The answer is 49`, and is done | **Grace:** You've got it! One small thing: my sentence has a period of its own, inside the quote marks. The period at the very end is for Cufet, and it never gets said. |
 | No name: `State "The answer is 49.".` | Runs, prints the right sentence, but isn't done | **Grace:** Right sentence, but you worked it out yourself. Keep `7 * 7` as `answer`, and let Cufet do it. |
 | Another name: `Define result as 7 * 7.` | Runs, prints the right sentence, but isn't done (Beat 6 needs the name `answer`) | **Grace:** That works! But I asked you to keep it as `answer`. Use that name, so Hopper can find it. |
-| `State "The answer is 7 * 7.".` | Runs, prints `The answer is 7 * 7.` | **Hopper:** The sum is inside the quote marks, so Cufet just says it! Keep the sum with `Define`, and put a hole in the sentence. |
+| `State "The answer is 7 * 7.".` | Runs, prints `The answer is 7 * 7.` | **Hopper:** The math is inside the quote marks, so Cufet just says it! Keep the answer with `Define`, and put a hole in the sentence. |
 | Only `State answer.` for the second line | Runs, prints `49` | **Grace:** The right number, but Hopper wanted a sentence. Try `"The answer is {answer}."` |
 | `State "The answer is " answer.` | `Line 2, column 24: expected '.', but found the name 'answer'.` | **Grace:** The name has to go inside the sentence, in a hole: `{answer}`. |
 | `Define answer 7 * 7.` | `Line 1, column 15: expected 'as', but found the number 7.` | **Grace:** A name and its value are joined by `as`: `Define answer as 7 * 7.` |

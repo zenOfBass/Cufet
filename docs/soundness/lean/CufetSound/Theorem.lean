@@ -1,7 +1,7 @@
 import CufetSound.Nested
 /-
 The theorem of docs/SOUNDNESS.md, section 6, with objects of every shape, recursion, loops, function
-values of every shape, maps of every shape, tasks, text and failures, passed off to a caller too: a typed program that checker B
+values of every shape, maps of every shape, tasks, text, failures, passed off to a caller too, and exceptions: a typed program that checker B
 accepts, run with the annotations it gives, never reaches a freed object, whatever its choices and
 whether growth moves a buffer or not, on the runtime of 0.29.0 and on the one where a series grows in
 its own arena alike.
@@ -21,13 +21,11 @@ theorem call_zero (p : Prog) (S : List (String × Summary)) (A : Ann) : SpecCall
 
 theorem cast_zero (p : Prog) (A : Ann) : SpecCast p A 0 := by
   intro s ty c cs fr frs v a R _ _ _ _ _ _
-  show ErrE .halt s
-  exact rfl
+  exact Or.inl rfl
 
 theorem castAll_zero (p : Prog) (A : Ann) : SpecCastAll p A 0 := by
   intro s ty c cs fr frs vs _ _
-  show ErrE .halt s
-  exact rfl
+  exact Or.inl rfl
 
 /-- Lemmas 3, 4 and 5 at one budget. -/
 structure Specs (p : Prog) (S : List (String × Summary)) (A : Ann) (g : Nat) : Prop where
@@ -173,5 +171,6 @@ theorem sound (home : Bool) (p : Prog) (ann : Ann) (choices : Array Bool) (reall
     | ret v => rfl
     | leave st => rfl
     | failed => rfl
+    | raised o => rfl
 
 end Cufet

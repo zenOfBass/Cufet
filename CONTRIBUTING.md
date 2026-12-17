@@ -250,7 +250,7 @@ Two consequences for contributors:
 
 These are open tasks that are explicitly tracked, not forgotten:
 
-- **Soundness proof for the whole language / fresh-eyes red-team** — [docs/SOUNDNESS.md](docs/SOUNDNESS.md) proves the region rules for a core of the language only; the rest of the language (its section 8), and O2 and O4 as built, are checked by probes, the suite and random programs, not proved. A contributor with a background in type theory could extend the proof, or red-team for holes the searches missed. The native backend makes this more valuable, not less: the interpreter's GC forgives a region error that compiled code turns into a use-after-free.
+- **Soundness proof for the whole language / fresh-eyes red-team** — [docs/SOUNDNESS.md](docs/SOUNDNESS.md) proves the region rules for a core of the language only, on paper and in Lean (`docs/soundness/lean/`); the rest of the language (its section 8), and O2 and O4 as built, are checked by probes, the suite and random programs, not proved. A contributor with a background in type theory could extend the proof, or red-team for holes the searches missed. The native backend makes this more valuable, not less: the interpreter's GC forgives a region error that compiled code turns into a use-after-free.
 
 - **Move-semantics at channel send** — sends currently deep-copy the value across the thread boundary, which is sound but not free. A move (with the sender's binding invalidated) would avoid the copy.
 

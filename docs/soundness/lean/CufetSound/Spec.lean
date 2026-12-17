@@ -23,7 +23,7 @@ structure Certd (p : Prog) (S : List (String × Summary)) (A : Ann) (fn : Func) 
   params : distinctNames (fn.params.map (·.1)) = true
   typedF : typedStmts p.funcs fn.ret false false fn.params fn.body = true
   recv : receiverOK fn = true
-  body : ∃ cg b0 envE bb, GoodB p S A b0 ∧ b0.method = isMethod fn.name ∧ b0.pass = fallible fn.name ∧ b0.loops = [] ∧ b0.tries = [] ∧
+  body : ∃ cg b0 envE bb, GoodB p S A b0 ∧ b0.method = isMethod fn.name ∧ b0.pass = fallible fn.name ∧ b0.loops = [] ∧ b0.tries = [] ∧ b0.xtries = [] ∧
     checkStmts cg (paramEnv fn) fn.body b0 = .ok (envE, bb) ∧
     (∀ i, i ∈ bb.stores → i ∈ sm.stores) ∧ RetLe bb.ret sm.ret ∧ (bb.setone = true → sm.setone = true) ∧
     (∀ i, i ∈ bb.deep → i ∈ sm.deep) ∧ (∀ i, i ∈ bb.casts → i ∈ sm.casts)
@@ -90,11 +90,22 @@ def leaves (b : BSt) (st : Bool) (R : RegMap) : Prop :=
 def fails (b : BSt) (R : RegMap) : Prop :=
   (∃ pts rest, b.tries = pts :: rest ∧ R ∈ pts) ∨ (b.tries = [] ∧ b.pass = true)
 
+/-- The same for a point that may raise an exception; outside any Try that catches one, a raise may
+leave the function from anywhere. -/
+def raises (b : BSt) (R : RegMap) : Prop :=
+  b.xtries = [] ∨ ∃ pts rest, b.xtries = pts :: rest ∧ R ∈ pts
+
+/-- What every region map recorded says of a method's receiver, which its caller is given back (B16). -/
+abbrev OneAt (c : FC) (R : RegMap) : Prop := c.meth = true → c.O = false → R.lookup "one" = some (.A 0)
+
+/-- The regions here are recorded as a point that may raise (B44). -/
+def RaiseHere (c : FC) (b : BSt) : Prop := raises b c.env.region ∧ OneAt c c.env.region
+
 /-- The state with the running frame cut back to its `n` outermost scopes. -/
 def cut (s : St) (fr : Frame) (frs : List Frame) (n : Nat) : St :=
   { s with frames := { fr with scopes := fr.scopes.drop (fr.scopes.length - n) } :: frs }
 
-/-- A `Stop`, a `Skip` or a failure on its way out: with the scopes opened since cut away, the frame
+/-- A `Stop`, a `Skip`, a failure or an exception on its way out: with the scopes opened since cut away, the frame
 is as a statement leaves it, at the regions `R` recorded where it began. With `sm`, the names are
 just those there were. -/
 def Left (s0 : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fr : Frame) (frs : List Frame)
@@ -107,7 +118,8 @@ def ErrS (s0 : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fr : Frame) (frs :
     (Rt : Option Ty) (sm : Bool) (b' : BSt) (e : Stop) (s' : St) : Prop :=
   e ≠ .freed ∧ (∀ v, e = .ret v → RetPost s0 ty c cs fr frs Rt v s') ∧
   (∀ st, e = .leave st → ∃ R, leaves b' st R ∧ Left s0 ty c cs fr frs sm R s') ∧
-  (e = .failed → ∃ R, fails b' R ∧ Left s0 ty c cs fr frs sm R s')
+  (e = .failed → ∃ R, fails b' R ∧ Left s0 ty c cs fr frs sm R s') ∧
+  (∀ o, e = .raised o → ∃ R, raises b' R ∧ OneAt c R ∧ Left s0 ty c cs fr frs sm R s')
 
 variable (p : Prog) (S : List (String × Summary)) (A : Ann)
 
@@ -124,11 +136,23 @@ def Same (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (s' : St) : Prop :=
 /-- A call that gives nothing back: the run stopped itself, or a function that may fail passed a
 failure off, and the caller is as a call leaves it. -/
 def ErrFn (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (f : String) (e : Stop) (s' : St) : Prop :=
-  e = .halt ∨ (e = .failed ∧ fallible f = true ∧ Same s ty c cs s')
+  e = .halt ∨ (e = .failed ∧ fallible f = true ∧ Same s ty c cs s') ∨ ((∃ o, e = .raised o) ∧ Same s ty c cs s')
+
+/-- The same where the function is run: an exception out of it carries what a method left in its receiver. -/
+def ErrCall (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (fn : Func) (sm : Summary) (vs : List Val) (e : Stop)
+    (s' : St) : Prop :=
+  e = .halt ∨ (e = .failed ∧ fallible fn.name = true ∧ Same s ty c cs s') ∨
+    ∃ o, e = .raised o ∧ ∃ ty', Extends s ty ty' ∧ Inv s' ty' (c :: cs) ∧ s'.frames = s.frames ∧
+      s'.stack = s.stack ∧ s'.funcs = s.funcs ∧ s'.fix = s.fix ∧ Keeps s s' s.stack.size ∧
+      RecvRes fn sm vs s' ty' (s.stack.size - 1) o
+
+/-- A function value cast that gives nothing back: the run stopped itself, or it raised. -/
+def ErrC (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (e : Stop) (s' : St) : Prop :=
+  e = .halt ∨ ((∃ o, e = .raised o) ∧ Same s ty c cs s')
 
 /-- The same for a value: a failure is one the checker recorded here, or lets leave the function. -/
 def ErrX (s : St) (ty : Nat → Ty) (c : FC) (cs : List FC) (b' : BSt) (e : Stop) (s' : St) : Prop :=
-  e = .halt ∨ (e = .failed ∧ fails b' c.env.region ∧ Same s ty c cs s')
+  e = .halt ∨ (e = .failed ∧ fails b' c.env.region ∧ Same s ty c cs s') ∨ ((∃ o, e = .raised o) ∧ Same s ty c cs s')
 
 /-- B8 and B26 for the values a function is called on: each typed as its parameter, alive no deeper
 than the top, and at it where the function stores into it; a function value with what it stores into
@@ -153,7 +177,7 @@ def SpecFn (g : Nat) : Prop :=
   ∀ s ty c cs fr frs fn sm vs, Run p A s ty c cs fr frs → Certd p S A fn sm → ArgsFit s ty fn sm vs →
     match enterF g fn vs s with
     | .ok r s' => CallPost s ty c cs fn sm vs r s'
-    | .error e s' => ErrFn s ty c cs fn.name e s'
+    | .error e s' => ErrCall s ty c cs fn sm vs e s'
 
 /-- The same for a function of the program, called by its name. -/
 def SpecCall (g : Nat) : Prop :=
@@ -161,7 +185,7 @@ def SpecCall (g : Nat) : Prop :=
     p.funcs.find? (·.name == f) = some fn → S.lookup f = some sm → ArgsFit s ty fn sm vs →
     match callF g f vs s with
     | .ok r s' => CallPost s ty c cs fn sm vs r s'
-    | .error e s' => ErrFn s ty c cs fn.name e s'
+    | .error e s' => ErrCall s ty c cs fn sm vs e s'
 
 /-- Each thing the function value `v`, cast on `a`, stores into is on top, as is each that a function it
 captured and casts stores into (B24, B42); and `R` is true of what its summary says it gives back. -/
@@ -183,14 +207,14 @@ def SpecCast (g : Nat) : Prop :=
     CastFit s v a R →
     match castF g v a s with
     | .ok r s' => CastPost s ty c cs a R r s'
-    | .error e s' => ErrE e s'
+    | .error e s' => ErrC s ty c cs e s'
 
 /-- Functions that store into nothing they captured, each cast on a new series. -/
 def SpecCastAll (g : Nat) : Prop :=
   ∀ s ty c cs fr frs vs, Run p A s ty c cs fr frs → (∀ v, v ∈ vs → valOK s ty .F v ∧ Live s v ∧ Kept v) →
     match castAll g vs s with
     | .ok _ s' => Same s ty c cs s'
-    | .error e s' => ErrE e s'
+    | .error e s' => ErrC s ty c cs e s'
 
 /-- Lemma 3: a value the checker accepted. -/
 def SpecExpr (g : Nat) : Prop :=
@@ -207,7 +231,7 @@ def SpecStmt (g : Nat) : Prop :=
     typedStmt p.funcs Rt lp tr Γ st = some Γ' → checkStmt cg c.env st b = .ok (env', b') → GoodB p S A b →
     Within b' c → RetLe b'.ret c.R →
     OneOK c.meth c.O c.env → b.method = c.meth → (b'.setone = true → c.O = true) →
-    (lp = true → b.loops ≠ []) → (tr = true → b.tries ≠ []) → RecOK c.meth c.O b →
+    (lp = true → b.loops ≠ []) → (tr = true → b.tries ≠ []) → RecOK c.meth c.O b → RaiseHere c b →
     match step g st s with
     | .ok _ s' => PostS s ty c cs fr frs env' s'
     | .error e s' => ErrS s ty c cs fr frs Rt false b' e s'
