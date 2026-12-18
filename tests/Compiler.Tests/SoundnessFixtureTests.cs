@@ -44,8 +44,8 @@ public class SoundnessFixtureTests
     public void FixtureCorpus_IsPresent()
     {
         Assert.True(Directory.Exists(FixtureDir), $"soundness fixtures missing from {FixtureDir}");
-        Assert.Equal(74, EscapeProbes().Count());
-        Assert.Equal(63, LegalProbes().Count());
+        Assert.Equal(72, EscapeProbes().Count());
+        Assert.Equal(66, LegalProbes().Count());
     }
 
     [Theory]

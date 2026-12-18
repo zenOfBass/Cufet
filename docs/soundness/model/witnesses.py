@@ -744,9 +744,10 @@ LEGAL['a handler raising again, caught further out'] = ([], [
 ])
 FORWARD |= {'a handler in a rabbit storing the message into a series from outside it'}
 
-# B33's other half: what a task casts, keeps or hands on may not give back what it captured, nor have
-# captured one that may, or the task would change another thread's series. The machine here runs a
-# task where it starts, so none of these is unsafe in it: what is asked is that B refuses them.
+# What B33 refused from 2026-12-16 to 2026-12-17: a function a task casts, keeps or hands on that
+# gives back what it captured, or captured one that does. The task would have changed another
+# thread's series; it gets its own copy of the function and of what it captured now, so B accepts
+# these, and each is safe.
 def _in_task(defs, *body):
     return ([], [('def', next(n), 'keep', S, ('new', S))] + defs + [('rabbit', next(n), [
         ('task', next(n), 't', [('def', next(n), 'w', SS, ('new', SS))] + list(body), ('new', S), S, 'got', 'await')]),
@@ -757,7 +758,7 @@ def _giver():
     return ('def', next(n), 'g', 'G', ('lam', next(n), ('keep',), [('ret', next(n), ('var', 'keep'))], S))
 
 
-RACES = {
+GIVEN_BACK = {
     'a task changing what a captured function gives back': _in_task(
         [_giver()], ('def', next(n), 'x', S, ('castg', 'g', 'w')), ('ins', next(n), 'x', ('num',))),
     'a task casting a function that changes what one it captured gives back': _in_task(
@@ -770,10 +771,11 @@ RACES = {
             ('def', next(n), 'x', S, ('castg', 'g', 'q')), ('ins', next(n), 'x', ('num',))])),
         ('ins', next(n), 'fs', ('var', 'h'))]),
 }
+LEGAL.update(GIVEN_BACK)
 LEGAL['a task casting a captured function that gives back a series it makes'] = _in_task(
     [('def', next(n), 'g', 'G', ('lam', next(n), (), [('ret', next(n), ('new', S))], S))],
     ('def', next(n), 'x', S, ('castg', 'g', 'w')), ('ins', next(n), 'x', ('num',)))
-FNS |= set(RACES) | {'a task casting a captured function that gives back a series it makes'}
+FNS |= set(GIVEN_BACK) | {'a task casting a captured function that gives back a series it makes'}
 FORWARD |= FNS
 
 
@@ -798,10 +800,6 @@ if __name__ == '__main__':
         verdict = 'refuses' if not okB else 'accepts, and it is safe' if is_safe(prog, annB)             else 'ACCEPTS AND IT IS UNSAFE'
         print('%-42s A accepts and it is unsafe: %-5s   B %s'
               % (name, okA and not is_safe(prog, annA), verdict))
-    print()
-    for name, prog in RACES.items():
-        regions.HOME, regions.FNSHAPES = 'forward', True
-        print('%-74s refused by B: %s' % (name, not check_B(prog)[0]))
     print()
     for name, prog in LEGAL.items():
         regions.HOME = 'forward' if name in FORWARD else None

@@ -117,7 +117,7 @@ public sealed partial class Interpreter
         // Set into the task's scope directly, not Defined, so a copied object is never unmade.
         var captured = new Dictionary<string, object>();
         foreach (var name in TaskCaptures.Of(body, n => TryLookupValue(n, out _)))
-            if (TryLookupValue(name, out var value)) captured[name] = DeepCopyForChannel(value);
+            if (TryLookupValue(name, out var value)) captured[name] = CopyCapture(value);
 
         var task = _scheduler!.Enqueue(async () =>
         {

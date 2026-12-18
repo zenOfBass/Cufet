@@ -250,7 +250,7 @@ The two arcs where soundness was the whole problem.
 
 - **Concurrency is structured: a task can't outlive the rabbit that started it.** Tasks join at the rabbit's `Done.`, through exceptions too. So a task is a scope with a name, and the depth rules already keep its values in; nothing new had to be proved.
 
-- **A task may not change what it captured.** The interpreter hands a task its enclosing variables live, so a silent copy would disagree with it. Sharing is unsound, since a series grown in a task would grow into the task's arena. And the pattern is a data race. So it's refused, with the message pointing at channels. A function a task captured is held to the same: it crosses as itself, so a task may not use one that changes what it captured, nor one that gives it back. Reading through one is allowed.
+- **A task may not change what it captured.** The interpreter hands a task its enclosing variables live, so a silent copy would disagree with it. Sharing is unsound, since a series grown in a task would grow into the task's arena. And the pattern is a data race. So it's refused, with the message pointing at channels. A function a task captured is held to the same: it is copied with what it captured, so a change through it would be lost too, and a task may not use one that changes what it captured. Reading through one, or using what it gives back, is allowed.
 
 - **Interpreted, tasks take turns; compiled, they're threads** (pillar 4). Only what the language makes certain is part of a program's meaning, so tests of concurrent programs assert results, not interleavings.
 

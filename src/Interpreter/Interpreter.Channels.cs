@@ -137,6 +137,45 @@ public sealed partial class Interpreter
         RecordValue rv => new RecordValue(
             rv.PositionalFields.Select(DeepCopyForChannel),
             rv.NamedFields.Select(f => (f.Name, DeepCopyForChannel(f.Value)))),
+        FunctionValue { CapturedEnv: not null } fv when _copyingCaptures => CopyFunction(fv),
         _ => value,  // decimal, string, bool, VoidValue, MatrixValue — immutable/pass-through
     };
+
+    /// <summary>Set while a task's captures are copied: a function value it captured is copied
+    /// too, with what IT captured, as the compiled task does (cufet_copy_fnenv).</summary>
+    /// <remarks>★ A function value crossed into a task as itself, sharing what it captured with the
+    /// rabbit that started the task. One that only READ a series the rabbit went on changing saw
+    /// the change compiled when the thread ran late, and not when it ran early: two answers from
+    /// one program (2026-12-17). Copied, it reads what was there when the task started, as every
+    /// other capture does. A function that CHANGES what it captured is refused in a task, so the
+    /// copy loses nothing. Only here: a channel never carries a function.</remarks>
+    [ThreadStatic] private static bool _copyingCaptures;
+
+    private static object CopyCapture(object value)
+    {
+        bool was = _copyingCaptures;
+        _copyingCaptures = true;
+        try { return DeepCopyForChannel(value); }
+        finally { _copyingCaptures = was; }
+    }
+
+    /// <summary>A function value with its own copy of what it captured. Met again inside itself, it is
+    /// the copy being made (two functions written in one group capture each other).</summary>
+    private static FunctionValue CopyFunction(FunctionValue fv)
+    {
+        var inside = _copying ??= new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
+        if (inside.TryGetValue(fv, out var made)) return (FunctionValue)made;
+        var env = new Dictionary<string, object>(fv.CapturedEnv!.Count);
+        var copy = new FunctionValue
+        {
+            ParameterNames = fv.ParameterNames,
+            Body           = fv.Body,
+            CapturedEnv    = env,
+            LexicalPulls   = fv.LexicalPulls,
+        };
+        inside[fv] = copy;
+        try { foreach (var (name, value) in fv.CapturedEnv!) env[name] = DeepCopyForChannel(value); }
+        finally { inside.Remove(fv); }
+        return copy;
+    }
 }

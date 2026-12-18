@@ -88,8 +88,8 @@ Programs are plain tuples so they can be generated, printed and compared.
                            Have rabbit start a task: ... Send e through c<sid>. Close c<sid>. Done.
                            Define x as (the delivery from c<sid>) but void is a T.
   A task runs on a thread of its own, in an arena of its own. What it can see of the names around
-  it is DEEP-COPIED into that arena when it starts (`EmitLaunchTask`), but for a function value,
-  which is handed over as itself, its env shared. What it gives back is deep-copied to the heap,
+  it is DEEP-COPIED into that arena when it starts (`EmitLaunchTask`), a function value too, with
+  its own copy of what it captured (since 2026-12-17). What it gives back is deep-copied to the heap,
   then into the arena of the one that receives it; the task's arena goes when the task ends, and
   the task is joined at its rabbit's `Done.`. Since nothing passes between the two threads but by
   a copy, the machine runs a task where it is started, to its end: the same reads and writes, in
@@ -401,6 +401,10 @@ class Machine:
             return Crate(self.copy_into(v.inner, arena, path))
         if isinstance(v, Pair):              # a loop's row, read out of a map: its key and value
             return Pair(self.copy_into(v.key, arena, path), self.copy_into(v.value, arena, path))
+        if isinstance(v, Clo):               # a function value, with its own copy of what it captured
+            if v.env and v.arena is not None and find(v.arena).freed:
+                raise Unsafe()
+            return Clo(v.lam, {c: self.copy_into(w, arena, path) for c, w in v.env.items()}, arena if v.env else None)
         if not isinstance(v, Obj):
             return v
         self.chk(v)
@@ -1234,6 +1238,17 @@ def join(r1, r2):
     return ('M', max(ub(r1), ub(r2)))
 
 
+def into_task(r):
+    """A region as a task sees it (B32): its own copy, at its top, exactly there where it was known
+    exactly, and no deeper where it was known no deeper; a function value's captures each so."""
+    if r is None:
+        return None
+    if r[0] == 'L':
+        return ('L', frozenset((lam[0], lam[1], tuple((c, into_task(cr)) for c, cr in lam[2])) + tuple(lam[3:])
+                               for lam in r[1]), r[2], r[3], r[4])
+    return ('M', 0) if r[0] in ('M', 'B') else ('E', 0)
+
+
 def weaken(r):
     if r[0] == 'L':
         return ('L', r[1], weaken(r[2]) if r[2] is not None else None, r[3], r[4])
@@ -1330,20 +1345,16 @@ def _B_body(body, env, funcs, summaries, ann, st):
                     for lam2 in storers(g):
                         judge_caps(lam2)
 
-    def shared_in(r):
-        """B33: a function the task captured that may give back what that function captured."""
-        return any(shares(lam) and reaches(lam, st['in_task']) for lam in r[1])
-
     def cast(r, arg):
         """Cast the function value `r` on something whose region is `arg`."""
         if st.get('in_lambda') and not FNSHAPES:
             raise Reject()                   # a function with no name casting one: not in the core
         st.setdefault('fcast', set()).update(r[4])
         if st.get('in_task') and r[0] == 'L' and r[2] is not None and MUTANT != 'task-casts-storer':
-            # A function the task captured shares its env with the thread that made it: one that
-            # stores into what it captured, or may be a parameter handed in, would store across. One
-            # the task wrote itself is its own.
-            if any(reaches(lam, st['in_task']) for lam in storers(r)) or r[4] or shared_in(r):
+            # A function the task captured: one that stores into what it captured, or may be a
+            # parameter handed in, would change the task's copy, and the change would be lost. One the
+            # task wrote itself is its own.
+            if any(reaches(lam, st['in_task']) for lam in storers(r)) or r[4]:
                 raise Reject()
         for lam in r[1]:
             if 0 in lam[1] and MUTANT != 'lambda-arg-unchecked':
@@ -1358,8 +1369,6 @@ def _B_body(body, env, funcs, summaries, ann, st):
         """A function value kept where nothing follows it: in a series, or handed back."""
         if storers(r) and MUTANT != 'storer-kept':
             raise Reject()
-        if any(shares(lam) for lam in r[1]):
-            raise Reject()                   # B33: what it changes may be what another gives back
         if st.get('in_task') and r[4] and MUTANT != 'task-keeps-parameter':
             raise Reject()                   # B33: one it captured that may store is not kept either
         st['fdeep'].update(r[4])
@@ -1370,7 +1379,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
             if T != 'F':
                 continue
             r = env.region[args[j]]
-            if st.get('in_task') and (any(reaches(lam, st['in_task']) for lam in storers(r)) or r[4] or shared_in(r)) and MUTANT != 'task-hands-storer':
+            if st.get('in_task') and (any(reaches(lam, st['in_task']) for lam in storers(r)) or r[4]) and MUTANT != 'task-hands-storer':
                 raise Reject()               # B33: nor handed to a function, which may cast it
             if j in fdeep:
                 if storers(r) and MUTANT != 'handover-deep-unchecked':
@@ -1862,9 +1871,9 @@ def _B_body(body, env, funcs, summaries, ann, st):
             cast(env.region[s[2]], ('E', env.d))
         elif k == 'task':
             # Its body, as a function's whose every name is its own copy, made at its top: exactly
-            # level 0 of its frame. A function value keeps its region, its env being shared.
+            # level 0 of its frame. A function value too, with its own copy of what it captured.
             inner = BEnv({x: 0 for x in env.slot},
-                         {x: (r if r[0] == 'L' else ('E', 0)) for x, r in env.region.items()},
+                         {x: (into_task(r) if r[0] == 'L' else ('E', 0)) for x, r in env.region.items()},
                          dict(env.types), 0)
             st2 = {'ret': None, 'mut': set(), 'setone': False, 'method': False, 'loops': [], 'tries': [],
                    'fdeep': set(), 'in_task': st.get('in_task', frozenset([None])) | frozenset(

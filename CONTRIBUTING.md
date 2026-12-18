@@ -129,7 +129,7 @@ Remove-MpPreference -ExclusionPath "$env:TEMP\cufet-tests"   # to undo
 The test baseline is roughly **2,350 interpreter + 360 lexer + 1,570 compiler**, all green. The exact total wobbles with feature churn; what matters is the floor — the load-bearing guarantee tests must stay present and passing:
 
 - **Compiler oracle tests** (the `Pipeline*Tests.cs` files in `tests/Compiler.Tests/`) are the primary correctness bar. Each compiles a program, runs the binary, and asserts its output equals the interpreter's. If the two disagree, that is a bug in one of them, never a caveat.
-- **Soundness fixtures** (`tests/fixtures/soundness/`) pin the region model — 55 programs that must be rejected (`escape-*`), 53 that must compile and match (`*-legal`).
+- **Soundness fixtures** (`tests/fixtures/soundness/`) pin the region model — 72 programs that must be rejected (`escape-*`), 66 that must compile and match (`*-legal`).
 - Concurrency `join`/`close`/`deep-copy-isolation`, fallibility, map-key constraint.
 
 Some compiler tests are **Linux-only**: anything using POSIX features (concurrency, subprocess, signals) can't be built by mingw, and the sanitizer runs (ASan/LSan/TSan) are Linux-only too. They carry `[LinuxFact]` and are reported as **skipped** off Linux, so the run tells you: on Windows the compiler suite is **1,476 passed, 94 skipped**; on Linux it is **1,569 passed, 1 skipped** (one Windows-only test, `[WindowsFact]`).

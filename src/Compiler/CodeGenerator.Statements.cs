@@ -3113,7 +3113,7 @@ public sealed partial class CodeGenerator
                                 : v.CopiedOut ? EmitCopyOfPermanent(v)
                                 : NarrowedRead(v) is { } nacc ? $"({NameRead(v.Name, v.Line)}){nacc.Access}"
                                // A recursive nested Bind's own name as a VALUE → its closure over the current env.
-                                : _closureSelf is { } cse && v.Name == cse.Name ? $"({RegisterFuncStruct(cse.Type)}){{ .fn = {cse.ClosFn}, .env = cf_envp }}"
+                                : _closureSelf is { } cse && v.Name == cse.Name ? $"({RegisterFuncStruct(cse.Type)}){{ .fn = {cse.ClosFn}, .env = cf_envp{(_closureOps.Contains(cse.ClosFn) ? $", .ops = &{cse.ClosFn.Replace("cv_clos", "cops_")}" : "")} }}"
                                // A bare named function used as a VALUE → the {fn, NULL} closure value.
                                 : _funcTypes.ContainsKey(v.Name) && !_varTypes.ContainsKey(v.Name) ? EmitNamedFunctionValue(v.Name)
                                // ★ A DECLARED axiom used as a VALUE → its {thunk, NULL} struct. The

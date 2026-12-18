@@ -1,0 +1,31 @@
+/*  EXPECTED: compiles, and the compiled program's output matches the interpreter's.
+    A task casts a function it captured that READS a series its rabbit goes on changing.
+
+    A function value crossed into a task as itself, sharing what it captured, so it read the series
+    as the rabbit had it by then: compiled, two answers from one program, by which thread ran first
+    (2026-12-17). A task gets its own copy of what it captures, and a function value's captures
+    with it, so it reads the series as it was when the task started: 6, every time. Here the task
+    waits on a channel until the rabbit has changed the series, so the old sharing always shows. */
+
+Pull a rabbit.
+    Define s as a series of number with (1, 2, 3).
+    Define go as a channel of number.
+    Define g as a function given (the number n):
+        Define total as n.
+        For each x in s, repeat:
+            total becomes total + x.
+        Done.
+        Return total.
+    Done.
+    Define h as a function given (the number n):
+        Return cast g on (n).
+    Done.
+    Have rabbit start a task as t:
+        Define ready as (the delivery from go) but void is 0.
+        Return (cast h on (ready)) - 1.
+    Done.
+    Insert 4 into s.
+    Send 1 through go.
+    State the awaited result of t.
+    State s.
+Done.

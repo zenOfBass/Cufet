@@ -125,13 +125,13 @@ public sealed partial class TypeChecker
                     $"Send the result back through a channel, or return it from a named task and "
                   + $"await it.");
 
-        // ★★ Nor through a function value it captured. A function value crosses into a task as
-        // itself, its env SHARED with the thread that made it (a capture is copied, a function is
-        // not), so one whose body changes a name it captured makes that change from the task's
-        // thread — racing the other — and what it stores lives in the task's region, gone when the
-        // task ends. MEASURED 2026-12-10, found by docs/soundness/model/ (`tasks`): a lambda that
-        // inserted a series it made into a series from the rabbit, cast by a task, read freed
-        // memory under AddressSanitizer. Judged by the lambda the name was defined as: one that
+        // ★★ Nor through a function value it captured. A task gets its own copy of a function value
+        // and of what it captured, as of every other capture (since 2026-12-17), so one whose body
+        // changes a name it captured changes the task's copy, and nothing outside sees it: the
+        // reason the change is refused above. Until then a function value crossed as itself, its env
+        // SHARED, and the change raced the other thread: MEASURED 2026-12-10, found by
+        // docs/soundness/model/ (`tasks`), a lambda that inserted a series it made into a series from
+        // the rabbit, cast by a task, read freed memory under AddressSanitizer. Judged by the lambda the name was defined as: one that
         // stores a series cannot be given another name or kept anywhere else (the closure rules).
         // One that changes only numbers or text cannot be kept in a series or handed back either
         // (ChangesCaptured, 2026-12-11); one handed in as a parameter is judged where it is handed
@@ -146,29 +146,18 @@ public sealed partial class TypeChecker
                     && ChangedThrough(made.Body, made.Parameters.Select(p => p.Name)).FirstOrDefault() is { } changed)
                     throw TypeError(
                         $"this task uses '{captured}', a function that changes '{changed}' from outside the task",
-                        "A function value crosses into a task as itself, sharing what it captured with the "
-                      + "thread that made it — so the change would come from another thread, and what it "
-                      + "stores would live in the task's region, gone when the task ends",
+                        "A task gets its own copy of a function value and of what it captured — so the change would be made to the task's copy, "
+                      + "and nothing outside the task would see it",
                         lts.Line, lts.Column,
                         $"use '{captured}' inside a task",
                         "Make the change outside the task, from what the task sends back or returns.");
-                // ★ One that changes what it captured less plainly, or GIVES IT BACK, for the task to change
-                // (2026-12-16, SOUNDNESS §8): known once every body has been checked, for a function the
-                // program names; for any other, by its type alone.
+                // ★ One that changes what it captured less plainly (2026-12-16, SOUNDNESS §8): known once
+                // every body has been checked, for a function the program names. One that GIVES BACK what
+                // it captured was refused too, while the task would have held the other thread's very
+                // series; it holds its own copy now (2026-12-17).
                 if (held is not { IsPulledModule: false }) continue;
                 if (held.Type is FunctionType function && IsNamedFunction(captured, held))
                     _taskUses.Add((function.Stores, captured, lts.Line, lts.Column));
-                else if (HoldsGivingFunction(held.Type, []))
-                    throw TypeError(
-                        held.Type is FunctionType
-                            ? $"this task uses '{captured}', a function that may give back something from outside the task"
-                            : $"this task uses '{captured}', which holds a function that may give back something from outside the task",
-                        "A function value crosses into a task as itself, sharing what it captured with the thread that "
-                      + "made it, and nothing here says which function this is — so the task could hold the very value "
-                      + "the other thread has, and a change to it would race",
-                        lts.Line, lts.Column,
-                        $"use '{captured}' inside a task",
-                        "Cast the function before the task and use what it gives back, which the task gets its own copy of.");
             }
 
         var guardType = CheckTaskMode(lts);
@@ -453,27 +442,6 @@ public sealed partial class TypeChecker
         !held.IsParameter
         && held.EstablishingExpr is LambdaLiteral or VariableReference { Line: 0, Column: 0 }
         && (_wholeProgram == null || !ReboundNames(_wholeProgram.Statements).Contains(name));
-
-    /// <summary>A function that hands back a container or a function, or something with one inside.</summary>
-    private bool HoldsGivingFunction(CufetType? type, HashSet<string> seen) => type switch
-    {
-        FunctionType f  => LeadsToContainer(f.ReturnType),
-        SeriesType s    => HoldsGivingFunction(s.ElementType, seen),
-        SetType s       => HoldsGivingFunction(s.ElementType, seen),
-        MapType m       => HoldsGivingFunction(m.KeyType, seen) || HoldsGivingFunction(m.ValueType, seen),
-        VoidableType v  => HoldsGivingFunction(v.Inner, seen),
-        FailureType f   => HoldsGivingFunction(f.Inner, seen),
-        RecordType r    => r.PositionalTypes.Any(t => HoldsGivingFunction(t, seen))
-                        || r.NamedFields.Any(f => HoldsGivingFunction(f.Type, seen)),
-        UnionType { Cases: { } cases } => cases.Any(c => HoldsGivingFunction(c, seen)),
-        InterfaceType i => _objectDefs.Values.Any(o => o.ConformedInterfaces.Contains(i.Name)
-                                                    && HoldsGivingFunction(new ObjectType(o.Name, [], [], []), seen)),
-        ObjectType o    => seen.Add(o.Name) && _objectDefs.TryGetValue(o.Name, out var def)
-                        && (def.PositionalTypes.Any(t => HoldsGivingFunction(t, seen))
-                         || def.NamedFields.Any(f => HoldsGivingFunction(f.FieldType, seen))
-                         || (def.EmbeddedTypeName is { } inner && HoldsGivingFunction(new ObjectType(inner, [], [], []), seen))),
-        _ => false,
-    };
 
     // Returns the rabbit depth of an expression's value.
     //   VariableReference       → stored depth from its TypeInfo.

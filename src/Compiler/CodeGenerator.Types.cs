@@ -281,6 +281,7 @@ static int cufet_str_code_point(const char* s) {
         // Concurrency is discovered up front (not during the body pass) because a rabbit's header
         // must emit its thread/channel tracking arrays before its body is walked.
         _usesConcurrency = ProgramUsesConcurrency(program.Statements);
+        _usesTasks = AstSearch.Contains(program.Statements, n => n is LaunchTaskStatement);
         // SIGINT substrate (CONC.E) is likewise discovered up front — main's top installs the handler
         // + landing pad before its body, so it must know whether interrupt handling is in play.
         _usesSignals = ProgramUsesSignals(program.Statements);
@@ -410,6 +411,10 @@ static int cufet_str_code_point(const char* s) {
         // a series, a map, a set, a chase or a matrix in it is the same one still, as the interpreter
         // has it. The checker refuses the store when one of those lives deeper than the target.
         runtime.AppendLine("static _Thread_local int cufet_copy_shares = 0;");
+        // Set while a task's captures are copied: a function value's env is copied too, through the
+        // `ops` its closure carries (CodeGenerator.Expressions.cs, EmitEnvOps).
+        runtime.AppendLine("static _Thread_local int cufet_copy_fnenv = 0;");
+        runtime.AppendLine("typedef struct { void* (*copy)(void* env, void* (*a)(size_t)); void (*freeheap)(void* env); } CufetEnvOps;");
         runtime.AppendLine("static void* cufet_arena_alloc(size_t size) {");
         runtime.AppendLine("    if (cufet_alloc_home) {");
         runtime.AppendLine("        CufetArena* h = cufet_alloc_home;");
@@ -2105,7 +2110,9 @@ static int cufet_str_code_point(const char* s) {
                 string fnRet = fnDef.ReturnType == null ? "void" : EmitCType(fnDef.ReturnType);
                 var fnPs = new[] { "void* env" }
                     .Concat(fnDef.ParameterTypes.Select((p, i) => $"{EmitCType(p)} p{i}"));
-                sb.AppendLine($"typedef struct {{ {fnRet} (*fn)({string.Join(", ", fnPs)}); void* env; }} {cname};");
+                // With tasks, a third: how to copy the env into one (CodeGenerator.Expressions.cs, EmitEnvOps).
+                string ops = _usesTasks ? " const CufetEnvOps* ops;" : "";
+                sb.AppendLine($"typedef struct {{ {fnRet} (*fn)({string.Join(", ", fnPs)}); void* env;{ops} }} {cname};");
                 continue;
             }
             sb.AppendLine("typedef struct {");

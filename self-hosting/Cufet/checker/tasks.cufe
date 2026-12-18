@@ -204,9 +204,9 @@ Pull a book on collections.
                 Done.
             Done.
         Done.
-        // Nor through a function value it captured: one crosses as itself, its env shared with the
-        // thread that made it, so a change through it comes from the task's thread, and what it
-        // stores lives in the task's region (2026-12-10, as in C#).
+        // Nor through a function value it captured: the task gets its own copy of it and of what it
+        // captured, so a change through it is made to the task's copy, and nothing outside sees it
+        // (2026-12-17, as in C#).
         If offered is false:
             For each carried in cast one's task-captures on (body), repeat:
                 // A function parameter: what it changes is judged where it is handed over (`Tasked`).
@@ -217,27 +217,19 @@ Pull a book on collections.
                     Define maker as held's established-by.
                     For each changed in cast one's changed-through on (cast field-of on (maker, 1), cast field-of on (maker, 2)), repeat:
                         Return a failure (cast refusal-of on ("this task uses '{carried}', a function that changes '{changed}' from outside the task",
-                            "A function value crosses into a task as itself, sharing what it captured with the thread that made it — so the change would come from another thread, and what it stores would live in the task's region, gone when the task ends",
+                            "A task gets its own copy of a function value and of what it captured — so the change would be made to the task's copy, and nothing outside the task would see it",
                             at-row, "use '{carried}' inside a task",
                             "Make the change outside the task, from what the task sends back or returns.")).
                     Done.
                 Done.
-                // One that changes what it captured less plainly, or GIVES IT BACK, for the task to change:
-                // known once every body has been checked, for a function the program names; for any
-                // other, by its type alone (2026-12-16, as in C#).
+                // One that changes what it captured less plainly: known once every body has been checked,
+                // for a function the program names (2026-12-16, as in C#). One that gives back what it
+                // captured is not refused: the task holds its own copy (2026-12-17).
                 If held is not void:
                     If held's module is false:
                         If held's shape's kind is "FunctionType" and cast one's is-named-function on (carried, held):
                             Insert (a new function-value { the stored-as cast one's store-key-of on ("{carried}@{held's line}"), the name carried,
                                 the line at-row, the column cast number-of on (cast field-of on (statement, 4)) }) into one's stores's task-uses.
-                        Done.
-                        Otherwise if cast one's holds-giving-function on (held's shape, a map from text to fact):
-                            Define having as "which holds a function".
-                            If held's shape's kind is "FunctionType", the having becomes "a function".
-                            Return a failure (cast refusal-of on ("this task uses '{carried}', {having} that may give back something from outside the task",
-                                "A function value crosses into a task as itself, sharing what it captured with the thread that made it, and nothing here says which function this is — so the task could hold the very value the other thread has, and a change to it would race",
-                                at-row, "use '{carried}' inside a task",
-                                "Cast the function before the task and use what it gives back, which the task gets its own copy of.")).
                         Done.
                     Done.
                 Done.
@@ -456,63 +448,6 @@ Pull a book on collections.
             If cast number-of on (cast field-of on (maker, 2)) is not 0 or cast number-of on (cast field-of on (maker, 3)) is not 0, return false.
         Done.
         Return cast gives-again on (one's whole-program, name) is false.
-    Done.
-
-    /// A function that hands back a container or a function, or something with one inside.
-    Bind fact to holds-giving-function unto checker, given (the node shape, the map from text to fact seen):
-        Define kind as shape's kind.
-        If kind is "FunctionType":
-            Define yielded as cast field-of on (shape, 2).
-            If cast is-nothing on (yielded), return false.
-            Return cast one's leads-to-container on (yielded).
-        Done.
-        If kind is "SeriesType" or kind is "SetType" or kind is "VoidableType" or kind is "FailureType":
-            Return cast one's holds-giving-function on (cast field-of on (shape, 1), seen).
-        Done.
-        If kind is "MapType":
-            Return cast one's holds-giving-function on (cast field-of on (shape, 1), seen)
-                or cast one's holds-giving-function on (cast field-of on (shape, 2), seen).
-        Done.
-        If kind is "RecordType":
-            For each part in (cast field-of on (shape, 1))'s children, repeat:
-                If cast one's holds-giving-function on (part, seen), return true.
-            Done.
-            For each pair in (cast field-of on (shape, 2))'s children, repeat:
-                If cast one's holds-giving-function on (cast field-of on (pair, 2), seen), return true.
-            Done.
-            Return false.
-        Done.
-        If kind is "UnionType" and cast is-open-union on (shape) is false:
-            For each member in cast union-cases on (shape), repeat:
-                If cast one's holds-giving-function on (member, seen), return true.
-            Done.
-            Return false.
-        Done.
-        If kind is "InterfaceType":
-            For each owner in cast one's conformers on (cast unquoted on (cast field-of on (shape, 1))), repeat:
-                If cast one's holds-giving-function on (cast object-type-named on (owner), seen), return true.
-            Done.
-            Return false.
-        Done.
-        If kind is "ObjectType":
-            Define named as cast unquoted on (cast field-of on (shape, 1)).
-            If cast is-filled-type on (shape), the named becomes cast filled-type-name on (shape).
-            If (the entry for named in seen) is not void, return false.
-            In seen, the entry for named becomes true.
-            Define definition as cast one's definition-of on (named).
-            If definition is void, return false.
-            For each positional in (cast field-of on (definition, 2))'s children, repeat:
-                If cast one's holds-giving-function on (cast one's resolved on (positional), seen), return true.
-            Done.
-            For each pair in (cast field-of on (definition, 3))'s children, repeat:
-                If cast one's holds-giving-function on (cast one's resolved on (cast field-of on (pair, 2)), seen), return true.
-            Done.
-            Define embedded as cast embedded-name on (definition).
-            If embedded is not "":
-                Return cast one's holds-giving-function on (cast object-type-named on (embedded), seen).
-            Done.
-        Done.
-        Return false.
     Done.
 
     /// The names of a lambda's or a function's parameters.

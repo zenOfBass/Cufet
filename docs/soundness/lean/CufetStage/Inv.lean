@@ -24,15 +24,6 @@ def objLev (s : St) (i : Nat) : Option Nat :=
   | some o => idxIn s.stack.toList o.hdr
   | none => none
 
-/-- The series a value leads to: itself, or what its field holds. -/
-def refs : Val → List Nat
-  | .obj i => [i]
-  | .box v => refs v
-  | .crate v => refs v
-  | .clo _ _ env vals => refs env ++ refs vals
-  | .cap v rest => refs v ++ refs rest
-  | _ => []
-
 /-- What the certificate says of a function with no name: that capturing `caps`, with this body, it
 is typed and checked, and does nothing but what the summary says (0 is its argument, `k + 1` its `k`-th
 capture).

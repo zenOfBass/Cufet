@@ -230,7 +230,7 @@ TEXT_KEYED = {
 
 def directed():
     import witnesses
-    for group in (witnesses.WITNESSES, witnesses.PROBES, witnesses.LEGAL, witnesses.RACES, TEXT_KEYED):
+    for group in (witnesses.WITNESSES, witnesses.PROBES, witnesses.LEGAL, TEXT_KEYED):
         for p in group.values():
             if not writable(p) or any(t not in TYPES for f in p[0] for _, t in f[1]):
                 continue

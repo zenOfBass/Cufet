@@ -126,7 +126,7 @@ theorem letGo_ok {a : Bool} {sp : List Spot} {ps : List Nat} {base : Reg} {res :
   dsimp only at h
   split at h
   · rename_i e; rw [addDeep_run] at h; cases h
-    exact ⟨e.1, fun i hi => mem_union_right _ _ _ hi⟩
+    exact ⟨e, fun i hi => mem_union_right _ _ _ hi⟩
   · cases h
 
 theorem letDeep_ok {a : Bool} {sp : List Spot} {ps : List Nat} {base : Reg} {res : List Piece} {b b' : BSt} {u : Unit}

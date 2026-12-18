@@ -1092,6 +1092,7 @@ public sealed partial class CodeGenerator
             foreach (var v in free) _closureEnvs.AppendLine($"    {EmitCType(savedVT[v])} {MangleName(v)};");
             if (capturesFailure) _closureEnvs.AppendLine($"    CufetFailure {capFailField};");
             _closureEnvs.AppendLine($"}} {envType};");
+            if (_usesTasks) EmitEnvOps(id, envType, free, savedVT, capturesFailure);
         }
 
         // Emit the closure function into _closureFns with a fresh preemit/return/exc context and the
@@ -1181,10 +1182,51 @@ public sealed partial class CodeGenerator
             }
             // `the failure` isn't a VariableReference target — copy the enclosing Try's CufetFailure.
             if (capturesFailure) _preEmits.Add($"{envVar}->{capFailField} = {capturedFailVar};");
-            return $"({cfn}){{ .fn = {clos}, .env = {envVar} }}";
+            string opsInit = _closureOps.Contains(clos) ? $", .ops = &cops_{id}" : "";
+            return $"({cfn}){{ .fn = {clos}, .env = {envVar}{opsInit} }}";
         }
         return $"({cfn}){{ .fn = {clos}, .env = NULL }}";
     }
+
+    /// <summary>How a closure's env is copied into a task, and the heap copy freed: `cops_<id>`.</summary>
+    /// <remarks>★ What it captured is copied as a task's own capture of it would be (RegisterChanElem,
+    /// a function value in it copied the same way); a channel, a task's box, a number, a fact and
+    /// `the failure` stay as they are. Met again inside itself (two functions written in one group
+    /// capture each other), the env is the copy being made (cufet_walk).</remarks>
+    private void EmitEnvOps(int id, string envType, IEnumerable<string> free, Dictionary<string, CufetType> types, bool capturesFailure)
+    {
+        var copied = free.Where(v => !IsChanPod(types[v]) && types[v] is not (ChannelType or TaskHandleType) && ChanCopyable(types[v], [])).ToList();
+        foreach (var v in copied) RegisterChanElem(types[v], isTop: false, sharesFunctions: true);
+        _closureOps.Add($"cv_clos{id}");
+        _closureProtos.AppendLine($"static void* cenvcp_{id}(void* p, void* (*a)(size_t)); static void cenvfr_{id}(void* p);");
+        _closureProtos.AppendLine($"static const CufetEnvOps cops_{id} = {{ cenvcp_{id}, cenvfr_{id} }};");
+        var sb = new StringBuilder();
+        sb.Append($"static void* cenvcp_{id}(void* p, void* (*a)(size_t)) {{ {envType}* v = ({envType}*)p; ");
+        sb.Append("{ int w = cufet_walk_at(v); if (w >= 0) return cufet_walk_made[w]; } ");
+        sb.Append($"{envType}* r = ({envType}*)a(sizeof({envType})); *r = *v; cufet_walk_push(v, r); ");
+        foreach (var v in copied) sb.Append($"r->{MangleName(v)} = cchan_{ChanIdxOf(types[v])}_copy(v->{MangleName(v)}, a); ");
+        sb.AppendLine("cufet_walk_pop(); return r; }");
+        sb.Append($"static void cenvfr_{id}(void* p) {{ {envType}* v = ({envType}*)p; if (cufet_walk_at(v) >= 0) return; cufet_walk_push(v, NULL); ");
+        foreach (var v in copied) sb.Append($"cchan_{ChanIdxOf(types[v])}_freeheap(v->{MangleName(v)}); ");
+        sb.AppendLine("cufet_walk_pop(); free(v); }");
+        _closureFns.Append(sb);
+    }
+
+    /// <summary>Whether the copy a task's capture gets can be made of a value of this type.</summary>
+    private bool ChanCopyable(CufetType t, HashSet<string> seen) => t switch
+    {
+        NumberType or BitsType or FactType or TextType or VoidType or FunctionType or MatrixType or ChaseType => true,
+        SeriesType st  => ChanCopyable(st.ElementType, seen),
+        SetType set    => ChanCopyable(set.ElementType, seen),
+        MapType mt     => ChanCopyable(mt.KeyType, seen) && ChanCopyable(mt.ValueType, seen),
+        VoidableType v => ChanCopyable(v.Inner, seen),
+        FailureType f  => ChanCopyable(f.Inner, seen),
+        RecordType rt  => RecordFields(rt).All(x => IsChanPod(x.Type) || ChanCopyable(x.Type, seen)),
+        ObjectType ot  => !seen.Add(ot.Name) || _objectDefs.TryGetValue(ot.Name, out var od)
+                          && ObjectFields(od).All(x => IsChanPod(x.Type) || ChanCopyable(x.Type, seen)),
+        UnionType ut   => UnionCases(ut).All(c => IsChanPod(c) || ChanCopyable(c, seen)),
+        _ => false,
+    };
 
     // ── A nested function that takes an interface ───────────────────────────
     // Copied per conformer, as a top-level one is (EmitSpecializedCall), but it is a closure, so

@@ -589,14 +589,6 @@ Pull a book on collections.
         Return grew.
     Done.
 
-    /// Whether what a function hands back may lead to something it captured.
-    Bind fact to gives-captured unto checker, given (the text stored-as):
-        For each place in cast one's places-of on (stored-as, one's stores's reaches), repeat:
-            If cast is-shared-place on (place), return true.
-        Done.
-        Return false.
-    Done.
-
     /// Begins a body. `summary` is the key its pairs go under, or "" for a body no cast can ask;
     /// `parameters` is a list of `[<type> <name>]`; `reached` is what `captured-names` gave, or
     /// an empty map for a body that captures nothing. Gives back the frame to go back to.
@@ -1713,7 +1705,7 @@ Pull a book on collections.
         If changes is not "" and cast one's is-tasked on (noted's callee, handing's slot):
             Return a failure (cast refusal-of on (
                 "this function changes '{changes}', which it captured, and it is handed to something that may cast it in a task",
-                "It is handed to {noted's display}, which casts the function it is given inside a task, or keeps it, or has no body to read. A function value crosses into a task as itself, sharing what it captured, so the change would come from another thread",
+                "It is handed to {noted's display}, which casts the function it is given inside a task, or keeps it, or has no body to read. A task gets its own copy of a function value and of what it captured, so the change would be made to the task's copy, and nothing outside the task would see it",
                 noted's line, "hand it over as argument {handing's slot + 1}",
                 "Make the change outside the task, from what the task sends back or returns.")).
         Done.
@@ -1978,33 +1970,23 @@ Pull a book on collections.
                     If noticed's name is "this function", the naming becomes noticed's name.
                     Return a failure (cast refusal-of on (
                         "{naming} changes '{changes}', which it captured, so it cannot be handed on as a value",
-                        "A function value crosses into a task as itself, sharing what it captured, and a cast through a value does not say which function it reaches: the change could come from another thread",
+                        "A cast through a value does not say which function it reaches, and a task that reaches it gets its own copy of it and of what it captured: the change would be made there, and nothing outside the task would see it",
                         noticed's line, "keep it where nothing can follow it",
                         "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.")).
                 Done.
             Done.
         Done.
 
-        // A function value crosses into a task as itself, sharing what it captured: one that changes any
-        // of that, or gives it back for the task to change, may not be used there (B33).
+        // A task gets its own copy of a function value and of what it captured: one that changes any of
+        // that would change the task's copy, which nothing outside sees, so it may not be used there (B33).
         For each noticed in one's stores's task-uses, repeat:
             Define changes as cast one's first-changed on (noticed's stored-as).
             If changes is not "":
                 Return a failure (cast refusal-of on (
                     "this task uses '{noticed's name}', a function that changes '{changes}' from outside the task",
-                    "A function value crosses into a task as itself, sharing what it captured with the thread that made it — so the change would come from another thread",
+                    "A task gets its own copy of a function value and of what it captured — so the change would be made to the task's copy, and nothing outside the task would see it",
                     noticed's line, "use '{noticed's name}' inside a task",
                     "Make the change outside the task, from what the task sends back or returns.")).
-            Done.
-            If cast one's gives-captured on (noticed's stored-as):
-                Define led-to as cast one's name-at on (noticed's stored-as, cast one's places-of on (noticed's stored-as, one's stores's reaches)).
-                Define giving as "gives back something".
-                If led-to is not "", the giving becomes "gives back '{led-to}'".
-                Return a failure (cast refusal-of on (
-                    "this task uses '{noticed's name}', a function that {giving} from outside the task",
-                    "A function value crosses into a task as itself, sharing what it captured with the thread that made it — so the task would hold the very value the other thread has, and a change to it would race",
-                    noticed's line, "use '{noticed's name}' inside a task",
-                    "Cast '{noticed's name}' before the task and use what it gives back, which the task gets its own copy of.")).
             Done.
         Done.
 

@@ -531,6 +531,11 @@ public sealed partial class CodeGenerator
     // functions accumulate in _taskFns; the enclosing rabbit's C var suffix for its thread + channel
     // lists (for the structured join + channel-free at Done.) is the top of _rabbitCtx.
     private bool _usesConcurrency;
+    // Whether the program starts a task anywhere: then a function value carries `ops`, how to copy
+    // what it captured, so a task gets its own copy of that as of every other capture.
+    private bool _usesTasks;
+    // The closures (by C function name) whose values carry `ops`.
+    private readonly HashSet<string> _closureOps = new();
     private readonly StringBuilder _taskFns = new();
     private int _taskCounter;
     private readonly List<string> _rabbitCtx = new();   // suffix N of cf_thr{N}/cf_chan{N} per open rabbit
@@ -736,11 +741,10 @@ public sealed partial class CodeGenerator
     // helper synthesis, returning its index. `isTop` marks a type used AT a channel/pipe boundary
     // (those additionally get the heapenv/arenacopy/freeenv wrappers). Deduped by TypeSig.
     //
-    // ★ `sharesFunctions`: a FUNCTION value inside `t` is handed over as it is — its `{fn, env}`
-    // copied, its env shared — rather than refused. Only a task's CAPTURES ask for that, and only
-    // they can have it: the env was made where the task was started or further out, and a task is
-    // joined at its rabbit's `Done.`, before that arena is popped, so the env outlives every read.
-    // That is also what the interpreter does — a function value crosses as itself. A channel, a
+    // ★ `sharesFunctions`: a FUNCTION value inside `t` is handed over rather than refused — its
+    // `{fn, env}` copied, and its env copied too while cufet_copy_fnenv is set, through the `ops`
+    // its closure carries (EmitEnvOps); the interpreter copies it the same way. Only a task's
+    // CAPTURES ask for that, and only they can have it. A channel, a
     // task's result and an escape copy go the other way: a closure made inside a task and sent
     // out would name an env in the task's own arena, popped when the task ends. Those are refused
     // as before — checked BEFORE the registry, since a type first registered for a capture is
@@ -878,6 +882,13 @@ public sealed partial class CodeGenerator
         switch (t)
         {
             // A function value is handed over as it is (a task's captures only — RegisterChanElem).
+            // ★ Copying a task's captures (cufet_copy_fnenv), a function value's env is copied too,
+            // through the copier its closure carries: a function that only READ a series its rabbit
+            // went on changing gave two answers, by which thread ran first (2026-12-17). Everywhere
+            // else it is handed over as it is.
+            case FunctionType when _usesTasks:
+                sb.Append("if (cufet_copy_fnenv && v.env && v.ops) v.env = v.ops->copy(v.env, a); return v;");
+                break;
             case NumberType or FactType or FunctionType or VoidType:
                 sb.Append("(void)a; return v;");
                 break;
@@ -985,6 +996,9 @@ public sealed partial class CodeGenerator
         sb.Append($"static void cchan_{idx}_freeheap({tc} v) {{ ");
         switch (t)
         {
+            case FunctionType when _usesTasks:
+                sb.Append("if (cufet_copy_fnenv && v.env && v.ops) v.ops->freeheap(v.env);");
+                break;
             case NumberType or FactType or FunctionType or VoidType:
                 sb.Append("(void)v;");
                 break;
@@ -1937,6 +1951,7 @@ public sealed partial class CodeGenerator
         // Before the body, and before the pad: an unhandled raise in here reports to the rabbit
         // rather than ending the process. See cufet_worker_fault.
         fn.AppendLine($"    cufet_fault_slot = cf_a->cf_faultslot;");
+        fn.AppendLine("    cufet_copy_fnenv = 1;");
         foreach (var c in caps)
         {
             string m = MangleName(c);
@@ -1958,6 +1973,7 @@ public sealed partial class CodeGenerator
                 ? $"    {t} {m} = {ChanArenaCopy(_varTypes[c])}(cf_a->{m}); {ChanFreeEnv(_varTypes[c])}(cf_a->{m}); (void){m};"
                 : $"    {t} {m} = cf_a->{m}; (void){m};");
         }
+        fn.AppendLine("    cufet_copy_fnenv = 0;");
         var savedRet     = _currentReturnType;
         var savedTaskRet = _currentTaskReturn;
         var savedInTask  = _inTaskBody;
@@ -2053,8 +2069,10 @@ public sealed partial class CodeGenerator
         foreach (var c in caps)
             if (NotGiven(c, lts.Line) is { } asked) sb.AppendLine($"{indent}{asked};");
         sb.AppendLine($"{indent}{{ struct cufet_targ{tid}* cf_a = (struct cufet_targ{tid}*)malloc(sizeof(struct cufet_targ{tid}));");
+        sb.AppendLine($"{indent}  cufet_copy_fnenv = 1;");
         foreach (var c in caps)
             sb.AppendLine($"{indent}  cf_a->{MangleName(c)} = {(Bridged(c) ? $"{ChanHeapEnv(_varTypes[c])}({(c == "one" ? "(*cv_one)" : MangleName(c))})" : MangleName(c))};");
+        sb.AppendLine($"{indent}  cufet_copy_fnenv = 0;");
         // The task publishes into its own box, so it needs a pointer to it; the rabbit records the
         // same pointer per slot so the teardown can free it.
         if (lts.Name != null && resultType != null)

@@ -606,9 +606,8 @@ class Gen:
             # A task reads what it captured and may not change it; it may make and change its own.
             # Named, it hands a series back to be awaited; or it sends one through a channel.
             inner = c.inner(in_task=True, ret=None, readonly=frozenset(c.scope) | c.readonly)
-            # A function value it captured crosses as itself, its env shared: the task is joined at
-            # its rabbit's `Done.`, before that env's arena goes (measured to build and run clean,
-            # 2026-12-10; until then the compiler refused it).
+            # A function value it captured is copied in, with its own copy of what it captured
+            # (since 2026-12-17; until then it crossed as itself, its env shared).
             m = r.randint(1, 3)
             lines, after = self.body(m, inner, pad + 1)
             shape = r.choice(['plain', 'named', 'named', 'channel', 'channel'])

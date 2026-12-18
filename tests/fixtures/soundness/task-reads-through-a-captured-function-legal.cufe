@@ -1,8 +1,8 @@
 /*  EXPECTED: compiles, and the compiled program's output matches the interpreter's.
     A task casts a function it captured, by name and from a series, which only reads.
 
-    A function value crosses into a task as itself, its env shared; one that changes nothing it
-    captured is safe to cast there (docs/SOUNDNESS.md B33). The compiler refused it once ("a
+    The task gets its own copy of a function value and of what it captured; one that changes nothing
+    it captured may be cast there (docs/SOUNDNESS.md B33). The compiler refused it once ("a
     channel of 'function' is not supported"). */
 
 Pull a rabbit.

@@ -47,7 +47,7 @@ public sealed class StoreSummary
     internal HashSet<int> Wild { get; } = [];
     /// <summary>Function parameters a task inside the body may cast, or that are kept where a task
     /// may reach them. A function that changes what it captured may not be passed for one of these:
-    /// it would cross into the task as itself, and change what it captured from another thread.</summary>
+    /// the task would get its own copy of it and of what it captured, and the change would be lost.</summary>
     internal HashSet<int> Tasked { get; } = [];
     /// <summary>Function parameters handed straight on, as that parameter of that function.</summary>
     internal List<(int Parameter, StoreSummary To, int ToParameter)> Relays { get; } = [];
@@ -971,13 +971,6 @@ public sealed partial class TypeChecker
         return grew;
     }
 
-    /// <summary>The name a function captured that what it hands back may lead to, or null; "" when
-    /// nothing says which.</summary>
-    private static string? GivesCaptured(StoreSummary function)
-    {
-        return function.Reaches.Any(IsShared) ? NameAt(function, function.Reaches) ?? "" : null;
-    }
-
     /// <summary>A name a function captured that is at one of these places: what holds the value, rather
     /// than a function that hands it back.</summary>
     private static string? NameAt(StoreSummary function, HashSet<int> places)
@@ -990,12 +983,12 @@ public sealed partial class TypeChecker
     // Each function a task uses that was made outside it, and that the program names.
     private readonly List<(StoreSummary Stores, string Name, int Line, int Column)> _taskUses = [];
 
-    /// <summary>A function value crosses into a task as itself, sharing what it captured: one that
-    /// changes any of that, or gives it back for the task to change, may not be used there (B33).</summary>
+    /// <summary>A task gets its own copy of a function value and of what it captured: one that changes any
+    /// of that would change the task's copy, which nothing outside sees, so it may not be used there (B33).</summary>
     private static TypeException UsedInTask(string name, string does, string so, int line, int column, string hint) =>
         TypeError(
             $"this task uses '{name}', a function that {does} from outside the task",
-            $"A function value crosses into a task as itself, sharing what it captured with the thread that made it — so {so}",
+            $"A task gets its own copy of a function value and of what it captured — so {so}",
             line, column,
             $"use '{name}' inside a task",
             hint);
@@ -1067,8 +1060,9 @@ public sealed partial class TypeChecker
                     throw TypeError(
                         (name == "this function" ? name : $"'{name}'")
                       + $" changes '{changed}', which it captured, so it cannot be handed on as a value",
-                        "A function value crosses into a task as itself, sharing what it captured, and a cast through a "
-                      + "value does not say which function it reaches: the change could come from another thread",
+                        "A cast through a value does not say which function it reaches, and a task that reaches it "
+                      + "gets its own copy of it and of what it captured: the change would be made there, and nothing "
+                      + "outside the task would see it",
                         line, column,
                         "keep it where nothing can follow it",
                         "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.");
@@ -1076,12 +1070,8 @@ public sealed partial class TypeChecker
             foreach (var (stores, name, line, column) in _taskUses)
                 if (stores.ChangesCaptured is { } changedName)
                     throw UsedInTask(name, $"changes '{changedName}'",
-                        "the change would come from another thread", line, column,
+                        "the change would be made to the task's copy, and nothing outside the task would see it", line, column,
                         "Make the change outside the task, from what the task sends back or returns.");
-                else if (GivesCaptured(stores) is { } given)
-                    throw UsedInTask(name, given == "" ? "gives back something" : $"gives back '{given}'",
-                        "the task would hold the very value the other thread has, and a change to it would race", line, column,
-                        $"Cast '{name}' before the task and use what it gives back, which the task gets its own copy of.");
 
             foreach (var call in _callNotes)
             {
@@ -1133,7 +1123,7 @@ public sealed partial class TypeChecker
             throw TypeError(
                 $"this function changes '{changed}', which it captured, and it is handed to something that may cast it in a task",
                 $"It is handed to {call.Display}, which casts the function it is given inside a task, or keeps it, or has no body to read. "
-              + "A function value crosses into a task as itself, sharing what it captured, so the change would come from another thread",
+              + "A task gets its own copy of a function value and of what it captured, so the change would be made to the task's copy, and nothing outside the task would see it",
                 call.Line, call.Column,
                 $"hand it over as argument {argument + 1}",
                 "Make the change outside the task, from what the task sends back or returns.");
