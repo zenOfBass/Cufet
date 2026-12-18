@@ -233,10 +233,9 @@ def castB (env : Env) (f arg : Option Reg) : CM Unit :=
   | _ => reject
 
 /-- B25: a function value kept where nothing follows it, in a series or handed back, may not store
-into what it captured, nor cast one it captured that gives back what that captured (B33). Any other
-value may. -/
+into what it captured. Any other value may. -/
 def letGo : Reg → CM Unit
-  | .F _ sp ps _ res => if sp = [] ∧ .shares ∉ res then addDeep ps else reject
+  | .F _ sp ps _ _ => if sp = [] then addDeep ps else reject
   | _ => pure ()
 
 /-- B26 and B42: a function value cast below the top of the function it is handed to or captured by, or
@@ -684,20 +683,26 @@ def lamBSt (s : BSt) : BSt :=
   { funcs := s.funcs, summaries := s.summaries, ann := s.ann, ret := none, stores := [], fixed := s.fixed,
     inLam := true, home := s.home }
 
-/-- A part of what a captured function gives back, cast in a task: one said by where it is in the frame
-around the task is not known there. -/
+/-- A part of what a captured function gives back, cast in a task: what it captured is the task's own copy,
+at the task's top, exactly there where it was known exactly, and no deeper where it was known no deeper. -/
 def Piece.inTask : Piece → Piece
   | .here => .here
   | .below => .below
   | .arg => .arg
   | .under => .under
-  | _ => .any
+  | .at _ => .at 0
+  | .par _ => .at 0
+  | .within _ => .within 0
+  | .pars _ => .within 0
+  | .shares => .shares
+  | .any => .any
 
-/-- The region of a name in a task (B32): its own copy, made at the task's top; a function value, not
-copied, is still where it was. One that may store into what it captured, or give any of it back, or may
-be a parameter handed in, is not to be cast, kept or handed on (B33): in the task it is one that may not be. -/
+/-- The region of a name in a task (B32): its own copy, made at the task's top; a function value's env
+too, with its own copy of what it captured, no deeper than it was. One that may store into what it
+captured, or may be a parameter handed in, is not to be cast, kept or handed on (B33): in the task it is
+one that may not be. -/
 def taskReg : Reg → Reg
-  | .F a sp ps b res => .F a (if sp = [] ∧ ps = [] ∧ .shares ∉ res then [] else [.lost]) [] (if b = .B [] then .B [] else .M b.ub)
+  | .F a sp ps b res => .F a (if sp = [] ∧ ps = [] then [] else [.lost]) [] (if b = .B [] then .B [] else .M b.ub)
     (res.map Piece.inTask)
   | _ => .E 0
 

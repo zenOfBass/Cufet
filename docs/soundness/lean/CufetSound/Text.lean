@@ -23,7 +23,7 @@ theorem text_copied {s : St} {ty : Nat → Ty} {c : FC} {cs : List FC} {fr : Fra
     match copyV gas a [] v s with
     | .ok v' s2 => ∃ ty2, Grown s s2 ∧ Placed s ty c cs fr frs v' s2 ty2 ∧ ∀ j, j ∈ refs v' → objLev s2 j = some la
     | .error e _ => e = .halt := by
-  have h := copyV_ok (a := a) gas [] s ty v .X hi.1 hi.2.1 hla (Or.inr (by simp)) hv.1 hv.2 hl
+  have h := copyV_ok (a := a) gas [] s ty v .X hi.1 hi.2.1 hla hv.1 hv.2 hl
   cases hc : copyV gas a [] v s with
   | error e s2 => rw [hc] at h; exact h
   | ok v' s2 =>

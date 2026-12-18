@@ -47,6 +47,15 @@ def capsOf : Val → List Val
   | .cap v rest => v :: capsOf rest
   | _ => []
 
+/-- The series a value leads to: itself, or what its field holds. -/
+def refs : Val → List Nat
+  | .obj i => [i]
+  | .box v => refs v
+  | .crate v => refs v
+  | .clo _ _ env vals => refs env ++ refs vals
+  | .cap v rest => refs v ++ refs rest
+  | _ => []
+
 /-- An arena. One merged down is marked freed as well: its blocks have moved to the arena below,
 and nothing names it any more. -/
 structure Arena where
@@ -350,7 +359,8 @@ def copyL (f : Val → M Val) : List Val → M (List Val)
     let vs' ← copyL f vs
     pure (v' :: vs')
 
-/-- `v` deep-copied into the arena `a`, a function value as itself. `path` is the objects it is inside:
+/-- `v` deep-copied into the arena `a`, a function value with its env and what it captured (since
+2026-12-17: before, a function value crossed into a task as itself). `path` is the objects it is inside:
 a node in its own kids has no end to its copy, and the run stops itself there, as the program does. -/
 def copyV : Nat → Nat → List Nat → Val → M Val
   | 0, _, _, _ => throw .halt
@@ -365,6 +375,18 @@ def copyV : Nat → Nat → List Nat → Val → M Val
     pure (.obj s.heap.size)
   | g + 1, a, path, .box v => do pure (.box (← copyV g a path v))
   | g + 1, a, path, .crate v => do pure (.crate (← copyV g a path v))
+  | g + 1, a, path, .clo caps body env vals => do
+    -- a new env, in `a`, for the copies of what it captured; none when it captured nothing
+    let env' ← (if (refs env).isEmpty then pure env else do
+      let s ← get
+      set { s with heap := s.heap.push { hdr := a, buf := a, elems := #[] } }
+      pure (.obj s.heap.size) : M Val)
+    let vals' ← copyV g a path vals
+    pure (.clo caps body env' vals')
+  | g + 1, a, path, .cap v rest => do
+    let v' ← copyV g a path v
+    let rest' ← copyV g a path rest
+    pure (.cap v' rest')
   | _ + 1, _, _, v => pure v
 
 /-- A text on its way into `o`, or into a name, copied first where its store says. -/

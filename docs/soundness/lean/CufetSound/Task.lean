@@ -64,14 +64,27 @@ theorem envOK_task {env : Env} {Γ : Ctx} (hE : EnvOK env Γ) : EnvOK (taskEnv e
     subst e; exact Nat.zero_le _
 
 omit [Cert] in
-/-- What a captured function gives back, cast in a task: a capture may be anything there. -/
-theorem resOK_task {s s' : St} {base la : Nat} {args : List Val} {res : List Piece} {ret : Option RetSum} {vs : List Val}
-    (h : ResOK s base args res ret vs) : ResOK s' la [] (res.map Piece.inTask) ret vs := by
+/-- What a captured function gives back, cast in a task: what it captured is the task's own copy, at its top. -/
+theorem resOK_task {s s' : St} {base la : Nat} {args : List Val} {res : List Piece} {ret : Option RetSum} {vs vs' : List Val}
+    (h : ResOK s base args res ret vs) (hv : ∀ (i : Nat) (w : Val), vs'[i]? = some w → ∀ j, j ∈ refs w → objLev s' j = some la) :
+    ResOK s' la [] (res.map Piece.inTask) ret vs' := by
   have into : ∀ p, p ∈ res → p.inTask ∈ res.map Piece.inTask := fun p hp => List.mem_map.mpr ⟨p, hp, rfl⟩
-  have fixed : ∀ p, p ∈ res → ∀ r, p.fixed = some r → Piece.any ∈ res.map Piece.inTask := by
+  -- a part fixed as the function was made: the task's own copy of it, at the task's top
+  have fixedE : ∀ p, p ∈ res → ∀ r, p.fixed = some r → ∃ q, q ∈ res.map Piece.inTask ∧ ∃ r', q.fixed = some r' ∧
+      (r.weaken = r → r'.weaken = r') ∧ ∀ (i : Nat) (w : Val), vs'[i]? = some w → place s' la [] r' w := by
     intro p hp r hr
-    have := into p hp
-    cases p <;> simp [Piece.fixed] at hr <;> exact this
+    cases p with
+    | «at» k =>
+      simp only [Piece.fixed, Option.some.injEq] at hr; subst hr
+      exact ⟨.at 0, into _ hp, .E 0, rfl, fun h => by simp [Reg.weaken] at h, fun i w hw j hj => hv i w hw j hj⟩
+    | par k =>
+      simp only [Piece.fixed, Option.some.injEq] at hr; subst hr
+      exact ⟨.at 0, into _ hp, .E 0, rfl, fun h => by simp [Reg.weaken] at h, fun i w hw j hj => hv i w hw j hj⟩
+    | within k =>
+      exact ⟨.within 0, into _ hp, .M 0, rfl, fun _ => rfl, fun i w hw j hj => ⟨la, hv i w hw j hj, by omega⟩⟩
+    | pars ps =>
+      exact ⟨.within 0, into _ hp, .M 0, rfl, fun _ => rfl, fun i w hw j hj => ⟨la, hv i w hw j hj, by omega⟩⟩
+    | here | below | arg | under | any | shares => simp [Piece.fixed] at hr
   rcases h with h | h
   · exact Or.inl (into _ h)
   match ret, h with
@@ -82,13 +95,15 @@ theorem resOK_task {s s' : St} {base la : Nat} {args : List Val} {res : List Pie
   | some (.reg (.M _)), h => exact Or.inr (into _ h)
   | some (.reg (.F _ _ _ _ _)), h => exact Or.inr (into _ h)
   | some (.reg (.A 0)), h => exact Or.inr (into _ h)
-  | some (.reg (.A (i + 1))), h => obtain ⟨p, hp, r, hr, _⟩ := h; exact Or.inl (fixed p hp r hr)
+  | some (.reg (.A (i + 1))), h =>
+    obtain ⟨p, hp, r, hr, _⟩ := h
+    obtain ⟨q, hq, r', hr', _, hpl⟩ := fixedE p hp r hr
+    exact Or.inr ⟨q, hq, r', hr', fun w hw => hpl i w hw⟩
   | some (.reg (.B ps)), h =>
-    by_cases hi : ∃ i, i + 1 ∈ ps
-    · obtain ⟨i, hi⟩ := hi
-      obtain ⟨p, hp, r, hr, _⟩ := h.2 i hi
-      exact Or.inl (fixed p hp r hr)
-    · exact Or.inr ⟨fun h0 => into _ (h.1 h0), fun i hi' => absurd ⟨i, hi'⟩ hi⟩
+    refine Or.inr ⟨fun h0 => into _ (h.1 h0), fun i hi => ?_⟩
+    obtain ⟨p, hp, r, hr, hwk, _⟩ := h.2 i hi
+    obtain ⟨q, hq, r', hr', hwk', hpl⟩ := fixedE p hp r hr
+    exact ⟨q, hq, r', hr', hwk' hwk, fun w hw => hpl i w hw⟩
 
 /-- The region a task has for a name is true of its copy of it, at the task's top, level `la`. -/
 theorem taskReg_claim {s s' : St} {ty' : Nat → Ty} {base la : Nat} {args : List Val} {t : Ty} {v v' : Val} {r : Reg}
@@ -113,41 +128,45 @@ theorem taskReg_claim {s s' : St} {ty' : Nat → Ty} {base la : Nat} {args : Lis
   | B _ => exact flat (fun _ _ _ _ _ h => by cases h)
   | F a sp ps b res =>
     have hlev : ∀ j, j ∈ refs v' → ∃ l, objLev s' j = some l ∧ l ≤ la := by
-      rcases hn with ⟨_, _, _, h4, _⟩ | ⟨_, e⟩
+      rcases hn with ⟨_, _, _, h4, _⟩ | ⟨_, _, h3, _⟩
       · exact fun j hj => ⟨la, h4 j hj, Nat.le_refl _⟩
-      · subst e; exact hb
+      · exact fun j hj => ⟨la, h3 j hj, Nat.le_refl _⟩
     refine ⟨?_, ?_⟩
     · show place s' la [] (if b = .B [] then .B [] else .M b.ub) v'
       by_cases e : b = .B []
       · simp only [e, ↓reduceIte]
         have h0 : refs v = [] := place_nil (base := base) (args := args) (by have h : place s base args b v := hc.1; rw [e] at h; exact h)
         refine place_noObj ?_ _
-        rcases hn with ⟨_, _, _, _, h5⟩ | ⟨_, e'⟩
+        rcases hn with ⟨_, _, _, _, h5⟩ | ⟨_, _, _, h4, _⟩
         · exact h5 h0
-        · subst e'; exact h0
+        · exact h4 h0
       · simp only [e, ↓reduceIte]
         intro j hj; obtain ⟨l, hl, hle⟩ := hlev j hj; exact ⟨l, hl, by omega⟩
-    · rcases hn with ⟨_, h2, _⟩ | ⟨hnp, e⟩
+    · rcases hn with ⟨_, h2, _⟩ | ⟨hnp, hcl, hat, _, hsame⟩
       · exact Or.inl h2
-      · subst e
+      · -- the task's own copy: the same function, capturing copies
         rcases hc.2 with h | ⟨caps, body, env, vs, sm, e, hT, halt⟩
         · exact absurd h hnp
-        · refine Or.inr ⟨caps, body, env, vs, sm, e, hT, ?_⟩
-          by_cases hs : sp = [] ∧ ps = [] ∧ .shares ∉ res
+        · subst e
+          obtain ⟨caps', body', env', vs', e', _⟩ := cloV_iff.mp hcl
+          subst e'
+          obtain ⟨hc1, hb1, hsv⟩ := hsame
+          subst hc1; subst hb1
+          refine Or.inr ⟨caps, body, env', vs', sm, rfl, hT, ?_⟩
+          by_cases hs : sp = [] ∧ ps = []
           · -- one that shares nothing: what it gives back, it makes or is given
             rcases halt with h | ⟨_, ⟨i, hi, _⟩, _⟩ | ⟨h0, h1, h2⟩
             · rw [hs.1] at h; cases h
-            · rw [hs.2.1] at hi; cases hi
-            · refine Or.inr (Or.inr ⟨h0, ?_, resOK_task h2⟩)
-              refine stoV_mono sm _ 0 (fun w _ ⟨q, hq, _⟩ => ?_) (fun w _ ⟨i, hi, _⟩ => ?_) h1
-              · rw [hs.1] at hq; cases hq
-              · rw [hs.2.1] at hi; cases hi
+            · rw [hs.2] at hi; cases hi
+            · refine Or.inr (Or.inr ⟨h0, ?_, resOK_task h2 (fun i w hw j hj => hat j (List.mem_append_right _ (refs_mkCaps vs' i w hw j hj)))⟩)
+              exact (same_sto (fun w ⟨q, hq, _⟩ => by rw [hs.1] at hq; cases hq) (fun w ⟨i, hi, _⟩ => by rw [hs.2] at hi; cases hi)
+                _ _ hsv).2 sm 0 h1
           · exact Or.inl (by simp only [hs, ↓reduceIte]; simp)
 
 /-- The frame a task runs in: each name it sees a copy of its own, made at its top. -/
 theorem frameOK_task {s s' : St} {ty ty' : Nat → Ty} {fr : Frame} {c : FC} {top la : Nat} {Γ : Ctx}
     {sc : List (String × Val)} (hf : FrameOK s ty fr c top) (hE : EnvOK c.env Γ) (hla : top ≤ la) (hg : Grown s s')
-    (hx : Extends s ty ty') (hk : keys sc = keys fr.scopes.flatten)
+    (hk : keys sc = keys fr.scopes.flatten)
     (hsc : ∀ x v', sc.lookup x = some v' → ∃ t v, c.env.types.lookup x = some t ∧ fr.scopes.flatten.lookup x = some v ∧
       NameCp s' ty' la t v v') (T D K : List Nat) (R : Option RetSum) (O : Bool) :
     FrameOK s' ty' { base := la, scopes := [sc] } { env := taskEnv c.env, args := [], T := T, R := R, O := O, D := D, K := K } la := by
@@ -169,15 +188,17 @@ theorem frameOK_task {s s' : St} {ty ty' : Nat → Ty} {fr : Frame} {c : FC} {to
       intro j hj; obtain ⟨l, hl2, hle⟩ := hb j hj
       exact ⟨l, by rw [hg.lev (objLev_lt hl2)]; exact hl2, by omega⟩
     refine ⟨?_, ⟨0, ?_, Nat.le_refl _, ?_⟩, ?_⟩
-    · rcases hn with ⟨_, _, h3, _⟩ | ⟨_, e⟩
+    · rcases hn with ⟨_, _, h3, _⟩ | ⟨hnp, hcl, _⟩
       · exact h3
-      · subst e; exact valOK_move hg.size hx hval
+      · cases t with
+        | F => exact Or.inr hcl
+        | _ => exact absurd hval.1 hnp
     · obtain ⟨sl, hsl⟩ := Option.isSome_iff_exists.mp ((hE.2.1 x).mpr (by rw [ht2]; rfl))
       show (c.env.slot.map fun p => (p.1, 0)).lookup x = some 0
       rw [lookup_map_pair c.env.slot (fun _ _ => 0) x, hsl]; rfl
-    · rcases hn with ⟨_, _, _, h4, _⟩ | ⟨_, e⟩
+    · rcases hn with ⟨_, _, _, h4, _⟩ | ⟨_, _, h3, _⟩
       · exact fun j hj => ⟨la, h4 j hj, Nat.le_refl _⟩
-      · subst e; exact hb'
+      · exact fun j hj => ⟨la, h3 j hj, Nat.le_refl _⟩
     · obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp (hE.2.2.1 x (by rw [ht2]; rfl))
       show claim s' la [] ((c.env.region.map fun p => (p.1, taskReg p.2)).lookup x) v'
       rw [lookup_map_pair c.env.region (fun _ => taskReg) x, hr]
@@ -283,7 +304,7 @@ theorem body_task (hB : SpecBlock p S A g) {s : St} {ty : Nat → Ty} {c : FC}
   rw [bind_ok_run hpush]
   have hft : FrameOK s1 ty1 { base := s.stack.size, scopes := [sc] }
       { env := taskEnv c.env, args := [], T := b1.stores, R := b1.ret, O := b1.setone, D := b1.deep, K := b1.casts } s.stack.size :=
-    frameOK_task (FrameOK_congr hslp hf) hE (by omega) g1 x1 hk1 hsc b1.stores b1.deep b1.casts b1.ret b1.setone
+    frameOK_task (FrameOK_congr hslp hf) hE (by omega) g1 hk1 hsc b1.stores b1.deep b1.casts b1.ret b1.setone
   have hsl2 : SameLev s1 { s1 with frames := { base := s.stack.size, scopes := [sc] } :: fr :: frs } := sameLev_of rfl rfl
   have hwait := (frameOK_of_inv hi1 hfr1)
   have hrunt : Run p A { s1 with frames := { base := s.stack.size, scopes := [sc] } :: fr :: frs } ty1
@@ -399,7 +420,7 @@ theorem body_task (hB : SpecBlock p S A g) {s : St} {ty : Nat → Ty} {c : FC}
   have hlt : leadTy t ≠ .SF := by cases t <;> simp [leadTy] at htSF ⊢
   have hsl4 : SameLev s3 { s3 with frames := s3.frames.drop 1 } := sameLev_of rfl rfl
   have hcv := copyV_ok (a := t0) (la := s.stack.size - 1) (deepFuel { s3 with frames := s3.frames.drop 1 }) []
-    { s3 with frames := s3.frames.drop 1 } ty3 v (leadTy t) hi4.1 hi4.2.1 hlb (Or.inr hlt) hvp hvr
+    { s3 with frames := s3.frames.drop 1 } ty3 v (leadTy t) hi4.1 hi4.2.1 hlb hvp hvr
     (fun j hj => by obtain ⟨l, hl, _⟩ := hvb j hj; exact ⟨l, by rw [hsl4.2]; exact hl⟩)
   apply res_bind
   rotate_left
