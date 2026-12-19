@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { respond, guessIsRight, COMMON_SLIPS } from './judge';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { respond, guessIsRight, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -244,6 +244,28 @@ test('the common slips: each is what its sample gets, where an exercise has noth
             `"${slip.case}": its sample got ${got.reaction ? `"${got.reaction.case}"` : 'no reaction'}
   it ${tried.outcome} with: ${tried.output.trim()}`);
     }
+});
+
+test('the Field Guide: every example says what its entry claims, and every page exists', () => {
+    assert.ok(lessons.ENTRIES.length > 0, 'the guide is empty');
+    for (const entry of lessons.ENTRIES) {
+        const tried = attempt(entry.example.code);
+        assert.equal(tried.outcome, 'ran', `"${entry.name}": its example does not run: ${tried.output}`);
+        assert.deepEqual(tried.output.split('\n').filter(line => line.trim() !== ''), entry.example.says, `"${entry.name}"`);
+        if (entry.page)
+            assert.ok(existsSync(join(playground, '..', 'docs', 'reference', `${entry.page}.md`)), `"${entry.name}": no reference page "${entry.page}"`);
+    }
+});
+
+test('the Field Guide: each entry is found once, in the order it is numbered', () => {
+    const steps = Object.values(lessons).filter(lesson => lesson?.steps).sort((a, b) => a.number - b.number).map(lesson => lesson.steps);
+    assert.deepEqual(steps.flat().filter(step => step.kind === 'find').flatMap(step => step.entries), lessons.ENTRIES.map(entry => entry.id));
+    // The page opens the editor early when an exercise comes straight after the bubbles that set it.
+    for (const of of steps)
+        of.forEach((step, i) => {
+            if (step.kind === 'find')
+                assert.ok(!(of[i - 1]?.kind === 'say' && ['exercise', 'parsons'].includes(of[i + 1]?.kind)), `${step.entries} comes between the bubbles that set an exercise and the exercise`);
+        });
 });
 
 for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9']) {

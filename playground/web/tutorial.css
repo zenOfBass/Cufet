@@ -80,7 +80,8 @@ body {
 
 .bar h1 { margin: 0; font-size: 16px; font-weight: 600; }
 .lesson-title { color: var(--muted); font-size: 14px; }
-.to-playground { margin-left: auto; color: var(--link); font-size: 14px; }
+.guide-button { margin-left: auto; }
+.to-playground { color: var(--link); font-size: 14px; }
 
 /* ── editor and output ───────────────────────────────────────────────────────────────────── */
 
@@ -397,6 +398,63 @@ body.sorting main { grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
 
 .bubble .offer { margin-top: 8px; font-size: 13px; padding: 4px 12px; }
 
+/* ── the Field Guide ─────────────────────────────────────────────────────────────────────── */
+
+.guide-button .count {
+    display: inline-block;
+    min-width: 18px;
+    padding: 0 5px;
+    margin-left: 4px;
+    border-radius: 9px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+}
+/* Something new: it glows three times, then rests. Unlike Run, it isn't waiting to be pressed. */
+.guide-button.lit { animation: glow 1.4s ease-in-out 3; }
+
+/* Beside the program and the output, never over them: an entry is for reading while typing. */
+body.guide-open main { grid-template-columns: minmax(0, 1fr) clamp(260px, 32vw, 380px); }
+.guide {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--bg);
+    animation: guide-in 0.18s ease-out;
+}
+@keyframes guide-in { from { transform: translateX(24px); opacity: 0; } }
+
+/* As tall as the Program header beside it, with its button in, so the two lines meet. */
+.guide .pane-head { min-height: 46px; }
+.guide-tally { margin-left: 12px; margin-right: auto; color: var(--muted); font-size: 12px; }
+.guide-close { border: 0; background: none; padding: 2px 8px; color: var(--muted); }
+.guide-body { flex: 1; min-height: 0; margin: 0; overflow: auto; }
+
+.guide-list { list-style: none; padding: 8px 0; }
+.guide-list button, .guide-list .unfound { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 6px 16px; font-size: 15px; }
+.guide-list button { border: 0; border-radius: 0; background: none; text-align: left; }
+.guide-list button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.guide-number { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.guide-blank { width: 96px; height: 1px; background: var(--faint); }
+.guide-new { margin-left: auto; color: var(--accent); font-size: 12px; font-weight: 600; }
+
+.guide-entry { padding: 12px 16px 16px; line-height: 1.5; }
+.guide-back { border: 0; background: none; padding: 4px 0; color: var(--link); }
+.guide-entry h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 12px 0 0; font-size: 20px; }
+.guide-entry h3 code { color: var(--accent); font-size: 18px; white-space: pre; }
+.guide-entry p { margin: 12px 0; }
+.guide-entry .guide-kind { margin: 2px 0 0; color: var(--muted); font-size: 14px; font-style: italic; }
+.guide-entry .faint { margin-bottom: 4px; color: var(--muted); font-size: 13px; }
+.guide-entry pre { margin: 0 0 12px; font-family: var(--mono); font-size: 14px; white-space: pre-wrap; overflow-wrap: break-word; }
+.guide-entry .guide-code { padding: 10px 12px; border: 1px solid var(--faint); border-radius: 6px; }
+.guide-entry a { color: var(--link); }
+
+@media (prefers-reduced-motion: reduce) { .guide, .guide-button.lit { animation: none; } }
+
 /* ── the end ─────────────────────────────────────────────────────────────────────────────── */
 
 .ending {
@@ -417,6 +475,10 @@ body.sorting main { grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
 [hidden] { display: none !important; }
 
 @media (max-width: 640px) {
+    /* No room beside the program on a phone: the guide fills the screen until it is closed. */
+    body.guide-open main { grid-template-columns: minmax(0, 1fr); }
+    .guide { position: fixed; inset: 0; z-index: 20; }
+    .bar { flex-wrap: wrap; }
     .side-by-side { grid-template-columns: minmax(0, 1fr); gap: 0; }
     /* No room beside the rabbits on a phone: the bubble goes above them, still inside the strip. */
     :root { --stage-height: 230px; }

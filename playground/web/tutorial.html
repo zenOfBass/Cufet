@@ -18,6 +18,9 @@
     <img class="mark" src="./rabbit.svg" alt="" width="20" height="20">
     <h1>Learn Cufet</h1>
     <span id="lesson-title" class="lesson-title"></span>
+    <button id="guide-button" class="guide-button" type="button" aria-expanded="false" aria-controls="guide">
+      Field Guide <span class="count" hidden></span>
+    </button>
     <a class="to-playground" href="./index.html">Playground</a>
   </header>
 
@@ -40,6 +43,9 @@
       <div class="pane-head"><h2>Output</h2></div>
       <div id="output" class="output" aria-live="polite"></div>
     </section>
+
+    <!-- The Field Guide, beside both while it is open (tutorial/field-guide.ts). -->
+    <aside class="guide" id="guide" aria-label="Field Guide" hidden></aside>
   </main>
 
   <!-- Grace and Hopper, around the edge, with their bubbles. -->

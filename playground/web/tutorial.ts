@@ -18,6 +18,7 @@ import { lesson6 } from './tutorial/lesson-6';
 import { lesson7 } from './tutorial/lesson-7';
 import { lesson8 } from './tutorial/lesson-8';
 import { lesson9 } from './tutorial/lesson-9';
+import { FieldGuide } from './tutorial/field-guide';
 import { guessIsRight, outputLines, respond } from './tutorial/judge';
 import type { Attempt } from './tutorial/judge';
 import type { Lesson, Line, Reaction, Step, Who } from './tutorial/lesson';
@@ -288,6 +289,12 @@ function colourAsCode(element: HTMLElement): void {
         .then(html => { element.innerHTML = html; })
         .catch(() => { /* plain is fine */ });
 }
+
+// ── The Field Guide ──────────────────────────────────────────────────────────────────────────
+
+const guide = new FieldGuide({
+    button: element<HTMLButtonElement>('guide-button'), panel: element('guide'), inline, colourAsCode,
+});
 
 // ── The output box ───────────────────────────────────────────────────────────────────────────
 
@@ -844,6 +851,7 @@ async function play(lesson: Lesson): Promise<void> {
             case 'predict-lines': await predictLines(step); break;
             case 'exercise': await exercise(step); break;
             case 'parsons': await parsons(step); break;
+            case 'find': guide.find(step.entries); break;
             case 'end': await ending(step.text, LESSONS[LESSONS.indexOf(lesson) + 1]); break;
         }
     }
@@ -873,6 +881,9 @@ function ending(text: string, next: Lesson | undefined): Promise<void> {
 /** Plays from the lesson the address names (`?lesson=2`), or the first, to the end. */
 async function playFrom(number: number): Promise<void> {
     const first = Math.max(0, LESSONS.findIndex(lesson => lesson.number === number));
+    // Whoever starts further on has met what the lessons before it teach.
+    for (const lesson of LESSONS.slice(0, first))
+        for (const step of lesson.steps) if (step.kind === 'find') guide.find(step.entries, true);
     for (const lesson of LESSONS.slice(first)) {
         // So a reload comes back to the lesson the player is on.
         const address = new URL(location.href);

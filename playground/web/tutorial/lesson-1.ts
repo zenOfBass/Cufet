@@ -82,6 +82,7 @@ export const lesson1: Lesson = {
                 grace('Up top, we write. Down there, it answers. That simple.'),
             ],
         },
+        { kind: 'find', entries: ['state'] },
 
         // ── Beat 3: the first question ──────────────────────────────────────────────────────
         { kind: 'write', who: 'hopper', code: 'State "Hello, rabbits!".' },
@@ -106,6 +107,8 @@ export const lesson1: Lesson = {
             ],
             after: [hopper("See? When you change what's in the quotes, you change what `State` says in the **output box**.")],
         },
+
+        { kind: 'find', entries: ['quote-marks', 'period'] },
 
         // ── Beat 4: your turn ───────────────────────────────────────────────────────────────
         {
@@ -184,6 +187,8 @@ export const lesson1: Lesson = {
             ],
             after: [grace('The computer starts at the top and works its way down, one instruction at a time. Each `State` gets a line of its own in the **output box**.')],
         },
+
+        { kind: 'find', entries: ['order'] },
 
         // ── Beat 6: Hopper's joke ───────────────────────────────────────────────────────────
         {

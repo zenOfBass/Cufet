@@ -4,6 +4,7 @@
 // says which steps, in which order, with which words. The words come from tutorial/lesson-N-draft.md
 // and should be kept in step with it by hand: the draft is where they are agreed.
 
+import type { EntryId } from './field-guide-entries';
 import type { Attempt } from './judge';
 
 /** Who speaks. Maria arrives in lesson 9, and only speaks: she never writes or presses Run. */
@@ -137,6 +138,13 @@ export type Step =
         reactions: Reaction[];
         success: Line[];
     }
+    /**
+     * Entries of the Field Guide the player has now met. Nothing is said and nothing waits.
+     *
+     * ★ After the lesson has taught it, and after any question it would answer. Never between a
+     * `say` and the exercise it sets: the page looks one step ahead to open the editor early.
+     */
+    | { kind: 'find'; entries: EntryId[] }
     /** The lesson's last step. The page offers the next lesson, when there is one. */
     | { kind: 'end'; text: string };
 

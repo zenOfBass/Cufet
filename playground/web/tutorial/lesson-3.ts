@@ -59,6 +59,8 @@ export const lesson3: Lesson = {
             after: [grace('`Define` keeps a value under a **name**. A name kept like this is called a **variable**. After that, wherever you write the name, Cufet uses the value.')],
         },
 
+        { kind: 'find', entries: ['define'] },
+
         // ── Beat 2: using it again ──────────────────────────────────────────────────────────
         { kind: 'write', who: 'grace', code: 'Define answer as 12 * 12.\nState answer + 12.' },
         { kind: 'say', lines: [grace("Now let's use the answer for more math. Type what you think it will say.")] },
@@ -98,6 +100,7 @@ export const lesson3: Lesson = {
         { kind: 'say', lines: [grace('Unless you leave a hole for it.')] },
         { kind: 'write', who: 'grace', code: `Define answer as 12 * 12.\n${SENTENCE}` },
         { kind: 'say', lines: [hopper('See the curly brackets? They make a **hole** in the text. Cufet fills the hole with whatever the name stands for.')] },
+        { kind: 'find', entries: ['hole'] },
         { kind: 'player-run', nudge: [grace('Press Run, friend.')] },
         {
             kind: 'say', lines: [

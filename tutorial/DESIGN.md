@@ -137,6 +137,19 @@ with the evidence for every edge, is in [`tools/curriculum-net/`](../tools/curri
 - The editor is for code, the output box is for what you expect and what you get, and the
   rabbits' bubbles carry the talk around them.
 
+## The Field Guide
+
+A dictionary of what the player has met, which reveals itself along the way, like a Pokédex. Asked for by a play-tester, who wanted somewhere to look up what earlier lessons covered.
+
+- **It has its own voice:** what a thing is, short and plain. Grace and Hopper don't speak in it.
+- **It's a panel on the right,** opened by a button at the top. It sits beside the program, so an entry can be read while typing. On a phone it fills the screen.
+- **Entries are numbered in the order they are found.** One not found yet shows its number and a blank line.
+- **It never opens by itself.** When something is found, the button glows and counts what's new.
+- **An entry never answers a question a lesson has yet to ask.** So it's found after the lesson teaches the idea, and leaves out what comes later: `Define`'s doesn't say a name can only be defined once, because lesson 3 ends by asking.
+- **Each entry has** a name, what sort of thing it is, what it is, an example with what it says, and a link to its page of the reference, where one covers it.
+- **Starting at a later lesson** finds everything from the lessons before it.
+- The entries are in [`field-guide-entries.ts`](../playground/web/tutorial/field-guide-entries.ts). Lessons 1 to 3 are written.
+
 ## Open
 
 - Whether Grace and Hopper speak the hints and reactions, or only the story moments.

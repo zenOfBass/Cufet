@@ -63,6 +63,8 @@ export const lesson2: Lesson = {
             after: [grace('Quote marks mean "say exactly this". Anything in quote marks is called **text**. Without them, Cufet works out the answer first, and says that.')],
         },
 
+        { kind: 'find', entries: ['number'] },
+
         // ── Beat 2: the four signs ──────────────────────────────────────────────────────────
         {
             kind: 'say', lines: [
@@ -70,6 +72,7 @@ export const lesson2: Lesson = {
                 hopper('The star means "times"! And the leaning line means "divided by"!'),
             ],
         },
+        { kind: 'find', entries: ['math-signs'] },
         { kind: 'write', who: 'grace', code: 'State 6 + 2.\nState 6 - 2.\nState 6 * 2.\nState 6 / 2.' },
         { kind: 'say', lines: [grace('Four instructions, so four lines of answers. Type what you think each one will be.')] },
         {
@@ -110,6 +113,9 @@ export const lesson2: Lesson = {
                 hopper('See the bit about "joined to" at the end? That\'s another trick. We\'ll get to it later.'),
             ],
         },
+
+        // Not with Beat 1, which first says the word: the entry would answer Beat 3's question.
+        { kind: 'find', entries: ['text'] },
 
         // ── Beat 4: a blank page ────────────────────────────────────────────────────────────
         // Grace empties the page before she says it is empty (play-tested: it emptied only after).
