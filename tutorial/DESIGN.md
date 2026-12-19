@@ -148,7 +148,7 @@ A dictionary of what the player has met, which reveals itself along the way, lik
 - **An entry never answers a question a lesson has yet to ask.** So it's found after the lesson teaches the idea, and leaves out what comes later: `Define`'s doesn't say a name can only be defined once, because lesson 3 ends by asking.
 - **Each entry has** a name, what sort of thing it is, what it is, an example with what it says, and a link to its page of the reference, where one covers it.
 - **Starting at a later lesson** finds everything from the lessons before it.
-- The entries are in [`field-guide-entries.ts`](../playground/web/tutorial/field-guide-entries.ts). Lessons 1 to 3 are written.
+- The entries are in [`field-guide-entries.ts`](../playground/web/tutorial/field-guide-entries.ts). All nine lessons have theirs.
 
 ## Open
 

@@ -81,6 +81,119 @@ export const ENTRIES = [
         example: { code: 'Define carrots as 18.\nState "We have {carrots} carrots.".', says: ['We have 18 carrots.'] },
         page: 'holes-in-text',
     },
+    // ── Lesson 4 ────────────────────────────────────────────────────────────────────────
+    {
+        id: 'becomes', name: 'Becomes', kind: 'instruction',
+        means: 'Gives a variable a new value, from that line down. The right side is worked out first, so it can use the old value. `Define` is only for the first time.',
+        example: { code: 'Define carrots as 5.\nThe carrots becomes carrots - 1.\nState carrots.', says: ['4'] },
+        page: 'becomes',
+    },
+    // ── Lesson 5 ────────────────────────────────────────────────────────────────────────
+    {
+        id: 'question', name: 'Question', kind: 'value',
+        means: 'Compares two values, with `is`, `is greater than` or `is less than`. The signs `>` and `<` work too.',
+        example: { code: 'State 7 is greater than 4.', says: ['true'] },
+        page: 'comparison',
+    },
+    {
+        id: 'fact', name: 'Fact', kind: 'value',
+        means: 'The answer to a question: `true` or `false`. There are no others.',
+        example: { code: 'Define sunny as 2 is 3.\nState sunny.', says: ['false'] },
+        page: 'fact',
+    },
+    {
+        id: 'if', name: 'If', kind: 'instruction',
+        means: 'Asks a question. When the answer is true, the rest is done. When it is false, the rest is skipped.',
+        example: { code: 'Define carrots as 2.\nIf carrots is 2, state "Two left!".\nIf carrots is 9, state "So many!".', says: ['Two left!'] },
+        page: 'if',
+    },
+    {
+        id: 'otherwise', name: 'Otherwise', kind: 'instruction',
+        means: 'Comes straight after an `If`. Done only when the `If` was skipped.',
+        example: { code: 'Define carrots as 2.\nIf carrots is 9, state "So many!".\nOtherwise, state "Not so many.".', says: ['Not so many.'] },
+        page: 'if',
+    },
+    {
+        id: 'block', name: 'Block', mark: ': Done.', kind: 'mark',
+        means: 'Holds any number of instructions together. A colon opens it, and `Done.` closes it.',
+        example: { code: 'Define carrots as 2.\nIf carrots is 2:\n    State "One for now.".\n    State "One for later.".\nDone.', says: ['One for now.', 'One for later.'] },
+    },
+    // ── Lesson 6 ────────────────────────────────────────────────────────────────────────
+    {
+        id: 'while', name: 'While', kind: 'instruction',
+        means: 'Repeats a block for as long as its question is true. It asks before each time round, so the block may never run at all.',
+        example: { code: 'Define carrots as 3.\nWhile carrots is greater than 0, repeat:\n    State "Munch!".\n    The carrots becomes carrots - 1.\nDone.', says: ['Munch!', 'Munch!', 'Munch!'] },
+        page: 'while',
+    },
+    {
+        id: 'repeat-until', name: 'Repeat until', kind: 'instruction',
+        means: 'Repeats a block until its question is true. It asks after each time round, so the block always runs at least once. `until` closes it, in place of `Done.`',
+        example: { code: 'Define naps as 0.\nRepeat:\n    The naps becomes naps + 1.\n    State "Nap {naps}.".\nuntil naps is 2.', says: ['Nap 1.', 'Nap 2.'] },
+        page: 'repeat-until',
+    },
+    // ── Lesson 7 ────────────────────────────────────────────────────────────────────────
+    {
+        id: 'series', name: 'Series', kind: 'value',
+        means: 'A list of things under one name, kept in order. Round brackets hold them, with a comma between each.',
+        example: { code: 'Define snacks as a series with ("clover", "carrot", "dandelion").\nState snacks.', says: ['(clover, carrot, dandelion)'] },
+        page: 'series',
+    },
+    {
+        id: 'place', name: 'Place', kind: 'value',
+        means: "One thing from a series, picked by where it stands: `the first of`, `the second of`, `the last of`. Counting starts at one. Asking for a place that isn't there stops the program.",
+        example: { code: 'Define snacks as a series with ("clover", "carrot", "dandelion").\nState the last of snacks.', says: ['dandelion'] },
+        page: 'series',
+    },
+    {
+        id: 'for-each', name: 'For each', kind: 'instruction',
+        means: 'Repeats a block once for every thing in a series, in order. Each time round, the name stands for the next one.',
+        example: { code: 'Define snacks as a series with ("clover", "carrot", "dandelion").\nFor each snack in snacks, repeat:\n    State "One {snack}, please.".\nDone.', says: ['One clover, please.', 'One carrot, please.', 'One dandelion, please.'] },
+        page: 'for-each',
+    },
+    // ── Lesson 8 ────────────────────────────────────────────────────────────────────────
+    {
+        id: 'bind', name: 'Bind', kind: 'instruction',
+        means: 'Makes a **function**: a block with a name of its own. The word after `Bind` is the kind of value it gives back. Nothing inside runs until the function is cast.',
+        example: { code: 'Bind number to double, given (the number carrots):\n    Return carrots * 2.\nDone.\nState cast double on (4).', says: ['8'] },
+        page: 'bind',
+    },
+    {
+        id: 'given', name: 'Given', kind: 'mark',
+        means: 'Lists what a function needs, in round brackets. Each thing has a kind and a name, and the name is used inside.',
+        example: { code: 'Bind number to share, given (the number carrots, the number rabbits):\n    Return carrots / rabbits.\nDone.\nState cast share on (12, 3).', says: ['4'] },
+        page: 'bind',
+    },
+    {
+        id: 'cast', name: 'Cast', kind: 'instruction',
+        means: 'Runs a function. What it needs goes after `on`, in round brackets. It can be cast again and again, with different values.',
+        example: { code: 'Bind number to double, given (the number carrots):\n    Return carrots * 2.\nDone.\nState cast double on (4).\nState cast double on (10).', says: ['8', '20'] },
+        page: 'cast',
+    },
+    {
+        id: 'return', name: 'Return', kind: 'instruction',
+        means: 'Gives a value back and leaves the function at once. Nothing after it is done.',
+        example: { code: 'Bind text to weather, given (the number clouds):\n    If clouds is 0, return "Sunny!".\n    Return "Cloudy.".\nDone.\nState cast weather on (0).', says: ['Sunny!'] },
+        page: 'return',
+    },
+    // ── Lesson 9 ────────────────────────────────────────────────────────────────────────
+    {
+        id: 'void', name: 'Void', kind: 'value',
+        means: 'Nothing. A function that gives nothing back is a `void` function, and is cast on a line of its own.',
+        example: { code: 'Bind void to wave, given (the text name):\n    State "Bye, {name}!".\nDone.\nCast wave on ("Clover").', says: ['Bye, Clover!'] },
+        page: 'bind',
+    },
+    {
+        id: 'voidable', name: 'Voidable', kind: 'value',
+        means: 'A value that may be there or may be nothing. `voidable text` is text, or `void`.',
+        example: { code: 'Bind voidable text to find-snack, given (the number carrots):\n    If carrots is greater than 0, return "A carrot!".\n    Return void.\nDone.\nState cast find-snack on (0).', says: ['void'] },
+        page: 'voidable',
+    },
+    {
+        id: 'but-void-is', name: 'But void is', kind: 'instruction',
+        means: 'Says what to use in place of nothing. When there is a value, the value is used.',
+        example: { code: 'Bind voidable text to find-snack, given (the number carrots):\n    If carrots is greater than 0, return "A carrot!".\n    Return void.\nDone.\nState cast find-snack on (0) but void is "Grass, then.".', says: ['Grass, then.'] },
+        page: 'but-void-is',
+    },
 ] as const satisfies readonly Entry[];
 
 /** An entry's name in a lesson's `find` step: a misspelled one does not compile. */

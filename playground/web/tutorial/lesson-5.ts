@@ -46,6 +46,8 @@ export const lesson5: Lesson = {
             after: [grace('A question like `hops is 3` has an answer: `true` or `false`. An answer like that is called a **fact**.')],
         },
 
+        { kind: 'find', entries: ['question', 'fact'] },
+
         // ── Beat 2: deciding ────────────────────────────────────────────────────────────────
         { kind: 'write', who: 'hopper', code: BEAT_2 },
         { kind: 'say', lines: [hopper("Here's the deciding part. Bet you can work out what this says.")] },
@@ -73,6 +75,8 @@ export const lesson5: Lesson = {
             ],
             after: [grace('The same program said different things, because of what `hops` was. The program decided.')],
         },
+
+        { kind: 'find', entries: ['if'] },
 
         // ── Beat 3: the other way ───────────────────────────────────────────────────────────
         {
@@ -115,6 +119,8 @@ export const lesson5: Lesson = {
             success: [hopper('Keep going! I will!')],
         },
 
+        { kind: 'find', entries: ['otherwise'] },
+
         // ── Beat 4: more than one line ──────────────────────────────────────────────────────
         { kind: 'say', lines: [hopper('One more trick. What if I want to say two things when I\'m tired? Swap the comma for a colon, put the lines underneath, and close it with `Done.`')] },
         {
@@ -138,6 +144,8 @@ export const lesson5: Lesson = {
             ],
             after: [hopper('A comma for one thing. A colon and `Done.` for as many as you like.')],
         },
+
+        { kind: 'find', entries: ['block'] },
 
         // ── Beat 5: a blank page, run both ways ─────────────────────────────────────────────
         { kind: 'write', who: 'grace', code: '' },

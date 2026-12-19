@@ -46,6 +46,8 @@ export const lesson7: Lesson = {
             after: [grace('A series keeps a list of things, in order, under one name. The round brackets hold the things, with a comma between each.')],
         },
 
+        { kind: 'find', entries: ['series'] },
+
         // ── Beat 2: one from the series ─────────────────────────────────────────────────────
         { kind: 'write', who: 'hopper', code: `${FRIENDS}\nState "Hello, {the second of friends}!".` },
         { kind: 'say', lines: [hopper('Now I only want one of them. Which one?')] },
@@ -74,6 +76,8 @@ export const lesson7: Lesson = {
             after: [],
         },
 
+        { kind: 'find', entries: ['place'] },
+
         // ── Beat 3: for each ────────────────────────────────────────────────────────────────
         { kind: 'say', lines: [grace('Now, greeting them all. You could write three `State` lines. Or this.')] },
         { kind: 'write', who: 'grace', code: `${FRIENDS}\n${GREET_ALL}` },
@@ -96,6 +100,8 @@ export const lesson7: Lesson = {
                 hopper('No counting, no `becomes`. It knows when it runs out!'),
             ],
         },
+
+        { kind: 'find', entries: ['for-each'] },
 
         // ── Beat 4: one more friend ─────────────────────────────────────────────────────────
         {

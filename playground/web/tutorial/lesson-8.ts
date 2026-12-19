@@ -55,6 +55,8 @@ export const lesson8: Lesson = {
             ],
         },
 
+        { kind: 'find', entries: ['bind', 'given'] },
+
         // ── Beat 2: anyone's week ───────────────────────────────────────────────────────────
         { kind: 'say', lines: [hopper("Now Grace's week. One more line, and that's it.")] },
         { kind: 'write', who: 'hopper', code: BEAT_2 },
@@ -76,6 +78,9 @@ export const lesson8: Lesson = {
             after: [grace('The adding-up is written once. Every `cast` uses it again, with different days.')],
         },
 
+        // Not with Beat 1: the entry would answer Beat 2's question.
+        { kind: 'find', entries: ['cast'] },
+
         // ── Beat 3: a sneaky return ─────────────────────────────────────────────────────────
         { kind: 'say', lines: [hopper("Bet you can't spot this one. I've put one more `Return` inside the loop.")] },
         { kind: 'write', who: 'hopper', code: `${SNEAKY}\n${HOPPERS_WEEK}` },
@@ -92,6 +97,9 @@ export const lesson8: Lesson = {
         },
         // Hopper tidies up: the extra `Return` out, and Grace's week back, as Beat 4 begins from Beat 2.
         { kind: 'write', who: 'hopper', code: BEAT_2 },
+
+        // Not with Beat 1: the entry would answer Beat 3's question.
+        { kind: 'find', entries: ['return'] },
 
         // ── Beat 4: Lettuce's week ──────────────────────────────────────────────────────────
         {

@@ -72,6 +72,9 @@ export const lesson4: Lesson = {
             ],
         },
 
+        // Not with Beat 1: the entry would give away Beat 2's trick.
+        { kind: 'find', entries: ['becomes'] },
+
         // ── Beat 3: a countdown ─────────────────────────────────────────────────────────────
         { kind: 'say', lines: [hopper('I know what that\'s good for. A countdown! Three, two, one, go!')] },
         {

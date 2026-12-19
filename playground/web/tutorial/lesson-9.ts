@@ -67,6 +67,8 @@ export const lesson9: Lesson = {
             after: [grace('A `void` function does its job and hands nothing back. No `Return` needed, and you cast it on its own line, like `State`.')],
         },
 
+        { kind: 'find', entries: ['void'] },
+
         // ── Beat 2: doing nothing ───────────────────────────────────────────────────────────
         {
             kind: 'say', lines: [
@@ -110,6 +112,8 @@ export const lesson9: Lesson = {
             ],
         },
 
+        { kind: 'find', entries: ['voidable'] },
+
         // ── Beat 4: when there's nothing ────────────────────────────────────────────────────
         {
             kind: 'say', lines: [
@@ -151,6 +155,8 @@ export const lesson9: Lesson = {
             ],
             success: [hopper('Keep going! I will!')],
         },
+
+        { kind: 'find', entries: ['but-void-is'] },
 
         // ── Beat 5: a blank page, with the two casts written ────────────────────────────────
         // Grace writes the two casts before she says they are there (as the blank pages are emptied first).

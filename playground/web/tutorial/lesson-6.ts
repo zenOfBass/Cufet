@@ -48,6 +48,8 @@ export const lesson6: Lesson = {
             after: [grace('`While` asks its question. If the answer is true, Cufet does everything down to `Done.`, then goes back and asks again. When the answer is false, it moves on.')],
         },
 
+        { kind: 'find', entries: ['while'] },
+
         // ── Beat 2: ten hops ────────────────────────────────────────────────────────────────
         { kind: 'say', lines: [hopper('Now the fun part. Make it ten hops, friend. You only need to change one thing.')] },
         {
@@ -124,6 +126,8 @@ export const lesson6: Lesson = {
                 hopper('And this one could count down from a hundred without getting any longer.'),
             ],
         },
+
+        { kind: 'find', entries: ['repeat-until'] },
 
         // ── Beat 5: a blank page ────────────────────────────────────────────────────────────
         { kind: 'write', who: 'grace', code: '' },

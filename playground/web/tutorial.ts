@@ -286,7 +286,8 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 /** Colour `element`'s text as Cufet, the way the editor colours it. Plain if that fails. */
 function colourAsCode(element: HTMLElement): void {
     monaco.editor.colorize(element.textContent ?? '', LANGUAGE_ID, {})
-        .then(html => { element.innerHTML = html; })
+        // Monaco's spaces are non-breaking, so a long line would break in the middle of a word.
+        .then(html => { element.innerHTML = html.replace(/&#160;|&nbsp;|\u00a0/g, ' '); })
         .catch(() => { /* plain is fine */ });
 }
 
