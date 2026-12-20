@@ -84,9 +84,52 @@ export function noise(context: BaseAudioContext, to: AudioNode, who: Who, letter
     buzz.stop(end);
 }
 
+/** What was pressed: each kind of key has its own sound. `sweep` is a whole stretch cleared at once. */
+export type Key = 'letter' | 'space' | 'enter' | 'delete' | 'sweep';
+
+/** The tap's brightness and the thump under it, in cycles a second, and how long it all lasts. */
+const KEYS: Record<Key, { tap: number; thump: number; length: number; loud: number }> = {
+    letter: { tap: 2400, thump: 190, length: 0.035, loud: 1 },
+    space: { tap: 1500, thump: 140, length: 0.045, loud: 1 },
+    enter: { tap: 1200, thump: 95, length: 0.07, loud: 1.2 },
+    delete: { tap: 3400, thump: 260, length: 0.022, loud: 0.7 },
+    sweep: { tap: 2600, thump: 120, length: 0.16, loud: 0.8 },
+};
+
+/** Put one key press on `context`: a breath of hiss for the tap, and a low thump for the key's weight. */
+export function tap(context: BaseAudioContext, to: AudioNode, key: Key, when: number, loud = 1): void {
+    const sound = KEYS[key], end = when + sound.length;
+    const uneven = 0.92 + Math.random() * 0.16;          // no two presses are quite alike
+
+    const hiss = context.createBufferSource();
+    const samples = context.createBuffer(1, Math.ceil(sound.length * context.sampleRate), context.sampleRate);
+    const data = samples.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    hiss.buffer = samples;
+    const bright = context.createBiquadFilter();
+    bright.type = 'bandpass';
+    bright.Q.value = 1.2;
+    bright.frequency.setValueAtTime(sound.tap * uneven, when);
+    if (key === 'sweep') bright.frequency.exponentialRampToValueAtTime(500, end);
+
+    const thump = context.createOscillator();
+    thump.frequency.setValueAtTime(sound.thump * uneven, when);
+
+    for (const [source, strength] of [[hiss.connect(bright), 0.5], [thump, 0.6]] as const) {
+        const fade = context.createGain();
+        fade.gain.setValueAtTime(0, when);
+        fade.gain.linearRampToValueAtTime(strength * sound.loud * loud, when + 0.002);
+        fade.gain.exponentialRampToValueAtTime(0.001, end);
+        source.connect(fade).connect(to);
+    }
+    hiss.start(when);
+    thump.start(when);
+    thump.stop(end);
+}
+
 const KEPT = 'cufet-tutorial-sound';
 
-/** The page's speaker: makes the noises, unless the player has turned them off. */
+/** The page's speaker: makes the noises and the key presses, unless the player has turned them off. */
 export class Speaker {
     private context: AudioContext | null = null;
     private out: GainNode | null = null;
@@ -122,6 +165,12 @@ export class Speaker {
     letter(who: Who, letter: string, lift: number): void {
         if (!this.sound || !this.context || !this.out || this.context.state !== 'running') return;
         noise(this.context, this.out, who, letter, this.context.currentTime + 0.005, lift);
+    }
+
+    /** A key pressed. The player's are quieter than a rabbit's: they have a keyboard of their own to hear. */
+    key(key: Key, by: 'rabbit' | 'player'): void {
+        if (!this.sound || !this.context || !this.out || this.context.state !== 'running') return;
+        tap(this.context, this.out, key, this.context.currentTime + 0.005, by === 'player' ? 0.45 : 0.8);
     }
 }
 

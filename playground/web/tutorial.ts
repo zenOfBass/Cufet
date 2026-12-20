@@ -21,6 +21,7 @@ import { lesson9 } from './tutorial/lesson-9';
 import { FieldGuide } from './tutorial/field-guide';
 import { Characters } from './tutorial/characters';
 import { Speaker, speak } from './tutorial/voice';
+import type { Key } from './tutorial/voice';
 import { guessIsRight, outputLines, respond } from './tutorial/judge';
 import type { Attempt } from './tutorial/judge';
 import type { Lesson, Line, Reaction, Step, Who } from './tutorial/lesson';
@@ -167,6 +168,15 @@ const bubbleOf = (who: Who) => rabbits[who].querySelector<HTMLElement>('.bubble'
 const characters = new Characters(element<HTMLCanvasElement>('characters'), matchMedia('(max-width: 1100px)'));
 const speaker = new Speaker(element<HTMLButtonElement>('sound-button'));
 const stillness = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** The key that types `text`, for its sound. */
+const keyFor = (text: string): Key => text === '' ? 'delete' : text.includes('\n') ? 'enter' : text === ' ' ? 'space' : 'letter';
+
+// The player's own typing. Only while it is their turn, and not when the whole program is replaced.
+editor.onDidChangeModelContent(({ changes, isFlush }) => {
+    const change = changes[0];
+    if (typing && !isFlush && change) speaker.key(change.text === '' && change.rangeLength > 1 ? 'sweep' : keyFor(change.text), 'player');
+});
 
 /**
  * While a bubble waits, a click anywhere on the stage strip reads on, not only a click on the
@@ -495,12 +505,14 @@ async function write(who: Who, code: string): Promise<void> {
         const range = monaco.Range.fromPositions(model.getPositionAt(from), model.getPositionAt(to));
         editor.setSelection(range);
         await sleep(500);
+        speaker.key('sweep', 'rabbit');
         model.applyEdits([{ range, text: '' }]);
         editor.setPosition(model.getPositionAt(from));
         await sleep(250);
     } else {
         for (let at = to; at > from; at--) {        // delete the old stretch, from its end
             const start = model.getPositionAt(at - 1), end = model.getPositionAt(at);
+            speaker.key('delete', 'rabbit');
             model.applyEdits([{ range: monaco.Range.fromPositions(start, end), text: '' }]);
             await sleep(55);
         }
@@ -509,12 +521,14 @@ async function write(who: Who, code: string): Promise<void> {
         // A whole new line above an old one: open the line first, then type into it. Typed
         // straight in, the new words ran into the old line until the last key (play-tested).
         const at = model.getPositionAt(from);
+        speaker.key('enter', 'rabbit');
         model.applyEdits([{ range: monaco.Range.fromPositions(at, at), text: '\n' }]);
         text = text.slice(0, -1);
         await sleep(keystroke('\n'));
     }
     for (let i = 0; i < text.length; i++) {         // and type the new one
         const at = model.getPositionAt(from + i);
+        speaker.key(keyFor(text[i]!), 'rabbit');
         model.applyEdits([{ range: monaco.Range.fromPositions(at, at), text: text[i]! }]);
         await sleep(keystroke(text[i]!));
     }

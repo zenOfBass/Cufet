@@ -33,6 +33,7 @@ possibly a child.
 - **The first click or Enter says the rest at once; the next one moves on.**
 - **Each has a voice:** Hopper's is high and quick, Grace's is lower and calmer, and Maria's is slow and croaks. A question goes up at the end.
 - **An answer to type isn't spoken.** It appears when the words are done.
+- **Typing taps softly,** like a quiet typewriter: a letter, a space, Enter and a deletion each have their own tap. The player's own typing is quieter than the rabbits'.
 - **Sound can be turned off,** by a button at the top, and it stays off. A browser allows no sound before the first click or key, so the very first words are silent.
 - **With less motion asked for,** the words are all there at once.
 - The voices are made in [`voice.ts`](../playground/web/tutorial/voice.ts), from no recordings.
