@@ -2,7 +2,7 @@
   The tutorial page. The palette comes from theme-chrome.css, generated from the editor's theme,
   exactly as the playground's does; the values below are only fallbacks.
 
-  Layout, from tutorial/DESIGN.md: the editor on top, the output box below it, and Grace and Hopper
+  Layout, from tutorial/DESIGN.md: the editor, the output box beside it, and Grace and Hopper
   as sprites around the edge with speech bubbles. Here the edge is a strip along the bottom, Hopper
   at one end and Grace at the other, so the bubbles never cover the code.
 */
@@ -89,13 +89,29 @@ main {
     flex: 1;
     min-height: 0;
     display: grid;
-    /* The editor is as tall as the trunk's longest program needs (12 lines: lesson 9's `hop` and
-       its two casts), never more than 60% on a short window; the output box gets everything else.
-       Fractions either scrolled the editor (play-tested at 1:1) or cramped the output (at 3:2). */
-    grid-template-rows: minmax(0, min(350px, 60%)) minmax(0, 1fr);
+    /* Side by side. The editor gets the larger share: a line of code must fit, a line of output is
+       short. Stacked instead where that is too narrow: see "stacked" below. */
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: 1px;
     background: var(--line);
     padding-bottom: var(--stage-height);
+}
+
+/* ── stacked ── on a narrow window, and beside the Field Guide until there is room for three. */
+@media (max-width: 900px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--stacked); }
+}
+@media (max-width: 1499px) {
+    body.guide-open main { grid-template-columns: minmax(0, 1fr) clamp(260px, 32vw, 380px); grid-template-rows: var(--stacked); }
+    body.guide-open #editor-pane, body.guide-open #output-pane { grid-column: 1; }
+    body.guide-open .guide { grid-column: 2; grid-row: 1 / span 2; }
+}
+main {
+    /* The editor is as tall as the trunk's longest program needs (12 lines: lesson 9's `hop` and
+       its two casts), never more than 60% on a short window; the output box gets everything else.
+       Fractions either scrolled the editor (play-tested at 1:1) or cramped the output (at 3:2). */
+    --stacked: minmax(0, min(350px, 60%)) minmax(0, 1fr);
 }
 
 .pane {
@@ -178,7 +194,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 
 /* Tiles need the room; their output is a few short lines. */
-body.sorting main { grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
+body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
 
 .tile {
     display: flex;
@@ -416,10 +432,10 @@ body.sorting main { grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
 .guide-button.lit { animation: glow 1.4s ease-in-out 3; }
 
 /* Beside the program and the output, never over them: an entry is for reading while typing. */
-body.guide-open main { grid-template-columns: minmax(0, 1fr) clamp(260px, 32vw, 380px); }
+@media (min-width: 1500px) {
+    body.guide-open main { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr) 380px; }
+}
 .guide {
-    grid-column: 2;
-    grid-row: 1 / span 2;
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -428,8 +444,8 @@ body.guide-open main { grid-template-columns: minmax(0, 1fr) clamp(260px, 32vw, 
 }
 @keyframes guide-in { from { transform: translateX(24px); opacity: 0; } }
 
-/* As tall as the Program header beside it, with its button in, so the two lines meet. */
-.guide .pane-head { min-height: 46px; }
+/* As tall as the Program header with its button in, so the lines of panes side by side meet. */
+.pane-head { min-height: 46px; }
 .guide-tally { margin-left: 12px; margin-right: auto; color: var(--muted); font-size: 12px; }
 .guide-close { border: 0; background: none; padding: 2px 8px; color: var(--muted); }
 .guide-body { flex: 1; min-height: 0; margin: 0; overflow: auto; }

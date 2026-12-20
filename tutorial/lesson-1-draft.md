@@ -8,7 +8,7 @@ delighted by everything; **Grace** is careful and gets things exactly right.
 
 ## Beat 1: someone's here
 
-*The screen is the editor, empty. The output box below it is empty too. Nothing moves for a
+*The screen is the editor, empty. The output box beside it is empty too. Nothing moves for a
 moment. Then an ear appears at the left edge, and Hopper leans in.*
 
 > **Hopper:** Oh! Grace. *Grace.* Somebody's here.
@@ -41,7 +41,7 @@ State "Hello, world!".
 
 > **Grace:** That's one instruction. `State` means "say this".
 >
-> **Hopper:** But it hasn't said anything yet! Look at the box under the code. Empty.
+> **Hopper:** But it hasn't said anything yet! Look at the other box. Empty.
 >
 > **Grace:** After you write something, you still have to run the code to make everything happen. Here, we have a **run button** to press.
 >
@@ -53,10 +53,10 @@ State "Hello, world!".
 Hello, world!
 ```
 
-> **Hopper:** There! The box under the code is the **output box**. That's where a program talks
+> **Hopper:** There! That other box is the **output box**. That's where a program talks
 > back.
 >
-> **Grace:** Up top, we write. Down there, it answers. That simple.
+> **Grace:** Up there, we write. Over there, it answers. That simple.
 
 ## Beat 3: the first question (Predict)
 

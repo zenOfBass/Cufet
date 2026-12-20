@@ -70,7 +70,7 @@ export const lesson1: Lesson = {
         {
             kind: 'say', lines: [
                 grace('That\'s one instruction. `State` means "say this".'),
-                hopper("But it hasn't said anything yet! Look at the box under the code. Empty."),
+                hopper("But it hasn't said anything yet! Look at the other box. Empty."),
                 grace('After you write something, you still have to run the code to make everything happen. Here, we have a **run button** to press.'),
                 hopper('Me first! I wanna press it!'),
             ],
@@ -78,8 +78,8 @@ export const lesson1: Lesson = {
         { kind: 'rabbit-run', who: 'hopper' },
         {
             kind: 'say', lines: [
-                hopper("There! The box under the code is the **output box**. That's where a program talks back."),
-                grace('Up top, we write. Down there, it answers. That simple.'),
+                hopper("There! That other box is the **output box**. That's where a program talks back."),
+                grace('Up there, we write. Over there, it answers. That simple.'),
             ],
         },
         { kind: 'find', entries: ['state'] },

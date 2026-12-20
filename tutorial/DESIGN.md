@@ -7,7 +7,8 @@ Only what has been agreed goes here. Anything still being worked out is under **
 A game for learning Cufet, written in TypeScript, for someone who knows nothing about programming,
 possibly a child.
 
-- **The screen** is a traditional editor: code on top, the **output box** below. (Not "terminal":
+- **The screen** is a traditional editor: code on the left, the **output box** on the right, as in
+  the playground. On a narrow screen the output box goes below, so code keeps its width. (Not "terminal":
   `with the terminal` already means something in Cufet.)
 - **Grace and Hopper** are desktop-pet sprites around the edges, with speech bubbles.
 - **The feel** is mostly heads-down exercises. The story moves in small moments between them.
