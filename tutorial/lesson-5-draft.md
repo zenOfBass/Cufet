@@ -141,6 +141,7 @@ Keep going!
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| `State "Rest!" when hops is 3, otherwise "Keep going!".` | Runs, prints the right thing | **Done.** **Grace:** `when` and `otherwise`, all in one line. That's another way to choose, and it works just as well. |
 | `Otherwise state "Keep going!".` | `Line 4, column 11: Cufet needs a comma or a colon before 'state': …` | **Grace:** `Otherwise` needs a comma after it, the same as the `If` line. |
 | `Else, state "Keep going!".` | `Line 4, column 1: 'Else' isn't a word Cufet knows to start a line with. Cufet says 'Otherwise'.` | **Hopper:** Some languages say "else". Cufet says `Otherwise`. |
 | The `Otherwise` line above the `If` | `Line 3, column 1: 'Otherwise' has to come straight after an 'If' (after its 'Done.', in the block form), with nothing in between. Is something between them, or is the 'If' missing?` | **Grace:** `Otherwise` only makes sense after an `If`. Move it below. |
@@ -247,6 +248,7 @@ Keep going!
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| `State "Rest!" when hops is greater than 3, otherwise "Keep going!".` | Runs, prints the right thing | **Done.** **Grace:** `when` and `otherwise`, all in one line. That's another way to choose, and it works just as well. |
 | No `If`: just `State "Rest!".` | Runs, prints `Rest!`, but isn't done | **Hopper:** That says "Rest!", but it always will! Ask Cufet whether I've hopped more than three times, with `If`, and let it decide. |
 | `If hops is greater 3, ...` | `Line 2, column 20: 'greater' needs 'than' after it: 'is greater than 3'.` | **Grace:** It's `is greater than`, with "than" on the end. |
 | `If hops > 3, ...` | Runs, prints the right thing | **Done.** **Hopper:** `>` means "is greater than". Cufet knows both! |

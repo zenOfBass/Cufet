@@ -1,7 +1,7 @@
 // Lesson 4: becomes. The words are tutorial/lesson-4-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, sameWords, words } from './judge';
+import { outputLines, sameWords, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -15,6 +15,11 @@ const lines = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output) : [];
 
 const COUNTDOWN = ['3', '2', '1', 'Go!'];
 const HOPS = ['Hop 1!', 'Hop 2!', 'Hop 3!'];
+
+// ★ Right programs that use more than the lessons have taught. They are told so, and they count:
+// "you counted them yourself" is wrong of somebody whose program counted (play-tested).
+const increments = (code: string) => /^\s*Increment\b/m.test(withoutTexts(code));
+const loops = (code: string) => /^\s*(While|Repeat|For\s+each)\b/m.test(code);
 
 export const lesson4: Lesson = {
     number: 4,
@@ -31,7 +36,7 @@ export const lesson4: Lesson = {
         },
         {
             kind: 'say', lines: [
-                hopper('`Define` gives a name for the first time. `becomes` gives a name that already has one a new value.'),
+                hopper('`Define` makes a new variable. `becomes` gives a new value to one you already have.'),
                 grace('And we write `The` in front, so the line starts with a capital, like a sentence.'),
                 hopper("Now, bet you can't guess what it says, friend!"),
             ],
@@ -49,7 +54,7 @@ export const lesson4: Lesson = {
                 [grace("Cufet works from the top down. When it said the first sentence, the answer hadn't changed yet.")],
                 [hopper('Nope, it changed! The second one says 64.')],
             ],
-            after: [grace('`becomes` changes what a name stands for, from that line down. Everything above it saw the old value.')],
+            after: [grace('`becomes` changes what a variable holds, from that line down. Everything above it saw the old value.')],
         },
 
         // ── Beat 2: one more than itself ────────────────────────────────────────────────────
@@ -92,7 +97,7 @@ export const lesson4: Lesson = {
             intro: [hopper('Your turn, friend. Put them in order! Three, two, one, and then go!')],
             done: a => sameWords(a, COUNTDOWN),
             hints: [
-                [grace('A name has to be given before anything else can use it. Which tile gives it?')],
+                [grace('A variable has to be defined before anything else can use it. Which tile does that?')],
                 [hopper('Say the number, then take one away, then say it again!')],
                 [grace("Here's the order. Build it yourself:",
                     'Define count as 3. · State count. · The count becomes count - 1. · State count. · The count becomes count - 1. · State count. · State "Go!".')],
@@ -101,7 +106,7 @@ export const lesson4: Lesson = {
                 {
                     case: 'the Define not first',
                     when: a => refusedSaying(a, "'count' isn't defined"),
-                    lines: [grace('The name has to be given before anything uses it. Put the `Define` on top.')],
+                    lines: [grace('The variable has to be defined before anything uses it. Put the `Define` on top.')],
                 },
                 {
                     case: 'the same number twice',
@@ -126,13 +131,13 @@ export const lesson4: Lesson = {
         {
             kind: 'say', lines: [
                 hopper("I'm back! Now count my hops! Hop one, hop two, hop three!"),
-                grace('The page is empty, friend. Start a name at zero, and make it one bigger before each hop.'),
+                grace('The page is empty, friend. Start a variable at zero, and make it one bigger before each hop.'),
             ],
         },
         {
             kind: 'exercise',
             start: '',
-            task: 'Start a name at zero, and make it one bigger before each hop.',
+            task: 'Start a variable at zero, and make it one bigger before each hop.',
             goal: HOPS,
             done: a => sameWords(a, HOPS) && /\bbecomes\b/.test(a.code),
             hints: [
@@ -143,9 +148,21 @@ export const lesson4: Lesson = {
             ],
             reactions: [
                 {
+                    case: 'Increment for becomes',
+                    when: a => sameWords(a, HOPS) && increments(a.code),
+                    lines: [hopper("Ooo, `Increment`! That's a shortcut for `becomes`. You're ahead of us, friend!")],
+                    done: true,
+                },
+                {
+                    case: 'a loop before loops',
+                    when: a => sameWords(a, HOPS) && loops(a.code),
+                    lines: [hopper("You got a loop to do it! We're coming to those. You're ahead of us, friend!")],
+                    done: true,
+                },
+                {
                     case: 'counted by hand',
                     when: a => sameWords(a, HOPS) && !/\bbecomes\b/.test(a.code),
-                    lines: [grace('Those are the right hops, but you counted them yourself. Make a name, and let `becomes` do the counting.')],
+                    lines: [grace('Those are the right hops, but you counted them yourself. Make a variable, and let `becomes` do the counting.')],
                 },
                 {
                     case: 'said before made bigger',
@@ -160,17 +177,17 @@ export const lesson4: Lesson = {
                 {
                     case: 'the name without a hole',
                     when: a => lines(a).some(line => words(line) === 'hop hops'),
-                    lines: [hopper('"Hop hops"! The name needs a hole, in curly brackets.')],
+                    lines: [hopper('"Hop hops"! The variable needs a hole, in curly brackets.')],
                 },
                 {
                     case: '"is" instead of becomes',
                     when: a => refusedSaying(a, "write 'becomes' instead of 'is'"),
-                    lines: [grace('Changing a name uses `becomes`, not `is`.')],
+                    lines: [grace('Changing a variable uses `becomes`, not `is`.')],
                 },
                 {
                     case: '= instead of becomes',
                     when: a => refusedSaying(a, "'=' is comparison, not assignment"),
-                    lines: [grace('Cufet says it well itself: changing a name uses `becomes`.')],
+                    lines: [grace('Cufet says it well itself: changing a variable uses `becomes`.')],
                 },
                 {
                     case: 'Define a second time',

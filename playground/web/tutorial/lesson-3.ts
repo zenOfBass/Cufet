@@ -1,7 +1,7 @@
 // Lesson 3: names. The words are tutorial/lesson-3-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, sameWords, words } from './judge';
+import { outputLines, plainly, sameWords, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -22,10 +22,10 @@ const lastLine = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output).at(
  * (Measured: a separate check that the program defines `answer` was redundant with this one, as a
  * sabotage of it stayed green.)
  */
-const holeForAnswer = (code: string) => /\{\s*answer\s*\}/.test(code);
+const holeForAnswer = (code: string) => /\{\s*answer\s*\}/.test(plainly(code));
 
 /** The answer is kept under the name `answer`, for the reaction to another name. */
-const keepsAnswer = (code: string) => /^\s*Define\s+answer\s+as\b/m.test(code);
+const keepsAnswer = (code: string) => /^\s*Define\s+answer\s+as\b/m.test(plainly(code));
 
 const SENTENCE = 'State "The answer is {answer}.".';
 const FOLLOWED = ['The answer is 169.'];
@@ -33,7 +33,7 @@ const FORTY_NINE = ['The answer is 49.'];
 
 export const lesson3: Lesson = {
     number: 3,
-    title: 'Names',
+    title: 'Variables',
     steps: [
         { kind: 'enter', who: 'hopper' },
         { kind: 'enter', who: 'grace' },
@@ -43,7 +43,7 @@ export const lesson3: Lesson = {
         { kind: 'write', who: 'grace', code: 'Define answer as 12 * 12.\nState answer.' },
         {
             kind: 'say', lines: [
-                grace('The first line works out `12 * 12`, and keeps the answer under a name: `answer`. The second line uses it.'),
+                grace('The first line works out `12 * 12`, and keeps the answer in a **variable** called `answer`. The second line uses it.'),
                 hopper('Notice there are no quote marks on `answer`. So what do you think it says, friend?'),
             ],
         },
@@ -53,10 +53,10 @@ export const lesson3: Lesson = {
             correct: 0,
             reactions: [
                 [grace('Exactly. Cufet worked out the answer, kept it, and said it when we asked.')],
-                [grace("It would have, with quote marks. In quote marks, `\"answer\"` is text. Without them, it's a name, and Cufet says what the name stands for.")],
+                [grace("It would have, with quote marks. In quote marks, `\"answer\"` is text. Without them, it's a variable, and Cufet says what's in it.")],
                 [hopper("Only one! `Define` doesn't say anything. It just keeps the answer. `State` does the saying.")],
             ],
-            after: [grace('`Define` keeps a value under a **name**. A name kept like this is called a **variable**. After that, wherever you write the name, Cufet uses the value.')],
+            after: [grace('`Define` makes a **variable**: a value with a name. After that, wherever you write the name, Cufet uses the value.')],
         },
 
         { kind: 'find', entries: ['define'] },
@@ -88,18 +88,18 @@ export const lesson3: Lesson = {
             reactions: [
                 [hopper("That's the trap! Inside quote marks, Cufet says exactly what's written.")],
                 [hopper("You didn't fall for it! Inside the quote marks, `answer` is just a word.")],
-                [grace("It runs. Cufet is happy to say \"answer\". It just doesn't know you meant the name.")],
+                [grace("It runs. Cufet is happy to say \"answer\". It just doesn't know you meant the variable.")],
             ],
             after: [
                 hopper('"The answer is answer." Not very helpful, is it?'),
-                grace("Inside quote marks, everything is text, and Cufet says text exactly as it's written. It doesn't look for names in there."),
+                grace("Inside quote marks, everything is text, and Cufet says text exactly as it's written. It doesn't look for variables in there."),
             ],
         },
 
         // ── Beat 4: a hole ──────────────────────────────────────────────────────────────────
         { kind: 'say', lines: [grace('Unless you leave a hole for it.')] },
         { kind: 'write', who: 'grace', code: `Define answer as 12 * 12.\n${SENTENCE}` },
-        { kind: 'say', lines: [hopper('See the curly brackets? They make a **hole** in the text. Cufet fills the hole with whatever the name stands for.')] },
+        { kind: 'say', lines: [hopper('See the curly brackets? They make a **hole** in the text. Cufet fills the hole with whatever the variable holds.')] },
         { kind: 'find', entries: ['hole'] },
         { kind: 'player-run', nudge: [grace('Press Run, friend.')] },
         {
@@ -118,7 +118,7 @@ export const lesson3: Lesson = {
                 {
                     case: 'the hole filled in by hand',
                     when: a => sameWords(a, FOLLOWED) && !holeForAnswer(a.code),
-                    lines: [grace("That's the right sentence, but now the hole doesn't follow the name. Put `{answer}` back and change only the first line.")],
+                    lines: [grace("That's the right sentence, but now the hole doesn't follow the variable. Put `{answer}` back and change only the first line.")],
                 },
                 {
                     case: 'thirteen in words',
@@ -126,7 +126,7 @@ export const lesson3: Lesson = {
                     lines: [hopper('Numbers are written with digits! Thirteen is `13`.')],
                 },
             ],
-            success: [grace('The sentence followed along. The hole always says whatever the name is keeping.')],
+            success: [grace('The sentence followed along. The hole always says whatever the variable is keeping.')],
         },
 
         // ── Beat 5: a blank page ────────────────────────────────────────────────────────────
@@ -139,7 +139,7 @@ export const lesson3: Lesson = {
             done: a => sameWords(a, FORTY_NINE) && holeForAnswer(a.code),
             hints: [
                 [grace('Two lines. The first keeps the answer, with `Define`. The second says the sentence.')],
-                [hopper('The sentence needs a hole with the name in curly brackets, so Cufet fills in the number!')],
+                [hopper('The sentence needs a hole with the variable in curly brackets, so Cufet fills in the number!')],
                 [grace('Here it is. Type it yourself:', `Define answer as 7 * 7.\n${SENTENCE}`)],
             ],
             reactions: [
@@ -173,12 +173,12 @@ export const lesson3: Lesson = {
                 {
                     case: 'the name outside the sentence',
                     when: a => refusedSaying(a, "found the name 'answer'"),
-                    lines: [grace('The name has to go inside the sentence, in a hole: `{answer}`.')],
+                    lines: [grace('The variable has to go inside the sentence, in a hole: `{answer}`.')],
                 },
                 {
                     case: 'no "as"',
                     when: a => refusedSaying(a, "expected 'as'"),
-                    lines: [grace('A name and its value are joined by `as`: `Define answer as 7 * 7.`')],
+                    lines: [grace('A variable and its value are joined by `as`: `Define answer as 7 * 7.`')],
                 },
                 {
                     case: '= instead of as',
@@ -203,7 +203,7 @@ export const lesson3: Lesson = {
                 {
                     case: 'a typo in the hole',
                     when: a => refusedSaying(a, "isn't defined"),
-                    lines: [hopper("Cufet doesn't know that name! Check the spelling in the curly brackets.")],
+                    lines: [hopper("Cufet doesn't know that variable! Check the spelling in the curly brackets.")],
                 },
             ],
             success: [
@@ -222,12 +222,12 @@ export const lesson3: Lesson = {
             options: ['Runs', 'Refused'],
             correct: 1,
             reactions: [
-                [grace("It does look like it should. But `Define` makes a *new* name, and there's already one called `answer`.")],
-                [grace('Well spotted. A name can only be given once.')],
+                [grace("It does look like it should. But `Define` makes a *new* variable, and there's already one called `answer`.")],
+                [grace('Well spotted. A variable can only be defined once.')],
             ],
             after: [
                 hopper('Oh, but look what the message says at the end: "Use \'becomes\'"!'),
-                grace('Right, a name *can* change partway through a program.'),
+                grace('Right, a variable *can* change partway through a program.'),
                 hopper('I love becoming! It means we have a chance to grow and be something new!'),
             ],
         },

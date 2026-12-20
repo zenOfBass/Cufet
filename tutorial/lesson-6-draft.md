@@ -83,6 +83,7 @@ the program still uses `While`.*
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| `For each n in the range 1 to 10, repeat:` | Runs, prints the right hops | **Done.** **Hopper:** That's `For each`! We're coming to that one. You're ahead of us, friend! |
 | Changes `Define hops as 0.` instead | Runs, prints fewer hops, or none | **Hopper:** That's where I start counting from! It's the 3 in the `While` line that says when to stop. |
 | Copies the lines out ten times, without `While` | Prints the right hops, but isn't done | **Grace:** That's the long way. Let `While` do the repeating, and change one number. |
 
@@ -218,6 +219,7 @@ Hop 6!
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| `For each n in the range 1 to 6, repeat:` | Runs, prints the right hops | **Done.** **Hopper:** That's `For each`! We're coming to that one. You're ahead of us, friend! |
 | The `If` after `Done.` | Runs, prints six hops and no "Halfway!" | **Hopper:** By the time the loop's done, I've hopped six times, so I'm never at three! The `If` goes inside the loop. |
 | `State` before `becomes` | Runs, prints `Hop 0!` first, and "Halfway!" after hop 2 | **Hopper:** Hop zero again! Count the hop before you say it. |
 | No `repeat`: `While hops is less than 6:` | `Line 2, column 26: expected ',', but found the mark ':'.` | **Grace:** A `While` line ends with `, repeat:`. |

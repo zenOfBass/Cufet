@@ -2,8 +2,8 @@
 
 What's new in this lesson, one idea per beat:
 
-1. `becomes` gives a name a new value, from that line down.
-2. A name can become something worked out from its own old value.
+1. `becomes` gives a variable a new value, from that line down.
+2. A variable can become something worked out from its own old value.
 3. Putting `becomes` lines in order (a countdown, with tiles).
 4. A blank page: counting up, in sentences.
 
@@ -25,7 +25,7 @@ The answer becomes 8 * 8.
 State "The answer is {answer}.".
 ```
 
-> **Hopper:** `Define` gives a name for the first time. `becomes` gives a name that already has one a new value.
+> **Hopper:** `Define` makes a new variable. `becomes` gives a new value to one you already have.
 >
 > **Grace:** And we write `The` in front, so the line starts with a capital, like a sentence.
 >
@@ -58,7 +58,7 @@ The answer is 64.
 
 *Whichever they chose, Grace sums it up:*
 
-> **Grace:** `becomes` changes what a name stands for, from that line down. Everything above it saw the old value.
+> **Grace:** `becomes` changes what a variable holds, from that line down. Everything above it saw the old value.
 
 ## Beat 2: one more than itself (Predict, typed)
 
@@ -123,7 +123,7 @@ Go!
 
 ### The hint ladder
 
-1. > **Grace:** A name has to be given before anything else can use it. Which tile gives it?
+1. > **Grace:** A variable has to be defined before anything else can use it. Which tile does that?
 2. > **Hopper:** Say the number, then take one away, then say it again!
 3. > **Grace:** Here's the order. Build it yourself:
    >
@@ -135,7 +135,7 @@ Go!
 | They build | What Cufet does | The rabbits say |
 | --- | --- | --- |
 | Two `State count.` tiles in a row | Runs, prints the same number twice | **Hopper:** It said the same number twice! Something has to change it in between. |
-| `Define count as 3.` not first | `That doesn't work: 'count' isn't defined.` and three more lines | **Grace:** The name has to be given before anything uses it. Put the `Define` on top. |
+| `Define count as 3.` not first | `That doesn't work: 'count' isn't defined.` and three more lines | **Grace:** The variable has to be defined before anything uses it. Put the `Define` on top. |
 | `State "Go!".` not last | Runs, prints "Go!" too early | **Hopper:** Hey, I went too early! "Go!" comes after one. |
 
 ## Beat 4: a blank page (Make)
@@ -146,9 +146,9 @@ Go!
 
 > **Hopper:** I'm back! Now count my hops! Hop one, hop two, hop three!
 >
-> **Grace:** The page is empty, friend. Start a name at zero, and make it one bigger before each hop.
+> **Grace:** The page is empty, friend. Start a variable at zero, and make it one bigger before each hop.
 
-*The editor is empty. The output box keeps the task under **Your task:**, "Start a name at zero,
+*The editor is empty. The output box keeps the task under **Your task:**, "Start a variable at zero,
 and make it one bigger before each hop." Done when the output is this, judged on the words and
 numbers only:*
 
@@ -180,12 +180,14 @@ Hop 3!
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
-| No name: three `State "Hop 1!".` lines | Runs, prints the right hops, but isn't done | **Grace:** Those are the right hops, but you counted them yourself. Make a name, and let `becomes` do the counting. |
+| `Increment hops by 1.` for `becomes` | Runs, prints the right hops | **Done.** **Hopper:** Ooo, `Increment`! That's a shortcut for `becomes`. You're ahead of us, friend! |
+| A loop | Runs, prints the right hops | **Done.** **Hopper:** You got a loop to do it! We're coming to those. You're ahead of us, friend! |
+| No variable: three `State "Hop 1!".` lines | Runs, prints the right hops, but isn't done | **Grace:** Those are the right hops, but you counted them yourself. Make a variable, and let `becomes` do the counting. |
 | `State` before `becomes` each time | Runs, prints `Hop 0!` first | **Hopper:** Hop zero? I haven't hopped yet! Make it one bigger *before* you say it. |
 | Starts at `Define hops as 1.` | Runs, the first line is `Hop 2!` | **Grace:** It's made one bigger before the first hop, so start one lower, at zero. |
-| `State "Hop hops!".` | Runs, prints `Hop hops!` | **Hopper:** "Hop hops"! The name needs a hole, in curly brackets. |
-| `The hops is hops + 1.` | `Line 2, column 10: 'is' asks a question, it doesn't change anything. To give this a new value, write 'becomes' instead of 'is'.` | **Grace:** Changing a name uses `becomes`, not `is`. |
-| `The hops = hops + 1.` | `'=' is comparison, not assignment. Did you mean 'hops becomes ...' (update) or 'Define hops as ...' (introduce)?` | **Grace:** Cufet says it well itself: changing a name uses `becomes`. |
+| `State "Hop hops!".` | Runs, prints `Hop hops!` | **Hopper:** "Hop hops"! The variable needs a hole, in curly brackets. |
+| `The hops is hops + 1.` | `Line 2, column 10: 'is' asks a question, it doesn't change anything. To give this a new value, write 'becomes' instead of 'is'.` | **Grace:** Changing a variable uses `becomes`, not `is`. |
+| `The hops = hops + 1.` | `'=' is comparison, not assignment. Did you mean 'hops becomes ...' (update) or 'Define hops as ...' (introduce)?` | **Grace:** Cufet says it well itself: changing a variable uses `becomes`. |
 | `Define hops as hops + 1.` | `That doesn't work: 'hops' is already defined in this scope.` and more | **Hopper:** That's the one Cufet refused before! `Define` is only for the first time. After that, it's `becomes`. |
 | A typo: `The hosp becomes hops + 1.` | `That doesn't work: 'hosp' isn't defined.` and more, ending `Did you mean 'hops'?` | **Hopper:** Cufet even guessed what you meant! |
 

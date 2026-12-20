@@ -2,7 +2,7 @@
 
 What's new in this lesson, one idea per beat:
 
-1. A **series** holds a list of things under one name.
+1. A **series** holds a list of things in one variable.
 2. `the second of`, `the last of` pick one thing out, counting from one.
 3. `For each` does the same lines once for every thing in a series.
 4. Adding to the series is enough: the loop doesn't change.
@@ -45,15 +45,15 @@ State friends.
 
 **If they chose B:**
 
-> **Grace:** `friends` is the name for the whole series, so Cufet says all of it.
+> **Grace:** `friends` is the whole series, so Cufet says all of it.
 
 **If they chose C:**
 
-> **Hopper:** No quote marks on `friends`, remember? Cufet says what the name holds.
+> **Hopper:** No quote marks on `friends`, remember? Cufet says what the variable holds.
 
 *Whichever they chose, Grace sums it up:*
 
-> **Grace:** A series keeps a list of things, in order, under one name. The round brackets hold the things, with a comma between each.
+> **Grace:** A series keeps a list of things, in order, in one variable. The round brackets hold the things, with a comma between each.
 
 ## Beat 2: one from the series (Predict, twice)
 
@@ -178,9 +178,10 @@ Hello, friend!
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
-| `Lettuce` without quote marks | `Line 1, column 63: 'Lettuce' starts with a capital letter, so it can't be a name. …` | **Grace:** Without quote marks, Cufet thinks `Lettuce` is a name. Each friend in the series is text, in quote marks. |
+| `Insert "Lettuce" into friends.` | Runs, prints the four greetings | **Done.** **Grace:** `Insert` adds to a series that's already made. That works too, and you never touched the loop. |
+| `Lettuce` without quote marks | `Line 1, column 63: 'Lettuce' starts with a capital letter, so it can't be a name. …` | **Grace:** Without quote marks, Cufet thinks `Lettuce` is a variable. Each friend in the series is text, in quote marks. |
 | No comma before `"Lettuce"` | `Line 1, column 62: expected ')', but found the text "Lettuce".` | **Hopper:** Every friend needs a comma between them and the next! |
-| A second `Define friends` line | `That doesn't work: 'friends' is already defined in this scope.` and more | **Grace:** One `Define` per name. Add Lettuce to the line that's already there. |
+| A second `Define friends` line | `That doesn't work: 'friends' is already defined in this scope.` and more | **Grace:** One `Define` per variable. Add Lettuce to the line that's already there. |
 | `"lettuce"`, with a small l | Prints `Hello, lettuce!`, but isn't done | **Hopper:** Lettuce has a big L! Cufet says exactly what's in the quote marks. |
 | A fourth `State "Hello, Lettuce!".` after `Done.` | Prints the right lines, but isn't done | **Hopper:** That works, but the loop should do it! Put Lettuce in the series. |
 
@@ -244,7 +245,7 @@ I hopped 10 times!
 
 > **Hopper:** Ten! My legs knew it was a lot.
 >
-> **Grace:** A name to keep the total, and `For each` to add every day to it. Well done, friend.
+> **Grace:** A variable to keep the total, and `For each` to add every day to it. Well done, friend.
 
 ### The hint ladder
 
@@ -265,9 +266,10 @@ I hopped 10 times!
 | --- | --- | --- |
 | The `State` inside the loop | Runs, prints `I hopped 3 times!`, then 8, then 10 | **Hopper:** Ha, a running score! The last one's right. Move the `State` after `Done.` so it only says the end. |
 | No `Define total as 0.` | `That doesn't work: 'total' isn't defined.` and more | **Grace:** The total has to start somewhere. Begin it at zero, before the loop. |
-| `Define total as 0.` inside the loop | `That doesn't work: 'total' was defined on line 3, inside a block that has ended.` and more | **Grace:** Cufet explains it: a name made inside the loop is gone after `Done.` Define it before the loop starts. |
-| `The total becomes total + hops.` | `That doesn't work: arithmetic requires numbers on both sides.` and more | **Hopper:** `hops` is the whole series! Add the one whose turn it is, the name after `For each`. |
+| `Define total as 0.` inside the loop | `That doesn't work: 'total' was defined on line 3, inside a block that has ended.` and more | **Grace:** Cufet explains it: a variable made inside the loop is gone after `Done.` Define it before the loop starts. |
+| `The total becomes total + hops.` | `That doesn't work: arithmetic requires numbers on both sides.` and more | **Hopper:** `hops` is the whole series! Add the one whose turn it is, the variable after `For each`. |
 | `For each count of hops, repeat:` | `Line 3, column 16: expected 'in', but found the word 'of'.` | **Grace:** It's `For each count in hops`, with "in". |
+| Adds them up without `For each` | Prints the right thing, but isn't done | **Grace:** That's ten, and Cufet did the adding. This one's for trying `For each`, though. Can you do it that way too? |
 | `State 10.` or `State "I hopped 10 times!".` | Prints the right thing, but isn't done | **Grace:** Right number, but you worked it out yourself. Let `For each` do the adding. |
 
 ## Before the lesson ends

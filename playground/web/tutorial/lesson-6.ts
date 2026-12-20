@@ -1,7 +1,7 @@
 // Lesson 6: repeating. The words are tutorial/lesson-6-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, sameWords } from './judge';
+import { outputLines, plainly, sameWords } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -24,6 +24,9 @@ const loop = (limit: number, body: string) =>
     `Define hops as 0.\nWhile hops is less than ${limit}, repeat:\n${body}\nDone.`;
 const COUNT_THEN_SAY = '    The hops becomes hops + 1.\n    State "Hop {hops}!".';
 const SAY_THEN_COUNT = '    State "Hop {hops}!".\n    The hops becomes hops + 1.';
+
+/** The loop of the next lesson, which can count too: `For each n in the range 1 to 10, repeat:`. */
+const forEach = (code: string) => /^\s*For\s+each\b/m.test(code);
 
 export const lesson6: Lesson = {
     number: 6,
@@ -64,8 +67,14 @@ export const lesson6: Lesson = {
             ],
             reactions: [
                 {
+                    case: 'ten with For each',
+                    when: a => sameWords(a, TEN) && forEach(a.code),
+                    lines: [hopper("That's `For each`! We're coming to that one. You're ahead of us, friend!")],
+                    done: true,
+                },
+                {
                     case: 'the start changed instead',
-                    when: a => a.outcome === 'ran' && /less\s+than\s+3\b/.test(a.code) && !/Define\s+hops\s+as\s+0\s*\./.test(a.code),
+                    when: a => a.outcome === 'ran' && /less\s+than\s+3\b/.test(a.code) && !/Define\s+hops\s+as\s+0\s*\./.test(plainly(a.code)),
                     lines: [hopper("That's where I start counting from! It's the 3 in the `While` line that says when to stop.")],
                 },
                 {
@@ -150,8 +159,14 @@ export const lesson6: Lesson = {
             ],
             reactions: [
                 {
+                    case: 'six with For each',
+                    when: a => sameWords(a, SIX_WITH_HALFWAY) && forEach(a.code),
+                    lines: [hopper("That's `For each`! We're coming to that one. You're ahead of us, friend!")],
+                    done: true,
+                },
+                {
                     case: 'the < sign',
-                    when: a => sameWords(a, SIX_WITH_HALFWAY) && /While\s+hops\s*<\s*6\b/.test(a.code),
+                    when: a => sameWords(a, SIX_WITH_HALFWAY) && /While\s+hops\s*<\s*6\b/.test(plainly(a.code)),
                     lines: [hopper('`<` means "is less than". Cufet knows both!')],
                     done: true,
                 },

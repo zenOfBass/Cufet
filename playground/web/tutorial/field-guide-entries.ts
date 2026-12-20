@@ -71,7 +71,7 @@ export const ENTRIES = [
     {
         // ★ Not here: that a name can be defined only once. Lesson 3 ends by asking exactly that.
         id: 'define', name: 'Define', kind: 'instruction',
-        means: 'Keeps a value under a name, called a **variable**. A name starts with a small letter and has no spaces.',
+        means: 'Makes a **variable**: a value with a name. The name starts with a small letter and has no spaces.',
         example: { code: 'Define carrots as 6 * 3.\nState carrots + 2.', says: ['20'] },
         page: 'define',
     },
@@ -134,7 +134,7 @@ export const ENTRIES = [
     // ── Lesson 7 ────────────────────────────────────────────────────────────────────────
     {
         id: 'series', name: 'Series', kind: 'value',
-        means: 'A list of things under one name, kept in order. Round brackets hold them, with a comma between each.',
+        means: 'A list of things, kept together in order. Round brackets hold them, with a comma between each.',
         example: { code: 'Define snacks as a series with ("clover", "carrot", "dandelion").\nState snacks.', says: ['(clover, carrot, dandelion)'] },
         page: 'series',
     },
@@ -146,7 +146,7 @@ export const ENTRIES = [
     },
     {
         id: 'for-each', name: 'For each', kind: 'instruction',
-        means: 'Repeats a block once for every thing in a series, in order. Each time round, the name stands for the next one.',
+        means: 'Repeats a block once for every thing in a series, in order. Each time round, the variable holds the next one.',
         example: { code: 'Define snacks as a series with ("clover", "carrot", "dandelion").\nFor each snack in snacks, repeat:\n    State "One {snack}, please.".\nDone.', says: ['One clover, please.', 'One carrot, please.', 'One dandelion, please.'] },
         page: 'for-each',
     },

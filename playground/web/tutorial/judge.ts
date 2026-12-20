@@ -68,6 +68,20 @@ export function sameText(attempt: Attempt, goal: readonly string[]): boolean {
 }
 
 /**
+ * `code` in its plainest spelling, for a lesson's checks to look at: `the` and a type are always
+ * allowed and never needed, so `{the answer}` and `Define the number answer as` are the same as
+ * without. Play-tested: both were right, and both were told off.
+ */
+export function plainly(code: string): string {
+    return code
+        .replace(/\bDefine\s+(?:the\s+)?(?:(?:number|text|fact|series\s+of\s+\w+)\s+)?([a-z][\w-]*)\s+as\b/g, 'Define $1 as')
+        .replace(/\bthe\s+(?=[a-z])/g, '');
+}
+
+/** The code with what its texts say taken out, so that a word in a sentence is not taken for code. */
+export const withoutTexts = (code: string) => code.replace(/"[^"\n]*"/g, '""');
+
+/**
  * What an attempt means for a step: the reaction to say, if any, and whether the step is done.
  *
  * ★★ THE ORDER IS THE RULE, and it was wrong once. A reaction that FINISHES the step (a remark on a
@@ -142,7 +156,7 @@ export const COMMON_SLIPS: Reaction[] = [
     {
         case: 'words without quote marks',
         when: capitalWord,
-        lines: [{ who: 'hopper', text: "Words to say go in quote marks! Without them, Cufet thinks they're a name." }],
+        lines: [{ who: 'hopper', text: "Words to say go in quote marks! Without them, Cufet thinks they're a variable." }],
     },
     {
         case: 'a block without its Done',

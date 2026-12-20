@@ -1,7 +1,7 @@
 // Lesson 5: choosing. The words are tutorial/lesson-5-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { sameWords } from './judge';
+import { plainly, sameWords, withoutTexts } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -15,13 +15,16 @@ const refusedSaying = (a: Attempt, fragment: string) =>
 const decides = (code: string) => /^\s*If\b/m.test(code) && /^\s*Otherwise\b/m.test(code);
 
 /** The question asks whether hops IS five, which is right for 5 and 2 and wrong for 6. */
-const asksForFive = (code: string) => /If\s+hops\s+is\s+5\b/.test(code);
+const asksForFive = (code: string) => /(If|when)\s+hops\s+is\s+5\b/.test(plainly(code));
 
 const OTHER_WAY = ['Hop 2!', 'Keep going!'];
 const TIRED = ['Rest!'];
 const NOT_TIRED = ['Keep going!'];
 
 const BEAT_2 = 'Define hops as 3.\nState "Hop {hops}!".\nIf hops is 3, state "Rest!".';
+
+/** The other way to choose, all in one line, which no lesson has shown. */
+const usesWhen = (code: string) => /\bwhen\b[^.]*,\s*otherwise\b/.test(withoutTexts(code));
 
 export const lesson5: Lesson = {
     number: 5,
@@ -96,6 +99,12 @@ export const lesson5: Lesson = {
             ],
             reactions: [
                 {
+                    case: 'when for Otherwise',
+                    when: a => sameWords(a, OTHER_WAY) && usesWhen(a.code),
+                    lines: [grace("`when` and `otherwise`, all in one line. That's another way to choose, and it works just as well.")],
+                    done: true,
+                },
+                {
                     case: 'no comma after Otherwise',
                     when: a => refusedSaying(a, "Cufet needs a comma or a colon before 'state'") && /^\s*Otherwise\s+state/m.test(a.code),
                     lines: [grace('`Otherwise` needs a comma after it, the same as the `If` line.')],
@@ -169,8 +178,14 @@ export const lesson5: Lesson = {
             ],
             reactions: [
                 {
+                    case: 'when for If',
+                    when: a => sameWords(a, TIRED) && usesWhen(a.code) && !asksForFive(a.code),
+                    lines: [grace("`when` and `otherwise`, all in one line. That's another way to choose, and it works just as well.")],
+                    done: true,
+                },
+                {
                     case: 'the > sign',
-                    when: a => sameWords(a, TIRED) && decides(a.code) && /If\s+hops\s*>\s*3\b/.test(a.code),
+                    when: a => sameWords(a, TIRED) && decides(a.code) && /If\s+hops\s*>\s*3\b/.test(plainly(a.code)),
                     lines: [hopper('`>` means "is greater than". Cufet knows both!')],
                     done: true,
                 },
@@ -211,7 +226,7 @@ export const lesson5: Lesson = {
             kind: 'exercise',
             task: 'Change just the first line to `Define hops as 2.`, and run it again.',
             goal: NOT_TIRED,
-            done: a => sameWords(a, NOT_TIRED) && decides(a.code) && /^\s*Define\s+hops\s+as\s+2\s*\./m.test(a.code),
+            done: a => sameWords(a, NOT_TIRED) && (decides(a.code) || usesWhen(a.code)) && /^\s*Define\s+hops\s+as\s+2\s*\./m.test(plainly(a.code)),
             hints: [],
             reactions: [],
             success: [

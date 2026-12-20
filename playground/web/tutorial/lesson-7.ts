@@ -23,6 +23,9 @@ const TEN = ['I hopped 10 times!'];
 const lettuceInTheSeries = (code: string) => /series\s+with\s*\([^)]*"Lettuce"[^)]*\)/.test(code);
 const usesForEach = (code: string) => /^\s*For\s+each\b/m.test(code);
 
+/** Ten is in the program already, or its sum is: the adding was done by the player. */
+const tenByHand = (code: string) => /\b10\b|\b3\s*\+\s*5\b/.test(code);
+
 export const lesson7: Lesson = {
     number: 7,
     title: 'Series',
@@ -40,10 +43,10 @@ export const lesson7: Lesson = {
             correct: 0,
             reactions: [
                 [hopper('All three, in the order I wrote them!')],
-                [grace('`friends` is the name for the whole series, so Cufet says all of it.')],
-                [hopper('No quote marks on `friends`, remember? Cufet says what the name holds.')],
+                [grace('`friends` is the whole series, so Cufet says all of it.')],
+                [hopper('No quote marks on `friends`, remember? Cufet says what the variable holds.')],
             ],
-            after: [grace('A series keeps a list of things, in order, under one name. The round brackets hold the things, with a comma between each.')],
+            after: [grace('A series keeps a list of things, in order, in one variable. The round brackets hold the things, with a comma between each.')],
         },
 
         { kind: 'find', entries: ['series'] },
@@ -123,9 +126,15 @@ export const lesson7: Lesson = {
             ],
             reactions: [
                 {
+                    case: 'Lettuce inserted',
+                    when: a => sameWords(a, FOUR_HELLOS) && /^\s*Insert\s+"Lettuce"\s+into\b/m.test(a.code) && usesForEach(a.code),
+                    lines: [grace("`Insert` adds to a series that's already made. That works too, and you never touched the loop.")],
+                    done: true,
+                },
+                {
                     case: 'Lettuce without quote marks',
                     when: a => refusedSaying(a, "'Lettuce' starts with a capital letter, so it can't be a name"),
-                    lines: [grace('Without quote marks, Cufet thinks `Lettuce` is a name. Each friend in the series is text, in quote marks.')],
+                    lines: [grace('Without quote marks, Cufet thinks `Lettuce` is a variable. Each friend in the series is text, in quote marks.')],
                 },
                 {
                     case: 'no comma before Lettuce',
@@ -135,7 +144,7 @@ export const lesson7: Lesson = {
                 {
                     case: 'a second Define friends',
                     when: a => refusedSaying(a, "'friends' is already defined"),
-                    lines: [grace("One `Define` per name. Add Lettuce to the line that's already there.")],
+                    lines: [grace("One `Define` per variable. Add Lettuce to the line that's already there.")],
                 },
                 {
                     // Judging is on words, so "Hello, lettuce!" matches; the series check is not.
@@ -207,17 +216,22 @@ export const lesson7: Lesson = {
                 {
                     case: 'the total started inside the loop',
                     when: a => refusedSaying(a, 'inside a block that has ended'),
-                    lines: [grace('Cufet explains it: a name made inside the loop is gone after `Done.` Define it before the loop starts.')],
+                    lines: [grace('Cufet explains it: a variable made inside the loop is gone after `Done.` Define it before the loop starts.')],
                 },
                 {
                     case: 'the whole series added',
                     when: a => refusedSaying(a, 'arithmetic requires numbers on both sides'),
-                    lines: [hopper('`hops` is the whole series! Add the one whose turn it is, the name after `For each`.')],
+                    lines: [hopper('`hops` is the whole series! Add the one whose turn it is, the variable after `For each`.')],
                 },
                 {
                     case: '"of" instead of "in"',
                     when: a => refusedSaying(a, "expected 'in', but found the word 'of'"),
                     lines: [grace('It\'s `For each count in hops`, with "in".')],
+                },
+                {
+                    case: 'ten added up another way',
+                    when: a => sameWords(a, TEN) && !usesForEach(a.code) && !tenByHand(a.code),
+                    lines: [grace("That's ten, and Cufet did the adding. This one's for trying `For each`, though. Can you do it that way too?")],
                 },
                 {
                     case: 'ten worked out by hand',
@@ -227,7 +241,7 @@ export const lesson7: Lesson = {
             ],
             success: [
                 hopper('Ten! My legs knew it was a lot.'),
-                grace('A name to keep the total, and `For each` to add every day to it. Well done, friend.'),
+                grace('A variable to keep the total, and `For each` to add every day to it. Well done, friend.'),
             ],
         },
 

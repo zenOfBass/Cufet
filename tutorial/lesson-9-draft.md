@@ -188,6 +188,7 @@ void
 | `but void "Keep going!"`, no `is` | `Line 6, column 34: expected 'is', but found the text "Keep going!".` | **Grace:** It's `but void is`, with "is". |
 | `or "Keep going!"` | `That doesn't work: 'or' needs both sides to be the same kind of thing.` and more | **Grace:** `or` is for questions. For nothing, it's `but void is`. |
 | `but void is 0` | `That doesn't work: the default value is a number, but the voidable holds text.` and more | **Hopper:** `cheer` gives back text, so what you use instead has to be text too! |
+| Handles the `void` with an `If`, or says the words by hand | Prints the right lines, but isn't done | **Grace:** That says the right thing. But this one's for trying `but void is`: put it after the second cast, with what to say instead. |
 | Changes `Return void.` to `Return "Keep going!".` | Prints the right lines, but isn't done | **Grace:** That works, but `cheer` was meant to stay as it is. Say what to use at the last line instead. |
 
 ## Beat 5: a blank page (Make)
@@ -216,7 +217,7 @@ Hop 2!
 
 > **Hopper:** Three hops, then two! Every bit of it yours.
 >
-> **Grace:** A function, a name, a loop, and nothing given back. Everything you've learned, in one. Well done, friend.
+> **Grace:** A function, a variable, a loop, and nothing given back. Everything you've learned, in one. Well done, friend.
 
 ### The hint ladder
 

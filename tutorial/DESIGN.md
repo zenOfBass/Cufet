@@ -72,7 +72,7 @@ possibly a child.
   - A name with a capital. **Hopper:** "Names start with a small letter! Cufet shows you how to
     write it."
   - Words without quote marks. **Hopper:** "Words to say go in quote marks! Without them, Cufet
-    thinks they're a name."
+    thinks they're a variable."
   - A block without its `Done.` **Hopper:** "Every colon opens a block, and every block needs its
     `Done.`"
 
@@ -116,7 +116,7 @@ with the evidence for every edge, is in [`tools/curriculum-net/`](../tools/curri
 
 1. **Step zero:** what a program is, the editor, the Run button, the output box.
 2. **Saying something:** `State`, text and numbers, arithmetic.
-3. **Names:** `Define`, and giving a name a new value.
+3. **Variables:** `Define`, and giving one a new value.
 4. **Choosing:** `If`, `Otherwise`.
 5. **Repeating:** `While`, `Repeat … until`, `For each` over a series.
 6. **Functions.**
@@ -136,14 +136,15 @@ with the evidence for every edge, is in [`tools/curriculum-net/`](../tools/curri
   ignored, so nobody fails over a comma. A rabbit may remark on a small difference without
   failing the player. The wrong words, or a refused program, still don't count as done.
 - **Exercises check that the player did what was asked, not just the output.** When the task is
-  to let Cufet do the sum, use a name, or use `Otherwise`, the game checks the code for it, since
+  to let Cufet do the sum, use a variable, or use `Otherwise`, the game checks the code for it, since
   typing the answer in by hand can produce the same output. A shortcut gets a rabbit's nudge
   toward what was asked, not "done".
+- **A right program may know more than the lesson.** If it does the task with something not taught yet (`Increment` in lesson 4, `For each` in lesson 6), the rabbits say so and it counts. Only when the step is for practising one particular thing do they ask for that one, and they never say the player did by hand what Cufet did.
 - **No hard breaks between lessons, for now.** The format isn't decided, so the dialogue never
   says "next time" or "another day"; one lesson leads straight into the next.
 - The working scripts are [lesson-1-draft.md](lesson-1-draft.md) (saying words: the opening, several lines, the joke),
   [lesson-2-draft.md](lesson-2-draft.md) (numbers),
-  [lesson-3-draft.md](lesson-3-draft.md) (names),
+  [lesson-3-draft.md](lesson-3-draft.md) (variables),
   [lesson-4-draft.md](lesson-4-draft.md) (becomes),
   [lesson-5-draft.md](lesson-5-draft.md) (choosing),
   [lesson-6-draft.md](lesson-6-draft.md) (repeating),

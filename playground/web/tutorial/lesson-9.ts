@@ -23,7 +23,8 @@ const FIVE_HOPS = ['Hop 1!', 'Hop 2!', 'Hop 3!', 'Hop 1!', 'Hop 2!'];
 /** `cheer` is as Hopper wrote it: it still gives back nothing when hops is not over three. */
 const cheerUntouched = (code: string) => /^\s*Return\s+void\s*\./m.test(code);
 const hopIsAVoidFunction = (code: string) => /\bBind\s+void\s+to\s+hop\b/.test(code);
-const loops = (code: string) => /^\s*(While|Repeat|For\s+each)\b/m.test(code);
+/** It repeats, with a loop or by casting itself: a third `cast hop`, past the two already there. */
+const loops = (code: string) => /^\s*(While|Repeat|For\s+each)\b/m.test(code) || (code.match(/\bcast\s+hop\b/gi) ?? []).length > 2;
 
 export const lesson9: Lesson = {
     number: 9,
@@ -148,6 +149,11 @@ export const lesson9: Lesson = {
                     lines: [hopper('`cheer` gives back text, so what you use instead has to be text too!')],
                 },
                 {
+                    case: 'the nothing handled another way',
+                    when: a => sameWords(a, CHEERED) && cheerUntouched(a.code) && !/\bbut\s+void\s+is\b/.test(a.code),
+                    lines: [grace("That says the right thing. But this one's for trying `but void is`: put it after the second cast, with what to say instead.")],
+                },
+                {
                     case: 'cheer changed instead',
                     when: a => sameWords(a, CHEERED) && !cheerUntouched(a.code),
                     lines: [grace('That works, but `cheer` was meant to stay as it is. Say what to use at the last line instead.')],
@@ -207,7 +213,7 @@ export const lesson9: Lesson = {
             ],
             success: [
                 hopper('Three hops, then two! Every bit of it yours.'),
-                grace("A function, a name, a loop, and nothing given back. Everything you've learned, in one. Well done, friend."),
+                grace("A function, a variable, a loop, and nothing given back. Everything you've learned, in one. Well done, friend."),
             ],
         },
 

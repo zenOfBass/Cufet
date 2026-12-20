@@ -87,6 +87,17 @@ const SAMPLES = {
     'the Define not first': 'State count.\nDefine count as 3.\nThe count becomes count - 1.\nState count.\nThe count becomes count - 1.\nState count.\nState "Go!".',
     'the same number twice': 'Define count as 3.\nState count.\nState count.\nThe count becomes count - 1.\nThe count becomes count - 1.\nState count.\nState "Go!".',
     '"Go!" too early': 'Define count as 3.\nState "Go!".\nState count.\nThe count becomes count - 1.\nState count.\nThe count becomes count - 1.\nState count.',
+    // Right programs that know more than the lesson has taught (play-tested: `Increment` was told
+    // "you counted them yourself").
+    'Increment for becomes': 'Define the number hops as 0.\nIncrement hops by 1.\nState "Hop {the hops}!".\nIncrement hops by 1.\nState "Hop {the hops}!".\nIncrement hops by 1.\nState "Hop {the hops}!".',
+    'a loop before loops': 'For each n in the range 1 to 3, repeat:\n    State "Hop {n}!".\nDone.',
+    'when for Otherwise': 'Define hops as 2.\nState "Hop {hops}!".\nState "Rest!" when hops is 3, otherwise "Keep going!".',
+    'when for If': 'Define hops as 5.\nState "Rest!" when hops is greater than 3, otherwise "Keep going!".',
+    'ten with For each': 'For each n in the range 1 to 10, repeat:\n    State "Hop {n}!".\nDone.',
+    'six with For each': 'For each n in the range 1 to 6, repeat:\n    State "Hop {n}!".\n    If n is 3, state "Halfway!".\nDone.',
+    'Lettuce inserted': 'Define friends as a series with ("Grace", "Hopper", "friend").\nInsert "Lettuce" into friends.\nFor each name in friends, repeat:\n    State "Hello, {name}!".\nDone.',
+    'ten added up another way': 'Define hops as a series with (3, 5, 2).\nDefine total as 0.\nDefine day as 1.\nWhile day is less than 4, repeat:\n    The total becomes total + item day of hops.\n    The day becomes day + 1.\nDone.\nState "I hopped {total} times!".',
+    'the nothing handled another way': 'Bind voidable text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Return void.\nDone.\nState cast cheer on (5).\nDefine second as cast cheer on (2).\nIf second is void, state "Keep going!".',
     'counted by hand': 'State "Hop 1!".\nState "Hop 2!".\nState "Hop 3!".',
     'said before made bigger':'Define hops as 0.\nState "Hop {hops}!".\nThe hops becomes hops + 1.\nState "Hop {hops}!".\nThe hops becomes hops + 1.\nState "Hop {hops}!".\nThe hops becomes hops + 1.',
     'started at one': 'Define hops as 1.\nThe hops becomes hops + 1.\nState "Hop {hops}!".\nThe hops becomes hops + 1.\nState "Hop {hops}!".\nThe hops becomes hops + 1.\nState "Hop {hops}!".',
@@ -159,10 +170,11 @@ const DONE = {
         ['State "What is 12 * 12?".\nState 12 * 12.', 'State "What is 12 * 12?".\nState 12*12.'],
     ],
     lesson3: [
-        ['Define answer as 13 * 13.\nState "The answer is {answer}.".'],
+        ['Define answer as 13 * 13.\nState "The answer is {answer}.".', 'Define the number answer as 13 * 13.\nState "The answer is {the answer}.".'],
         [
             'Define answer as 7 * 7.\nState "The answer is {answer}.".',
             'Define answer as 7 * 7.\nState "The answer is { answer }.".',
+            'Define the number answer as 7 * 7.\nState "The answer is {the answer}.".',
             'Define answer as 7*7.\nState "the answer is {answer}".',
         ],
     ],
@@ -176,7 +188,7 @@ const DONE = {
             'Define hops as 5.\nIf hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".',
             'Define hops as 5.\nIf hops is greater than 3:\n    State "Rest!".\nDone.\nOtherwise:\n    State "Keep going!".\nDone.',
         ],
-        ['Define hops as 2.\nIf hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".'],
+        ['Define hops as 2.\nIf hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".', 'Define the number hops as 2.\nIf the hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".', 'Define hops as 2.\nState "Rest!" when hops is greater than 3, otherwise "Keep going!".'],
     ],
     lesson6: [
         ['Define hops as 0.\nWhile hops is less than 10, repeat:\n    The hops becomes hops + 1.\n    State "Hop {hops}!".\nDone.'],
@@ -204,6 +216,7 @@ const DONE = {
         [
             'Bind void to hop, given (the number times):\n    Define hops as 0.\n    While hops is less than times, repeat:\n        The hops becomes hops + 1.\n        State "Hop {hops}!".\n    Done.\nDone.\nCast hop on (3).\nCast hop on (2).',
             'Bind void to hop, given (the number times):\n    Define hops as 0.\n    Repeat:\n        The hops becomes hops + 1.\n        State "Hop {hops}!".\n    until hops is times.\nDone.\nCast hop on (3).\nCast hop on (2).',
+            'Bind void to hop, given (the number times):\n    If times is greater than 1, cast hop on (times - 1).\n    State "Hop {times}!".\nDone.\nCast hop on (3).\nCast hop on (2).',
         ],
     ],
 };
