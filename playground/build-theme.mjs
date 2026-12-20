@@ -94,6 +94,16 @@ function chromeVars(colors) {
     };
 }
 
+/**
+ * Code inside text, like a hole's, starts again from the editor's own colour. VS Code's built-in
+ * themes have this rule and the vendored one has not, so a word in a hole with no colour of its own
+ * took the text's: `the` was green in "Hop {the hops}!". A theme with a rule of its own keeps it.
+ */
+export function embeddedRule(vs) {
+    const has = (vs.tokenColors ?? []).some(entry => selectorsOf(entry.scope).includes('meta.embedded'));
+    return has ? [] : [{ scope: 'meta.embedded', settings: { foreground: vs.colors?.['editor.foreground'] } }];
+}
+
 export async function convertTheme(themePath) {
     const vs = JSON.parse(await readFile(themePath, 'utf8'));
 
@@ -140,12 +150,13 @@ export async function convertTheme(themePath) {
             colors,
         },
         // The theme as vscode-textmate takes it: the editor's own colours as the default, then the
-        // token rules untouched. vscode-textmate does its own matching, as VS Code does, so nothing
+        // token rules untouched, but for the one rule added. vscode-textmate does its own matching, as VS Code does, so nothing
         // here is converted.
         textmate: {
             name: vs.name,
             settings: [
                 { settings: { foreground: vs.colors?.['editor.foreground'], background: vs.colors?.['editor.background'] } },
+                ...embeddedRule(vs),
                 ...(vs.tokenColors ?? []),
             ],
         },

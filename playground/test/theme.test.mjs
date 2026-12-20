@@ -20,7 +20,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import textmate from 'vscode-textmate';
 import oniguruma from 'vscode-oniguruma';
-import { convertTheme } from '../build-theme.mjs';
+import { convertTheme, embeddedRule } from '../build-theme.mjs';
 import { monacoRulesFor, monacoTokens } from '../web/textmate-colours.js';
 import { TokenTheme } from '../node_modules/monaco-editor/esm/vs/editor/common/languages/supports/tokenization.js';
 import { vs_dark } from '../node_modules/monaco-editor/esm/vs/editor/standalone/common/themes.js';
@@ -72,6 +72,7 @@ before(async () => {
     vsCode = await grammarWith({
         settings: [
             { settings: { foreground: vs.colors['editor.foreground'], background: vs.colors['editor.background'] } },
+            ...embeddedRule(vs),       // the one rule the page adds to it
             ...vs.tokenColors,
         ],
     });
@@ -123,6 +124,22 @@ test('the playground colours every reference example as VS Code does', () => {
     }
     assert.ok(compared > 5000, `only ${compared} tokens compared — did the examples move?`);
     assert.deepEqual([...differences].map(([k, v]) => `${k} — e.g. ${v}`), []);
+});
+
+test('a hole is coloured as code, not as the text around it', () => {
+    const line = 'State "Hop {the hops} of {"a {the} b"}!". The';
+    const { tokens } = playgroundTm.grammar.tokenizeLine2(line, textmate.INITIAL);
+    const colourAt = at => {
+        let meta = 0;
+        for (let i = 0; i < tokens.length && tokens[i] <= at; i += 2) meta = tokens[i + 1];
+        return playgroundTm.colorMap[FOREGROUND(meta)];
+    };
+    const plain = colourAt(line.lastIndexOf('The')), text = colourAt(line.indexOf('Hop'));
+    assert.notEqual(plain, text);
+    assert.equal(colourAt(line.indexOf('the')), plain, '`the` in a hole is not the colour of `The` outside one');
+    assert.equal(colourAt(line.lastIndexOf('the')), plain, 'nor in a hole inside a hole');
+    assert.equal(colourAt(line.indexOf(' of ') + 1), text, 'the text after a hole is text again');
+    assert.equal(colourAt(line.indexOf(' b"') + 1), text, 'and so is text inside a hole');
 });
 
 test('Monaco still knows a string from a comment from code, for quotes and brackets', () => {
