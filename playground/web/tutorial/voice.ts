@@ -144,23 +144,27 @@ export class Speaker {
             this.paint();
         });
         this.paint();
-        // ⚠ A browser allows no sound until the player has clicked or pressed something, so whatever
-        // is said before that is said in silence.
-        for (const event of ['pointerdown', 'keydown'])
-            document.addEventListener(event, () => this.wake(), { once: true, capture: true });
-    }
-
-    private paint(): void { this.button.textContent = this.sound ? 'Sound: on' : 'Sound: off'; }
-
-    private wake(): void {
         try {
             this.context = new AudioContext();
             this.out = this.context.createGain();
             this.out.gain.value = 0.22;
             this.out.connect(this.context.destination);
-            void this.context.resume();
         } catch { this.context = null; /* a page with no sound still says its words */ }
+        // ⚠ A browser allows no sound until the player has clicked or pressed something. Which part
+        // of a press counts differs (a finger's only counts once it lifts), so each one tries.
+        for (const event of ['pointerdown', 'pointerup', 'click', 'keydown'])
+            document.addEventListener(event, () => { if (this.context?.state === 'suspended') void this.context.resume(); }, true);
     }
+
+    /** Whether sound is wanted and the browser is holding it back until the player does something. */
+    async heldBack(): Promise<boolean> {
+        if (!this.sound || !this.context) return false;
+        // A browser that allows it straight away says so in a moment; one that doesn't never answers.
+        await Promise.race([this.context.resume(), new Promise(resolve => setTimeout(resolve, 200))]);
+        return this.context.state !== 'running';
+    }
+
+    private paint(): void { this.button.textContent = this.sound ? 'Sound: on' : 'Sound: off'; }
 
     letter(who: Who, letter: string, lift: number): void {
         if (!this.sound || !this.context || !this.out || this.context.state !== 'running') return;

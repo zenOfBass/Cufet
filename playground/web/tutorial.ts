@@ -916,12 +916,33 @@ function ending(text: string, next: Lesson | undefined): Promise<void> {
     return new Promise(resolve => button.addEventListener('click', () => { box.hidden = true; resolve(); }, { once: true }));
 }
 
+/**
+ * A start screen, so that the first words are heard: a browser allows no sound before the player has
+ * pressed something, and Hopper's first line was always silent (play-tested). Passed over when there
+ * is nothing to wait for: sound turned off, or a browser that already allows it.
+ */
+async function begin(lesson: Lesson): Promise<void> {
+    if (!await speaker.heldBack()) return;
+    const box = element('ending');
+    const line = document.createElement('p');
+    line.textContent = `Lesson ${lesson.number}: ${lesson.title}`;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Start';
+    box.replaceChildren(line, button);
+    box.hidden = false;
+    button.focus();
+    await new Promise(resolve => box.addEventListener('click', resolve, { once: true }));
+    box.hidden = true;
+}
+
 /** Plays from the lesson the address names (`?lesson=2`), or the first, to the end. */
 async function playFrom(number: number): Promise<void> {
     const first = Math.max(0, LESSONS.findIndex(lesson => lesson.number === number));
     // Whoever starts further on has met what the lessons before it teach.
     for (const lesson of LESSONS.slice(0, first))
         for (const step of lesson.steps) if (step.kind === 'find') guide.find(step.entries, true);
+    await begin(LESSONS[first]!);
     for (const lesson of LESSONS.slice(first)) {
         // So a reload comes back to the lesson the player is on.
         const address = new URL(location.href);
