@@ -1,6 +1,6 @@
 # Objects: a first draft
 
-The first topic in the garden, at the flower bed. What's new, one idea per beat:
+The first topic in the garden: **Objects**, set at a flower bed. What's new, one idea per beat:
 
 1. `Define object` describes a new kind of thing, and says what each one has. Those are its **fields**.
 2. `a new flower { … }` makes one. `daisy's petals` reads one of its fields.
@@ -237,7 +237,7 @@ It is 9 long, and sweet.
 >
 > **Grace:** Ours only has them. So far.
 
-*Back to the garden. The flower bed is lit, and a new sign has appeared beside it: **Things that can do things** (Methods).*
+*The map opens. Objects is lit, and the places beside it have their names now, Methods among them.*
 
 ---
 

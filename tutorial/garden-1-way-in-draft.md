@@ -8,7 +8,7 @@ What it has to do:
 
 1. Get them to the wall, and in.
 2. Show that they're looking for a hole. (There isn't one, and nobody says so.)
-3. Give the player their first choice of where to go.
+3. Open the map, for the player's first choice of where to go.
 
 **The strip** is the bottom of an old stone wall, with grass in front. It's evening.
 
@@ -130,16 +130,9 @@ That is the whole wall.
 >
 > **Grace:** Let's ask our friend.
 
-*Four things stand along the strip. Each has a small sign with its name. The player clicks the one they want:*
+*The map opens: the garden, as a net of places. Lessons 1 to 9 are the one place already done, and the four places beside it have their names: **Objects**, **Records**, **Text** and **Books**. Everything further out is a small unnamed dot, joined to the rest by its lines. The player clicks a place, reads one line about it ("Making your own kinds of things."), and goes there.*
 
-| What's there | Where it goes | What its sign says |
-| --- | --- | --- |
-| A flower bed | Objects | **Making your own things** |
-| A row of seed packets | Records | **Things with labels** |
-| A signpost | Text | **Taking words apart** |
-| A pile of books left on a bench | Books | **Tools somebody left for us** |
-
-*Once one is finished, the player comes back here. The finished one is lit, and whatever it opened up has appeared.*
+*Finishing a place lights it up and names the places beside it. The map opens by itself at the end of each one, and a **Map** button at the top opens it any time. Every place done can be played again, lessons 1 to 9 included.*
 
 ---
 
@@ -148,5 +141,5 @@ That is the whole wall.
 - **The gate.** The design says the story has no gates, meaning no "you've passed, now you're Real" moments. This one gives nothing out and tests nobody. But if it feels too close, the same scene works with a low place in the wall.
 - **Nobody says what the open gate means.** It's the ending in small: the way was always open, and they'd never looked. I'd leave it there and never mention it again.
 - **Hopper in very small letters** would be a new trick for the bubbles, for whispering.
-- **The four signs** are my guesses at saying what a topic is to somebody who doesn't know its name yet.
-- **The four choices** come from the curriculum net. Only the flower bed would work at first; the rest would be there, but with their signs still blank.
+- **The map** is the curriculum net (`tools/curriculum-net/`): its places, lines and layout, with names only for what is done or open. The game remembers what's done, in the player's own browser.
+- **Only Objects exists so far.** The other three open places would need saying so until they're written.
