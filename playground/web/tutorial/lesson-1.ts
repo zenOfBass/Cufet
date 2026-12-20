@@ -199,6 +199,7 @@ export const lesson1: Lesson = {
         },
         {
             kind: 'parsons',
+            spilledBy: 'hopper',
             tiles: [
                 'State "Lettuce who?".',
                 'State "Knock, knock!".',

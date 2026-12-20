@@ -85,7 +85,7 @@ export function noise(context: BaseAudioContext, to: AudioNode, who: Who, letter
 }
 
 /** What was pressed: each kind of key has its own sound. `sweep` is a whole stretch cleared at once. */
-export type Key = 'letter' | 'space' | 'enter' | 'delete' | 'sweep';
+export type Key = 'letter' | 'space' | 'enter' | 'delete' | 'sweep' | 'thud';
 
 /** The tap's brightness and the thump under it, in cycles a second, and how long it all lasts. */
 const KEYS: Record<Key, { tap: number; thump: number; length: number; loud: number }> = {
@@ -94,6 +94,7 @@ const KEYS: Record<Key, { tap: number; thump: number; length: number; loud: numb
     enter: { tap: 1200, thump: 95, length: 0.07, loud: 1.2 },
     delete: { tap: 3400, thump: 260, length: 0.022, loud: 0.7 },
     sweep: { tap: 2600, thump: 120, length: 0.16, loud: 0.8 },
+    thud: { tap: 500, thump: 75, length: 0.2, loud: 1.8 },        // not a key: a rabbit, falling over
 };
 
 /** Put one key press on `context`: a breath of hiss for the tap, and a low thump for the key's weight. */

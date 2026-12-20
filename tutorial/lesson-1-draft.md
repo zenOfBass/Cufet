@@ -208,7 +208,7 @@ Hello, Hopper!
 >
 > **Grace:** Oh dear.
 
-*Hopper bounces across the editor. Lines land in a jumbled heap.*
+*Hopper clears the page and taps out his joke, with a slip of paper landing on his back for each line. He hops off with the pile wobbling, trips, and goes flat on his nose. Grace jumps. The lines fly up into the editor and land in a jumbled heap. He hops home.*
 
 > **Hopper:** Aw, shucks, I tripped and dropped them. Friend, can you put my joke back in order?
 

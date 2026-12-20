@@ -215,8 +215,9 @@ document.addEventListener('keydown', event => {
     if (!advance) return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
     if (event.repeat) return;          // held down, it would race through the lesson
-    // Enter in the editor is a new line, not "next".
-    if (editor.hasTextFocus()) return;
+    // Enter in the editor is a new line, not "next": but only while the player may type there. After
+    // an exercise the cursor is still in it, and Enter did nothing.
+    if (editor.hasTextFocus() && typing) return;
     if (document.activeElement instanceof HTMLButtonElement) return;
     // Nor in a guess's slot, where it moves to the next slot.
     if (document.activeElement instanceof HTMLInputElement) return;
@@ -787,6 +788,64 @@ async function exercise(step: Extract<Step, { kind: 'exercise' }>): Promise<void
 }
 
 /** Tiles in the editor's place, to drag (or move with the arrows) into order. */
+/** How long one line takes to fly into the editor, lie there crooked, and straighten up. */
+const SPILL_MS = 1550;
+
+/**
+ * A rabbit writes its lines on slips of paper, carries them over, trips, and drops them into the
+ * editor as tiles. `show` puts the tiles on the page. A click or Enter skips to the end of it.
+ */
+async function spill(who: 'hopper' | 'grace', slips: number, show: () => void): Promise<void> {
+    let skipped = false, skip = () => { };
+    const skipping = new Promise<void>(resolve => { skip = () => { skipped = true; resolve(); }; });
+    const unless = (what: Promise<unknown>) => skipped ? Promise.resolve() : Promise.race([what, skipping]);
+    advance = skip;
+    stage.classList.add('waiting');
+
+    speaker.key('sweep', 'rabbit');
+    setCode('');
+    await unless(sleep(350));
+    busy(who, true);
+    for (let i = 1; i <= slips && !skipped; i++) {
+        for (let k = 0; k < 4 && !skipped; k++) { speaker.key(k === 2 ? 'space' : 'letter', 'rabbit'); await unless(sleep(65)); }
+        speaker.key('enter', 'rabbit');
+        characters.pile(who, i);
+        await unless(sleep(90));
+    }
+    busy(who, false);
+    await unless(sleep(250));
+    await unless(characters.trip(who));
+    if (!skipped) {
+        speaker.key('thud', 'rabbit');
+        speaker.letter(who, 'o', 8);
+        characters.react('startled', who === 'hopper' ? 'grace' : 'hopper');
+    }
+    show();
+    if (!skipped) {
+        const from = characters.whereabouts(who);
+        tilesList.classList.add('spilling');
+        const flights = [...tilesList.children].map((tile, i) => {
+            const { left, top, width, height } = tile.getBoundingClientRect();
+            const x = from.x - left - width / 2, y = from.y - top - height / 2, tilt = (i % 2 ? 1 : -1) * (2 + i % 3);
+            const flight = tile.animate([
+                { transform: `translate(${x}px, ${y}px) rotate(${tilt * 20}deg) scale(0.15)`, opacity: 0 },
+                { transform: `translate(${x * 0.5}px, ${y * 0.35 - 90}px) rotate(${tilt * 9}deg) scale(0.7)`, opacity: 1, offset: 0.36, easing: 'ease-in' },
+                { transform: `translate(${tilt * 5}px, 0) rotate(${tilt}deg)`, offset: 0.54 },
+                { transform: `translate(${tilt * 5}px, 0) rotate(${tilt}deg)`, offset: 0.88, easing: 'ease-in-out' },
+                { transform: 'none' },
+            ], { duration: SPILL_MS, delay: i * 110, easing: 'ease-out', fill: 'backwards' });
+            setTimeout(() => { if (!skipped) speaker.key('enter', 'rabbit'); }, i * 110 + SPILL_MS * 0.54);
+            return flight;
+        });
+        await unless(Promise.all(flights.map(flight => flight.finished)));
+        for (const flight of flights) flight.cancel();
+        tilesList.classList.remove('spilling');
+        await unless(characters.goHome(who));
+    }
+    if (skipped) characters.recover(who);
+    if (advance === skip) { advance = null; stage.classList.remove('waiting'); }
+}
+
 async function parsons(step: Extract<Step, { kind: 'parsons' }>): Promise<void> {
     const order = [...step.tiles];
     let dragging: number | null = null;
@@ -826,10 +885,14 @@ async function parsons(step: Extract<Step, { kind: 'parsons' }>): Promise<void> 
     };
 
     outputBox.replaceChildren();
-    editorHost.hidden = true;
-    tilesList.hidden = false;
-    document.body.classList.add('sorting');
-    paint();
+    const show = () => {
+        editorHost.hidden = true;
+        tilesList.hidden = false;
+        document.body.classList.add('sorting');
+        paint();
+    };
+    if (step.spilledBy && !stillness.matches) await spill(step.spilledBy, step.tiles.length, show);
+    else show();
     await say(step.intro);
     await untilDone(() => order.join('\n'), step, () => { });
     tilesList.hidden = true;
@@ -872,14 +935,17 @@ async function play(lesson: Lesson): Promise<void> {
         switch (step.kind) {
             case 'enter': await enter(step.who); break;
             case 'leave': await leave(step.who); break;
-            case 'say':
+            case 'say': {
+                const next = lesson.steps[i + 1];
                 // ★ The bubbles that set a task do not hold it up: the editor opens while they are
                 // still showing, clicking through them is optional, and Run clears what is left.
                 // The task panel keeps the instruction (play-tested by every player, three times:
                 // "Your turn!" said to type, and the editor stayed shut for two more bubbles).
-                if (['exercise', 'parsons'].includes(lesson.steps[i + 1]?.kind ?? '')) void say(step.lines);
+                // Not before a spill: that is a scene of its own, and starts once the talk is over.
+                if (next?.kind === 'exercise' || (next?.kind === 'parsons' && !next.spilledBy)) void say(step.lines);
                 else await say(step.lines);
                 break;
+            }
             case 'write': await write(step.who, step.append
                 ? `${codeNow().trimEnd()}\n${step.code}`
                 : step.code); break;

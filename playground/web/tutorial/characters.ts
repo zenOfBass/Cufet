@@ -54,10 +54,11 @@ const GREEN: Colour = [112, 158, 84];
 const DARK_GREEN: Colour = [84, 126, 70];
 const CREAM: Colour = [222, 226, 160];
 const STONE: Colour = [126, 130, 142];
+const PAPER: Colour = [251, 246, 233];
 
 // ── How they move ───────────────────────────────────────────────────────────────────────────
 
-type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work';
+type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work' | 'trip';
 
 /**
  * Where a rabbit's eye is on its head, and how many letters its nose is below it. Hopper's eyes are
@@ -110,6 +111,8 @@ const HOP_SECONDS = 0.38;
 export class Rabbit extends Character {
     home = 0;
     landed = -9;
+    /** Slips of paper piled on its back. */
+    carrying = 0;
     /** The letters its eyes and nose hold, so that they only move when they clearly have to. */
     readonly held = new Map<string, readonly [number, number]>();
     pose!: RabbitPose;
@@ -138,6 +141,14 @@ export class Rabbit extends Character {
         this.facing = to > this.x ? 1 : -1;
         this.start('hop', clock);
         return new Promise(resolve => { this.whenThere = resolve; });
+    }
+
+    /** Fall over, sliding on to `to`. */
+    tripTo(to: number, clock: number): void {
+        this.from = this.x;
+        this.to = to;
+        this.facing = to > this.x ? 1 : -1;
+        this.start('trip', clock);
     }
 
     /** The strip changed size, so home has moved, and so has a hop on its way there. */
@@ -217,6 +228,19 @@ export class Rabbit extends Character {
                 ear = -0.1; bend = -0.05; splay = 0.2; headY = 0.08; eye = 'O'; flop = 0.1;
                 if (t > 1.4) this.act = 'idle';
                 break;
+            case 'trip': {          // flat on its nose, sliding, then up again with a shake
+                const down = t < 0.95;
+                if (t < 0.3) this.x = this.from + (this.to - this.from) * Math.sin(t / 0.3 * Math.PI / 2);
+                y = down ? 0.12 : 0;
+                lean = down ? -0.75 : 0;
+                squash = down ? 0.85 : 1;
+                kick = t < 0.5 ? 1 : 0;
+                ear = down ? -0.9 : 0.4 + 0.5 * Math.sin(t * 22);
+                bend = down ? -0.6 : 0.1;
+                eye = down ? 'x' : 'o';
+                if (t > 1.5) this.act = 'idle';
+                break;
+            }
             case 'happy': {
                 const u = (t / 0.42) % 1;
                 y = t < (calm ? 0.84 : 1.68) ? 0.95 * u * (1 - u) : 0;
@@ -265,6 +289,9 @@ export class Rabbit extends Character {
         add(body, 0.08, 0.66, 0, 0.42, 0.5 * breath, 0.38, fur, -0.3);
         add(body, 0.3, 0.62, 0, 0.24, 0.36 * breath, 0.26, pale, -0.25);
         add(body, -1.05, 0.6 + p.tail, 0, 0.22, 0.22, 0.22, pale);
+        // The higher in the pile, the more it wobbles.
+        for (let i = 0; i < this.carrying; i++)
+            add(body, -0.42 + 0.035 * i * Math.sin(p.clock * 7 + i * 0.7), 1.24 + i * 0.2, 0, 0.44, 0.06, 0.34, PAPER);
         add(head, 0.2, 0.2, 0, 0.42, 0.36, 0.36, fur);
         add(head, 0.45, 0.06, 0, 0.22, 0.17, 0.22, pale);
         for (const s of [-1, 1]) {
@@ -643,6 +670,37 @@ export class Characters {
         for (const character of who ? [this.of(who)] : this.all)
             if (character.act !== 'away' && character.act !== 'hop') character.start(how, this.clock);
     }
+
+    /** Pile `slips` of paper on a rabbit's back. */
+    pile(who: 'hopper' | 'grace', slips: number): void { this.rabbit(who).carrying = slips; this.stale = true; }
+
+    /** Hop out towards the middle, and fall over. Resolves as it hits the ground and drops its pile. */
+    async trip(who: 'hopper' | 'grace'): Promise<void> {
+        const rabbit = this.rabbit(who), inwards = -Math.sign(rabbit.home), far = this.narrow.matches ? 0.9 : 2.6;
+        await rabbit.hopTo(rabbit.home + inwards * far, this.clock);
+        rabbit.tripTo(rabbit.x + inwards * 0.55, this.clock);
+        await wait(140);
+        rabbit.carrying = 0;
+    }
+
+    goHome(who: 'hopper' | 'grace'): Promise<void> { const rabbit = this.rabbit(who); return rabbit.hopTo(rabbit.home, this.clock); }
+
+    /** At home and doing nothing, whatever was going on. */
+    recover(who: 'hopper' | 'grace'): void {
+        const rabbit = this.rabbit(who);
+        rabbit.carrying = 0;
+        rabbit.x = rabbit.home;
+        rabbit.start('idle', this.clock);
+        this.stale = true;
+    }
+
+    /** Where a rabbit is in the window, in pixels: the middle of its back. */
+    whereabouts(who: 'hopper' | 'grace'): { x: number; y: number } {
+        const { left, top } = this.canvas.getBoundingClientRect(), { middle, ground, unit } = this.grid;
+        return { x: left + middle + this.rabbit(who).x * unit, y: top + ground - unit };
+    }
+
+    private rabbit(who: 'hopper' | 'grace'): Rabbit { return who === 'hopper' ? this.hopper : this.grace; }
 
     private measure(): void {
         const { clientWidth: width, clientHeight: height } = this.canvas;

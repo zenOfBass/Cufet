@@ -131,6 +131,8 @@ export type Step =
         kind: 'parsons';
         /** In the order they are first shown. */
         tiles: string[];
+        /** Who writes them, carries them over and drops them, if they arrive that way (lesson 1's joke). */
+        spilledBy?: 'hopper' | 'grace';
         /** Said once the tiles are on screen. */
         intro: Line[];
         done: (attempt: Attempt) => boolean;
