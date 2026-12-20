@@ -62,8 +62,14 @@ type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work';
 /**
  * Where a rabbit's eye is on its head, and how many letters its nose is below it. Hopper's eyes are
  * set high, which makes him look wide awake; Grace's are level with her nose, which looks calm.
+ *
+ * ⚠ At rest each of these falls in the MIDDLE of a letter, which a test checks. On an edge, the
+ * smallest movement would send the eye to the next one.
  */
-const EYES = { hopper: { height: 0.36, noseBelow: 1 }, grace: { height: 0.14, noseBelow: 0 } } as const;
+const EYES = {
+    hopper: { forward: 0.377, height: 0.317, noseBelow: 1 },
+    grace: { forward: 0.43, height: 0.188, noseBelow: 0 },
+} as const;
 
 /** Everything about a rabbit that can differ from one frame to the next. */
 interface RabbitPose {
@@ -289,7 +295,7 @@ export class Rabbit extends Character {
             return [p[3], p[7]];
         };
         return {
-            eyes: [-1, 1].map(s => head[10] * s + head[8] * 0.55 > 0.2 ? spot(0.4, EYES[this.who].height, s * 0.34) : null),
+            eyes: [-1, 1].map(s => head[10] * s + head[8] * 0.55 > 0.2 ? spot(EYES[this.who].forward, EYES[this.who].height, s * 0.34) : null),
             nose: spot(0.68, 0.12, 0),
         };
     }
@@ -353,11 +359,30 @@ export interface Grid {
     middle: number; ground: number;
 }
 
-/** Everyone shrinks with the strip. On a narrow page the bubbles go above them, so they are smaller. */
+/** How many letters make one unit of a character's size, up and down. */
+const FINENESS = 5.125;
+
+/**
+ * Everyone shrinks with the strip. On a narrow page the bubbles go above them, so they are smaller.
+ *
+ * ★ Everything is a whole number of letters: the size, the ground, and where each one stands. So a
+ * character is the same drawing in every window. When it was not, Grace's eye fell on the line
+ * between two rows, and the width of the window decided which (play-tested: it was in her neck).
+ */
 export function gridFor(width: number, height: number, narrow: boolean): Grid {
-    const unit = narrow ? Math.min(height * 0.206, width / 8.4) : height * 0.3147;
-    const font = Math.max(6, Math.round(unit / (narrow ? 5.6 : 5.125)));
-    return { width, height, unit, font, cellWidth: font * 0.6, middle: width / 2, ground: height - unit * 0.4 };
+    const font = Math.max(6, Math.round((narrow ? Math.min(height * 0.206, width / 8.4) : height * 0.3147) / FINENESS));
+    const unit = font * FINENESS;
+    return {
+        width, height, unit, font, cellWidth: font * 0.6, middle: width / 2,
+        ground: Math.round((height - unit * 0.4) / font) * font,
+    };
+}
+
+/** Where a rabbit stands: `side` is -1 for the left of the strip, 1 for the right. */
+export function homeFor(grid: Grid, side: number, narrow: boolean): number {
+    const { middle, unit, cellWidth } = grid;
+    const pixels = middle + side * (narrow ? middle / 2 : middle - unit * 1.45);
+    return (Math.round(pixels / cellWidth) * cellWidth - middle) / unit;
 }
 
 /** One letter set by hand. A space clears its cell. */
@@ -627,9 +652,8 @@ export class Characters {
         this.canvas.height = Math.round(height * ratio);
         this.grid = gridFor(width, height, this.narrow.matches);
         const { unit, cellWidth, middle } = this.grid;
-        const home = this.narrow.matches ? middle / unit / 2 : middle / unit - 1.45;
-        this.hopper.rehome(-home);
-        this.grace.rehome(home);
+        this.hopper.rehome(homeFor(this.grid, -1, this.narrow.matches));
+        this.grace.rehome(homeFor(this.grid, 1, this.narrow.matches));
         this.maria.x = ((Math.floor(middle / cellWidth) + 0.5) * cellWidth - middle) / unit;     // on a whole letter
         this.stale = true;
     }

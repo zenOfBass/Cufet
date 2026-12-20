@@ -71,3 +71,29 @@ test("Maria's eyes match, and stay over her mouth, whoever she turns to", () => 
         }
     }
 });
+
+// Play-tested: Grace's eye was in her neck. At rest it fell on the line between two rows, and the
+// width of the window decided which, so it looked right in one window and wrong in the next.
+for (const [who, side] of [['hopper', 1], ['grace', -1]]) {
+    test(`${who}'s eye sits in the middle of a letter, in every window`, () => {
+        const windows = [[390, 272, true], [1000, 200, true]];
+        for (let width = 1101; width < 2600; width += 37) windows.push([width, 228, false], [width, 150 + width % 78, false]);
+        const faces = new Set();
+        for (const [width, height, narrow] of windows) {
+            const grid = characters.gridFor(width, height, narrow);
+            const rabbit = new characters.Rabbit(who, side);
+            rabbit.x = characters.homeFor(grid, -side, narrow);
+            rabbit.start('idle', 0);
+            rabbit.move(0, 0);
+            const [x, y] = rabbit.face().eyes.find(spot => spot !== null);
+            const inLetter = at => at - Math.floor(at);
+            const across = inLetter((grid.middle + x * grid.unit) / grid.cellWidth), down = inLetter((grid.ground - y * grid.unit) / grid.font);
+            assert.ok(Math.abs(across - 0.5) < 0.15 && Math.abs(down - 0.5) < 0.15,
+                `in a strip ${width} by ${height}, the eye is ${across.toFixed(2)} across its letter and ${down.toFixed(2)} down it`);
+            // And the whole face is the same one, wherever it stands.
+            const letters = characters.faceOf(rabbit, grid), eye = letters.find(l => 'o-'.includes(l.letter));
+            faces.add(letters.map(l => `${l.letter}${l.column - eye.column},${l.row - eye.row}`).join(' '));
+        }
+        assert.equal(faces.size, 1);
+    });
+}
