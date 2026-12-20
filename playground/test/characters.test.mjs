@@ -41,6 +41,8 @@ for (const [who, side] of [['hopper', 1], ['grace', -1]]) {
                 rabbit.move(clock, FRAME);
                 const eye = characters.faceOf(rabbit, grid).find(l => 'o-O^'.includes(l.letter));
                 assert.ok(eye, `no eye on ${who}, ${clock.toFixed(1)} seconds in`);
+                const nose = characters.faceOf(rabbit, grid).find(l => l.letter === 'Y');
+                assert.equal(nose.row - eye.row, who === 'hopper' ? 1 : 0, "Hopper's eyes are set high, and Grace's level with her nose");
                 const now = `${eye.column},${eye.row}`;
                 if (was !== null && now !== was) moves++;
                 was = now;

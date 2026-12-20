@@ -81,7 +81,7 @@ body {
 
 .bar h1 { margin: 0; font-size: 16px; font-weight: 600; }
 .lesson-title { color: var(--muted); font-size: 14px; }
-.guide-button { margin-left: auto; }
+.sound-button { margin-left: auto; min-width: 100px; }
 .to-playground { color: var(--link); font-size: 14px; }
 
 /* ── editor and output ───────────────────────────────────────────────────────────────────── */
@@ -346,6 +346,8 @@ body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
 #maria .bubble  { left: 100%; border-bottom-left-radius: 2px; }
 /* With Maria between them, each bubble keeps to the gap beside its own speaker. */
 .stage.with-maria .bubble { max-width: min(470px, calc(50vw - 1.5 * var(--speaker) - 16px)); }
+/* Not said yet: there, and its room kept, but not to be seen. */
+.bubble .unsaid, .bubble.talking .next, .bubble.talking .offer { opacity: 0; }
 .bubble .speaker { display: block; font-size: 12px; opacity: 0.65; }
 
 .bubble code {

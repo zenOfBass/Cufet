@@ -59,6 +59,12 @@ const STONE: Colour = [126, 130, 142];
 
 type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work';
 
+/**
+ * Where a rabbit's eye is on its head, and how many letters its nose is below it. Hopper's eyes are
+ * set high, which makes him look wide awake; Grace's are level with her nose, which looks calm.
+ */
+const EYES = { hopper: { height: 0.36, noseBelow: 1 }, grace: { height: 0.14, noseBelow: 0 } } as const;
+
 /** Everything about a rabbit that can differ from one frame to the next. */
 interface RabbitPose {
     clock: number; y: number; eye: string; tail: number;
@@ -283,7 +289,7 @@ export class Rabbit extends Character {
             return [p[3], p[7]];
         };
         return {
-            eyes: [-1, 1].map(s => head[10] * s + head[8] * 0.55 > 0.2 ? spot(0.4, 0.25, s * 0.34) : null),
+            eyes: [-1, 1].map(s => head[10] * s + head[8] * 0.55 > 0.2 ? spot(0.4, EYES[this.who].height, s * 0.34) : null),
             nose: spot(0.68, 0.12, 0),
         };
     }
@@ -403,8 +409,8 @@ export function faceOf(character: Rabbit | Frog, grid: Grid): SetLetter[] {
         return letters;
     }
     let off = held.get('nose');
-    if (!off || Math.abs(x - eye.x - off[0]) > 0.8 || Math.abs(y - eye.y - off[1]) > 0.8)
-        held.set('nose', off = [Math.round(x - eye.x), Math.round(y - eye.y)]);
+    if (!off || Math.abs(x - eye.x - off[0]) > 0.8)
+        held.set('nose', off = [Math.round(x - eye.x), EYES[character.who].noseBelow]);
     set(eye.cell[0] + off[0], eye.cell[1] + off[1], 'Y', '#ff8f9c');
     return letters;
 }
@@ -596,6 +602,9 @@ export class Characters {
             character.talking = name === who;
         if (who) this.maria.look = who === 'hopper' ? -1 : who === 'grace' ? 1 : 0;
     }
+
+    /** All said, though the bubble is still up. */
+    hush(): void { for (const character of this.all) character.talking = false; }
 
     /** At the keyboard, or pressing Run. */
     working(who: Who, on: boolean): void {

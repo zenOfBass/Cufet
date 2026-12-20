@@ -20,12 +20,22 @@ possibly a child.
 - **Everyone is drawn out of text characters,** lit and moving. Grace, Hopper and Maria are made of the same stuff as the programs.
 - **Chunky:** big enough that each character can be read. Fine detail is not the aim.
 - **Hopper** is brown, and his near ear is crooked. **Grace** is blue-grey, with straight ears, and moves more calmly. **Maria** is a round green frog with gold eyes, on a stone in a pond.
-- **Faces are placed by hand:** an eye is `o`, `O` when startled, `^` when happy and `-` for a blink; a rabbit's nose is a pink `Y`. An eye stays put while its owner talks, and Maria's two always match.
+- **Faces are placed by hand:** an eye is `o`, `O` when startled, `^` when happy and `-` for a blink; a rabbit's nose is a pink `Y`. Hopper's eyes are set high, and Grace's are level with her nose. An eye stays put while its owner talks, and Maria's two always match.
 - **They react:** they hop in and out, work at the keyboard, jump for joy at a right answer, and prick up their ears at a wrong one. Nobody is ever sad at the player.
 - **Maria hardly moves.** Whatever happens, she blinks.
 - **The strip is a place.** Grass for now, and a pond when Maria is there; later ones change the ground.
 - **They keep still** for anyone whose computer asks for less motion.
 - The drawing is in [`characters.ts`](../playground/web/tutorial/characters.ts).
+
+## How they talk
+
+- **Like Animal Crossing:** the words appear a letter at a time, with little noises, so a conversation has its own pace. They pause for a breath at the end of a sentence.
+- **The first click or Enter says the rest at once; the next one moves on.**
+- **Each has a voice:** Hopper's is high and quick, Grace's is lower and calmer, and Maria's is slow and croaks. A question goes up at the end.
+- **An answer to type isn't spoken.** It appears when the words are done.
+- **Sound can be turned off,** by a button at the top, and it stays off. A browser allows no sound before the first click or key, so the very first words are silent.
+- **With less motion asked for,** the words are all there at once.
+- The voices are made in [`voice.ts`](../playground/web/tutorial/voice.ts), from no recordings.
 
 ## How it teaches
 

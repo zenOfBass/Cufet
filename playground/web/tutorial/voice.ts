@@ -1,0 +1,171 @@
+// How Grace, Hopper and Maria talk: their words appear a letter at a time, with little noises,
+// the way the animals do in Animal Crossing (tutorial/DESIGN.md, "How they talk").
+//
+// ★ There are no recordings. A noise is a buzz at the speaker's pitch, through two filters set where
+// a mouth would set them for that vowel, so the babble follows the words without saying them.
+
+import type { Who } from './lesson';
+
+interface Voice {
+    /** The buzz's pitch, in cycles a second. */
+    pitch: number;
+    /** How far the pitch wanders from one noise to the next, in semitones. */
+    lilt: number;
+    /** How long one noise lasts, and how long one letter takes to appear, in seconds. */
+    length: number;
+    letter: number;
+    loud: number;
+    /** A frog's voice flutters, this many times a second. */
+    croak?: number;
+}
+
+const VOICES: Record<Who, Voice> = {
+    hopper: { pitch: 330, lilt: 5, length: 0.07, letter: 0.030, loud: 0.9 },
+    grace: { pitch: 235, lilt: 3, length: 0.08, letter: 0.036, loud: 0.9 },
+    maria: { pitch: 105, lilt: 1.5, length: 0.13, letter: 0.060, loud: 1, croak: 32 },
+};
+
+/** Where the mouth's two strongest echoes are for each vowel, in cycles a second. */
+const VOWELS: readonly (readonly [number, number])[] = [[800, 1200], [500, 1900], [320, 2300], [500, 900], [350, 700]];
+
+/** How long to wait after `letter` before the next one, in milliseconds. */
+export function pauseAfter(letter: string, next: string, who: Who): number {
+    const letters = VOICES[who].letter * 1000;
+    // Only where a sentence stops for breath: not inside `2.5`, or between the dots of `...`.
+    if (next !== ' ' && next !== '') return letters;
+    if (/[.!?]/.test(letter)) return letters + 260;
+    if (/[,:;]/.test(letter)) return letters + 130;
+    return letters;
+}
+
+/**
+ * Put one noise on `context`, starting at `when`. `letter` picks the vowel and nudges the pitch, so
+ * the same word always sounds the same. `lift` raises it, for the end of a question.
+ */
+export function noise(context: BaseAudioContext, to: AudioNode, who: Who, letter: string, when: number, lift = 0): void {
+    const voice = VOICES[who], code = letter.toLowerCase().charCodeAt(0);
+    const vowel = 'aeiou'.indexOf(letter.toLowerCase());
+    const [low, high] = VOWELS[vowel >= 0 ? vowel : code % VOWELS.length]!;
+    const semitones = ((code * 7) % 11 / 10 - 0.5) * voice.lilt + lift;
+    const pitch = voice.pitch * 2 ** (semitones / 12), end = when + voice.length;
+
+    const buzz = context.createOscillator();
+    buzz.type = 'sawtooth';
+    buzz.frequency.setValueAtTime(pitch * 1.06, when);
+    buzz.frequency.exponentialRampToValueAtTime(pitch, end);
+
+    const shape = context.createGain();
+    shape.gain.setValueAtTime(0, when);
+    shape.gain.linearRampToValueAtTime(voice.loud, when + 0.008);
+    shape.gain.setValueAtTime(voice.loud, end - 0.03);
+    shape.gain.linearRampToValueAtTime(0, end);
+
+    for (const [echo, strength] of [[low, 1], [high, 0.5]] as const) {
+        const mouth = context.createBiquadFilter();
+        mouth.type = 'bandpass';
+        mouth.frequency.value = echo;
+        mouth.Q.value = 4;
+        const amount = context.createGain();
+        amount.gain.value = strength;
+        buzz.connect(mouth).connect(amount).connect(shape);
+    }
+
+    if (voice.croak) {
+        const flutter = context.createGain(), wobble = context.createOscillator(), depth = context.createGain();
+        flutter.gain.value = 0.55;
+        depth.gain.value = 0.45;
+        wobble.frequency.value = voice.croak;
+        wobble.connect(depth).connect(flutter.gain);
+        shape.connect(flutter).connect(to);
+        wobble.start(when);
+        wobble.stop(end);
+    } else shape.connect(to);
+    buzz.start(when);
+    buzz.stop(end);
+}
+
+const KEPT = 'cufet-tutorial-sound';
+
+/** The page's speaker: makes the noises, unless the player has turned them off. */
+export class Speaker {
+    private context: AudioContext | null = null;
+    private out: GainNode | null = null;
+    private sound = true;
+
+    constructor(private readonly button: HTMLButtonElement) {
+        // Remembered, unlike where the player is up to: nobody wants to turn it off twice.
+        try { this.sound = localStorage.getItem(KEPT) !== 'off'; } catch { /* no storage, so on */ }
+        button.addEventListener('click', () => {
+            this.sound = !this.sound;
+            try { localStorage.setItem(KEPT, this.sound ? 'on' : 'off'); } catch { /* not remembered */ }
+            this.paint();
+        });
+        this.paint();
+        // ⚠ A browser allows no sound until the player has clicked or pressed something, so whatever
+        // is said before that is said in silence.
+        for (const event of ['pointerdown', 'keydown'])
+            document.addEventListener(event, () => this.wake(), { once: true, capture: true });
+    }
+
+    private paint(): void { this.button.textContent = this.sound ? 'Sound: on' : 'Sound: off'; }
+
+    private wake(): void {
+        try {
+            this.context = new AudioContext();
+            this.out = this.context.createGain();
+            this.out.gain.value = 0.22;
+            this.out.connect(this.context.destination);
+            void this.context.resume();
+        } catch { this.context = null; /* a page with no sound still says its words */ }
+    }
+
+    letter(who: Who, letter: string, lift: number): void {
+        if (!this.sound || !this.context || !this.out || this.context.state !== 'running') return;
+        noise(this.context, this.out, who, letter, this.context.currentTime + 0.005, lift);
+    }
+}
+
+/**
+ * Show what is in `words` a letter at a time, in `who`'s voice. Resolves when it is all there, which
+ * `isCut` can bring forward. ★ All of it is on the page from the start, only not seen yet: the bubble
+ * is its full size at once, so no line jumps, and a screen reader is given the whole sentence.
+ */
+export async function speak(words: HTMLElement, who: Who, speaker: Speaker, isCut: () => boolean): Promise<void> {
+    const whole = words.innerHTML;
+    const letters: { span: HTMLElement; letter: string; chip: HTMLElement | null }[] = [];
+    // An answer to type is shown, not spoken: it waits for the words to finish.
+    const answer = words.querySelector<HTMLElement>('.answer');
+    answer?.classList.add('unsaid');
+    const walker = document.createTreeWalker(words, NodeFilter.SHOW_TEXT), texts: Text[] = [];
+    while (walker.nextNode()) if (!answer?.contains(walker.currentNode)) texts.push(walker.currentNode as Text);
+    for (const text of texts) {
+        const chip = text.parentElement?.closest<HTMLElement>('code') ?? null;
+        chip?.classList.add('unsaid');
+        text.replaceWith(...[...text.data].map(letter => {
+            const span = document.createElement('span');
+            span.className = 'unsaid';
+            span.textContent = letter;
+            letters.push({ span, letter, chip });
+            return span;
+        }));
+    }
+
+    const said = letters.map(l => l.letter).join(''), question = said.trimEnd().endsWith('?');
+    const lastWord = said.trimEnd().lastIndexOf(' ');
+    let sinceNoise = 1;
+    for (let i = 0; i < letters.length && !isCut(); i++) {
+        const { span, letter, chip } = letters[i]!;
+        chip?.classList.remove('unsaid');
+        span.classList.remove('unsaid');
+        // Every other letter: one each ran together into a rattle.
+        if (/[\p{L}\p{N}]/u.test(letter) && ++sinceNoise >= 2) {
+            speaker.letter(who, letter, question && i > lastWord ? 4 : 0);
+            sinceNoise = 0;
+        }
+        if (letter === ' ') sinceNoise = 1;       // a word always starts with one
+        // In short sleeps, so that a cut is never kept waiting through a pause.
+        for (let left = pauseAfter(letter, letters[i + 1]?.letter ?? '', who); left > 0 && !isCut(); left -= 40)
+            await new Promise(resolve => setTimeout(resolve, Math.min(40, left)));
+    }
+    words.innerHTML = whole;
+}

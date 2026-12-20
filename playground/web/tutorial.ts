@@ -20,6 +20,7 @@ import { lesson8 } from './tutorial/lesson-8';
 import { lesson9 } from './tutorial/lesson-9';
 import { FieldGuide } from './tutorial/field-guide';
 import { Characters } from './tutorial/characters';
+import { Speaker, speak } from './tutorial/voice';
 import { guessIsRight, outputLines, respond } from './tutorial/judge';
 import type { Attempt } from './tutorial/judge';
 import type { Lesson, Line, Reaction, Step, Who } from './tutorial/lesson';
@@ -164,6 +165,8 @@ const bubbleOf = (who: Who) => rabbits[who].querySelector<HTMLElement>('.bubble'
 
 /** Their bodies. Below this width a bubble has no room beside its speaker, and goes above. */
 const characters = new Characters(element<HTMLCanvasElement>('characters'), matchMedia('(max-width: 1100px)'));
+const speaker = new Speaker(element<HTMLButtonElement>('sound-button'));
+const stillness = matchMedia('(prefers-reduced-motion: reduce)');
 
 /**
  * While a bubble waits, a click anywhere on the stage strip reads on, not only a click on the
@@ -195,12 +198,13 @@ function stageFits(): void {
  */
 let chain = 0;
 
-/** Wakes whichever bubble is waiting to be read. */
+/** Moves the bubble on: one still being said is said at once, and one all said is done with. */
 let advance: (() => void) | null = null;
 
 document.addEventListener('keydown', event => {
     if (!advance) return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (event.repeat) return;          // held down, it would race through the lesson
     // Enter in the editor is a new line, not "next".
     if (editor.hasTextFocus()) return;
     if (document.activeElement instanceof HTMLButtonElement) return;
@@ -249,9 +253,9 @@ async function say(lines: Line[], options: SayOptions = {}): Promise<void> {
         characters.put(line.who);
         characters.speaking(line.who);
         stageFits();
-        bubble.innerHTML = `<b class="speaker">${NAMES[line.who]}</b>` + inline(line.text)
+        bubble.innerHTML = `<b class="speaker">${NAMES[line.who]}</b><span class="words">` + inline(line.text)
             + (line.answer ? `<span class="answer">${escapeHtml(line.answer)}</span>` : '')
-            + '<span class="next" aria-hidden="true">▸</span>';
+            + '</span><span class="next" aria-hidden="true">▸</span>';
         const offer = i === lines.length - 1 ? options.offer : undefined;
         if (offer) {
             const button = document.createElement('button');
@@ -261,11 +265,24 @@ async function say(lines: Line[], options: SayOptions = {}): Promise<void> {
             button.addEventListener('click', event => { event.stopPropagation(); offer.act(); hideBubbles(); });
             bubble.append(button);
         }
+        bubble.classList.remove('talking');
         bubble.hidden = false;
 
         await new Promise<void>(resolve => {
-            let finished = false;
+            let finished = false, talking = !stillness.matches;
+            if (talking) {
+                bubble.classList.add('talking');
+                void speak(bubble.querySelector<HTMLElement>('.words')!, line.who, speaker, () => !talking || mine !== chain)
+                    .then(() => {
+                        talking = false;
+                        if (mine !== chain) return;
+                        bubble.classList.remove('talking');
+                        characters.hush();
+                    });
+            } else characters.hush();
             const finish = () => {
+                // As in Animal Crossing: the first press says the rest at once, the next moves on.
+                if (talking && mine === chain) { talking = false; return; }
                 if (finished) return;
                 finished = true;
                 clearInterval(watch);
