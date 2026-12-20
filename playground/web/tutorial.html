@@ -19,6 +19,7 @@
     <h1>Learn Cufet</h1>
     <span id="lesson-title" class="lesson-title"></span>
     <button id="sound-button" class="sound-button" type="button"></button>
+    <button id="map-button" class="map-button" type="button" aria-expanded="false" aria-controls="map">Map</button>
     <button id="guide-button" class="guide-button" type="button" aria-expanded="false" aria-controls="guide">
       Field Guide <span class="count" hidden></span>
     </button>
@@ -68,6 +69,9 @@
       <div class="body"></div>
     </figure>
   </div>
+
+  <!-- The map of the garden, over everything while it is open (tutorial/map.ts). -->
+  <section id="map" class="map" aria-label="Map" hidden></section>
 
   <div id="ending" class="ending" hidden></div>
 

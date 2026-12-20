@@ -9,6 +9,7 @@ import type { Lesson, Line } from './lesson';
 const grace = (text: string, answer?: string): Line => ({ who: 'grace', text, ...(answer ? { answer } : {}) });
 const hopper = (text: string, answer?: string): Line => ({ who: 'hopper', text, ...(answer ? { answer } : {}) });
 const maria = (text: string): Line => ({ who: 'maria', text });
+const whisper = (line: Line): Line => ({ ...line, whisper: true });
 
 const refusedSaying = (a: Attempt, fragment: string) =>
     a.outcome === 'refused' && a.output.includes(fragment);
@@ -263,6 +264,55 @@ export const lesson9: Lesson = {
         // And says nothing.
         { kind: 'rest' },
 
-        { kind: 'end', text: 'End of lesson 9, and of the trunk.' },
+        // ── The way in: a cutscene, and then the map (tutorial/garden-1-way-in-draft.md) ──────
+        // Nothing to type and nothing to answer. Nobody says what the open gate means.
+        { kind: 'leave', who: 'hopper' },
+        { kind: 'leave', who: 'grace' },
+        { kind: 'leave', who: 'maria' },
+        { kind: 'ground', scene: 'wall' },
+        { kind: 'enter', who: 'hopper' },
+        { kind: 'enter', who: 'grace' },
+        {
+            kind: 'say', lines: [
+                hopper('There it is. The garden wall.'),
+                grace("Ten hops away, and we've never once gone to look."),
+                hopper("If there's a way out in there, it'll be a hole. It's *always* a hole."),
+            ],
+        },
+        // Hopper hops along the wall, nose to the stones.
+        { kind: 'to-gate', who: 'hopper' },
+        {
+            kind: 'say', lines: [
+                hopper('Stone. Stone. Gate. Stone.'),
+                hopper('No hole. Not one!'),
+                grace('Hopper. What was the third one?'),
+                hopper("The third one? That's just the gate."),
+                grace('...'),
+                hopper('...Oh.'),
+            ],
+        },
+        // One paw on it.
+        { kind: 'open-gate' },
+        {
+            kind: 'say', lines: [
+                hopper("It's open."),
+                grace('Was it open yesterday?'),
+                hopper('I never looked.'),
+                grace('Stay close, friend.'),
+            ],
+        },
+        { kind: 'through' },
+        { kind: 'ground', scene: 'garden' },
+        { kind: 'enter', who: 'hopper' },
+        { kind: 'enter', who: 'grace' },
+        {
+            kind: 'say', lines: [
+                whisper(hopper('Is it safe?')),
+                grace("It's big."),
+                hopper('Where do we look first?'),
+                grace("Let's ask our friend."),
+            ],
+        },
+        { kind: 'map' },
     ],
 };

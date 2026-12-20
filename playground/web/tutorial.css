@@ -492,6 +492,58 @@ body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
 
 @media (prefers-reduced-motion: reduce) { .guide, .guide-button.lit { animation: none; } }
 
+/* ── the map ─────────────────────────────────────────────────────────────────────────────── */
+
+.map { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--bg); animation: appear 0.25s ease-out; }
+@keyframes appear { from { opacity: 0; } }
+.map-head { display: flex; align-items: flex-start; gap: 16px; padding: 14px 20px 0; }
+.map-head h2 { margin: 0; font-size: 20px; }
+.map-head p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.map-close { margin-left: auto; border: 0; background: none; font-size: 26px; line-height: 1; padding: 2px 10px; color: var(--muted); }
+.map-key { position: absolute; right: 20px; top: 64px; z-index: 1; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); pointer-events: none; }
+.map-key span { display: flex; align-items: center; gap: 8px; }
+.map-key i { width: 10px; height: 10px; border-radius: 50%; }
+.key-open { background: var(--map-open); } .key-done { background: var(--map-done); } .key-hidden { width: 5px !important; height: 5px !important; background: #4a4d54; margin: 0 2.5px; }
+.map-scroll { flex: 1; min-height: 0; overflow: auto; }
+.map svg { display: block; width: 100%; height: 100%; }
+.map { --map-open: #f0c27a; --map-done: #8fc46f; }
+.map .line { stroke: #2c3038; stroke-width: 1.2; fill: none; }
+.map .line.near { stroke: var(--faint); stroke-dasharray: 3 4; }
+.map .line.walked { stroke: var(--map-done); stroke-opacity: 0.55; stroke-width: 1.8; }
+.map .line.trail { stroke: var(--map-done); stroke-opacity: 0.4; stroke-width: 1.4; stroke-dasharray: 1 5; stroke-linecap: round; }
+.map .dot { fill: #4a4d54; }
+.map .place { cursor: pointer; }
+.map .place:focus { outline: none; }
+.map .place:focus-visible .tag rect { stroke: var(--accent); stroke-width: 2; }
+.map .tag rect { rx: 11; ry: 11; }
+.map .tag text { font-size: 13px; font-weight: 600; dominant-baseline: central; text-anchor: middle; }
+.map .open .tag rect { fill: var(--bubble); }
+.map .open .tag text { fill: var(--bubble-text); }
+.map .open .mark { fill: var(--map-open); }
+.map .open .ring { fill: none; stroke: var(--map-open); stroke-width: 2; animation: breathe 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes breathe { 50% { transform: scale(1.45); opacity: 0.15; } }
+.map .done .tag rect { fill: #243024; stroke: var(--map-done); }
+.map .done .tag text { fill: #cfe8c0; }
+.map .done .mark { fill: var(--map-done); }
+.map .side .tag text { font-weight: 500; font-style: italic; }
+.map .new { animation: arrive-name 0.6s ease-out; }
+@keyframes arrive-name { from { opacity: 0; transform: translateY(6px); } }
+.map-card { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(460px, calc(100% - 28px)); padding: 22px 24px 18px; background: var(--bubble); color: var(--bubble-text); border-radius: 26px 28px 24px 30px / 28px 24px 30px 24px; box-shadow: 0 3px 0 var(--bubble-edge), 0 10px 30px rgb(0 0 0 / 65%); }
+.map-card .name { position: absolute; top: -13px; left: 20px; padding: 2px 14px 3px; border-radius: 12px; font-size: 13px; font-weight: 700; color: #241a10; background: var(--map-open); transform: rotate(-3deg); }
+.map-card.is-done .name { background: var(--map-done); }
+.map-card p { margin: 0 0 12px; font-size: 16px; }
+.map-card .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.map-card .row small { color: #8a7d66; }
+.map-card button { color: var(--bubble-text); border-color: #c9bc9c; }
+.map-card .go { background: #33291f; color: var(--bubble); border-color: #33291f; }
+.map-card .x { position: absolute; right: 10px; top: 6px; border: 0; background: none; padding: 2px 8px; color: #8a7d66; font-size: 18px; }
+/* On a phone the map keeps its size, to be read, and is moved about instead. */
+@media (max-width: 700px) { .map svg { width: 1000px; height: 660px; } .map-key { display: none; } }
+@media (prefers-reduced-motion: reduce) { .map, .map .open .ring, .map .new { animation: none; } }
+
+/* Whispered: Hopper in very small letters, in the garden. */
+.bubble.whisper .words { font-size: 13px; font-style: italic; letter-spacing: 0.02em; }
+
 /* ── the end ─────────────────────────────────────────────────────────────────────────────── */
 
 .ending {

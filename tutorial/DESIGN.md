@@ -185,6 +185,16 @@ A dictionary of what the player has met, which reveals itself along the way, lik
 - **Starting at a later lesson** finds everything from the lessons before it.
 - The entries are in [`field-guide-entries.ts`](../playground/web/tutorial/field-guide-entries.ts). All nine lessons have theirs.
 
+## The map
+
+- **After lesson 9, the map:** a short cutscene ends lesson 9 (the garden wall, the gate that was open all along, the garden at dusk), and the map opens. The script is [garden-1-way-in-draft.md](garden-1-way-in-draft.md).
+- **Places are called what they are:** Objects, Text, Records. The nine lessons are a trail of dots of their own, coming in from outside the garden and ending at Void, which the first places branch off.
+- **Only what is done or open has a name.** The rest are small dots on their lines, so there is more to find.
+- **A line means "finishing this can open that".** So no place needs two others (one of the two would always point at it, closed), and no line joins places that only go well together. Where a place really needs two, one comes before the other.
+- **What is done is kept in the player's own browser,** and nowhere else. A **Map** button opens the map any time, and anything done can be played again.
+- **A place with no lesson yet says so** when it is clicked.
+- The places, their lines and their layout come from [`tools/curriculum-net/`](../tools/curriculum-net/) (`map-layout.py`, then `map-export.py`). A test checks every place can be reached, none needs two, and no line misleads.
+
 ## Open
 
 - Whether Grace and Hopper speak the hints and reactions, or only the story moments.

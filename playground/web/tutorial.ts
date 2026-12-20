@@ -20,6 +20,8 @@ import { lesson8 } from './tutorial/lesson-8';
 import { lesson9 } from './tutorial/lesson-9';
 import { FieldGuide } from './tutorial/field-guide';
 import { Characters } from './tutorial/characters';
+import { GardenMap } from './tutorial/map';
+import { doneSoFar, markDone } from './tutorial/map-rules';
 import { Speaker, speak } from './tutorial/voice';
 import type { Key } from './tutorial/voice';
 import { guessIsRight, outputLines, respond } from './tutorial/judge';
@@ -264,6 +266,7 @@ async function say(lines: Line[], options: SayOptions = {}): Promise<void> {
         characters.put(line.who);
         characters.speaking(line.who);
         stageFits();
+        bubble.classList.toggle('whisper', line.whisper === true);
         bubble.innerHTML = `<b class="speaker">${NAMES[line.who]}</b><div class="inside"><span class="words">` + inline(line.text)
             + (line.answer ? `<span class="answer">${escapeHtml(line.answer)}</span>` : '')
             + '</span></div><span class="next" aria-hidden="true"></span>';
@@ -331,6 +334,22 @@ function colourAsCode(element: HTMLElement): void {
 const guide = new FieldGuide({
     button: element<HTMLButtonElement>('guide-button'), panel: element('guide'), inline, colourAsCode,
 });
+
+// ── The map ──────────────────────────────────────────────────────────────────────────────────
+
+/** Where the player is kept: their own browser, and nowhere else. Null where it isn't allowed. */
+const storage = (() => { try { return localStorage; } catch { return null; } })();
+
+const gardenMap = new GardenMap(
+    { button: element<HTMLButtonElement>('map-button'), panel: element('map') },
+    () => doneSoFar(storage),
+    place => {
+        // A lesson of the way here starts over on its own page, as `?lesson=` always has.
+        const address = new URL(location.href);
+        address.searchParams.set('lesson', String(place.lesson));
+        location.href = address.href;
+    },
+);
 
 // ── The output box ───────────────────────────────────────────────────────────────────────────
 
@@ -960,7 +979,18 @@ async function play(lesson: Lesson): Promise<void> {
             case 'parsons': await parsons(step); break;
             case 'find': guide.find(step.entries); break;
             case 'rest': characters.rest(); await sleep(stillness.matches ? 600 : 2600); break;
-            case 'end': await ending(step.text, LESSONS[LESSONS.indexOf(lesson) + 1]); break;
+            case 'ground': await characters.ground(step.scene); break;
+            case 'to-gate': await characters.toGate(step.who); break;
+            case 'open-gate': await characters.openGate(); break;
+            case 'through': await characters.through(); break;
+            case 'map':
+                markDone(storage, `lesson${lesson.number}`);
+                await gardenMap.open();
+                break;
+            case 'end':
+                markDone(storage, `lesson${lesson.number}`);
+                await ending(step.text, LESSONS[LESSONS.indexOf(lesson) + 1]);
+                break;
         }
     }
 }
@@ -1009,9 +1039,11 @@ async function begin(lesson: Lesson): Promise<void> {
 /** Plays from the lesson the address names (`?lesson=2`), or the first, to the end. */
 async function playFrom(number: number): Promise<void> {
     const first = Math.max(0, LESSONS.findIndex(lesson => lesson.number === number));
-    // Whoever starts further on has met what the lessons before it teach.
-    for (const lesson of LESSONS.slice(0, first))
+    // Whoever starts further on has met what the lessons before it teach, and been where they go.
+    for (const lesson of LESSONS.slice(0, first)) {
         for (const step of lesson.steps) if (step.kind === 'find') guide.find(step.entries, true);
+        markDone(storage, `lesson${lesson.number}`);
+    }
     await begin(LESSONS[first]!);
     for (const lesson of LESSONS.slice(first)) {
         // So a reload comes back to the lesson the player is on.

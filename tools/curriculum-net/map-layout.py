@@ -5,8 +5,9 @@ keeps it that way. What it minimises: names overlapping names or dots, lines pas
 or through names, lines much longer or shorter than the rest, and a trail that doesn't run upward.
 Then it places every name as the page does, with everything revealed, and counts what is still wrong.
 
-`python map-layout.py <seed> <steps>` writes lay-<seed>.json, about 5 minutes for 1600 steps. map-layout.json is
-seed 64 at 1600 steps (2026-12-20): 0 crossings, every name placed, no line through a dot, 6 lines past a name."""
+Crossings are allowed at a price (the third argument): forbidding them made five lines loop round
+the whole map. map-layout.json is seed 121, 1100 steps, price 4000, started from the layout before
+it (2026-12-20): 8 crossings, every name placed, no line through a dot, 2 lines past a name, longest 190."""
 import json, math, random, sys
 import networkx as nx
 sys.path.insert(0, 'C:/dev/Cufet/tools/curriculum-net')
@@ -14,6 +15,16 @@ from fullnet import TOPICS
 import gen
 
 D = 'C:/dev/Cufet/tools/curriculum-net/'
+# ★ No place needs two others: whichever was done first, its line would point at a place that could not
+# open yet. So one need comes before the other (the user, 2026-12-20):
+#   Books needs Text, and Chases hangs off Books alone;
+#   Authoring books (was "A book of your own") hangs off Modules alone. A book is a module that says
+#   `and book`, and pulling one is a line the lesson can show. (A lesson in between, "Books inside
+#   out", was tried and dropped: it only repeated Modules.)
+TOPICS['books'] = ({'text'}, TOPICS['books'][1])
+TOPICS['chase'] = ({'books'}, TOPICS['chase'][1])
+TOPICS['own-book'] = ({'modules'}, TOPICS['own-book'][1])
+gen.LABEL['own-book'] = 'Authoring books'
 SEED = int(sys.argv[1]) if len(sys.argv) > 1 else 1
 rnd = random.Random(SEED)
 W, H = 1250, 900
@@ -21,13 +32,19 @@ LESSONS = ['Saying words', 'Numbers', 'Variables', 'Becomes', 'Choosing', 'Repea
 trail = [f'lesson{i}' for i in range(1, 10)]
 edges = [tuple(e) for e in json.load(open(D + 'best-net.json'))]
 edges = [tuple('lesson9' if x == 'trunk' else x for x in e) for e in edges]
+GONE = {frozenset(e) for e in [('lesson9', 'books'), ('text', 'chase'), ('books', 'own-book')]}
+edges = [e for e in edges if frozenset(e) not in GONE] + [('text', 'books'), ('modules', 'own-book')]
 edges += [(trail[i], trail[i + 1]) for i in range(8)]
+# ★ A line means "finishing this can open that". These four could not: the far end needs something
+# else first, and they were never the only way in (the user, 2026-12-20; five more like them are, so they stay).
+MISLEADING = {frozenset(e) for e in [('kinds', 'channels'), ('foreign', 'cufet-source'), ('maps', 'sets'), ('processes', 'pipes')]}
+edges = [e for e in edges if frozenset(e) not in MISLEADING]
 # ★ every place is joined to each place it needs, so the map shows why one is not open yet
 have = {frozenset(e) for e in edges}
 edges += [(p, t) for t, (hard, _) in TOPICS.items() for p in sorted(hard) if frozenset((p, t)) not in have]
 label = {t: gen.LABEL[t] for t in TOPICS} | {f'lesson{i + 1}': n for i, n in enumerate(LESSONS)}
 nodes = list(label)
-width = {t: len(label[t]) * 7.4 + 26 for t in nodes}
+width = {t: len(label[t]) * 7.4 + 26 if label[t] else 0 for t in nodes}
 istrail = {t: t.startswith('lesson') for t in nodes}
 
 G = nx.Graph(); G.add_nodes_from(nodes); G.add_edges_from(edges)
@@ -58,6 +75,13 @@ for flip in range(8):
 pos = best[1]
 xs = [p[0] for p in pos.values()]; ys = [p[1] for p in pos.values()]
 pos = {k: [80 + (v[0] - min(xs)) / (max(xs) - min(xs)) * (W - 160), 60 + (v[1] - min(ys)) / (max(ys) - min(ys)) * (H - 120)] for k, v in pos.items()}
+
+import os
+if os.environ.get('START'):                 # or carry on from a layout already made
+    pos = {k: list(v) for k, v in json.load(open(os.environ['START']))['pos'].items()}
+    # a new place starts a little way out from the one it hangs off
+    for t, (hard, _) in TOPICS.items():
+        if t not in pos: p = pos[sorted(hard)[0]]; pos[t] = [p[0] + 40, p[1] - 50]
 
 inc = {t: [e for e in edges if t in e] for t in nodes}
 
@@ -104,6 +128,8 @@ def energy_of(t):
             L = math.hypot(pos[a][0] - pos[b][0], pos[a][1] - pos[b][1])
             want = 62 if istrail[a] and istrail[b] else 115
             e += (L - want) ** 2 * (0.6 if istrail[a] and istrail[b] else 0.08)
+            # ★ neighbours are near: a line much longer than the rest costs a great deal (the user: no lines jumping across)
+            if L > 150: e += (L - 150) ** 2 * 1.2
             for u in nodes:
                 if u in (a, b): continue
                 d = segd(pos[u], pos[a], pos[b])
@@ -135,14 +161,16 @@ def energy_of(t):
     e += max(0, m - x) ** 2 * 5 + max(0, x - (W - m)) ** 2 * 5 + max(0, m + 40 - y) ** 2 * 5 + max(0, y - (H - 30)) ** 2 * 5
     return e
 
+CROSS = float(sys.argv[3]) if len(sys.argv) > 3 else 4000
 steps = int(sys.argv[2]) if len(sys.argv) > 2 else 2600
 for it in range(steps):
     temp = 60 * (1 - it / steps) + 3
     for t in nodes:
         old = pos[t][:]
-        e0 = energy_of(t)
+        e0 = energy_of(t); c0 = crossings_of(t) * CROSS
         pos[t] = [old[0] + rnd.gauss(0, temp), old[1] + rnd.gauss(0, temp)]
-        if crossings_of(t) or energy_of(t) > e0: pos[t] = old
+        # a crossing is allowed, at a high price: one is better than a line that loops round the map
+        if energy_of(t) + crossings_of(t) * CROSS > e0 + c0: pos[t] = old
 
 # ── check: every name placed as the page places them, all revealed ──
 taken = [(pos[t][0] - 9, pos[t][1] - 9, pos[t][0] + 9, pos[t][1] + 9) for t in nodes]

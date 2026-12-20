@@ -599,6 +599,11 @@ function scatter(n: number): number {
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
+/** Where the strip is: the meadow of lessons 1 to 8, the garden wall, or the garden. */
+export type Scene = 'meadow' | 'wall' | 'garden';
+
+const BLOSSOM = ['rgb(236, 140, 170)', 'rgb(245, 214, 110)', 'rgb(240, 240, 235)', 'rgb(190, 150, 235)', 'rgb(240, 170, 110)'];
+
 /** The strip along the bottom of the page: the ground, and whoever is on it. */
 export class Characters {
     private readonly hopper = new Rabbit('hopper', 1);
@@ -612,6 +617,13 @@ export class Characters {
     private clock = 0;
     private last = 0;
     private stale = true;
+    /** The ground, and the one it is turning into: it changes letter by letter, as `blend` goes to 1. */
+    private scene: Scene = 'meadow';
+    private before: Scene = 'meadow';
+    private blend = 1;
+    /** The garden gate, from shut (0) to wide open (1). */
+    private gate = 0;
+    private gateOpening = false;
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly narrow: MediaQueryList) {
         new ResizeObserver(() => this.measure()).observe(canvas);
@@ -694,6 +706,42 @@ export class Characters {
             if (character.act !== 'away' && character.act !== 'hop') character.start(how, this.clock);
     }
 
+    /** Change the ground: the meadow, the garden wall, or the garden itself. */
+    async ground(scene: Scene): Promise<void> {
+        if (scene === this.scene) return;
+        this.before = this.scene;
+        this.scene = scene;
+        this.blend = this.still.matches ? 1 : 0;
+        if (scene !== 'wall') { this.gate = 0; this.gateOpening = false; }
+        this.stale = true;
+        if (!this.still.matches) await wait(1200);
+    }
+
+    /** The gate swings open. */
+    async openGate(): Promise<void> {
+        this.gateOpening = true;
+        if (this.still.matches) this.gate = 1;
+        this.stale = true;
+        if (!this.still.matches) await wait(1100);
+    }
+
+    /** A rabbit hops to the gate, in the middle of the strip, beside it on its own side. */
+    toGate(who: 'hopper' | 'grace'): Promise<void> {
+        const rabbit = this.rabbit(who);
+        if (this.still.matches) { rabbit.x = Math.sign(rabbit.home) * 1.9; this.stale = true; return Promise.resolve(); }
+        // Beside it, not in front of it: the gate is what everybody is looking at.
+        return Promise.race([rabbit.hopTo(Math.sign(rabbit.home) * 1.9, this.clock), wait(4000)]);
+    }
+
+    /** Through the gate and out of sight, both of them: first Grace, then Hopper. */
+    async through(): Promise<void> {
+        for (const rabbit of [this.grace, this.hopper]) {
+            if (!this.still.matches) await Promise.race([rabbit.hopTo(0, this.clock), wait(2500)]);
+            rabbit.start('away', this.clock);
+            this.stale = true;
+        }
+    }
+
     /** Pile `slips` of paper on a rabbit's back. */
     pile(who: 'hopper' | 'grace', slips: number): void { this.rabbit(who).carrying = slips; this.stale = true; }
 
@@ -754,6 +802,7 @@ export class Characters {
             // Motion turned off: nobody moves, and the strip is drawn only when somebody comes or goes.
             if (!this.stale) return;
             this.maria.shown = this.maria.act === 'away' ? 0 : 1;
+            this.blend = 1;
             for (const character of this.all) { character.settle(); character.move(0, 0); }
         } else {
             if (now - this.last < 30) return;         // thirty a second is plenty for letters
@@ -761,6 +810,8 @@ export class Characters {
             this.last = now;
             this.clock += dt;
             this.maria.shown = Math.max(0, Math.min(1, this.maria.shown + (this.maria.act === 'away' ? -dt : dt)));
+            this.blend = Math.min(1, this.blend + dt);
+            if (this.gateOpening) this.gate = Math.min(1, this.gate + dt * 1.2);
             for (const character of this.all)
                 for (let i = 0; i < 4; i++) character.move(this.clock, dt / 4);
         }
@@ -771,7 +822,7 @@ export class Characters {
     private draw(): void {
         const g = this.canvas.getContext('2d');
         if (!g) return;
-        const { width, height, unit, font, cellWidth, middle, ground } = this.grid, { clock } = this;
+        const { width, height, unit, font, cellWidth, middle, ground } = this.grid, { clock, gate } = this;
         let inks = this.inks.get(font);
         if (!inks) this.inks.set(font, inks = new Inks(font));
         const ratio = this.canvas.width / width;
@@ -828,7 +879,17 @@ export class Characters {
                 const wave = Math.sin(wx * 2.2 + row * 1.9 + clock * 0.7) + Math.sin(wx * 5.1 - clock * 1.1 + row);
                 const k = 0.5 + 0.22 * wave;
                 if (wave > -0.35) put(wave > 1.1 ? '~' : wave > 0.3 ? '-' : '.', rgb(70 * k, 130 * k, 190 * k));
-            } else if (wy < 0.02 + 0.2 * scatter(column * 3 + 1) * scatter(column + 7) && scatter(column * 7.3 + row * 3.1) > 0.3) {
+            } else {
+                // The ground: this letter is the new one's, or still the old one's.
+                const scene = scatter(column * 5.3 + row * 2.9 + 0.5) < this.blend ? this.scene : this.before;
+                const tall = scene === 'garden' ? 0.32 : 0.2;
+                if (wy < 0.02 + tall * scatter(column * 3 + 1) * scatter(column + 7) && scatter(column * 7.3 + row * 3.1) > 0.3)
+                    grass(scene === 'garden' ? 0.75 : 1);
+                else if (scene === 'wall') wall();
+                else if (scene === 'garden') flower();
+            }
+            continue;
+            function grass(dusk: number): void {
                 // Grass in a light wind. It parts where a rabbit has just landed.
                 let parted = 0;
                 for (const rabbit of rabbits)
@@ -836,7 +897,35 @@ export class Characters {
                         * Math.max(0, 1 - (clock - rabbit.landed) * 1.6);
                 const sway = Math.sin(clock * 1.5 + wx * 1.6) + 0.5 * Math.sin(clock * 2.3 + column) + parted;
                 const k = 0.45 + 0.5 * scatter(column * 5 + row);
-                put(sway > 0.55 ? '/' : sway < -0.55 ? '\\' : scatter(column + row * 9) > 0.85 ? ',' : '|', rgb(70 * k, 165 * k, 90 * k));
+                put(sway > 0.55 ? '/' : sway < -0.55 ? '\\' : scatter(column + row * 9) > 0.85 ? ',' : '|', rgb(70 * k * dusk, 165 * k * dusk, 90 * k * dusk));
+            }
+            // An old stone wall, taller than a rabbit, with a wooden gate in the middle.
+            function wall(): void {
+                if (wy < 0 || wy > 2.3) return;
+                const across = Math.abs(wx), door = 0.62;
+                if (across < door + 0.08) {
+                    // The gate hangs on the left. Opening, it narrows toward its hinge, and the garden shows.
+                    const edge = -door - 0.08 + (2 * door + 0.16) * (1 - gate);
+                    if (wx < edge && wy < 2.05) {
+                        const k = 0.6 + 0.15 * scatter(column * 3 + row);
+                        put(Math.abs(wy - 0.55) < 0.12 || Math.abs(wy - 1.45) < 0.12 ? '=' : column % 2 ? '|' : '#', rgb(120 * k, 82 * k, 50 * k));
+                    } else if (wy < 2.05 && gate > 0) {
+                        if (wy < 0.5 && scatter(column * 9.1 + row) > 0.55) put(scatter(column + row) > 0.8 ? '*' : '|', rgb(110, 150 + 60 * scatter(row), 95));
+                    } else if (wy >= 2.05) put('_', rgb(100, 98, 92));
+                    return;
+                }
+                const course = Math.floor(wy / (font / unit)), offset = course % 2 ? 2 : 0, k = 0.32 + 0.12 * scatter(column * 1.3 + course * 7);     // dim, so whoever is in front stands out
+                const at = (column + offset) % 5;
+                put(wy > 2.15 ? '-' : at === 0 ? '|' : '_', rgb(150 * k, 140 * k, 125 * k));
+            }
+            // The garden at dusk: flowers on tall stems, swaying a little, among the grass.
+            function flower(): void {
+                const at = scatter(column * 1.7 + 0.3);
+                if (at < 0.72 || column % 2) return;
+                const height = 0.45 + 0.9 * scatter(column * 2.9), sway = Math.sin(clock * 1.2 + column * 0.7) * 0.06;
+                if (wy > height + 0.12 || Math.abs(wx - (worldX(column * cellWidth + cellWidth / 2) + sway * wy)) > 0.3) return;
+                if (wy > height - 0.05) put(at > 0.9 ? '@' : at > 0.8 ? '*' : 'o', BLOSSOM[column % BLOSSOM.length]!);
+                else put(sway * wy > 0.02 ? '/' : sway * wy < -0.02 ? '\\' : '|', rgb(60, 120, 70));
             }
         }
     }

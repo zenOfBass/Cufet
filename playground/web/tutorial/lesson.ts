@@ -20,6 +20,8 @@ export interface Line {
     who: Who;
     text: string;
     answer?: string;
+    /** Said very quietly, in small letters. */
+    whisper?: true;
 }
 
 /** A prepared reaction to an attempt. The first whose `when` holds is the one the rabbits say. */
@@ -149,6 +151,16 @@ export type Step =
     | { kind: 'find'; entries: EntryId[] }
     /** Maria closes her eyes, and that is all. They stay closed until somebody speaks. */
     | { kind: 'rest' }
+    /** The strip becomes somewhere else: the meadow, the garden wall, or the garden. */
+    | { kind: 'ground'; scene: 'meadow' | 'wall' | 'garden' }
+    /** A rabbit hops to the garden gate. */
+    | { kind: 'to-gate'; who: 'hopper' | 'grace' }
+    /** The gate swings open. */
+    | { kind: 'open-gate' }
+    /** Both rabbits go through the gate, out of sight. */
+    | { kind: 'through' }
+    /** The map opens (tutorial/DESIGN.md, "The map"): the end of the way here. */
+    | { kind: 'map' }
     /** The lesson's last step. The page offers the next lesson, when there is one. */
     | { kind: 'end'; text: string };
 
