@@ -10,10 +10,22 @@ possibly a child.
 - **The screen** is a traditional editor: code on the left, the **output box** on the right, as in
   the playground. On a narrow screen the output box goes below, so code keeps its width. (Not "terminal":
   `with the terminal` already means something in Cufet.)
-- **Grace and Hopper** are desktop-pet sprites around the edges, with speech bubbles.
+- **Grace and Hopper** live in a strip of grass along the bottom, with speech bubbles.
 - **The feel** is mostly heads-down exercises. The story moves in small moments between them.
 - **No language model.** Help is hints written ahead of time, plus prepared reactions to the
   checker's refusals and to the program's output.
+
+## How they look
+
+- **Everyone is drawn out of text characters,** lit and moving. Grace, Hopper and Maria are made of the same stuff as the programs.
+- **Chunky:** big enough that each character can be read. Fine detail is not the aim.
+- **Hopper** is brown, and his near ear is crooked. **Grace** is blue-grey, with straight ears, and moves more calmly. **Maria** is a round green frog with gold eyes, on a stone in a pond.
+- **Faces are placed by hand:** an eye is `o`, `O` when startled, `^` when happy and `-` for a blink; a rabbit's nose is a pink `Y`. An eye stays put while its owner talks, and Maria's two always match.
+- **They react:** they hop in and out, work at the keyboard, jump for joy at a right answer, and prick up their ears at a wrong one. Nobody is ever sad at the player.
+- **Maria hardly moves.** Whatever happens, she blinks.
+- **The strip is a place.** Grass for now, and a pond when Maria is there; later ones change the ground.
+- **They keep still** for anyone whose computer asks for less motion.
+- The drawing is in [`characters.ts`](../playground/web/tutorial/characters.ts).
 
 ## How it teaches
 

@@ -50,7 +50,8 @@
     --bubble:      #f4f1e8;
     --bubble-text: #1d1f23;
     /* The strip the rabbits live in. Shorter on a short window, so the output box keeps room. */
-    --stage-height: clamp(128px, 22vh, 170px);
+    /* The characters' strip. On a short window it shrinks, and they shrink with it. */
+    --stage-height: clamp(150px, 30vh, 228px);
 }
 
 * { box-sizing: border-box; }
@@ -308,58 +309,26 @@ body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
 /* While a bubble waits to be read, a click anywhere on the strip reads on. */
 .stage.waiting { pointer-events: auto; cursor: pointer; }
 
-.rabbit {
-    position: absolute;
-    bottom: 8px;
-    margin: 0;
-    width: 96px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    pointer-events: auto;
-}
+/* Drawn by tutorial/characters.ts, whose sizes all follow the strip's height. */
+#characters { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
-/* Clicking a rabbit says its last words again. */
-.rabbit img { width: 72px; height: 72px; cursor: pointer; }
-.rabbit figcaption { font-size: 12px; color: var(--muted); }
-
-/* Placeholder art: one rabbit drawing, worn two ways. Hopper faces in from the left; Grace is a
-   paler rabbit facing in from the right. */
-#hopper { left: 16px; }
-#hopper img { transform: scaleX(-1); }
-#grace { right: 16px; }
-#grace img { filter: grayscale(0.9) brightness(1.25); }
-
-.rabbit.arriving { animation: arrive 0.6s ease-out; }
-#grace.arriving { animation-name: arrive-right; }
-/* Maria, the frog: in the middle of the strip, between the rabbits. She fades in and out rather
-   than hopping in from a side. Placeholder art: the frog emoji. */
-#maria { left: calc(50% - 48px); }
-#maria .face { font-size: 60px; line-height: 72px; height: 72px; cursor: pointer; }
-#maria.arriving { animation-name: appear; }
-#maria.leaving { animation-name: disappear; }
-#maria .bubble { left: 96px; border-bottom-left-radius: 2px; }
-/* Three bubbles share the strip while she is here: each keeps to its own speaker's half. */
-.stage.with-maria .bubble { width: min(460px, calc(50vw - 160px)); }
-@keyframes appear    { from { opacity: 0; } to { opacity: 1; } }
-@keyframes disappear { to { opacity: 0; } }
-
-/* Leaving the way it arrived, only faster. Hopper's side is the left, Grace's the right. */
-.rabbit.leaving { animation: leave 0.45s ease-in forwards; }
-#grace.leaving { animation-name: leave-right; }
-.rabbit.busy img { animation: hop 0.35s ease-in-out infinite alternate; }
-
-@keyframes arrive       { from { transform: translateX(-140px); } to { transform: none; } }
-@keyframes arrive-right { from { transform: translateX(140px); }  to { transform: none; } }
-@keyframes leave        { to { transform: translateX(-140px); opacity: 0; } }
-@keyframes leave-right  { to { transform: translateX(140px); opacity: 0; } }
-@keyframes hop         { from { translate: 0 0; } to { translate: 0 -8px; } }
+/* Where a speaker stands. Its body is what to click, to hear its last words again. */
+.rabbit { position: absolute; top: 0; bottom: 0; margin: 0; width: var(--speaker); }
+.rabbit .body { position: absolute; inset: 12% 0 0; pointer-events: auto; cursor: pointer; }
+.stage { --speaker: calc(var(--stage-height) * 0.92); }
+#hopper { left: 0; }
+#grace { right: 0; }
+#maria { left: calc(50% - var(--speaker) / 2); }
+#maria .body { top: 35%; }
 
 .bubble {
     position: absolute;
-    bottom: 10px;
-    width: min(620px, calc(100vw - 240px));
-    max-height: calc(var(--stage-height) - 20px);
+    z-index: 1;
+    top: 14px;
+    width: max-content;
+    max-width: min(620px, calc(100vw - 2 * var(--speaker) - 24px));
+    max-height: calc(var(--stage-height) - 28px);
+    pointer-events: auto;
     overflow: auto;
     padding: 10px 14px 22px;
     border-radius: 14px;
@@ -372,8 +341,12 @@ body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
 }
 
 /* Beside each rabbit, inside the strip, so a bubble never covers the output. */
-#hopper .bubble { left: 96px; border-bottom-left-radius: 2px; }
-#grace .bubble  { right: 96px; border-bottom-right-radius: 2px; }
+#hopper .bubble { left: 100%; border-bottom-left-radius: 2px; }
+#grace .bubble  { right: 100%; border-bottom-right-radius: 2px; }
+#maria .bubble  { left: 100%; border-bottom-left-radius: 2px; }
+/* With Maria between them, each bubble keeps to the gap beside its own speaker. */
+.stage.with-maria .bubble { max-width: min(470px, calc(50vw - 1.5 * var(--speaker) - 16px)); }
+.bubble .speaker { display: block; font-size: 12px; opacity: 0.65; }
 
 .bubble code {
     font-family: var(--mono);
@@ -496,11 +469,17 @@ body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
     .guide { position: fixed; inset: 0; z-index: 20; }
     .bar { flex-wrap: wrap; }
     .side-by-side { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    /* No room beside the rabbits on a phone: the bubble goes above them, still inside the strip. */
-    :root { --stage-height: 230px; }
-    .bubble { bottom: 104px; width: calc(100vw - 32px); max-height: 116px; }
-    #hopper .bubble { left: 0; }
-    #grace .bubble { right: 0; }
-    #maria .bubble { left: calc(64px - 50vw); }
-    .stage.with-maria .bubble { width: calc(100vw - 32px); }
+}
+
+/* No room beside them either: the bubble goes above, still inside the strip, and a long one covers
+   them rather than needing to be scrolled. The width is the one
+   tutorial.ts gives to the characters. */
+@media (max-width: 1100px) {
+    :root { --stage-height: clamp(200px, 35vh, 272px); }
+    .stage { --speaker: 34vw; }
+    .rabbit .body, #maria .body { top: 42%; }
+    .stage .bubble, .stage.with-maria .bubble { top: 8px; max-width: none; width: calc(100vw - 20px); max-height: calc(var(--stage-height) - 16px); }
+    #hopper .bubble { left: 10px; }
+    #grace .bubble { right: 10px; }
+    #maria .bubble { left: calc(var(--speaker) / 2 - 50vw + 10px); }
 }

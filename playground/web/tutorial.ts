@@ -19,6 +19,7 @@ import { lesson7 } from './tutorial/lesson-7';
 import { lesson8 } from './tutorial/lesson-8';
 import { lesson9 } from './tutorial/lesson-9';
 import { FieldGuide } from './tutorial/field-guide';
+import { Characters } from './tutorial/characters';
 import { guessIsRight, outputLines, respond } from './tutorial/judge';
 import type { Attempt } from './tutorial/judge';
 import type { Lesson, Line, Reaction, Step, Who } from './tutorial/lesson';
@@ -158,7 +159,11 @@ function inline(text: string): string {
 /** Everyone on the stage: the two rabbits, and from lesson 9, Maria. */
 const rabbits: Record<Who, HTMLElement> = { hopper: element('hopper'), grace: element('grace'), maria: element('maria') };
 const SPEAKERS = Object.keys(rabbits) as Who[];
+const NAMES: Record<Who, string> = { hopper: 'Hopper', grace: 'Grace', maria: 'Maria' };
 const bubbleOf = (who: Who) => rabbits[who].querySelector<HTMLElement>('.bubble')!;
+
+/** Their bodies. Below this width a bubble has no room beside its speaker, and goes above. */
+const characters = new Characters(element<HTMLCanvasElement>('characters'), matchMedia('(max-width: 1100px)'));
 
 /**
  * While a bubble waits, a click anywhere on the stage strip reads on, not only a click on the
@@ -176,6 +181,7 @@ stage.addEventListener('click', event => {
 
 function hideBubbles(): void {
     for (const who of SPEAKERS) bubbleOf(who).hidden = true;
+    characters.speaking(null);
 }
 
 /** With Maria on stage, three bubbles share the strip: each narrows so none covers another speaker. */
@@ -212,13 +218,12 @@ document.addEventListener('keydown', event => {
 const lastSaid: Record<Who, Line[]> = { hopper: [], grace: [], maria: [] };
 
 for (const who of SPEAKERS) {
-    for (const part of rabbits[who].querySelectorAll('img, .face, figcaption')) {
-        part.addEventListener('click', () => {
-            // Not while a bubble waits to be read: that bubble is the one to read.
-            if (advance || lastSaid[who].length === 0) return;
-            void say([...lastSaid[who]]);
-        });
-    }
+    rabbits[who].querySelector('.body')!.addEventListener('click', () => {
+        // Not while a bubble waits to be read: that bubble is the one to read.
+        if (advance) return;
+        characters.react('startled', who);
+        if (lastSaid[who].length > 0) void say([...lastSaid[who]]);
+    });
 }
 
 interface SayOptions {
@@ -241,8 +246,10 @@ async function say(lines: Line[], options: SayOptions = {}): Promise<void> {
         hideBubbles();
         const bubble = bubbleOf(line.who);
         rabbits[line.who].hidden = false;
+        characters.put(line.who);
+        characters.speaking(line.who);
         stageFits();
-        bubble.innerHTML = inline(line.text)
+        bubble.innerHTML = `<b class="speaker">${NAMES[line.who]}</b>` + inline(line.text)
             + (line.answer ? `<span class="answer">${escapeHtml(line.answer)}</span>` : '')
             + '<span class="next" aria-hidden="true">▸</span>';
         const offer = i === lines.length - 1 ? options.offer : undefined;
@@ -278,7 +285,7 @@ async function say(lines: Line[], options: SayOptions = {}): Promise<void> {
 }
 
 function busy(who: Who, on: boolean): void {
-    rabbits[who].classList.toggle('busy', on);
+    characters.working(who, on);
 }
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -567,6 +574,7 @@ async function predict(step: Extract<Step, { kind: 'predict' }>): Promise<void> 
     hideBubbles();
 
     showAttempt(await attemptShowingWork(codeNow()), step.options[chosen]);
+    characters.react(chosen === step.correct ? 'happy' : 'listen');
     await say([...(step.reactions[chosen] ?? []), ...step.after]);
 }
 
@@ -637,6 +645,7 @@ async function predictLines(step: Extract<Step, { kind: 'predict-lines' }>): Pro
     const ran = document.createElement('pre');
     ran.textContent = attempt.output || '(nothing)';
     outputBox.append(faint('It said:'), ran);
+    characters.react(said.length === 0 ? 'happy' : 'listen');
     await say([...(said.length === 0 ? step.right : said.flat()), ...(step.after ?? [])]);
 }
 
@@ -713,6 +722,7 @@ async function untilDone(
             if (attempt.code.trim() !== '') lastWithCode = attempt.code;
 
             const { reaction, done } = respond(step, attempt);
+            characters.react(done ? 'happy' : 'listen');
             if (done) {
                 if (reaction) await say(reaction.lines);
                 return;
@@ -809,9 +819,7 @@ async function enter(who: Who): Promise<void> {
     if (!rabbit.hidden) return;
     rabbit.hidden = false;
     stageFits();
-    rabbit.classList.add('arriving');
-    await sleep(600);
-    rabbit.classList.remove('arriving');
+    await characters.enter(who);
 }
 
 /** A rabbit dashes off the edge of the screen; `enter` brings it back. */
@@ -819,9 +827,7 @@ async function leave(who: Who): Promise<void> {
     const rabbit = rabbits[who];
     if (rabbit.hidden) return;
     bubbleOf(who).hidden = true;
-    rabbit.classList.add('leaving');
-    await sleep(450);
-    rabbit.classList.remove('leaving');
+    await characters.leave(who);
     rabbit.hidden = true;
     stageFits();
 }

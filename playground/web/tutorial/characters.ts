@@ -1,0 +1,724 @@
+// Grace, Hopper and Maria, drawn out of text characters (tutorial/DESIGN.md, "How they look").
+//
+// Nobody is a picture. Each is a handful of lit ellipsoids, worked out afresh every frame, so
+// they can turn, hop and droop an ear without a drawing for each. Every character cell of the
+// strip is measured in six small squares, and gets the letter whose ink fits those six best.
+//
+// ★ The FACES are set by hand, on top of what the light chose. Left to the light, an eye was a
+// grey letter among grey letters, and Maria's two eyes never matched (the light comes from one side).
+//
+// The first half of the file knows nothing of the page, so the test can run it: where a face's
+// letters land is worked out there, and drawing them is all the second half does.
+
+import type { Who } from './lesson';
+
+// ── Places and shapes ───────────────────────────────────────────────────────────────────────
+
+/** Three rows of four: a turn and a stretch, then where it sits. */
+type Place = readonly [number, number, number, number, number, number, number, number, number, number, number, number];
+type Colour = readonly [number, number, number];
+type Point = readonly [x: number, y: number];
+interface Shape { place: Place; colour: Colour; }
+
+function join(a: Place, b: Place): Place {
+    const row = (r0: number, r1: number, r2: number, r3: number) => [
+        r0 * b[0] + r1 * b[4] + r2 * b[8], r0 * b[1] + r1 * b[5] + r2 * b[9],
+        r0 * b[2] + r1 * b[6] + r2 * b[10], r0 * b[3] + r1 * b[7] + r2 * b[11] + r3] as const;
+    return [...row(a[0], a[1], a[2], a[3]), ...row(a[4], a[5], a[6], a[7]), ...row(a[8], a[9], a[10], a[11])];
+}
+const chain = (first: Place, ...rest: Place[]) => rest.reduce(join, first);
+const at = (x: number, y: number, z: number): Place => [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z];
+const size = (x: number, y: number, z: number): Place => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0];
+function tipped(a: number): Place { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0]; }
+function turned(a: number): Place { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0]; }
+function rolled(a: number): Place { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0]; }
+
+/** Seen from a little above. */
+const CAMERA = rolled(0.16);
+
+/** Collects shapes: x is forward, y is up, z is to the side. */
+function gather() {
+    const shapes: Shape[] = [];
+    const add = (on: Place, x: number, y: number, z: number, a: number, b: number, c: number, colour: Colour, tip = 0) => {
+        shapes.push({ place: chain(on, at(x, y, z), tipped(tip), size(a, b, c)), colour });
+    };
+    return { shapes, add };
+}
+
+const FUR = {
+    hopper: { fur: [214, 166, 120], pale: [250, 232, 210] },
+    grace: { fur: [176, 186, 206], pale: [244, 246, 255] },
+} as const;
+const PINK: Colour = [240, 140, 140];
+const GREEN: Colour = [112, 158, 84];
+const DARK_GREEN: Colour = [84, 126, 70];
+const CREAM: Colour = [222, 226, 160];
+const STONE: Colour = [126, 130, 142];
+
+// ── How they move ───────────────────────────────────────────────────────────────────────────
+
+type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work';
+
+/** Everything about a rabbit that can differ from one frame to the next. */
+interface RabbitPose {
+    clock: number; y: number; eye: string; tail: number;
+    squash: number; lean: number; yaw: number; kick: number; reach: number;
+    headY: number; headPitch: number; headYaw: number; splay: number; flop: number;
+    ears: readonly { base: number; tip: number }[];
+}
+
+abstract class Character {
+    act: Act = 'away';
+    talking = false;
+    x = 0;
+    private readonly springs = new Map<string, { at: number; speed: number }>();
+
+    /** ★ Every part chases where it should be, so an ear lags behind a hop without being told to. */
+    protected spring(name: string, to: number, dt: number, quick = 3, damping = 0.5): number {
+        let s = this.springs.get(name);
+        if (!s) this.springs.set(name, s = { at: to, speed: 0 });
+        const w = quick * 2 * Math.PI;
+        s.speed += (w * w * (to - s.at) - 2 * damping * w * s.speed) * dt;
+        s.at += s.speed * dt;
+        return s.at;
+    }
+
+    protected speed(name: string): number { return this.springs.get(name)?.speed ?? 0; }
+
+    /** For a page that should not move: every part is where it belongs, at once. */
+    settle(): void { this.springs.clear(); }
+
+    abstract start(act: Act, clock: number): void;
+    abstract move(clock: number, dt: number): void;
+    abstract shapes(): Shape[];
+}
+
+const HOP_SECONDS = 0.38;
+
+export class Rabbit extends Character {
+    home = 0;
+    landed = -9;
+    /** The letters its eyes and nose hold, so that they only move when they clearly have to. */
+    readonly held = new Map<string, readonly [number, number]>();
+    pose!: RabbitPose;
+    private began = 0;
+    private from = 0;
+    private to = 0;
+    private hops = 1;
+    private facing: 1 | -1;
+    private whenThere: (() => void) | null = null;
+    private readonly twitched = [-9, -9];
+    private nextTwitch = 2;
+    private nextBlink = 3;
+    private blinked = -9;
+
+    /** `side` is which way it faces at home: 1 looks right, from the left of the strip. */
+    constructor(readonly who: 'hopper' | 'grace', private readonly side: 1 | -1) { super(); this.facing = side; }
+
+    start(act: Act, clock: number): void { this.act = act; this.began = clock; }
+
+    /** Hop from here to `to`, facing the way it goes, then face in again. */
+    hopTo(to: number, clock: number): Promise<void> {
+        this.whenThere?.();
+        this.from = this.x;
+        this.to = to;
+        this.hops = Math.max(1, Math.round(Math.abs(to - this.x)));
+        this.facing = to > this.x ? 1 : -1;
+        this.start('hop', clock);
+        return new Promise(resolve => { this.whenThere = resolve; });
+    }
+
+    /** The strip changed size, so home has moved, and so has a hop on its way there. */
+    rehome(home: number): void {
+        if (this.act === 'hop' && this.to === this.home) this.to = home;
+        else if (this.act !== 'hop' && this.act !== 'away') this.x = home;
+        this.home = home;
+        this.held.clear();
+    }
+
+    move(clock: number, dt: number): void {
+        const calm = this.who === 'grace';
+        const t = clock - this.began;
+        let y = 0, squash = 1, lean = 0, kick = 0, reach = 0, tail = 0;
+        let ear = calm ? 0.55 : 0.42, bend = 0.18, splay = 0, flop = 1;
+        let headY = 0, headPitch = 0, headYaw = 0, eye = 'o';
+
+        if (clock > this.nextTwitch) {
+            this.twitched[Math.random() < 0.5 ? 0 : 1] = clock;
+            this.nextTwitch = clock + (calm ? 3 : 1.5) + Math.random() * 3;
+        }
+        if (clock > this.nextBlink) {
+            this.blinked = clock;
+            this.nextBlink = clock + 2 + Math.random() * 3.5;
+        }
+
+        switch (this.act) {
+            case 'away':
+                break;
+            case 'idle':
+                headYaw = 0.1 * Math.sin(clock * 0.5 + this.side) * Math.sin(clock * 0.23);
+                headPitch = 0.015 * Math.sin(clock * 1.2);
+                if (this.talking) {
+                    headPitch = 0.07 * Math.sin(clock * (calm ? 5 : 8));
+                    headY = 0.025 * Math.sin(clock * (calm ? 6 : 10));
+                    ear -= 0.12;
+                }
+                if (clock - this.blinked < 0.14) eye = '-';
+                break;
+            case 'work':            // typing into the editor, or pressing Run
+                headPitch = 0.1;
+                headY = 0.03 * Math.sin(clock * 9);
+                ear -= 0.1;
+                reach = 0.25 + 0.2 * Math.sin(clock * 15);
+                break;
+            case 'hop': {
+                const n = Math.floor(t / HOP_SECONDS), u = t / HOP_SECONDS - n;
+                const stride = (this.to - this.from) / this.hops;
+                if (n >= this.hops) {
+                    this.x = this.to;
+                    this.landed = clock;
+                    this.act = 'idle';
+                    this.facing = this.side;
+                    const there = this.whenThere;
+                    this.whenThere = null;
+                    there?.();
+                } else if (u < 0.2) {
+                    squash = 0.8; headPitch = -0.1; ear = 0.7;
+                } else if (u < 0.85) {
+                    const v = (u - 0.2) / 0.65;
+                    y = 1.1 * v * (1 - v); squash = 1.12; lean = 0.3 * (1 - 2 * v); kick = 1 - v; reach = v;
+                    ear = v < 0.5 ? 1.1 : 0.1; bend = v < 0.5 ? 0.5 : -0.2;
+                    this.x = this.from + stride * (n + v);
+                } else {
+                    squash = 0.84; ear = 0.9;
+                    this.landed = clock;
+                    this.x = this.from + stride * (n + 1);
+                }
+                break;
+            }
+            case 'listen':
+                ear = 0.04; bend = 0; headY = 0.08; headPitch = 0.1; headYaw = 0.15;
+                if (t > 1.8) this.act = 'idle';
+                break;
+            case 'startled':
+                if (t < 0.35) { y = 1.1 * (t / 0.35) * (1 - t / 0.35); squash = 1.12; }
+                ear = -0.1; bend = -0.05; splay = 0.2; headY = 0.08; eye = 'O'; flop = 0.1;
+                if (t > 1.4) this.act = 'idle';
+                break;
+            case 'happy': {
+                const u = (t / 0.42) % 1;
+                y = t < (calm ? 0.84 : 1.68) ? 0.95 * u * (1 - u) : 0;
+                ear = 0.2 + 0.3 * Math.sin(t * 15); bend = 0.1; headPitch = 0.1; eye = '^';
+                tail = 0.06 * Math.sin(t * 30);
+                if (t > 2.1) this.act = 'idle';
+                break;
+            }
+        }
+
+        const ears = [0, 1].map(i => {
+            const since = clock - this.twitched[i]!;
+            const twitch = since < 0.3 ? -0.45 * Math.sin(since / 0.3 * 9.4) : 0;
+            const base = this.spring(`ear${i}`, ear + twitch, dt, 3.4, 0.36);
+            return { base, tip: this.spring(`tip${i}`, bend - this.speed(`ear${i}`) * 0.035, dt, 2.6, 0.32) };
+        });
+        this.pose = {
+            clock, eye, y, tail, ears,
+            squash: this.spring('squash', squash, dt, 6, 0.55),
+            lean: this.spring('lean', lean, dt, 6, 0.8),
+            yaw: this.spring('yaw', this.facing > 0 ? 0.6 : Math.PI - 0.6, dt, 2.2, 0.9),
+            kick: this.spring('kick', kick, dt, 8, 0.8),
+            reach: this.spring('reach', reach, dt, 8, 0.8),
+            headY: this.spring('headY', headY, dt, 3, 0.6),
+            headPitch: this.spring('headPitch', headPitch, dt, 3, 0.6),
+            headYaw: this.spring('headYaw', this.facing * headYaw, dt, 2, 0.8),
+            splay: this.spring('splay', splay, dt, 3, 0.5),
+            flop: this.spring('flop', flop, dt, 3, 0.4),
+        };
+    }
+
+    private body(): Place {
+        const p = this.pose, k = this.who === 'grace' ? 0.94 : 1, wide = k / Math.sqrt(p.squash);
+        return chain(at(this.x, p.y, 0), turned(-p.yaw), tipped(p.lean), size(wide, k * p.squash, wide));
+    }
+
+    private head(): Place {
+        const p = this.pose;
+        return chain(this.body(), at(0.34, 1.08 + p.headY, 0), turned(-p.headYaw), tipped(p.headPitch));
+    }
+
+    shapes(): Shape[] {
+        const p = this.pose, { fur, pale } = FUR[this.who], { shapes, add } = gather();
+        const body = this.body(), head = this.head(), breath = 1 + 0.018 * Math.sin(p.clock * 2.4);
+        add(body, -0.42, 0.62, 0, 0.62, 0.56 * breath, 0.5, fur, 0.12);
+        add(body, 0.08, 0.66, 0, 0.42, 0.5 * breath, 0.38, fur, -0.3);
+        add(body, 0.3, 0.62, 0, 0.24, 0.36 * breath, 0.26, pale, -0.25);
+        add(body, -1.05, 0.6 + p.tail, 0, 0.22, 0.22, 0.22, pale);
+        add(head, 0.2, 0.2, 0, 0.42, 0.36, 0.36, fur);
+        add(head, 0.45, 0.06, 0, 0.22, 0.17, 0.22, pale);
+        for (const s of [-1, 1]) {
+            add(body, -0.42, 0.44, s * 0.32, 0.42, 0.42, 0.24, fur);
+            add(body, -0.2 - p.kick * 0.45, 0.11 - p.kick * 0.02, s * 0.36, 0.42, 0.11, 0.14, pale, p.kick * 0.7);
+            add(body, 0.36 + p.reach * 0.25, 0.12 + p.reach * 0.16, s * 0.18, 0.2, 0.11, 0.11, pale, p.reach * 0.4);
+            add(body, 0.3 + p.reach * 0.1, 0.3, s * 0.18, 0.12, 0.26, 0.11, fur, p.reach * 0.6);
+            add(head, 0.16, 0.06, s * 0.2, 0.22, 0.2, 0.16, fur);
+            // ★ Hopper's near ear is crooked and Grace's are straight, so the two are told apart by
+            // shape and not only by colour. It flops BACK: forward, it hid behind the other ear.
+            const crooked = this.who === 'hopper' && s === 1, flop = crooked ? p.flop : 0;
+            const { base, tip } = p.ears[s < 0 ? 0 : 1]!;
+            const ear = chain(head, at(0.08, 0.46, s * 0.17), rolled(s * (0.16 + p.splay)), tipped(base + 0.22 * flop));
+            const end = chain(ear, at(0, 0.48, 0), tipped(tip + 1.75 * flop));
+            add(ear, 0, 0.24, 0, 0.1, 0.32, 0.13, fur);
+            add(ear, 0.05, 0.26, 0, 0.065, 0.25, 0.085, PINK);
+            add(end, 0, 0.2, 0, 0.085, 0.3, 0.115, fur);
+            if (!crooked) add(end, 0.045, 0.16, 0, 0.055, 0.22, 0.07, PINK);
+        }
+        return shapes;
+    }
+
+    /** Where its nose is, and whichever of its eyes can be seen. */
+    face(): { eyes: (Point | null)[]; nose: Point } {
+        const head = join(CAMERA, this.head());
+        const spot = (x: number, y: number, z: number): Point => {
+            const p = join(head, at(x, y, z));
+            return [p[3], p[7]];
+        };
+        return {
+            eyes: [-1, 1].map(s => head[10] * s + head[8] * 0.55 > 0.2 ? spot(0.4, 0.25, s * 0.34) : null),
+            nose: spot(0.68, 0.12, 0),
+        };
+    }
+}
+
+/** An old frog on a stone. She breathes, and blinks, and turns slowly to whoever is speaking. */
+export class Frog extends Character {
+    /** Who she is listening to: -1 is Hopper's side, 1 is Grace's. */
+    look = 0;
+    /** How much of her is there, 0 to 1: she and her pond come and go letter by letter. */
+    shown = 0;
+    eye = 'o';
+    private clock = 0;
+    private yaw = Math.PI / 2;
+    private throat = 0;
+    private blinked = -9;
+    private nextBlink = 3;
+
+    /** ★ Whatever happens, she blinks. */
+    start(act: Act, clock: number): void {
+        if (act === 'away' || act === 'idle') this.act = act;
+        else if (act !== 'work') this.blinked = clock;
+    }
+
+    move(clock: number, dt: number): void {
+        if (clock > this.nextBlink) { this.blinked = clock; this.nextBlink = clock + 5 + Math.random() * 5; }
+        this.clock = clock;
+        this.eye = clock - this.blinked < 0.5 ? '-' : 'o';
+        this.yaw = this.spring('yaw', Math.PI / 2 - this.look * 0.2, dt, 0.35, 1);
+        this.throat = this.spring('throat', this.talking ? 0.16 + 0.14 * Math.sin(clock * 7) : 0, dt, 4, 0.7);
+    }
+
+    shapes(): Shape[] {
+        const { shapes, add } = gather(), ground = at(this.x, 0, 0);
+        add(ground, 0, 0.16, 0, 1.12, 0.34, 0.8, STONE);
+        add(ground, -0.5, 0.08, 0.2, 0.7, 0.24, 0.6, STONE);
+        const body = chain(ground, at(0, 0.42, 0), turned(-this.yaw), size(0.9, 0.9, 0.9));
+        const breath = 1 + 0.03 * Math.sin(this.clock * 1.3), throat = 1 + 0.07 * Math.sin(this.clock * 3.1) + this.throat;
+        add(body, -0.12, 0.46, 0, 0.62, 0.46 * breath, 0.64, GREEN);
+        add(body, 0.16, 0.82, 0, 0.5, 0.3, 0.62, GREEN);
+        add(body, 0.3, 0.4, 0, 0.36, 0.36 * breath, 0.42, CREAM);
+        add(body, 0.36, 0.62, 0, 0.32 * throat, 0.22 * throat, 0.46 * Math.sqrt(throat), CREAM);
+        for (const s of [-1, 1]) {
+            add(body, 0.2, 1.1, s * 0.4, 0.2, 0.23, 0.2, GREEN);
+            add(body, -0.05, 0.26, s * 0.7, 0.5, 0.3, 0.24, DARK_GREEN, 0.15);
+            add(body, 0.36, 0.05, s * 0.82, 0.32, 0.08, 0.2, GREEN);
+            add(body, 0.46, 0.26, s * 0.4, 0.12, 0.32, 0.12, DARK_GREEN);
+            add(body, 0.62, 0.04, s * 0.42, 0.2, 0.06, 0.17, GREEN);
+        }
+        return shapes;
+    }
+}
+
+// ── Where a face's letters go ───────────────────────────────────────────────────────────────
+
+/** The strip as a grid of letters. `unit` is the pixels to one unit of a character's size. */
+export interface Grid {
+    width: number; height: number;
+    unit: number; font: number; cellWidth: number;
+    /** The middle of the strip, and the ground the characters stand on, in pixels. */
+    middle: number; ground: number;
+}
+
+/** Everyone shrinks with the strip. On a narrow page the bubbles go above them, so they are smaller. */
+export function gridFor(width: number, height: number, narrow: boolean): Grid {
+    const unit = narrow ? Math.min(height * 0.206, width / 8.4) : height * 0.3147;
+    const font = Math.max(6, Math.round(unit / (narrow ? 5.6 : 5.125)));
+    return { width, height, unit, font, cellWidth: font * 0.6, middle: width / 2, ground: height - unit * 0.4 };
+}
+
+/** One letter set by hand. A space clears its cell. */
+export interface SetLetter { column: number; row: number; letter: string; colour: string; }
+
+export function faceOf(character: Rabbit | Frog, grid: Grid): SetLetter[] {
+    const { unit, cellWidth, font, middle, ground } = grid;
+    const across = (x: number) => (middle + x * unit) / cellWidth, down = (y: number) => (ground - y * unit) / font;
+    const letters: SetLetter[] = [];
+    const set = (column: number, row: number, letter: string, colour = '#ffffff') => { letters.push({ column, row, letter, colour }); };
+
+    if (character instanceof Frog) {
+        // ★ Counted out from her middle column, so the two sides always match, and her mouth never
+        // slides about under her eyes when she turns.
+        const column = Math.floor(across(character.x)), reach = Math.round(0.36 * unit / cellWidth);
+        const eyes = Math.floor(down(1.5)), mouth = Math.floor(down(1.03));
+        for (let q = -reach; q <= reach; q++)
+            set(column + q, mouth, q === -reach ? '\\' : q === reach ? '/' : '_', '#3f5f38');
+        for (const s of [-1, 1]) {
+            const q = column + s * reach;
+            set(q - 2, eyes, ' ');
+            set(q - 1, eyes, '(', '#86bb66');
+            set(q, eyes, character.eye, '#ffd84d');
+            set(q + 1, eyes, ')', '#86bb66');
+            set(q + 2, eyes, ' ');
+        }
+        return letters;
+    }
+
+    // ★ An eye can only move a whole letter at a time, so one that followed the head exactly
+    // jumped about: 53 times in 15 seconds of Hopper talking (measured). It holds its letter until
+    // it has clearly left it, and the nose keeps its place beside the eye.
+    const { eyes, nose } = character.face(), { held } = character;
+    const seen: { cell: readonly [number, number]; x: number; y: number }[] = [];
+    eyes.forEach((spot, i) => {
+        if (!spot) return;
+        const x = across(spot[0]), y = down(spot[1]);
+        let cell = held.get(`eye${i}`);
+        if (!cell || Math.abs(x - cell[0] - 0.5) > 0.95 || Math.abs(y - cell[1] - 0.5) > 0.85)
+            held.set(`eye${i}`, cell = [Math.floor(x), Math.floor(y)]);
+        seen.push({ cell, x, y });
+        set(cell[0] - 1, cell[1], ' ');
+        set(cell[0] + 1, cell[1], ' ');
+        set(cell[0], cell[1], character.pose.eye);
+    });
+    const x = across(nose[0]), y = down(nose[1]), eye = seen[0];
+    if (!eye) {
+        set(Math.floor(x), Math.floor(y), 'Y', '#ff8f9c');
+        return letters;
+    }
+    let off = held.get('nose');
+    if (!off || Math.abs(x - eye.x - off[0]) > 0.8 || Math.abs(y - eye.y - off[1]) > 0.8)
+        held.set('nose', off = [Math.round(x - eye.x), Math.round(y - eye.y)]);
+    set(eye.cell[0] + off[0], eye.cell[1] + off[1], 'Y', '#ff8f9c');
+    return letters;
+}
+
+// ── Light ───────────────────────────────────────────────────────────────────────────────────
+
+function unitLength(x: number, y: number, z: number): Colour {
+    const l = Math.hypot(x, y, z);
+    return [x / l, y / l, z / l];
+}
+const KEY = unitLength(0.05, 0.62, 0.8), RIM = unitLength(-0.8, 0.45, -0.35);
+
+/** A shape made ready to be looked at: where it is, how far it reaches, and the way back into it. */
+interface Solid { into: readonly number[]; x: number; y: number; z: number; rx: number; ry: number; depth: number; colour: Colour; }
+interface Figure { solids: Solid[]; left: number; right: number; bottom: number; top: number; frog: boolean; }
+
+function figureOf(character: Rabbit | Frog): Figure {
+    const solids = character.shapes().map(({ place, colour }): Solid => {
+        const [a, b, c, x, d, e, f, y, g, h, i, z] = join(CAMERA, place);
+        const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+        const into = [(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det,
+            (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det,
+            (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det];
+        return {
+            into, x, y, z, colour, rx: Math.hypot(a, b, c), ry: Math.hypot(d, e, f),
+            depth: into[2]! ** 2 + into[5]! ** 2 + into[8]! ** 2,
+        };
+    });
+    return {
+        solids, frog: character instanceof Frog,
+        left: Math.min(...solids.map(s => s.x - s.rx)), right: Math.max(...solids.map(s => s.x + s.rx)),
+        bottom: Math.min(...solids.map(s => s.y - s.ry)), top: Math.max(...solids.map(s => s.y + s.ry)),
+    };
+}
+
+/** What is seen at one point: the nearest shape's colour, and how brightly it is lit. Null is air. */
+function look(figure: Figure, px: number, py: number): { light: number; colour: Colour } | null {
+    if (px < figure.left || px > figure.right || py < figure.bottom || py > figure.top) return null;
+    let nearest = -Infinity, hit: Solid | null = null, hx = 0, hy = 0, hz = 0;
+    for (const s of figure.solids) {
+        const dx = px - s.x, dy = py - s.y;
+        if (dx > s.rx || dx < -s.rx || dy > s.ry || dy < -s.ry) continue;
+        const m = s.into;
+        const ox = m[0]! * dx + m[1]! * dy, oy = m[3]! * dx + m[4]! * dy, oz = m[6]! * dx + m[7]! * dy;
+        const b = ox * m[2]! + oy * m[5]! + oz * m[8]!;
+        const under = b * b - s.depth * (ox * ox + oy * oy + oz * oz - 1);
+        if (under < 0) continue;
+        const along = (-b + Math.sqrt(under)) / s.depth;
+        if (s.z + along <= nearest) continue;
+        nearest = s.z + along;
+        hit = s;
+        hx = ox + m[2]! * along; hy = oy + m[5]! * along; hz = oz + m[8]! * along;
+    }
+    if (!hit) return null;
+    const m = hit.into;
+    const [nx, ny, nz] = unitLength(m[0]! * hx + m[3]! * hy + m[6]! * hz,
+        m[1]! * hx + m[4]! * hy + m[7]! * hz, m[2]! * hx + m[5]! * hy + m[8]! * hz);
+    const key = Math.max(0, nx * KEY[0] + ny * KEY[1] + nz * KEY[2]);
+    const rim = Math.max(0, nx * RIM[0] + ny * RIM[1] + nz * RIM[2]);
+    return { light: Math.min(1, 0.2 + 0.8 * key + 0.45 * rim * rim), colour: hit.colour };
+}
+
+// ── The page's half: letters on a canvas ────────────────────────────────────────────────────
+
+const FAMILY = "'JetBrains Mono', 'Cascadia Code', Consolas, monospace";
+const LETTERS = " .'`,:;-~=+*/\\|()<>^vcoxsznuaeTYLJ7O0%#&@8B";
+
+/** Every letter's ink in six squares, two across and three down; `nearest` finds the best fit. */
+class Inks {
+    private readonly inks: { letter: string; ink: number[] }[];
+    private readonly known = new Map<number, string>();
+
+    constructor(font: number) {
+        const scale = 8, w = Math.round(font * 0.6 * scale), h = font * scale;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const g = canvas.getContext('2d', { willReadFrequently: true })!;
+        g.font = `700 ${h * 1.05}px ${FAMILY}`;
+        g.textBaseline = 'middle';
+        g.textAlign = 'center';
+        g.fillStyle = '#fff';
+        this.inks = [...LETTERS].map(letter => {
+            g.clearRect(0, 0, w, h);
+            g.fillText(letter, w / 2, h / 2);
+            const { data } = g.getImageData(0, 0, w, h), ink = [0, 0, 0, 0, 0, 0];
+            for (let y = 0; y < h; y++)
+                for (let x = 0; x < w; x++)
+                    ink[Math.floor(y * 3 / h) * 2 + Math.floor(x * 2 / w)]! += data[(y * w + x) * 4 + 3]!;
+            return { letter, ink };
+        });
+        const most = 0.8 * Math.max(...this.inks.flatMap(l => l.ink));
+        for (const l of this.inks) l.ink = l.ink.map(a => Math.min(1, a / most));
+    }
+
+    nearest(want: readonly number[]): string {
+        const key = want.reduce((k, v) => k * 9 + Math.round(v * 8), 0);
+        const known = this.known.get(key);
+        if (known !== undefined) return known;
+        let best = ' ', least = Infinity;
+        for (const { letter, ink } of this.inks) {
+            const off = ink.reduce((sum, v, i) => sum + (v - want[i]!) ** 2, 0);
+            if (off < least) { least = off; best = letter; }
+        }
+        this.known.set(key, best);
+        return best;
+    }
+}
+
+/** The same number every time for the same cell, so the grass stays where it grew. */
+function scatter(n: number): number {
+    const s = Math.sin(n * 127.1) * 43758.5;
+    return s - Math.floor(s);
+}
+
+const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+
+/** The strip along the bottom of the page: the ground, and whoever is on it. */
+export class Characters {
+    private readonly hopper = new Rabbit('hopper', 1);
+    private readonly grace = new Rabbit('grace', -1);
+    private readonly maria = new Frog();
+    private readonly rabbits = [this.hopper, this.grace];
+    private readonly all = [this.maria, this.hopper, this.grace];
+    private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
+    private readonly inks = new Map<number, Inks>();
+    private grid = gridFor(1, 1, false);
+    private clock = 0;
+    private last = 0;
+    private stale = true;
+
+    constructor(private readonly canvas: HTMLCanvasElement, private readonly narrow: MediaQueryList) {
+        new ResizeObserver(() => this.measure()).observe(canvas);
+        narrow.addEventListener('change', () => this.measure());
+        this.still.addEventListener('change', () => { this.stale = true; });
+        this.measure();
+        // ⚠ Letters are chosen by their ink, so the page's own font has to be there first.
+        document.fonts.load(`700 14px ${FAMILY}`).catch(() => { /* a fallback font draws them too */ })
+            .then(() => { requestAnimationFrame(now => this.tick(now)); });
+    }
+
+    private of(who: Who): Rabbit | Frog {
+        return who === 'hopper' ? this.hopper : who === 'grace' ? this.grace : this.maria;
+    }
+
+    /** Just past the edge of the strip, on the side a rabbit comes from. */
+    private offstage(rabbit: Rabbit): number {
+        return Math.sign(rabbit.home) * (this.grid.middle / this.grid.unit + 1.3);
+    }
+
+    /** Arrive. Resolves while a rabbit is still hopping in, so that two of them come together. */
+    async enter(who: Who): Promise<void> {
+        const character = this.of(who);
+        if (this.still.matches) { this.put(who); return; }
+        if (character instanceof Rabbit) {
+            character.x = this.offstage(character);
+            void character.hopTo(character.home, this.clock);
+            await wait(600);
+        } else {
+            character.start('idle', this.clock);
+            await wait(1000);
+        }
+    }
+
+    /** Be there, with no arriving. Nothing happens to somebody who already is. */
+    put(who: Who): void {
+        const character = this.of(who);
+        if (character.act !== 'away') return;
+        if (character instanceof Rabbit) character.x = character.home;
+        character.start('idle', this.clock);
+        this.stale = true;
+    }
+
+    /** Go. Resolves when they have gone. */
+    async leave(who: Who): Promise<void> {
+        const character = this.of(who);
+        character.talking = false;
+        if (!this.still.matches && character instanceof Rabbit)
+            // ⚠ The wait is a way out: a hidden tab stops drawing, and a hop only ends by being drawn.
+            await Promise.race([character.hopTo(this.offstage(character), this.clock), wait(2500)]);
+        character.start('away', this.clock);
+        this.stale = true;
+        if (!this.still.matches && character instanceof Frog) await wait(1000);
+    }
+
+    /** Whose bubble is up, or null for nobody's. Maria turns towards a rabbit who is speaking. */
+    speaking(who: Who | null): void {
+        for (const [name, character] of [['hopper', this.hopper], ['grace', this.grace], ['maria', this.maria]] as const)
+            character.talking = name === who;
+        if (who) this.maria.look = who === 'hopper' ? -1 : who === 'grace' ? 1 : 0;
+    }
+
+    /** At the keyboard, or pressing Run. */
+    working(who: Who, on: boolean): void {
+        const character = this.of(who);
+        if (character.act !== 'hop' && character.act !== 'away') character.start(on ? 'work' : 'idle', this.clock);
+    }
+
+    /** How everyone there takes something, or only `who`. */
+    react(how: 'happy' | 'listen' | 'startled', who?: Who): void {
+        if (this.still.matches) return;
+        for (const character of who ? [this.of(who)] : this.all)
+            if (character.act !== 'away' && character.act !== 'hop') character.start(how, this.clock);
+    }
+
+    private measure(): void {
+        const { clientWidth: width, clientHeight: height } = this.canvas;
+        if (width === 0 || height === 0) return;
+        const ratio = Math.min(2, devicePixelRatio || 1);
+        this.canvas.width = Math.round(width * ratio);
+        this.canvas.height = Math.round(height * ratio);
+        this.grid = gridFor(width, height, this.narrow.matches);
+        const { unit, cellWidth, middle } = this.grid;
+        const home = this.narrow.matches ? middle / unit / 2 : middle / unit - 1.45;
+        this.hopper.rehome(-home);
+        this.grace.rehome(home);
+        this.maria.x = ((Math.floor(middle / cellWidth) + 0.5) * cellWidth - middle) / unit;     // on a whole letter
+        this.stale = true;
+    }
+
+    private tick(now: number): void {
+        requestAnimationFrame(next => this.tick(next));
+        if (this.still.matches) {
+            // Motion turned off: nobody moves, and the strip is drawn only when somebody comes or goes.
+            if (!this.stale) return;
+            this.maria.shown = this.maria.act === 'away' ? 0 : 1;
+            for (const character of this.all) { character.settle(); character.move(0, 0); }
+        } else {
+            if (now - this.last < 30) return;         // thirty a second is plenty for letters
+            const dt = Math.min(0.05, (now - this.last) / 1000);
+            this.last = now;
+            this.clock += dt;
+            this.maria.shown = Math.max(0, Math.min(1, this.maria.shown + (this.maria.act === 'away' ? -dt : dt)));
+            for (const character of this.all)
+                for (let i = 0; i < 4; i++) character.move(this.clock, dt / 4);
+        }
+        this.stale = false;
+        this.draw();
+    }
+
+    private draw(): void {
+        const g = this.canvas.getContext('2d');
+        if (!g) return;
+        const { width, height, unit, font, cellWidth, middle, ground } = this.grid, { clock } = this;
+        let inks = this.inks.get(font);
+        if (!inks) this.inks.set(font, inks = new Inks(font));
+        const ratio = this.canvas.width / width;
+        g.setTransform(ratio, 0, 0, ratio, 0, 0);
+        g.clearRect(0, 0, width, height);
+        g.font = `700 ${font * 1.05}px ${FAMILY}`;
+        g.textBaseline = 'middle';
+        g.textAlign = 'center';
+
+        const pond = this.maria.shown;
+        const rabbits = this.rabbits.filter(rabbit => rabbit.act !== 'away');
+        const there = pond > 0 ? [this.maria, ...rabbits] : rabbits;
+        const figures = there.map(figureOf);
+        const byHand = new Map<string, SetLetter & { frog: boolean }>();
+        for (const character of there)
+            for (const letter of faceOf(character, this.grid))
+                byHand.set(`${letter.column},${letter.row}`, { ...letter, frog: character instanceof Frog });
+        const worldX = (x: number) => (x - middle) / unit, worldY = (y: number) => (ground - y) / unit;
+        const want = [0, 0, 0, 0, 0, 0];
+
+        for (let row = 0; row * font < height; row++) for (let column = 0; column * cellWidth < width; column++) {
+            const x = column * cellWidth, y = row * font;
+            const wx = worldX(x + cellWidth / 2), wy = worldY(y + font / 2);
+            const put = (letter: string, colour: string) => {
+                g.fillStyle = colour;
+                g.fillText(letter, x + cellWidth / 2, y + font / 2);
+            };
+            // Whether this cell is one of those where Maria and her pond have arrived.
+            const arrived = scatter(column * 3.7 + row * 11.3) < pond;
+            const set = byHand.get(`${column},${row}`);
+            if (set && (arrived || !set.frog)) {
+                if (set.letter !== ' ') put(set.letter, set.colour);
+                continue;
+            }
+
+            let filled = 0, light = 0, red = 0, green = 0, blue = 0;
+            for (let i = 0; i < 6; i++) {
+                let seen: ReturnType<typeof look> = null;
+                for (const figure of figures) {
+                    if (figure.frog && !arrived) continue;
+                    seen = look(figure, worldX(x + cellWidth * (i % 2 ? 0.75 : 0.25)), worldY(y + font * ((i >> 1) + 0.5) / 3));
+                    if (seen) break;
+                }
+                want[i] = seen ? seen.light ** 1.25 : 0;
+                if (!seen) continue;
+                filled++;
+                light += seen.light;
+                red += seen.colour[0]; green += seen.colour[1]; blue += seen.colour[2];
+            }
+            if (filled) {
+                const letter = inks.nearest(want), k = (0.42 + 0.75 * light / filled) / filled;
+                if (letter !== ' ') put(letter, rgb(red * k, green * k, blue * k));
+            } else if (arrived && wy < 0.12 && Math.abs(wx) < 2.5 - 0.5 * wy - 0.25 * scatter(row * 5)) {
+                const wave = Math.sin(wx * 2.2 + row * 1.9 + clock * 0.7) + Math.sin(wx * 5.1 - clock * 1.1 + row);
+                const k = 0.5 + 0.22 * wave;
+                if (wave > -0.35) put(wave > 1.1 ? '~' : wave > 0.3 ? '-' : '.', rgb(70 * k, 130 * k, 190 * k));
+            } else if (wy < 0.02 + 0.2 * scatter(column * 3 + 1) * scatter(column + 7) && scatter(column * 7.3 + row * 3.1) > 0.3) {
+                // Grass in a light wind. It parts where a rabbit has just landed.
+                let parted = 0;
+                for (const rabbit of rabbits)
+                    parted += 4 * Math.sign(wx - rabbit.x) * Math.max(0, 1 - Math.abs(wx - rabbit.x) / 1.5)
+                        * Math.max(0, 1 - (clock - rabbit.landed) * 1.6);
+                const sway = Math.sin(clock * 1.5 + wx * 1.6) + 0.5 * Math.sin(clock * 2.3 + column) + parted;
+                const k = 0.45 + 0.5 * scatter(column * 5 + row);
+                put(sway > 0.55 ? '/' : sway < -0.55 ? '\\' : scatter(column + row * 9) > 0.85 ? ',' : '|', rgb(70 * k, 165 * k, 90 * k));
+            }
+        }
+    }
+}
+
+function rgb(red: number, green: number, blue: number): string {
+    return `rgb(${Math.min(255, red) | 0}, ${Math.min(255, green) | 0}, ${Math.min(255, blue) | 0})`;
+}

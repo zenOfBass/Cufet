@@ -50,22 +50,21 @@
 
   <!-- Grace and Hopper, around the edge, with their bubbles. -->
   <div id="stage" class="stage">
+    <!-- They are drawn here, all three and the ground (tutorial/characters.ts). Each figure below
+         is a bubble, and the place to click its speaker. -->
+    <canvas id="characters" aria-hidden="true"></canvas>
     <figure class="rabbit" id="hopper" data-who="hopper" hidden>
       <div class="bubble" role="status" hidden></div>
-      <img src="./rabbit.svg" alt="">
-      <figcaption>Hopper</figcaption>
+      <div class="body"></div>
     </figure>
     <figure class="rabbit" id="grace" data-who="grace" hidden>
       <div class="bubble" role="status" hidden></div>
-      <img src="./rabbit.svg" alt="">
-      <figcaption>Grace</figcaption>
+      <div class="body"></div>
     </figure>
-    <!-- Maria, the frog, from lesson 9: she only speaks (tutorial/DESIGN.md). Placeholder art: the
-         frog emoji, until the rabbits' art is replaced too. -->
+    <!-- Maria, the frog, from lesson 9: she only speaks (tutorial/DESIGN.md). -->
     <figure class="rabbit" id="maria" data-who="maria" hidden>
       <div class="bubble" role="status" hidden></div>
-      <span class="face" aria-hidden="true">🐸</span>
-      <figcaption>Maria</figcaption>
+      <div class="body"></div>
     </figure>
   </div>
 
