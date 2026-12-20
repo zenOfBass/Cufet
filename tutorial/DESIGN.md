@@ -32,6 +32,7 @@ possibly a child.
 - **Like Animal Crossing:** the words appear a letter at a time, with little noises, so a conversation has its own pace. They pause for a breath at the end of a sentence.
 - **The first click or Enter says the rest at once; the next one moves on.**
 - **Each has a voice:** Hopper's is high and quick, Grace's is lower and calmer, and Maria's is slow and croaks. A question goes up at the end.
+- **The bubbles are like a storybook's:** warm cream and a little uneven, with the speaker's name on a tag in their own colour. The rest of the screen is dark and made of letters, so a bubble is plainly somebody talking, and not code.
 - **An answer to type isn't spoken.** It appears when the words are done.
 - **Typing taps softly,** like a quiet typewriter: a letter, a space, Enter and a deletion each have their own tap. The player's own typing is quieter than the rabbits'.
 - **Sound can be turned off,** by a button at the top, and it stays off. A browser allows no sound before the first click or key, so a small start screen comes first. With sound off there's none.

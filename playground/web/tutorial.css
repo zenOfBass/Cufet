@@ -47,8 +47,15 @@
     --link:        #63c0ff;
     --error:       #e55454;
 
-    --bubble:      #f4f1e8;
-    --bubble-text: #1d1f23;
+    --bubble:      #fbf6e9;
+    --bubble-text: #33291f;
+    --bubble-edge: #d9cfb6;
+    --bubble-code: #eadfc6;
+    --bubble-code-text: #7a3d12;
+    /* Each speaker's own colour, on their name tag: characters.ts has their fur. */
+    --hopper:      #d9a877;
+    --grace:       #b4c0d8;
+    --maria:       #8fc46f;
     /* The strip the rabbits live in. Shorter on a short window, so the output box keeps room. */
     /* The characters' strip. On a short window it shrinks, and they shrink with it. */
     --stage-height: clamp(150px, 30vh, 228px);
@@ -322,72 +329,107 @@ body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
 #maria .body { top: 35%; }
 
 .bubble {
+    --who: var(--hopper);
     position: absolute;
     z-index: 1;
-    top: 14px;
+    top: 22px;
     width: max-content;
-    max-width: min(620px, calc(100vw - 2 * var(--speaker) - 24px));
-    max-height: calc(var(--stage-height) - 28px);
+    max-width: min(560px, calc(100vw - 2 * var(--speaker) - 32px));
     pointer-events: auto;
-    overflow: auto;
-    padding: 10px 14px 22px;
-    border-radius: 14px;
+    padding: 18px 8px 12px 22px;
+    /* A little uneven, as if it were cut out by hand. */
+    border-radius: 26px 28px 24px 30px / 28px 24px 30px 24px;
     background: var(--bubble);
     color: var(--bubble-text);
-    font-size: 15px;
-    line-height: 1.4;
+    font-size: 16px;
+    line-height: 1.45;
     cursor: pointer;
-    box-shadow: 0 4px 18px rgb(0 0 0 / 35%);
+    box-shadow: 0 3px 0 var(--bubble-edge), 0 8px 22px rgb(0 0 0 / 45%);
+    animation: pop 0.22s cubic-bezier(0.3, 1.6, 0.6, 1);
 }
+@keyframes pop { from { transform: scale(0.8); opacity: 0; } }
 
-/* Beside each rabbit, inside the strip, so a bubble never covers the output. */
-#hopper .bubble { left: 100%; border-bottom-left-radius: 2px; }
-#grace .bubble  { right: 100%; border-bottom-right-radius: 2px; }
-#maria .bubble  { left: 100%; border-bottom-left-radius: 2px; }
+/* Beside each speaker, inside the strip, so a bubble never covers the output. */
+#hopper .bubble, #maria .bubble { left: calc(100% + 6px); transform-origin: 0 70%; }
+#grace .bubble { right: calc(100% + 6px); transform-origin: 100% 70%; --who: var(--grace); }
+#maria .bubble { --who: var(--maria); }
 /* With Maria between them, each bubble keeps to the gap beside its own speaker. */
-.stage.with-maria .bubble { max-width: min(470px, calc(50vw - 1.5 * var(--speaker) - 16px)); }
+.stage.with-maria .bubble { max-width: min(470px, calc(50vw - 1.5 * var(--speaker) - 24px)); }
+
+/* The tail, pointing at whoever is talking. */
+.bubble::before {
+    content: '';
+    position: absolute;
+    bottom: 22px;
+    left: -15px;
+    width: 20px;
+    height: 18px;
+    background: var(--bubble);
+    clip-path: polygon(0 70%, 100% 0, 100% 100%);
+}
+#grace .bubble::before { left: auto; right: -15px; clip-path: polygon(100% 70%, 0 0, 0 100%); }
+
+/* The name, on a tag in its owner's colour. */
+.bubble .speaker {
+    position: absolute;
+    top: -13px;
+    left: 18px;
+    padding: 2px 13px 3px;
+    border-radius: 12px;
+    background: var(--who);
+    color: #241a10;
+    font-size: 13px;
+    line-height: 1.4;
+    transform: rotate(-3deg);
+}
+#grace .bubble .speaker { left: auto; right: 18px; transform: rotate(3deg); }
+
+/* The words. A very long answer scrolls in here, so that the name and the tail stay put. */
+.bubble .inside { max-height: calc(var(--stage-height) - 64px); overflow: auto; padding-right: 14px; scrollbar-width: thin; scrollbar-color: var(--bubble-edge) transparent; }
+
 /* Not said yet: there, and its room kept, but not to be seen. */
 .bubble .unsaid, .bubble.talking .next, .bubble.talking .offer { opacity: 0; }
-.bubble .speaker { display: block; font-size: 12px; opacity: 0.65; }
 
 .bubble code {
     font-family: var(--mono);
-    font-size: 13px;
-    background: rgb(0 0 0 / 8%);
-    padding: 0 4px;
-    border-radius: 3px;
+    font-size: 14px;
+    background: var(--bubble-code);
+    color: var(--bubble-code-text);
+    padding: 1px 5px;
+    border-radius: 5px;
 }
 
 /* An answer to type, never to copy: DESIGN.md, "The answer must be typed in by hand". */
 .bubble .answer {
     display: block;
     margin-top: 6px;
-    padding: 6px 8px;
+    padding: 6px 10px;
     font-family: var(--mono);
     font-size: 14px;
     white-space: pre-wrap;
-    background: rgb(0 0 0 / 8%);
-    border-radius: 4px;
+    background: var(--bubble-code);
+    color: var(--bubble-code-text);
+    border-radius: 10px;
     user-select: none;
     -webkit-user-select: none;
 }
 
+/* All said: an arrow on the bottom edge, bobbing until it is read. */
 .bubble .next {
     position: absolute;
-    right: 12px;
-    bottom: 4px;
-    font-size: 16px;
-    color: rgb(0 0 0 / 55%);
-    animation: nudge 1.2s ease-in-out infinite;
+    right: 30px;
+    bottom: -7px;
+    width: 18px;
+    height: 12px;
+    background: var(--who);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    animation: bob 1s ease-in-out infinite;
 }
+@keyframes bob { 50% { transform: translateY(3px); } }
 
-/* The ▸ leans forward now and then: there's more to read. */
-@keyframes nudge {
-    0%, 100% { transform: translateX(0); }
-    50%      { transform: translateX(3px); }
-}
+.bubble .offer { display: block; margin-top: 8px; font-size: 14px; padding: 4px 14px; border-radius: 14px; background: var(--who); border-color: transparent; color: #241a10; }
 
-.bubble .offer { margin-top: 8px; font-size: 13px; padding: 4px 12px; }
+@media (prefers-reduced-motion: reduce) { .bubble, .bubble .next { animation: none; } }
 
 /* ── the Field Guide ─────────────────────────────────────────────────────────────────────── */
 
@@ -480,8 +522,14 @@ body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
     :root { --stage-height: clamp(200px, 35vh, 272px); }
     .stage { --speaker: 34vw; }
     .rabbit .body, #maria .body { top: 42%; }
-    .stage .bubble, .stage.with-maria .bubble { top: 8px; max-width: none; width: calc(100vw - 20px); max-height: calc(var(--stage-height) - 16px); }
+    .stage .bubble, .stage.with-maria .bubble { top: 20px; max-width: none; width: calc(100vw - 20px); }
+    .bubble .inside { max-height: calc(var(--stage-height) - 56px); }
+    /* The tail points down instead, at each one's head. */
+    .bubble::before, #grace .bubble::before { bottom: -13px; left: 30%; right: auto; width: 20px; height: 15px; clip-path: polygon(0 0, 100% 0, 45% 100%); }
+    #grace .bubble::before { left: auto; right: 30%; }
+    #maria .bubble::before { left: calc(50% - 10px); }
     #hopper .bubble { left: 10px; }
     #grace .bubble { right: 10px; }
     #maria .bubble { left: calc(var(--speaker) / 2 - 50vw + 10px); }
+    #hopper .bubble, #maria .bubble, #grace .bubble { transform-origin: 50% 100%; }
 }

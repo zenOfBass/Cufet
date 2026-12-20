@@ -263,9 +263,9 @@ async function say(lines: Line[], options: SayOptions = {}): Promise<void> {
         characters.put(line.who);
         characters.speaking(line.who);
         stageFits();
-        bubble.innerHTML = `<b class="speaker">${NAMES[line.who]}</b><span class="words">` + inline(line.text)
+        bubble.innerHTML = `<b class="speaker">${NAMES[line.who]}</b><div class="inside"><span class="words">` + inline(line.text)
             + (line.answer ? `<span class="answer">${escapeHtml(line.answer)}</span>` : '')
-            + '</span><span class="next" aria-hidden="true">▸</span>';
+            + '</span></div><span class="next" aria-hidden="true"></span>';
         const offer = i === lines.length - 1 ? options.offer : undefined;
         if (offer) {
             const button = document.createElement('button');
@@ -273,7 +273,7 @@ async function say(lines: Line[], options: SayOptions = {}): Promise<void> {
             button.className = 'offer';
             button.textContent = offer.label;
             button.addEventListener('click', event => { event.stopPropagation(); offer.act(); hideBubbles(); });
-            bubble.append(button);
+            bubble.querySelector('.inside')!.append(button);
         }
         bubble.classList.remove('talking');
         bubble.hidden = false;
