@@ -184,6 +184,9 @@ Hello, friend!
 | A second `Define friends` line | `That doesn't work: 'friends' is already defined in this scope.` and more | **Grace:** One `Define` per variable. Add Lettuce to the line that's already there. |
 | `"lettuce"`, with a small l | Prints `Hello, lettuce!`, but isn't done | **Hopper:** Lettuce has a big L! Cufet says exactly what's in the quote marks. |
 | A fourth `State "Hello, Lettuce!".` after `Done.` | Prints the right lines, but isn't done | **Hopper:** That works, but the loop should do it! Put Lettuce in the series. |
+| `"Lettuce"` first in the brackets | Greets Lettuce first | **Hopper:** She's in! But she's at the front. New friends go on the end! |
+| `"friend, Lettuce"` | Prints `Hello, friend, Lettuce!` | **Grace:** `"friend, Lettuce"` is one text, so it's one friend. Each of them needs quote marks of their own. |
+| Lettuce in place of another friend | Greets only three | **Hopper:** We lost somebody! Keep all three friends, and put Lettuce after them. |
 
 ## Beat 5: adding up (Predict)
 
@@ -271,6 +274,11 @@ I hopped 10 times!
 | `For each count of hops, repeat:` | `Line 3, column 16: expected 'in', but found the word 'of'.` | **Grace:** It's `For each count in hops`, with "in". |
 | Adds them up without `For each` | Prints the right thing, but isn't done | **Grace:** That's ten, and Cufet did the adding. This one's for trying `For each`, though. Can you do it that way too? |
 | `State 10.` or `State "I hopped 10 times!".` | Prints the right thing, but isn't done | **Grace:** Right number, but you worked it out yourself. Let `For each` do the adding. |
+| `The total becomes count.` | Runs, prints `I hopped 2 times!` | **Grace:** Each day took the place of the one before, so only Wednesday is left. The total has to become the *total plus* that day. |
+| `The total becomes total + 1.` | Runs, prints `I hopped 3 times!` | **Hopper:** That counted the days! Add on that day's hops, not just one. |
+| `State total.` | Runs, prints `10` | **Hopper:** Ten! That's it! Now say it in a sentence: `"I hopped {total} times!"` |
+| `For each count in hops:` | `expected ',', but found the mark ':'.` | **Grace:** A `For each` line ends with `, repeat:`. |
+| `total + count.` on its own line | `expected 'becomes', but found the mark '+'.` | **Grace:** That adds them, but nothing keeps it. Write `The total becomes`, and then the adding. |
 
 ## Before the lesson ends
 

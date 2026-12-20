@@ -2,7 +2,7 @@
 // tutorial/lesson-9-draft.md's, and that file is where they are agreed; change them there first,
 // then here.
 
-import { outputLines, sameWords } from './judge';
+import { outputLines, sameWords, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -21,10 +21,10 @@ const HOP_CALLS = 'Cast hop on (3).\nCast hop on (2).';
 const FIVE_HOPS = ['Hop 1!', 'Hop 2!', 'Hop 3!', 'Hop 1!', 'Hop 2!'];
 
 /** `cheer` is as Hopper wrote it: it still gives back nothing when hops is not over three. */
-const cheerUntouched = (code: string) => /^\s*Return\s+void\s*\./m.test(code);
-const hopIsAVoidFunction = (code: string) => /\bBind\s+void\s+to\s+hop\b/.test(code);
+const cheerUntouched = (code: string) => /^\s*Return\s+void\s*\./im.test(code);
+const hopIsAVoidFunction = (code: string) => /\bBind\s+void\s+to\s+hop\b/i.test(code);
 /** It repeats, with a loop or by casting itself: a third `cast hop`, past the two already there. */
-const loops = (code: string) => /^\s*(While|Repeat|For\s+each)\b/m.test(code) || (code.match(/\bcast\s+hop\b/gi) ?? []).length > 2;
+const loops = (code: string) => /^\s*(While|Repeat|For\s+each)\b/im.test(code) || (code.match(/\bcast\s+hop\b/gi) ?? []).length > 2;
 
 export const lesson9: Lesson = {
     number: 9,
@@ -37,10 +37,11 @@ export const lesson9: Lesson = {
         // `enter` before these made them arrive, leave and arrive again.
         { kind: 'leave', who: 'hopper' },
         { kind: 'leave', who: 'grace' },
+        // An old frog sits on a stone, very still. ★ Before the rabbits come back: the pond is where
+        // they arrive, and she was there all along (play-tested: she appeared after them).
+        { kind: 'enter', who: 'maria' },
         { kind: 'enter', who: 'hopper' },
         { kind: 'enter', who: 'grace' },
-        // An old frog sits on a stone, very still.
-        { kind: 'enter', who: 'maria' },
         {
             kind: 'say', lines: [
                 hopper('Maria! We came to ask about nothing.'),
@@ -158,6 +159,11 @@ export const lesson9: Lesson = {
                     when: a => sameWords(a, CHEERED) && !cheerUntouched(a.code),
                     lines: [grace('That works, but `cheer` was meant to stay as it is. Say what to use at the last line instead.')],
                 },
+                {
+                    case: 'but void is in the wrong place',
+                    when: a => a.outcome === 'refused' && /\bbut\b|\botherwise\b/i.test(a.code),
+                    lines: [grace("It's all one instruction: `State cast cheer on (2) but void is`, then the words, then the period.")],
+                },
             ],
             success: [hopper('Keep going! I will!')],
         },
@@ -187,7 +193,7 @@ export const lesson9: Lesson = {
             reactions: [
                 {
                     case: 'Bind number to hop',
-                    when: a => refusedSaying(a, "'hop' is declared to give back a number"),
+                    when: a => refusedSaying(a, "'hop' is declared to give back a"),
                     lines: [grace("`hop` doesn't give anything back. That's `void`.")],
                 },
                 {
@@ -209,6 +215,31 @@ export const lesson9: Lesson = {
                     case: 'the hops by hand',
                     when: a => sameWords(a, FIVE_HOPS) && !hopIsAVoidFunction(a.code),
                     lines: [grace('Right lines, but the task was `hop`. Put it in a `Bind`.')],
+                },
+                {
+                    case: 'one hop each',
+                    when: a => lines(a).join(' ') === 'Hop 3! Hop 2!',
+                    lines: [hopper("That's only one hop each time! Count up from one, with a loop, like my hop counter.")],
+                },
+                {
+                    case: 'hop counts from zero',
+                    when: a => words(lines(a)[0] ?? '') === 'hop 0',
+                    lines: [hopper('Hop zero again! Count the hop before you say it.')],
+                },
+                {
+                    case: 'the hops count down',
+                    when: a => lines(a).join(' ') === 'Hop 3! Hop 2! Hop 1! Hop 2! Hop 1!',
+                    lines: [hopper("You're counting down! That's for rockets. Hops go up, from one.")],
+                },
+                {
+                    case: 'a Return in a void function',
+                    when: a => refusedSaying(a, 'this function is declared void'),
+                    lines: [grace("`hop` gives nothing back, so it doesn't need a `Return`. Take that line out.")],
+                },
+                {
+                    case: 'times never given',
+                    when: a => refusedSaying(a, "'times' isn't defined"),
+                    lines: [grace('`hop` has to say what it needs: `given (the number times)`.')],
                 },
             ],
             success: [

@@ -74,7 +74,7 @@ export function sameText(attempt: Attempt, goal: readonly string[]): boolean {
  */
 export function plainly(code: string): string {
     return code
-        .replace(/\bDefine\s+(?:the\s+)?(?:(?:number|text|fact|series\s+of\s+\w+)\s+)?([a-z][\w-]*)\s+as\b/g, 'Define $1 as')
+        .replace(/\bDefine\s+(?:the\s+)?(?:(?:number|text|fact|series\s+of\s+\w+)\s+)?([a-z][\w-]*)\s+as\b/gi, 'Define $1 as')
         .replace(/\bthe\s+(?=[a-z])/g, '');
 }
 
@@ -162,5 +162,50 @@ export const COMMON_SLIPS: Reaction[] = [
         case: 'a block without its Done',
         when: a => refused(a, "and the file ended before its 'Done.'"),
         lines: [{ who: 'hopper', text: 'Every colon opens a block, and every block needs its `Done.`' }],
+    },
+    {
+        case: 'curly quote marks',
+        when: a => a.outcome === 'refused' && /the character "[“”‘’]"/.test(a.output),
+        lines: [{ who: 'hopper', text: 'Those quote marks are the curly kind! Cufet needs the straight ones: `"`.' }],
+    },
+    {
+        case: 'single quote marks',
+        when: a => a.outcome === 'refused' && refused(a, `the character "'"`),
+        lines: [{ who: 'hopper', text: "Cufet's quote marks are the double kind: `\"`, not `'`." }],
+    },
+    {
+        case: 'another mark for the period',
+        when: a => a.outcome === 'refused' && /the character "[;!?]"/.test(a.output),
+        lines: [{ who: 'grace', text: 'An instruction ends with a period. Any other mark goes inside the quote marks.' }],
+    },
+    {
+        case: 'words with nothing to do',
+        when: a => a.outcome === 'refused' && refused(a, "on its own doesn't do anything"),
+        lines: [{ who: 'grace', text: 'Cufet needs to know what to do with that. Put `State` in front of it, to say it.' }],
+    },
+    {
+        case: 'a number in words',
+        when: a => a.outcome === 'refused' && /'(zero|one|two|three|four|five|six|seven|eight|nine|ten)' isn't defined/.test(a.output),
+        lines: [{ who: 'grace', text: 'Numbers are written in digits: `3`, not `three`.' }],
+    },
+    {
+        case: 'a side without its Done',
+        when: a => a.outcome === 'refused' && /arrived on line \d+ before its 'Done\.'/.test(a.output),
+        lines: [{ who: 'hopper', text: 'Each side needs its own `Done.`, before the next one starts!' }],
+    },
+    {
+        case: 'a space in a name',
+        when: a => a.outcome === 'refused' && refused(a, "A name can't have a space in it"),
+        lines: [{ who: 'grace', text: "Cufet sees two names side by side there. A name can't have a space in it." }],
+    },
+    {
+        case: 'the same variable twice',
+        when: a => a.outcome === 'refused' && refused(a, 'is already defined in this scope'),
+        lines: [{ who: 'grace', text: "There's already a variable with that name here. Give this one a different name, or leave its `Define` out." }],
+    },
+    {
+        case: 'a variable nobody defined',
+        when: a => a.outcome === 'refused' && /'[^']+' isn't defined\./.test(a.output),
+        lines: [{ who: 'hopper', text: "Cufet hasn't met that variable! It needs a `Define` above it, or it's spelled another way." }],
     },
 ];

@@ -1,7 +1,7 @@
 // Lesson 8: functions. The words are tutorial/lesson-8-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, sameWords } from './judge';
+import { outputLines, plainly, sameWords } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -25,7 +25,9 @@ const CHEERS = ['Rest!', 'Keep going!'];
 
 /** How many times `add-up` is run: Lettuce's week must be a third. */
 const castsOfAddUp = (code: string) => (code.match(/\bcast\s+add-up\b/gi) ?? []).length;
-const bindsCheer = (code: string) => /\bBind\s+\w+\s+to\s+cheer\b/.test(code);
+const bindsCheer = (code: string) => /\bBind\s+\w+\s+to\s+cheer\b/i.test(code);
+/** It asks whether hops IS five: right for 5 and 2, and wrong for 6. Lesson 5 has the same slip. */
+const asksForFive = (code: string) => /(If|when)\s+hops\s+is\s+5\b/i.test(plainly(code));
 const NO_RETURN = 'can reach its end without returning one';
 
 export const lesson8: Lesson = {
@@ -152,7 +154,7 @@ export const lesson8: Lesson = {
             kind: 'exercise',
             task: 'Write a function called `cheer` above the two lines. Given a number of hops, it gives back "Rest!" when it\'s greater than 3, and "Keep going!" when it isn\'t.',
             goal: CHEERS,
-            done: a => sameWords(a, CHEERS) && bindsCheer(a.code),
+            done: a => sameWords(a, CHEERS) && bindsCheer(a.code) && !asksForFive(a.code),
             hints: [
                 [grace('It gives back text, and it\'s given a number. So it starts `Bind text to cheer, given (the number hops):`')],
                 [hopper('Inside, it\'s the `If` and `Otherwise` from before, but with `return` instead of `state`!')],
@@ -167,7 +169,7 @@ export const lesson8: Lesson = {
                 },
                 {
                     case: 'no Otherwise line',
-                    when: a => refusedSaying(a, NO_RETURN) && !/^\s*Otherwise\b/m.test(a.code),
+                    when: a => refusedSaying(a, NO_RETURN) && !/^\s*Otherwise\b/im.test(a.code),
                     lines: [grace("When hops isn't more than three, `cheer` has nothing to give back. Add the `Otherwise`.")],
                 },
                 {
@@ -189,6 +191,36 @@ export const lesson8: Lesson = {
                     case: 'no function at all',
                     when: a => sameWords(a, CHEERS) && !bindsCheer(a.code),
                     lines: [grace('Right lines, but the task was a function called `cheer`. Put them inside a `Bind`.')],
+                },
+                {
+                    case: 'cheer the wrong way round',
+                    when: a => lines(a).join(' ') === 'Keep going! Rest!',
+                    lines: [hopper("That's the wrong way round! More than three hops, and I need a rest.")],
+                },
+                {
+                    case: 'cheer asks for five',
+                    when: a => sameWords(a, CHEERS) && asksForFive(a.code),
+                    lines: [hopper("It works for five and two. But six hops, and I'd get no rest! Ask whether it's *greater than* three.")],
+                },
+                {
+                    case: 'no given',
+                    when: a => refusedSaying(a, "expected ':', but found the mark '('"),
+                    lines: [grace('What it needs comes after a comma and the word `given`: `cheer, given (the number hops):`')],
+                },
+                {
+                    case: 'given without its kind',
+                    when: a => refusedSaying(a, "expected a name, but found the mark ')'"),
+                    lines: [grace('Say what kind of thing it is, too: `given (the number hops)`.')],
+                },
+                {
+                    case: 'what it gives back left out',
+                    when: a => refusedSaying(a, "expected 'to', but found the mark"),
+                    lines: [grace('First what it gives back, then its name: `Bind text to cheer`.')],
+                },
+                {
+                    case: 'hops never given',
+                    when: a => refusedSaying(a, "'hops' isn't defined"),
+                    lines: [grace('`cheer` has to say what it needs: `given (the number hops)`.')],
                 },
             ],
             success: [

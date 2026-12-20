@@ -18,8 +18,8 @@ const HOPS = ['Hop 1!', 'Hop 2!', 'Hop 3!'];
 
 // ★ Right programs that use more than the lessons have taught. They are told so, and they count:
 // "you counted them yourself" is wrong of somebody whose program counted (play-tested).
-const increments = (code: string) => /^\s*Increment\b/m.test(withoutTexts(code));
-const loops = (code: string) => /^\s*(While|Repeat|For\s+each)\b/m.test(code);
+const increments = (code: string) => /^\s*Increment\b/im.test(withoutTexts(code));
+const loops = (code: string) => /^\s*(While|Repeat|For\s+each)\b/im.test(code);
 
 export const lesson4: Lesson = {
     number: 4,
@@ -198,6 +198,36 @@ export const lesson4: Lesson = {
                     case: 'a typo in the name',
                     when: a => refusedSaying(a, 'Did you mean'),
                     lines: [hopper('Cufet even guessed what you meant!')],
+                },
+                {
+                    case: 'become without its s',
+                    when: a => a.outcome === 'refused' && /\bbecome\b/.test(a.code),
+                    lines: [hopper("So close! It's `becomes`, with an s.")],
+                },
+                {
+                    case: 'one more than nothing',
+                    when: a => refusedSaying(a, "expected a value, but found the mark '+'"),
+                    lines: [grace('One more than what? Say it in full: `hops + 1`.')],
+                },
+                {
+                    case: 'added but not kept',
+                    when: a => refusedSaying(a, "expected 'becomes', but found the mark '+'"),
+                    lines: [grace('That adds one, but nothing keeps it. The whole line is `The hops becomes hops + 1.`')],
+                },
+                {
+                    case: 'only the last hop',
+                    when: a => lines(a).length === 1 && words(lines(a)[0]!) === 'hop 3',
+                    lines: [grace('It went all the way to three before it said anything. Say the hop each time you make it one bigger.')],
+                },
+                {
+                    case: 'stopped early',
+                    when: a => lines(a).length > 0 && lines(a).length < 3 && lines(a).every((line, i) => words(line) === `hop ${i + 1}`),
+                    lines: [hopper('Good start! Keep going: one bigger, then say it, all the way to hop three.')],
+                },
+                {
+                    case: 'the numbers alone',
+                    when: a => lines(a).join(' ') === '1 2 3',
+                    lines: [hopper('Right numbers! Now put each one in a sentence, with a hole: `"Hop {hops}!"`.')],
                 },
             ],
             success: [

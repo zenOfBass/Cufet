@@ -73,6 +73,15 @@ possibly a child.
     write it."
   - Words without quote marks. **Hopper:** "Words to say go in quote marks! Without them, Cufet
     thinks they're a variable."
+  - Curly quote marks, which phones type. **Hopper:** "Those quote marks are the curly kind! Cufet needs the straight ones: `"`."
+  - Single quote marks. **Hopper:** "Cufet's quote marks are the double kind: `"`, not `'`."
+  - Another mark where the period goes. **Grace:** "An instruction ends with a period. Any other mark goes inside the quote marks."
+  - Words or a number with no instruction. **Grace:** "Cufet needs to know what to do with that. Put `State` in front of it, to say it."
+  - A number in words. **Grace:** "Numbers are written in digits: `3`, not `three`."
+  - An `If` side without its own `Done.` **Hopper:** "Each side needs its own `Done.`, before the next one starts!"
+  - A name with a space in it. **Grace:** "Cufet sees two names side by side there. A name can't have a space in it."
+  - The same variable defined twice. **Grace:** "There's already a variable with that name here. Give this one a different name, or leave its `Define` out."
+  - A variable never defined, or misspelled. **Hopper:** "Cufet hasn't met that variable! It needs a `Define` above it, or it's spelled another way."
   - A block without its `Done.` **Hopper:** "Every colon opens a block, and every block needs its
     `Done.`"
 

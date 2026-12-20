@@ -256,6 +256,8 @@ Keep going!
 | `If hops is greater than 3 state "Rest!".` | `Line 2, column 27: Cufet needs a comma or a colon before 'state': a comma for one instruction on this line, or a colon to start a block that ends with 'Done.'.` | **Grace:** A comma goes after the question, before `state`. |
 | `If hops is 5, ...` | Prints the right thing for 5 and 2, but isn't done | **Hopper:** It works for five and two. But if I hop six times, it says "Keep going!" when I'm tired! Ask whether it's *greater than* three. |
 | No period on the end | `this line needs a period at the end. The file ended before one came.` | **Grace:** Every instruction ends with a period, even an `If`. |
+| The `If` with no `Otherwise` | Runs, prints `Rest!`, but isn't done | **Grace:** That's right for five hops. But after only two, it wouldn't say anything. Add the `Otherwise`. |
+| "Rest!" and "Keep going!" the wrong way round | Runs, prints `Keep going!` | **Hopper:** Five hops, and it wants me to keep going? Check which words go with which side! |
 
 ## Before the lesson ends
 

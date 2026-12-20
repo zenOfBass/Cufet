@@ -1,7 +1,7 @@
 // Lesson 6: repeating. The words are tutorial/lesson-6-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, plainly, sameWords } from './judge';
+import { outputLines, plainly, sameWords, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -14,7 +14,7 @@ const refusedSaying = (a: Attempt, fragment: string) =>
 const lines = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output) : [];
 
 /** The program repeats with a loop rather than by copies. */
-const loops = (code: string) => /^\s*(While|Repeat)\b/m.test(code);
+const loops = (code: string) => /^\s*(While|Repeat)\b/im.test(code);
 
 const hops = (count: number) => Array.from({ length: count }, (_, i) => `Hop ${i + 1}!`);
 const TEN = hops(10);
@@ -26,7 +26,7 @@ const COUNT_THEN_SAY = '    The hops becomes hops + 1.\n    State "Hop {hops}!".
 const SAY_THEN_COUNT = '    State "Hop {hops}!".\n    The hops becomes hops + 1.';
 
 /** The loop of the next lesson, which can count too: `For each n in the range 1 to 10, repeat:`. */
-const forEach = (code: string) => /^\s*For\s+each\b/m.test(code);
+const forEach = (code: string) => /^\s*For\s+each\b/im.test(code);
 
 export const lesson6: Lesson = {
     number: 6,
@@ -81,6 +81,16 @@ export const lesson6: Lesson = {
                     case: 'ten copies, no While',
                     when: a => sameWords(a, TEN) && !loops(a.code),
                     lines: [grace("That's the long way. Let `While` do the repeating, and change one number.")],
+                },
+                {
+                    case: 'never started',
+                    when: a => a.outcome === 'ran' && a.output.trim() === '' && /^\s*While\b/im.test(a.code),
+                    lines: [grace('The question was false the first time Cufet asked it, so the loop never started. Ask whether hops `is less than 10`.')],
+                },
+                {
+                    case: 'not ten hops',
+                    when: a => a.outcome === 'ran' && loops(a.code) && lines(a).length > 0 && lines(a).length !== 10,
+                    lines: [hopper("Count them! That's not ten. It's the number in the `While` line that says when to stop.")],
                 },
             ],
             success: [
@@ -166,7 +176,7 @@ export const lesson6: Lesson = {
                 },
                 {
                     case: 'the < sign',
-                    when: a => sameWords(a, SIX_WITH_HALFWAY) && /While\s+hops\s*<\s*6\b/.test(plainly(a.code)),
+                    when: a => sameWords(a, SIX_WITH_HALFWAY) && /While\s+hops\s*<\s*6\b/i.test(plainly(a.code)),
                     lines: [hopper('`<` means "is less than". Cufet knows both!')],
                     done: true,
                 },
@@ -204,6 +214,16 @@ export const lesson6: Lesson = {
                     case: 'six hops by hand',
                     when: a => sameWords(a, SIX_WITH_HALFWAY) && !loops(a.code),
                     lines: [grace("Right lines, but that's the long way. Let a loop do the repeating.")],
+                },
+                {
+                    case: 'halfway every time',
+                    when: a => lines(a).filter(line => words(line) === 'halfway').length > 1,
+                    lines: [hopper("I can't be halfway *every* time! Ask whether hops is 3 first, with an `If`.")],
+                },
+                {
+                    case: 'halfway too early',
+                    when: a => lines(a).indexOf('Halfway!') === 2,
+                    lines: [grace('"Halfway!" came before hop three. Say the hop first, and then ask.')],
                 },
             ],
             success: [

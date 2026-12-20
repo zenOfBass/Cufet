@@ -86,6 +86,8 @@ the program still uses `While`.*
 | `For each n in the range 1 to 10, repeat:` | Runs, prints the right hops | **Done.** **Hopper:** That's `For each`! We're coming to that one. You're ahead of us, friend! |
 | Changes `Define hops as 0.` instead | Runs, prints fewer hops, or none | **Hopper:** That's where I start counting from! It's the 3 in the `While` line that says when to stop. |
 | Copies the lines out ten times, without `While` | Prints the right hops, but isn't done | **Grace:** That's the long way. Let `While` do the repeating, and change one number. |
+| `While hops is 10, repeat:` | Runs, prints nothing | **Grace:** The question was false the first time Cufet asked it, so the loop never started. Ask whether hops `is less than 10`. |
+| A number other than 10 | Runs, prints too many hops, or too few | **Hopper:** Count them! That's not ten. It's the number in the `While` line that says when to stop. |
 
 ## Beat 3: a sneaky swap (Predict)
 
@@ -228,6 +230,8 @@ Hop 6!
 | No `Done.` at the end | `this 'repeat' opens a block, and the file ended before its 'Done.'.` (and more) | **Hopper:** Every colon needs a `Done.` to close it! |
 | `While hops < 6, repeat:` | Runs, prints the right thing | **Done.** **Hopper:** `<` means "is less than". Cufet knows both! |
 | Six hops written out by hand, without a loop | Prints the right lines, but isn't done | **Grace:** Right lines, but that's the long way. Let a loop do the repeating. |
+| `State "Halfway!".` in the loop with no `If` | Runs, prints "Halfway!" after every hop | **Hopper:** I can't be halfway *every* time! Ask whether hops is 3 first, with an `If`. |
+| The `If` above the `State` | Runs, prints "Halfway!" before `Hop 3!` | **Grace:** "Halfway!" came before hop three. Say the hop first, and then ask. |
 
 ## Before the lesson ends
 

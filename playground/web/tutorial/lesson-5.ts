@@ -12,10 +12,10 @@ const refusedSaying = (a: Attempt, fragment: string) =>
     a.outcome === 'refused' && a.output.includes(fragment);
 
 /** Both sides of a decision are written: an `If`, and an `Otherwise` after it. */
-const decides = (code: string) => /^\s*If\b/m.test(code) && /^\s*Otherwise\b/m.test(code);
+const decides = (code: string) => /^\s*If\b/im.test(code) && /^\s*Otherwise\b/im.test(code);
 
 /** The question asks whether hops IS five, which is right for 5 and 2 and wrong for 6. */
-const asksForFive = (code: string) => /(If|when)\s+hops\s+is\s+5\b/.test(plainly(code));
+const asksForFive = (code: string) => /(If|when)\s+hops\s+is\s+5\b/i.test(plainly(code));
 
 const OTHER_WAY = ['Hop 2!', 'Keep going!'];
 const TIRED = ['Rest!'];
@@ -91,7 +91,7 @@ export const lesson5: Lesson = {
         {
             kind: 'exercise',
             goal: OTHER_WAY,
-            done: a => sameWords(a, OTHER_WAY) && /^\s*Otherwise\b/m.test(a.code),
+            done: a => sameWords(a, OTHER_WAY) && /^\s*Otherwise\b/im.test(a.code),
             hints: [
                 [hopper('Start a new line under the `If`, with the word `Otherwise`.')],
                 [grace('After `Otherwise`, a comma, then `state` and the words, just like the `If` line.')],
@@ -106,7 +106,7 @@ export const lesson5: Lesson = {
                 },
                 {
                     case: 'no comma after Otherwise',
-                    when: a => refusedSaying(a, "Cufet needs a comma or a colon before 'state'") && /^\s*Otherwise\s+state/m.test(a.code),
+                    when: a => refusedSaying(a, "Cufet needs a comma or a colon before 'state'") && /^\s*Otherwise\s+state/im.test(a.code),
                     lines: [grace('`Otherwise` needs a comma after it, the same as the `If` line.')],
                 },
                 {
@@ -121,7 +121,7 @@ export const lesson5: Lesson = {
                 },
                 {
                     case: 'a second If',
-                    when: a => sameWords(a, OTHER_WAY) && !/^\s*Otherwise\b/m.test(a.code),
+                    when: a => sameWords(a, OTHER_WAY) && !/^\s*Otherwise\b/im.test(a.code),
                     lines: [grace('That works for two. But `Otherwise` catches every other number too, not just two. Try it with `Otherwise`.')],
                 },
             ],
@@ -185,13 +185,13 @@ export const lesson5: Lesson = {
                 },
                 {
                     case: 'the > sign',
-                    when: a => sameWords(a, TIRED) && decides(a.code) && /If\s+hops\s*>\s*3\b/.test(plainly(a.code)),
+                    when: a => sameWords(a, TIRED) && decides(a.code) && /If\s+hops\s*>\s*3\b/i.test(plainly(a.code)),
                     lines: [hopper('`>` means "is greater than". Cufet knows both!')],
                     done: true,
                 },
                 {
                     case: 'Rest! with no If',
-                    when: a => sameWords(a, TIRED) && !/^\s*If\b/m.test(a.code),
+                    when: a => sameWords(a, TIRED) && !/^\s*If\b/im.test(a.code),
                     lines: [hopper('That says "Rest!", but it always will! Ask Cufet whether I\'ve hopped more than three times, with `If`, and let it decide.')],
                 },
                 {
@@ -219,6 +219,16 @@ export const lesson5: Lesson = {
                     when: a => refusedSaying(a, 'The file ended before one came'),
                     lines: [grace('Every instruction ends with a period, even an `If`.')],
                 },
+                {
+                    case: 'no Otherwise at all',
+                    when: a => sameWords(a, TIRED) && /^\s*If\b/im.test(a.code) && !decides(a.code) && !usesWhen(a.code),
+                    lines: [grace("That's right for five hops. But after only two, it wouldn't say anything. Add the `Otherwise`.")],
+                },
+                {
+                    case: 'the two sides swapped',
+                    when: a => sameWords(a, NOT_TIRED) && decides(a.code),
+                    lines: [hopper('Five hops, and it wants me to keep going? Check which words go with which side!')],
+                },
             ],
             success: [hopper('Rest! Now the real test. Say I\'ve only hopped twice. Change just the first line to 2, and run it again.')],
         },
@@ -226,7 +236,7 @@ export const lesson5: Lesson = {
             kind: 'exercise',
             task: 'Change just the first line to `Define hops as 2.`, and run it again.',
             goal: NOT_TIRED,
-            done: a => sameWords(a, NOT_TIRED) && (decides(a.code) || usesWhen(a.code)) && /^\s*Define\s+hops\s+as\s+2\s*\./m.test(plainly(a.code)),
+            done: a => sameWords(a, NOT_TIRED) && (decides(a.code) || usesWhen(a.code)) && /^\s*Define\s+hops\s+as\s+[0-3]\s*\./im.test(plainly(a.code)),
             hints: [],
             reactions: [],
             success: [

@@ -166,6 +166,8 @@ run it again." The player changes the first line and presses Run. Done when the 
 | --- | --- | --- |
 | Changes the hole to `{169}` instead | Runs, prints `The answer is 169.`, but isn't done | **Grace:** That's the right sentence, but now the hole doesn't follow the variable. Put `{answer}` back and change only the first line. |
 | `Define answer as thirteen * thirteen.` | `That doesn't work: 'thirteen' isn't defined.` and three more lines | **Hopper:** Numbers are written with digits! Thirteen is `13`. |
+| Leaves `12 * 12` as it was | Runs, prints `The answer is 144.` | **Hopper:** Still 144! It's the `Define` line that has to change, to `13 * 13`. |
+| `Define answer as "13 * 13".` | Runs, prints `The answer is 13 * 13.` | **Hopper:** The math is in quote marks, so Cufet just says it! Take them off. |
 
 ## Beat 5: a blank page (Make)
 
@@ -197,7 +199,7 @@ The answer is 49.
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
 | No period in the sentence: `State "The answer is {answer}".` | Runs, prints `The answer is 49`, and is done | **Grace:** You've got it! One small thing: my sentence has a period of its own, inside the quote marks. The period at the very end is for Cufet, and it never gets said. |
-| No variable: `State "The answer is 49.".` | Runs, prints the right sentence, but isn't done | **Grace:** Right sentence, but you worked it out yourself. Keep `7 * 7` as `answer`, and let Cufet do it. |
+| No variable: `State "The answer is 49.".` | Runs, prints the right sentence, but isn't done | **Grace:** Right sentence! But this one needs a variable, so we can use the answer again. Keep `7 * 7` as `answer` first. |
 | Another name: `Define result as 7 * 7.` | Runs, prints the right sentence, but isn't done (Beat 6 needs the name `answer`) | **Grace:** That works! But I asked you to keep it as `answer`. Use that name, so Hopper can find it. |
 | `State "The answer is 7 * 7.".` | Runs, prints `The answer is 7 * 7.` | **Hopper:** The math is inside the quote marks, so Cufet just says it! Keep the answer with `Define`, and put a hole in the sentence. |
 | Only `State answer.` for the second line | Runs, prints `49` | **Grace:** The right number, but Hopper wanted a sentence. Try `"The answer is {answer}."` |
@@ -209,6 +211,10 @@ The answer is 49.
 | The `Define` line last | `That doesn't work: 'answer' isn't defined.` and three more lines | **Grace:** The computer reads from the top down, remember? Keep the answer before you use it. |
 | A typo in the hole: `{answr}` | `That doesn't work: 'answr' isn't defined.` and three more lines | **Hopper:** Cufet doesn't know `answr`! Check the spelling in the curly brackets. |
 | Spaces in the hole: `{ answer }` | Runs, prints the right sentence | **Done.** Spaces inside the curly brackets don't matter. |
+| `State "The answer is answer.".` | Runs, prints `The answer is answer.` | **Hopper:** It said the *word* answer! The variable needs a hole, in curly brackets: `{answer}`. |
+| Only the `Define` line | Runs, prints nothing | **Hopper:** You kept the answer, but nobody said it! Add a `State` line. |
+| `State "The answer is " + answer.` | `That doesn't work: arithmetic requires numbers on both sides.` and more | **Grace:** `+` is only for numbers. To put a variable in a sentence, leave a hole for it: `{answer}`. |
+| `State The answer is {answer}.` | `expected a value, but found the mark '{'.` | **Grace:** The whole sentence goes in quote marks, hole and all. |
 
 ## Beat 6: one more, and a surprise (Predict)
 

@@ -25,7 +25,7 @@ const lastLine = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output).at(
 const holeForAnswer = (code: string) => /\{\s*answer\s*\}/.test(plainly(code));
 
 /** The answer is kept under the name `answer`, for the reaction to another name. */
-const keepsAnswer = (code: string) => /^\s*Define\s+answer\s+as\b/m.test(plainly(code));
+const keepsAnswer = (code: string) => /^\s*Define\s+answer\s+as\b/im.test(plainly(code));
 
 const SENTENCE = 'State "The answer is {answer}.".';
 const FOLLOWED = ['The answer is 169.'];
@@ -125,6 +125,16 @@ export const lesson3: Lesson = {
                     when: a => refusedSaying(a, "'thirteen' isn't defined"),
                     lines: [hopper('Numbers are written with digits! Thirteen is `13`.')],
                 },
+                {
+                    case: 'the first line unchanged',
+                    when: a => lastLine(a) === 'The answer is 144.',
+                    lines: [hopper("Still 144! It's the `Define` line that has to change, to `13 * 13`.")],
+                },
+                {
+                    case: 'the math in quote marks',
+                    when: a => lastLine(a) === 'The answer is 13 * 13.',
+                    lines: [hopper('The math is in quote marks, so Cufet just says it! Take them off.')],
+                },
             ],
             success: [grace('The sentence followed along. The hole always says whatever the variable is keeping.')],
         },
@@ -152,12 +162,12 @@ export const lesson3: Lesson = {
                 },
                 {
                     case: 'no name at all',
-                    when: a => sameWords(a, FORTY_NINE) && !/\bDefine\b/.test(a.code),
-                    lines: [grace('Right sentence, but you worked it out yourself. Keep `7 * 7` as `answer`, and let Cufet do it.')],
+                    when: a => sameWords(a, FORTY_NINE) && !/\bDefine\b/i.test(a.code),
+                    lines: [grace('Right sentence! But this one needs a variable, so we can use the answer again. Keep `7 * 7` as `answer` first.')],
                 },
                 {
                     case: 'another name',
-                    when: a => sameWords(a, FORTY_NINE) && /\bDefine\b/.test(a.code) && !keepsAnswer(a.code),
+                    when: a => sameWords(a, FORTY_NINE) && /\bDefine\b/i.test(a.code) && !keepsAnswer(a.code),
                     lines: [grace('That works! But I asked you to keep it as `answer`. Use that name, so Hopper can find it.')],
                 },
                 {
@@ -204,6 +214,26 @@ export const lesson3: Lesson = {
                     case: 'a typo in the hole',
                     when: a => refusedSaying(a, "isn't defined"),
                     lines: [hopper("Cufet doesn't know that variable! Check the spelling in the curly brackets.")],
+                },
+                {
+                    case: 'answer without a hole',
+                    when: a => words(lastLine(a)) === 'the answer is answer',
+                    lines: [hopper('It said the *word* answer! The variable needs a hole, in curly brackets: `{answer}`.')],
+                },
+                {
+                    case: 'kept but never said',
+                    when: a => a.outcome === 'ran' && a.output.trim() === '' && keepsAnswer(a.code),
+                    lines: [hopper('You kept the answer, but nobody said it! Add a `State` line.')],
+                },
+                {
+                    case: 'text plus a variable',
+                    when: a => refusedSaying(a, 'arithmetic requires numbers on both sides'),
+                    lines: [grace('`+` is only for numbers. To put a variable in a sentence, leave a hole for it: `{answer}`.')],
+                },
+                {
+                    case: 'the sentence without quote marks',
+                    when: a => refusedSaying(a, "expected a value, but found the mark '{'"),
+                    lines: [grace('The whole sentence goes in quote marks, hole and all.')],
                 },
             ],
             success: [

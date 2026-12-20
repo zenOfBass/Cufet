@@ -154,7 +154,7 @@ export const lesson2: Lesson = {
                 },
                 {
                     case: 'an x for times',
-                    when: a => refusedSaying(a, "found the name 'x'"),
+                    when: a => refusedSaying(a, "found the name 'x'") || refusedSaying(a, 'the character "×"'),
                     lines: [grace('In Cufet, "times" is written with a star, `*`, not an x.')],
                 },
                 {

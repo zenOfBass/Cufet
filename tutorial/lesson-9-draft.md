@@ -190,6 +190,7 @@ void
 | `but void is 0` | `That doesn't work: the default value is a number, but the voidable holds text.` and more | **Hopper:** `cheer` gives back text, so what you use instead has to be text too! |
 | Handles the `void` with an `If`, or says the words by hand | Prints the right lines, but isn't done | **Grace:** That says the right thing. But this one's for trying `but void is`: put it after the second cast, with what to say instead. |
 | Changes `Return void.` to `Return "Keep going!".` | Prints the right lines, but isn't done | **Grace:** That works, but `cheer` was meant to stay as it is. Say what to use at the last line instead. |
+| A comma before `but`, or `But` on a line of its own | Refused | **Grace:** It's all one instruction: `State cast cheer on (2) but void is`, then the words, then the period. |
 
 ## Beat 5: a blank page (Make)
 
@@ -242,6 +243,11 @@ Hop 2!
 | `While hops is less than 3, …` | Prints three hops twice | **Hopper:** That's always three! Use `times`, so it hops as many as you ask. |
 | Only one `Done.` | `this 'Bind' opens a block, and the file ended before its 'Done.'.` and more | **Hopper:** Two colons, two `Done.`s: one for the loop, one for the function. |
 | No function: the hops written out by hand | Prints the right lines, but isn't done | **Grace:** Right lines, but the task was `hop`. Put it in a `Bind`. |
+| No loop: just `State "Hop {times}!".` | Runs, prints `Hop 3!`, then `Hop 2!` | **Hopper:** That's only one hop each time! Count up from one, with a loop, like my hop counter. |
+| `State` before `becomes` | Runs, prints `Hop 0!` first | **Hopper:** Hop zero again! Count the hop before you say it. |
+| Counts down from `times` | Runs, prints the hops backwards | **Hopper:** You're counting down! That's for rockets. Hops go up, from one. |
+| A `Return` inside `hop` | `That doesn't work: this function is declared void — it gives nothing back.` and more | **Grace:** `hop` gives nothing back, so it doesn't need a `Return`. Take that line out. |
+| No `given` at all | `That doesn't work: 'times' isn't defined.` and more | **Grace:** `hop` has to say what it needs: `given (the number times)`. |
 
 ## Before the lesson ends
 

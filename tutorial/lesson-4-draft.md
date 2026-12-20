@@ -190,6 +190,12 @@ Hop 3!
 | `The hops = hops + 1.` | `'=' is comparison, not assignment. Did you mean 'hops becomes ...' (update) or 'Define hops as ...' (introduce)?` | **Grace:** Cufet says it well itself: changing a variable uses `becomes`. |
 | `Define hops as hops + 1.` | `That doesn't work: 'hops' is already defined in this scope.` and more | **Hopper:** That's the one Cufet refused before! `Define` is only for the first time. After that, it's `becomes`. |
 | A typo: `The hosp becomes hops + 1.` | `That doesn't work: 'hosp' isn't defined.` and more, ending `Did you mean 'hops'?` | **Hopper:** Cufet even guessed what you meant! |
+| `The hops become hops + 1.` | `'hops become' is two names side by side.` and more | **Hopper:** So close! It's `becomes`, with an s. |
+| `The hops becomes + 1.` | `expected a value, but found the mark '+'.` | **Grace:** One more than what? Say it in full: `hops + 1`. |
+| `hops + 1.` on its own line | `expected 'becomes', but found the mark '+'.` | **Grace:** That adds one, but nothing keeps it. The whole line is `The hops becomes hops + 1.` |
+| All three `becomes` first, then one `State` | Runs, prints only `Hop 3!` | **Grace:** It went all the way to three before it said anything. Say the hop each time you make it one bigger. |
+| Only one or two hops | Runs, prints `Hop 1!` | **Hopper:** Good start! Keep going: one bigger, then say it, all the way to hop three. |
+| `State hops.` each time | Runs, prints `1`, `2`, `3` | **Hopper:** Right numbers! Now put each one in a sentence, with a hole: `"Hop {hops}!"`. |
 
 ## Before the lesson ends
 

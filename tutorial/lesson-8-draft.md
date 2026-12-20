@@ -229,6 +229,12 @@ Keep going!
 | `If hops is greater than 3, "Rest!".`, with no `return` | `Line 2, column 32: "Rest!" on its own doesn't do anything: to give it back, write 'return "Rest!"'; to show it, 'state "Rest!"'.` | **Grace:** Cufet needs to know what to do with "Rest!". Put `return` in front of it. |
 | No `Done.` | `this 'Bind' opens a block, and the file ended before its 'Done.'.` and more | **Hopper:** Every colon needs a `Done.`! |
 | `If` and `Otherwise` with no function, and the two `State cast` lines deleted | Prints the right lines, but isn't done | **Grace:** Right lines, but the task was a function called `cheer`. Put them inside a `Bind`. |
+| "Rest!" and "Keep going!" the wrong way round | Prints `Keep going!`, then `Rest!` | **Hopper:** That's the wrong way round! More than three hops, and I need a rest. |
+| `If hops is 5, …` | Prints the right lines, but isn't done | **Hopper:** It works for five and two. But six hops, and I'd get no rest! Ask whether it's *greater than* three. |
+| `Bind text to cheer (the number hops):` | `expected ':', but found the mark '('.` | **Grace:** What it needs comes after a comma and the word `given`: `cheer, given (the number hops):` |
+| `given (hops)` | `expected a name, but found the mark ')'.` | **Grace:** Say what kind of thing it is, too: `given (the number hops)`. |
+| `Bind cheer, given (the number hops):` | `expected 'to', but found the mark ','.` | **Grace:** First what it gives back, then its name: `Bind text to cheer`. |
+| No `given` at all | `That doesn't work: 'hops' isn't defined.` and more | **Grace:** `cheer` has to say what it needs: `given (the number hops)`. |
 
 ## Before the lesson ends
 

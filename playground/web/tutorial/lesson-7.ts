@@ -21,7 +21,7 @@ const TEN = ['I hopped 10 times!'];
 
 /** Lettuce is in the series itself, not greeted by a line of her own. */
 const lettuceInTheSeries = (code: string) => /series\s+with\s*\([^)]*"Lettuce"[^)]*\)/.test(code);
-const usesForEach = (code: string) => /^\s*For\s+each\b/m.test(code);
+const usesForEach = (code: string) => /^\s*For\s+each\b/im.test(code);
 
 /** Ten is in the program already, or its sum is: the adding was done by the player. */
 const tenByHand = (code: string) => /\b10\b|\b3\s*\+\s*5\b/.test(code);
@@ -127,7 +127,7 @@ export const lesson7: Lesson = {
             reactions: [
                 {
                     case: 'Lettuce inserted',
-                    when: a => sameWords(a, FOUR_HELLOS) && /^\s*Insert\s+"Lettuce"\s+into\b/m.test(a.code) && usesForEach(a.code),
+                    when: a => sameWords(a, FOUR_HELLOS) && /^\s*Insert\s+"Lettuce"\s+into\b/im.test(a.code) && usesForEach(a.code),
                     lines: [grace("`Insert` adds to a series that's already made. That works too, and you never touched the loop.")],
                     done: true,
                 },
@@ -156,6 +156,21 @@ export const lesson7: Lesson = {
                     case: 'Lettuce greeted by hand',
                     when: a => sameWords(a, FOUR_HELLOS) && !lettuceInTheSeries(a.code),
                     lines: [hopper('That works, but the loop should do it! Put Lettuce in the series.')],
+                },
+                {
+                    case: 'Lettuce at the front',
+                    when: a => lines(a).length === 4 && words(lines(a)[0]!) === 'hello lettuce',
+                    lines: [hopper("She's in! But she's at the front. New friends go on the end!")],
+                },
+                {
+                    case: 'two friends in one text',
+                    when: a => /"[^"]+,\s*Lettuce"/.test(a.code),
+                    lines: [grace("`\"friend, Lettuce\"` is one text, so it's one friend. Each of them needs quote marks of their own.")],
+                },
+                {
+                    case: 'somebody left out',
+                    when: a => lines(a).length < 4 && lettuceInTheSeries(a.code),
+                    lines: [hopper('We lost somebody! Keep all three friends, and put Lettuce after them.')],
                 },
             ],
             success: [
@@ -237,6 +252,31 @@ export const lesson7: Lesson = {
                     case: 'ten worked out by hand',
                     when: a => sameWords(a, TEN) && !usesForEach(a.code),
                     lines: [grace('Right number, but you worked it out yourself. Let `For each` do the adding.')],
+                },
+                {
+                    case: 'only the last day',
+                    when: a => words(lines(a).at(-1) ?? '') === 'i hopped 2 times' && usesForEach(a.code),
+                    lines: [grace('Each day took the place of the one before, so only Wednesday is left. The total has to become the *total plus* that day.')],
+                },
+                {
+                    case: 'the days counted',
+                    when: a => words(lines(a).at(-1) ?? '') === 'i hopped 3 times' && usesForEach(a.code),
+                    lines: [hopper("That counted the days! Add on that day's hops, not just one.")],
+                },
+                {
+                    case: 'ten without its sentence',
+                    when: a => lines(a).join(' ') === '10' && usesForEach(a.code),
+                    lines: [hopper("Ten! That's it! Now say it in a sentence: `\"I hopped {total} times!\"`")],
+                },
+                {
+                    case: 'For each without repeat',
+                    when: a => refusedSaying(a, "expected ',', but found the mark ':'"),
+                    lines: [grace('A `For each` line ends with `, repeat:`.')],
+                },
+                {
+                    case: 'the total not kept',
+                    when: a => refusedSaying(a, "expected 'becomes', but found the mark '+'"),
+                    lines: [grace('That adds them, but nothing keeps it. Write `The total becomes`, and then the adding.')],
                 },
             ],
             success: [
