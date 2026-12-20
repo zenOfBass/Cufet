@@ -79,6 +79,22 @@ test('every place is named and says what it is', () => {
     assert.equal(new Set(map.PLACES.map(p => p.id)).size, map.PLACES.length, 'two places share an id');
 });
 
+// ★ Seen twice on the map (2026-12-20): lines crossing read as a way that isn't one. The net is planar,
+// so a layout never needs a crossing; map-layout.py prices them, and this refuses any it leaves.
+test('no two lines cross', () => {
+    const at = new Map(map.PLACES.map(p => [p.id, p.at]));
+    const turn = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+    const crossings = [];
+    map.LINES.forEach(([a, b], i) => map.LINES.slice(i + 1).forEach(([c, d]) => {
+        if (new Set([a, b, c, d]).size < 4) return;          // lines meeting at a place don't cross
+        const [p, q, r, s] = [a, b, c, d].map(x => at.get(x));
+        if (turn(r, s, p) * turn(r, s, q) < 0 && turn(p, q, r) * turn(p, q, s) < 0) crossings.push(`${a}–${b} × ${c}–${d}`);
+    }));
+    assert.deepEqual(crossings, []);
+    const once = new Set(map.LINES.map(l => [...l].sort().join('–')));
+    assert.equal(once.size, map.LINES.length, 'a line is on the map twice');
+});
+
 test('what is done is kept, and a broken record of it is not fatal', () => {
     const kept = new Map();
     const storage = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };

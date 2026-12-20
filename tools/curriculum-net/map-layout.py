@@ -5,9 +5,10 @@ keeps it that way. What it minimises: names overlapping names or dots, lines pas
 or through names, lines much longer or shorter than the rest, and a trail that doesn't run upward.
 Then it places every name as the page does, with everything revealed, and counts what is still wrong.
 
-Crossings are allowed at a price (the third argument): forbidding them made five lines loop round
-the whole map. map-layout.json is seed 121, 1100 steps, price 4000, started from the layout before
-it (2026-12-20): 8 crossings, every name placed, no line through a dot, 2 lines past a name, longest 190."""
+Crossings are allowed at a price (the third argument): forbidding them from the start made five lines
+loop round the whole map. map-layout.json is seed 14, 1000 steps, price 100000, started (START=) from
+the layout before it, which had 4 crossings (2026-12-20): no crossings, every name placed, no line
+through a dot, 3 lines past a name, longest 191."""
 import json, math, random, sys
 import networkx as nx
 sys.path.insert(0, 'C:/dev/Cufet/tools/curriculum-net')
@@ -39,6 +40,8 @@ edges += [(trail[i], trail[i + 1]) for i in range(8)]
 # else first, and they were never the only way in (the user, 2026-12-20; five more like them are, so they stay).
 MISLEADING = {frozenset(e) for e in [('kinds', 'channels'), ('foreign', 'cufet-source'), ('maps', 'sets'), ('processes', 'pipes')]}
 edges = [e for e in edges if frozenset(e) not in MISLEADING]
+# the net already had Modules–Authoring books, so it came in twice: keep each line once
+edges = [e for i, e in enumerate(edges) if frozenset(e) not in {frozenset(f) for f in edges[:i]}]
 # ★ every place is joined to each place it needs, so the map shows why one is not open yet
 have = {frozenset(e) for e in edges}
 edges += [(p, t) for t, (hard, _) in TOPICS.items() for p in sorted(hard) if frozenset((p, t)) not in have]
@@ -193,7 +196,7 @@ for (a, c) in edges:
         p, q = pos[a], pos[c]
         sides = [(b[0], b[1], b[2], b[1]), (b[0], b[3], b[2], b[3]), (b[0], b[1], b[0], b[3]), (b[2], b[1], b[2], b[3])]
         if any(cross(p, q, (s[0], s[1]), (s[2], s[3])) for s in sides): cuts += 1
-total_cross = sum(crossings_of(t) for t in nodes) // 2
+total_cross = sum(crossings_of(t) for t in nodes) // 4   # each crossing is seen from all four ends
 lens = [math.hypot(pos[a][0] - pos[b][0], pos[a][1] - pos[b][1]) for a, b in edges if not (istrail[a] and istrail[b])]
 print(f'seed {SEED}: crossings {total_cross}, names that found no room {bad_place}, lines through dots {through}, lines through names {cuts}, line lengths {min(lens):.0f} to {max(lens):.0f}')
 json.dump({'pos': {k: [round(v[0], 1), round(v[1], 1)] for k, v in pos.items()}, 'edges': edges, 'score': [total_cross, bad_place, through, cuts]}, open(f'lay-{SEED}.json', 'w'))
