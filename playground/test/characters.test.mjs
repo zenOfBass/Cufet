@@ -97,3 +97,11 @@ for (const [who, side] of [['hopper', 1], ['grace', -1]]) {
         assert.equal(faces.size, 1);
     });
 }
+
+test('Maria, resting, keeps her eyes closed', () => {
+    const maria = new characters.Frog();
+    maria.resting = true;
+    const seen = new Set();
+    for (let clock = 0; clock < 20; clock += FRAME) { maria.move(clock, FRAME); seen.add(maria.eye); }
+    assert.deepEqual([...seen], ['-']);
+});

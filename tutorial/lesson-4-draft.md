@@ -90,7 +90,7 @@ The answer is 50.
 
 > **Hopper:** I know what that's good for. A countdown! Three, two, one, go!
 
-*Hopper tips a pile of tiles into the editor. Some of them are the same.*
+*Hopper gathers up a pile of tiles, hops out with it on his back, crouches, and flings the lot into the editor. Some of them are the same.*
 
 > **Hopper:** Your turn, friend. Put them in order! Three, two, one, and then go!
 

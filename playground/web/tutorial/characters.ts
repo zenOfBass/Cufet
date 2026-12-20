@@ -58,7 +58,7 @@ const PAPER: Colour = [251, 246, 233];
 
 // ── How they move ───────────────────────────────────────────────────────────────────────────
 
-type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work' | 'trip';
+type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work' | 'trip' | 'throw';
 
 /**
  * Where a rabbit's eye is on its head, and how many letters its nose is below it. Hopper's eyes are
@@ -107,6 +107,8 @@ abstract class Character {
 }
 
 const HOP_SECONDS = 0.38;
+/** How long a rabbit crouches before it throws. */
+const THROW_AFTER = 0.3;
 
 export class Rabbit extends Character {
     home = 0;
@@ -142,6 +144,8 @@ export class Rabbit extends Character {
         this.start('hop', clock);
         return new Promise(resolve => { this.whenThere = resolve; });
     }
+
+    faceTowards(way: number): void { this.facing = way > 0 ? 1 : -1; }
 
     /** Fall over, sliding on to `to`. */
     tripTo(to: number, clock: number): void {
@@ -241,6 +245,18 @@ export class Rabbit extends Character {
                 if (t > 1.5) this.act = 'idle';
                 break;
             }
+            case 'throw': {         // down low, then up on its hind legs
+                const low = t < THROW_AFTER;
+                const up = low ? 0 : Math.sin(Math.min(1, (t - THROW_AFTER) / 0.7) * Math.PI);
+                squash = low ? 0.7 : 1 + 0.12 * up;
+                y = 0.3 * up;
+                lean = low ? -0.12 : 0.55 * up;
+                reach = up;
+                ear = low ? 0.8 : 0.15;
+                eye = low ? 'o' : '^';
+                if (t > THROW_AFTER + 0.9) this.start('happy', clock);
+                break;
+            }
             case 'happy': {
                 const u = (t / 0.42) % 1;
                 y = t < (calm ? 0.84 : 1.68) ? 0.95 * u * (1 - u) : 0;
@@ -290,8 +306,9 @@ export class Rabbit extends Character {
         add(body, 0.3, 0.62, 0, 0.24, 0.36 * breath, 0.26, pale, -0.25);
         add(body, -1.05, 0.6 + p.tail, 0, 0.22, 0.22, 0.22, pale);
         // The higher in the pile, the more it wobbles.
+        const thick = Math.min(0.2, 1 / Math.max(1, this.carrying));
         for (let i = 0; i < this.carrying; i++)
-            add(body, -0.42 + 0.035 * i * Math.sin(p.clock * 7 + i * 0.7), 1.24 + i * 0.2, 0, 0.44, 0.06, 0.34, PAPER);
+            add(body, -0.42 + 0.035 * i * Math.sin(p.clock * 7 + i * 0.7), 1.24 + i * thick, 0, 0.44, 0.06, 0.34, PAPER);
         add(head, 0.2, 0.2, 0, 0.42, 0.36, 0.36, fur);
         add(head, 0.45, 0.06, 0, 0.22, 0.17, 0.22, pale);
         for (const s of [-1, 1]) {
@@ -332,6 +349,8 @@ export class Rabbit extends Character {
 export class Frog extends Character {
     /** Who she is listening to: -1 is Hopper's side, 1 is Grace's. */
     look = 0;
+    /** Her eyes are closed, and stay so. */
+    resting = false;
     /** How much of her is there, 0 to 1: she and her pond come and go letter by letter. */
     shown = 0;
     eye = 'o';
@@ -350,7 +369,7 @@ export class Frog extends Character {
     move(clock: number, dt: number): void {
         if (clock > this.nextBlink) { this.blinked = clock; this.nextBlink = clock + 5 + Math.random() * 5; }
         this.clock = clock;
-        this.eye = clock - this.blinked < 0.5 ? '-' : 'o';
+        this.eye = this.resting || clock - this.blinked < 0.5 ? '-' : 'o';
         this.yaw = this.spring('yaw', Math.PI / 2 - this.look * 0.2, dt, 0.35, 1);
         this.throat = this.spring('throat', this.talking ? 0.16 + 0.14 * Math.sin(clock * 7) : 0, dt, 4, 0.7);
     }
@@ -652,11 +671,15 @@ export class Characters {
     speaking(who: Who | null): void {
         for (const [name, character] of [['hopper', this.hopper], ['grace', this.grace], ['maria', this.maria]] as const)
             character.talking = name === who;
+        if (who) this.maria.resting = false;
         if (who) this.maria.look = who === 'hopper' ? -1 : who === 'grace' ? 1 : 0;
     }
 
     /** All said, though the bubble is still up. */
     hush(): void { for (const character of this.all) character.talking = false; }
+
+    /** Maria closes her eyes, until somebody speaks. */
+    rest(): void { this.maria.resting = true; this.stale = true; }
 
     /** At the keyboard, or pressing Run. */
     working(who: Who, on: boolean): void {
@@ -674,10 +697,19 @@ export class Characters {
     /** Pile `slips` of paper on a rabbit's back. */
     pile(who: 'hopper' | 'grace', slips: number): void { this.rabbit(who).carrying = slips; this.stale = true; }
 
-    /** Hop out towards the middle, and fall over. Resolves as it hits the ground and drops its pile. */
-    async trip(who: 'hopper' | 'grace'): Promise<void> {
+    /**
+     * Hop out towards the middle, and fall over or throw. Resolves as the pile leaves its back, which
+     * it does all at once in a fall.
+     */
+    async unload(who: 'hopper' | 'grace', how: 'tripped' | 'thrown'): Promise<void> {
         const rabbit = this.rabbit(who), inwards = -Math.sign(rabbit.home), far = this.narrow.matches ? 0.9 : 2.6;
         await rabbit.hopTo(rabbit.home + inwards * far, this.clock);
+        if (how === 'thrown') {
+            rabbit.faceTowards(inwards);
+            rabbit.start('throw', this.clock);
+            await wait(THROW_AFTER * 1000 + 60);
+            return;
+        }
         rabbit.tripTo(rabbit.x + inwards * 0.55, this.clock);
         await wait(140);
         rabbit.carrying = 0;

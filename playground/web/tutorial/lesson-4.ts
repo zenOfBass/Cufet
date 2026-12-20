@@ -79,6 +79,7 @@ export const lesson4: Lesson = {
         { kind: 'say', lines: [hopper('I know what that\'s good for. A countdown! Three, two, one, go!')] },
         {
             kind: 'parsons',
+            brought: { by: 'hopper', how: 'thrown' },
             tiles: [
                 'State count.',
                 'The count becomes count - 1.',

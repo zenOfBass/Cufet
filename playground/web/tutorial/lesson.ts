@@ -131,8 +131,8 @@ export type Step =
         kind: 'parsons';
         /** In the order they are first shown. */
         tiles: string[];
-        /** Who writes them, carries them over and drops them, if they arrive that way (lesson 1's joke). */
-        spilledBy?: 'hopper' | 'grace';
+        /** Who carries them over on its back, and whether it trips (lesson 1) or throws them in (lesson 4). */
+        brought?: { by: 'hopper' | 'grace'; how: 'tripped' | 'thrown' };
         /** Said once the tiles are on screen. */
         intro: Line[];
         done: (attempt: Attempt) => boolean;
@@ -147,6 +147,8 @@ export type Step =
      * `say` and the exercise it sets: the page looks one step ahead to open the editor early.
      */
     | { kind: 'find'; entries: EntryId[] }
+    /** Maria closes her eyes, and that is all. They stay closed until somebody speaks. */
+    | { kind: 'rest' }
     /** The lesson's last step. The page offers the next lesson, when there is one. */
     | { kind: 'end'; text: string };
 

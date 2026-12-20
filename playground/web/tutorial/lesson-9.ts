@@ -223,7 +223,8 @@ export const lesson9: Lesson = {
                 hopper('Not if they wanna keep their ears...'),
             ],
         },
-        // Maria closes her eyes, and says nothing.
+        // And says nothing.
+        { kind: 'rest' },
 
         { kind: 'end', text: 'End of lesson 9, and of the trunk.' },
     ],
