@@ -198,21 +198,21 @@ const SAMPLES = {
     'no period on the end': 'Define hops as 5.\nIf hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!"',
     'the joke in the wrong order':'State "Lettuce!".\nState "Knock, knock!".\nState "Who\'s there?".\nState "Lettuce who?".\nState "Lettuce in, it\'s cold out here!".',
     // Objects (the garden)
-    'Define carrot, no object': 'Define carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
-    'a field without the': 'Define object carrot with (number size, text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
-    'fields without kinds': 'Define object carrot with (the size, the taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
-    'a colon after the object': 'Define object carrot with (the number size, the text taste):\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
-    'a carrot, not a new carrot': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
-    'round brackets to make one': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot (the size 9, the taste "sweet").\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
-    'filling in without the': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { size 9, taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
-    'sweet without quote marks': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste sweet }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
-    'the size as text': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size "9", the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'Define carrot, no object': 'Define carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'a field without the': 'Define object carrot with (number size, text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'fields without kinds': 'Define object carrot with (the size, the taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'a colon after the object': 'Define object carrot with (the number size, the text taste):\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'a carrot, not a new carrot': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'round brackets to make one': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot (the size 9, the taste "crunchy").\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'filling in without the': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { size 9, taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'crunchy without quote marks': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste crunchy }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'the size as text': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size "9", the taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
     'the taste left out': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9 }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
-    'whose size?': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {size} long, and {taste}.".',
-    'the carrot\'s size': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {carrot\'s size} long, and {carrot\'s taste}.".',
-    'the whole carrot': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState lunch.',
-    'a carrot nobody described': 'Define lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
-    'two loose variables': 'Define size as 9.\nDefine taste as "sweet".\nState "It is {size} long, and {taste}.".',
+    'whose size?': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {size} long, and {taste}.".',
+    'the carrot\'s size': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {carrot\'s size} long, and {carrot\'s taste}.".',
+    'the whole carrot': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState lunch.',
+    'a carrot nobody described': 'Define lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'two loose variables': 'Define size as 9.\nDefine taste as "crunchy".\nState "It is {size} long, and {taste}.".',
 };
 
 // What finishes each exercise and Parsons problem, in the order they come in the lesson.
@@ -279,9 +279,9 @@ const DONE = {
     ],
     objects: [
         [
-            'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
-            'Define object carrot with (the number size, the text taste).\nDefine the carrot lunch as a new carrot { the taste "sweet", the size 9 }.\nState "It is {the lunch\'s size} long, and {the lunch\'s taste}.".',
-            'define object carrot with (the number size, the text taste).\ndefine lunch as a new carrot { the size 9, the taste "sweet" }.\nstate "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+            'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+            'Define object carrot with (the number size, the text taste).\nDefine the carrot lunch as a new carrot { the taste "crunchy", the size 9 }.\nState "It is {the lunch\'s size} long, and {the lunch\'s taste}.".',
+            'define object carrot with (the number size, the text taste).\ndefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nstate "It is {lunch\'s size} long, and {lunch\'s taste}.".',
         ],
     ],
 };

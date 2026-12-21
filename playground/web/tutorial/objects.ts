@@ -17,7 +17,7 @@ const refusedSaying = (a: Attempt, fragment: string) =>
     a.outcome === 'refused' && a.output.includes(fragment);
 
 const FLOWER = 'Define object flower with (the text colour, the number petals).\nDefine daisy as a new flower { the colour "white", the petals 12 }.';
-const LUNCH = ['It is 9 long, and sweet.'];
+const LUNCH = ['It is 9 long, and crunchy.'];
 
 /** A carrot is described, and one is made: not two loose variables that print the right words. */
 const describesACarrot = (code: string) => /\bDefine\s+object\s+carrot\b/i.test(code);
@@ -127,7 +127,7 @@ export const objects: Lesson = {
             kind: 'say', lines: [
                 hopper('Wait. I smell something. *Carrots!*'),
                 grace('Then tell Cufet what a carrot is, friend. Every carrot has a size, which is a number, and a taste, which is text.'),
-                hopper("Make one called `lunch`! It's nine long, and it's sweet. I can tell from here."),
+                hopper("Make one called `lunch`! It's nine long, and it's crunchy. I just know."),
             ],
         },
         {
@@ -139,7 +139,7 @@ export const objects: Lesson = {
                 [grace('Three lines: what a carrot is, then making `lunch`, then a sentence with two holes.')],
                 [hopper("It starts just like the flower! `Define object carrot with`, and then its two fields in round brackets.")],
                 [grace('Here it is. Type it yourself:',
-                    'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".')],
+                    'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".')],
             ],
             reactions: [
                 {
@@ -178,9 +178,9 @@ export const objects: Lesson = {
                     lines: [grace('Each one starts with `the` here too: `the size 9`.')],
                 },
                 {
-                    case: 'sweet without quote marks',
-                    when: a => refusedSaying(a, "'sweet' isn't defined"),
-                    lines: [hopper('`"sweet"` is text. Quote marks!')],
+                    case: 'crunchy without quote marks',
+                    when: a => refusedSaying(a, "'crunchy' isn't defined"),
+                    lines: [hopper('`"crunchy"` is text. Quote marks!')],
                 },
                 {
                     case: 'the size as text',
@@ -219,7 +219,7 @@ export const objects: Lesson = {
                 },
             ],
             success: [
-                hopper('Nine long, and sweet! I *knew* it.'),
+                hopper('Nine long, and crunchy! I *knew* it.'),
                 grace('You told Cufet about something it had never heard of, and then you made one. Well done, friend.'),
             ],
         },

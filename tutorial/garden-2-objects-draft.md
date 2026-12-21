@@ -183,15 +183,15 @@ Add 'the petals <value>' where the flower is made, or give the field a default w
 >
 > **Grace:** Then tell Cufet what a carrot is, friend. Every carrot has a size, which is a number, and a taste, which is text.
 >
-> **Hopper:** Make one called `lunch`! It's nine long, and it's sweet. I can tell from here.
+> **Hopper:** Make one called `lunch`! It's nine long, and it's crunchy. I just know.
 
 *The editor is empty. The output box keeps the task under **Your task:**, "Describe a `carrot`, with a number `size` and a text `taste`. Make one called `lunch`, and say its size and taste." Done when the output is this, judged on the words and numbers only, and the program has a `Define object carrot` and a `new carrot`:*
 
 ```output
-It is 9 long, and sweet.
+It is 9 long, and crunchy.
 ```
 
-> **Hopper:** Nine long, and sweet! I *knew* it.
+> **Hopper:** Nine long, and crunchy! I *knew* it.
 >
 > **Grace:** You told Cufet about something it had never heard of, and then you made one. Well done, friend.
 
@@ -202,7 +202,7 @@ It is 9 long, and sweet.
 3. > **Grace:** Here it is. Type it yourself:
    >
    > `Define object carrot with (the number size, the text taste).`
-   > `Define lunch as a new carrot { the size 9, the taste "sweet" }.`
+   > `Define lunch as a new carrot { the size 9, the taste "crunchy" }.`
    > `State "It is {lunch's size} long, and {lunch's taste}.".`
 
 ### Reactions
@@ -215,13 +215,13 @@ It is 9 long, and sweet.
 | A colon at the end of the first line | `Line 2, column 1: an object's body holds only 'Bind …', 'Get …' and 'Set …' definitions …` | **Grace:** That line ends with a period. There's nothing more to say about a carrot yet. |
 | `Define lunch as a carrot { … }`, no `new` | `Line 2, column 26: expected '.', but found the mark '{'.` | **Hopper:** It has to be a *new* carrot! `a new carrot`. |
 | Round brackets to make it: `a new carrot (…)` | `Line 2, column 30: 'carrot(' looks like a call …` | **Hopper:** Curly brackets for making one! Round ones are for saying what it is. |
-| `{ size 9, taste "sweet" }`, no `the` | `Line 2, column 37: expected '}', but found the number 9.` | **Grace:** Each one starts with `the` here too: `the size 9`. |
-| `the taste sweet`, no quote marks | `That doesn't work: 'sweet' isn't defined.` and more | **Hopper:** `"sweet"` is text. Quote marks! |
+| `{ size 9, taste "crunchy" }`, no `the` | `Line 2, column 37: expected '}', but found the number 9.` | **Grace:** Each one starts with `the` here too: `the size 9`. |
+| `the taste crunchy`, no quote marks | `That doesn't work: 'crunchy' isn't defined.` and more | **Hopper:** `"crunchy"` is text. Quote marks! |
 | `the size "9"` | `That doesn't work: field 'size' of 'carrot' must be a number.` and more | **Grace:** You said a size is a number, and `"9"` is text. Take off the quote marks. |
 | Leaves out the taste | `That doesn't work: field 'taste' of 'carrot' is missing.` and more | **Hopper:** What does it *taste* like? Every carrot has to say! |
 | `{size}` and `{taste}` in the holes | `That doesn't work: 'size' isn't defined.` and more | **Grace:** Whose size? Say whose it is: `{lunch's size}`. |
 | `{carrot's size}` | `That doesn't work: 'carrot' isn't defined.` and more | **Grace:** `carrot` is the kind of thing. This one is called `lunch`. |
-| `State lunch.` | Runs, prints `carrot(size: 9, taste: sweet)` | **Hopper:** That's the whole carrot! Now say it in a sentence, with two holes. |
+| `State lunch.` | Runs, prints `carrot(size: 9, taste: crunchy)` | **Hopper:** That's the whole carrot! Now say it in a sentence, with two holes. |
 | Makes `lunch` without saying what a carrot is | `That doesn't work: 'carrot' is not a defined object type.` and more | **Hopper:** Cufet has never heard of a carrot! Tell it what one is first, on the line above. |
 | Two variables, `size` and `taste`, and no object | Prints the right sentence, but isn't done | **Grace:** Right sentence! But they're two separate things there. Put them together in one carrot. |
 
