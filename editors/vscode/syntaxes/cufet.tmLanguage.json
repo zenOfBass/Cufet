@@ -9,20 +9,20 @@
     "who opens this file a warning, in exchange for nothing at load time: the grammar loader",
     "ignores $schema. Add it back locally if you want completions while editing.",
     "",
-    "A TextMate grammar assigns SCOPES; the colour theme maps scopes to colours. So this file",
+    "A TextMate grammar assigns SCOPES; the color theme maps scopes to colors. So this file",
     "names scopes from the standard vocabulary every theme already styles, and never picks a",
-    "colour. Scope names are three-part — <standard-prefix>.<cufet-role>.cufet — so a plain",
-    "theme colours them by the prefix it already knows, and a theme with a wide palette can",
+    "color. Scope names are three-part — <standard-prefix>.<cufet-role>.cufet — so a plain",
+    "theme colors them by the prefix it already knows, and a theme with a wide palette can",
     "pull the Cufet-specific roles apart if it wants to.",
     "",
     "THE ONE RULE THAT MATTERS: articles and prepositions get NO scope. 'a', 'an', 'the', 'of',",
     "'to', 'as', 'with', 'on', 'by', 'from', 'in', 'at', 'for', 'after' and 'through' render as",
-    "plain body text. Cufet reads as English because it is full of them, and colouring them",
+    "plain body text. Cufet reads as English because it is full of them, and coloring them",
     "would turn every line into a wall of keyword. Unscoped, they recede and the content words",
     "carry the line. This is deliberate. Do not 'fix' it.",
     "",
     "WORD BOUNDARIES: \\b is wrong here. Hyphens are identifier characters in Cufet, so 'add-edge'",
-    "is ONE name — but \\b sees a boundary at the hyphen and would colour the 'add' in it as a",
+    "is ONE name — but \\b sees a boundary at the hyphen and would color the 'add' in it as a",
     "keyword. Every keyword pattern below is fenced with (?<![\\w-]) ... (?![\\w-]) instead.",
     "",
     "Keywords are case-insensitive in the lexer, hence (?i:...) throughout."
@@ -98,7 +98,7 @@
     },
 
     "axiom": {
-      "comment": "An axiom — [ ... ]. Like #raw-text there are deliberately NO inner patterns beyond the self-include that implements depth-counted bracket nesting (which is what lets 'argv[0]' survive). Scoped as a string so every theme colours it as the opaque literal it is. ★ This holds for the `cufet` tag TOO, whose contents are Cufet and could in principle be painted: axioms have to look alike, because from the outside they are alike. Foreign source cannot be highlighted — the brackets do not say which language it is, and that would need a grammar injection per language — so Cufet source in the same brackets is not highlighted either. The semantic-token pass is held to the same rule; see SemanticTokenTests.",
+      "comment": "An axiom — [ ... ]. Like #raw-text there are deliberately NO inner patterns beyond the self-include that implements depth-counted bracket nesting (which is what lets 'argv[0]' survive). Scoped as a string so every theme colors it as the opaque literal it is. ★ This holds for the `cufet` tag TOO, whose contents are Cufet and could in principle be painted: axioms have to look alike, because from the outside they are alike. Foreign source cannot be highlighted — the brackets do not say which language it is, and that would need a grammar injection per language — so Cufet source in the same brackets is not highlighted either. The semantic-token pass is held to the same rule; see SemanticTokenTests.",
       "name": "string.quoted.other.axiom.cufet",
       "begin": "\\[",
       "end": "\\]",
@@ -108,7 +108,7 @@
     },
 
     "interpolation": {
-      "comment": "A hole holds a full expression, including nested strings with holes of their own — hence $self. Named with the conventional embedded scopes, so a theme that colours code inside a string colours it here too, as it does in other languages' grammars; one that does not falls back to the string's colour.",
+      "comment": "A hole holds a full expression, including nested strings with holes of their own — hence $self. Named with the conventional embedded scopes, so a theme that colors code inside a string colors it here too, as it does in other languages' grammars; one that does not falls back to the string's color.",
       "name": "meta.embedded.line.cufet",
       "begin": "\\{",
       "end": "\\}",
@@ -196,7 +196,7 @@
           }
         },
         {
-          "comment": "Cast <name> on (...). The article is optional and stays unscoped, like every other article. Not when the name owns a 's: in 'Cast one's consume' the function is consume, reached through one, so the possessive rule colours the owner and the keyword rule colours Cast.",
+          "comment": "Cast <name> on (...). The article is optional and stays unscoped, like every other article. Not when the name owns a 's: in 'Cast one's consume' the function is consume, reached through one, so the possessive rule colors the owner and the keyword rule colors Cast.",
           "match": "((?i:cast))(?![\\w-])\\s+(?:(?i:the|an|a)(?![\\w-])\\s+)?([a-z][A-Za-z0-9-]*)(?![\\w-]|'s(?![\\w-]))",
           "captures": {
             "1": { "name": "keyword.control.statement.cufet" },
@@ -220,7 +220,7 @@
     },
 
     "accessor-phrase": {
-      "comment": "Cufet's positional and built-in-field accessors are CONTEXTUAL, not reserved — 'first', 'last' and 'value' are ordinary identifiers that the parser only recognises in a particular shape. Anchoring on the article in front of them reproduces that shape closely enough to colour them like the reserved accessors they sit beside, so 'the key of pair' and 'the value of pair' don't come out looking like two different things.",
+      "comment": "Cufet's positional and built-in-field accessors are CONTEXTUAL, not reserved — 'first', 'last' and 'value' are ordinary identifiers that the parser only recognizes in a particular shape. Anchoring on the article in front of them reproduces that shape closely enough to color them like the reserved accessors they sit beside, so 'the key of pair' and 'the value of pair' don't come out looking like two different things.",
       "patterns": [
         {
           "match": "(?<![\\w-])(?i:the)(?![\\w-])\\s+((?i:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|value))(?![\\w-])",
@@ -245,7 +245,7 @@
     },
 
     "phrase": {
-      "comment": "Multi-word operators, coloured as a unit. These must run before the single-word keywords: colouring 'is greater' and leaving a plain 'than' hanging off the end looks broken, and 'for' on its own has no business being loud in 'open for reading'.",
+      "comment": "Multi-word operators, colored as a unit. These must run before the single-word keywords: coloring 'is greater' and leaving a plain 'than' hanging off the end looks broken, and 'for' on its own has no business being loud in 'open for reading'.",
       "patterns": [
         {
           "name": "keyword.control.flow.cufet",
@@ -264,7 +264,7 @@
     },
 
     "possessive": {
-      "comment": "The 's goes with the OWNER, not on its own. In English \"one's\" is one word — the genitive of \"one\" — and colouring the marker separately splits a word down the middle. A '.' between identifiers gets away with staying plain because it is a symbol and reads as a gap; 's contains a letter, so a differently-coloured 's welded to the end of a name just looks like the name lost its colour halfway through.",
+      "comment": "The 's goes with the OWNER, not on its own. In English \"one's\" is one word — the genitive of \"one\" — and coloring the marker separately splits a word down the middle. A '.' between identifiers gets away with staying plain because it is a symbol and reads as a gap; 's contains a letter, so a differently-colored 's welded to the end of a name just looks like the name lost its color halfway through.",
       "patterns": [
         {
           "comment": "The reserved pronouns keep their own scope through the marker.",
@@ -295,12 +295,12 @@
     "keyword": {
       "patterns": [
         {
-          "comment": "Flow. ★ 'bury' and 'unbury' sit here rather than being split between a statement verb and an operator, because they are one construct with two halves — bury suspends, unbury resumes — and colouring them differently reads as though they were unrelated. 'bury' is this language's 'yield', which is in this same list. Fenced as always, so the 'bury' inside 'unbury' cannot match on its own.",
+          "comment": "Flow. ★ 'bury' and 'unbury' sit here rather than being split between a statement verb and an operator, because they are one construct with two halves — bury suspends, unbury resumes — and coloring them differently reads as though they were unrelated. 'bury' is this language's 'yield', which is in this same list. Fenced as always, so the 'bury' inside 'unbury' cannot match on its own.",
           "name": "keyword.control.flow.cufet",
           "match": "(?<![\\w-])(?i:if|otherwise|when|done|while|repeat|until|stop|skip|exit|return|try|case|pass|off|suppress|yield|unbury|bury|but|judge|where)(?![\\w-])"
         },
         {
-          "comment": "Statement verbs — the words that open a statement and say what it does. ★ 'output' and 'seed' are deliberately NOT in this list: they lex as identifiers, so a program may name a variable either one, and matching them case-insensitively here would repaint that variable as language syntax. The CAPITALISED spelling is handled by the rule below, and the lowercase one by the semantic-token pass.",
+          "comment": "Statement verbs — the words that open a statement and say what it does. ★ 'output' and 'seed' are deliberately NOT in this list: they lex as identifiers, so a program may name a variable either one, and matching them case-insensitively here would repaint that variable as language syntax. The CAPITALIZED spelling is handled by the rule below, and the lowercase one by the semantic-token pass.",
           "name": "keyword.control.statement.cufet",
           "match": "(?<![\\w-])(?i:state|insert|increment|decrement|remove|replace|send|close|acknowledge|write|append|read|run|open|cast|cite|pull|have|start)(?![\\w-])"
         },
@@ -310,7 +310,7 @@
           "match": "(?<![\\w-])(?i:define|bind|object|interface|shorthand|given|unto|unmaking|making|overloading|get|set|new)(?![\\w-])"
         },
         {
-          "comment": "★ 'Output' and 'Seed', CAPITALISED ONLY and matched case-sensitively. This rule cannot be wrong: an identifier must begin with a lowercase letter, so the capitalised spelling can only ever be the statement — it is never someone's variable. The lowercase spelling IS ambiguous and is left to the semantic-token pass, which has the parse and can tell a statement from a variable of the same name (see SemanticTokenKind.Keyword). Keeping both layers is deliberate: semantic tokens are unavailable whenever a file does not parse, and this guarantees the capitalised form is coloured regardless.",
+          "comment": "★ 'Output' and 'Seed', CAPITALIZED ONLY and matched case-sensitively. This rule cannot be wrong: an identifier must begin with a lowercase letter, so the capitalized spelling can only ever be the statement — it is never someone's variable. The lowercase spelling IS ambiguous and is left to the semantic-token pass, which has the parse and can tell a statement from a variable of the same name (see SemanticTokenKind.Keyword). Keeping both layers is deliberate: semantic tokens are unavailable whenever a file does not parse, and this guarantees the capitalized form is colored regardless.",
           "name": "keyword.control.statement.cufet",
           "match": "(?<![\\w-])(?:Output|Seed)(?![\\w-])"
         },
@@ -319,9 +319,9 @@
           "match": "(?<![\\w-])(?i:permanently|shadow)(?![\\w-])"
         },
         {
-          "comment": "Type names. 'text', 'fact' and 'bits' are contextual rather than reserved — the lexer has no token for any of them — but they are types to anyone reading the code, so they are coloured as types.",
+          "comment": "Type names. 'text', 'fact' and 'bits' are contextual rather than reserved — the lexer has no token for any of them — but they are types to anyone reading the code, so they are colored as types.",
           "name": "support.type.cufet",
-          "match": "(?<![\\w-])(?i:number|text|fact|bits|series|stash|record|map|channel|rabbit|task|stream|function|voidable|void|catalogue|atlas|failure|exception|books|book)(?![\\w-])"
+          "match": "(?<![\\w-])(?i:number|text|fact|bits|series|stash|record|map|channel|rabbit|task|stream|function|voidable|void|catalog|atlas|failure|exception|books|book)(?![\\w-])"
         },
         {
           "comment": "Word-form operators.",
@@ -370,7 +370,7 @@
     },
 
     "identifier": {
-      "comment": "Everything still standing is a name the author chose — locals, parameters, fields, arguments. Scoping them matters more in Cufet than in a symbol-heavy language: strip the articles and prepositions out of a line and most of what remains IS an identifier, so leaving them at default foreground is what makes a Cufet file read flatter than the C# next to it. Themes give variable.other its own colour.",
+      "comment": "Everything still standing is a name the author chose — locals, parameters, fields, arguments. Scoping them matters more in Cufet than in a symbol-heavy language: strip the articles and prepositions out of a line and most of what remains IS an identifier, so leaving them at default foreground is what makes a Cufet file read flatter than the C# next to it. Themes give variable.other its own color.",
       "name": "variable.other.cufet",
       "match": "(?<![\\w-])[a-z][A-Za-z0-9-]*"
     },

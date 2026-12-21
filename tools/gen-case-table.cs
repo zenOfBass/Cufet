@@ -5,7 +5,7 @@
 // ★ Why a generated table instead of each backend casing text its own way. The interpreter used to
 // call .NET's ToUpperInvariant and the compiled runtime used C's toupper() per byte, so `"héllo" in
 // uppercase` was HÉLLO interpreted and HéLLO compiled — a divergence, and the no-divergence rule
-// says two well-defined behaviours differing is never an acceptable exception. Generating the C
+// says two well-defined behaviors differing is never an acceptable exception. Generating the C
 // table from .NET would have made them agree at generation time only: the interpreter would still
 // be asking ICU at run time, so a .NET upgrade carrying a newer Unicode version silently reopens
 // the gap and a test only tells you after it is already true. One table read by both backends makes

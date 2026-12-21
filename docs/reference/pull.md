@@ -35,7 +35,7 @@ Pull <module> as <name>.
 
 **A pulled file is a library.** Its top level may declare things, `Define` values and hold `Pull` blocks; anything else there is refused at the pull. What it declares beside its module is private to that file, so two books may each have a `helper`.
 
-**A project** is a directory holding a `blueprint.cufe`, found by walking up from the file. Inside one, each directory is a namespace named after itself: its files share one top level with no pulls between them, and another directory's member is reached as `terminals's read-key`. A directory offers what its files declare, and their `permanently` constants. Only the file you run runs; its neighbours contribute declarations only. One name declared twice in a directory is refused, naming both files.
+**A project** is a directory holding a `blueprint.cufe`, found by walking up from the file. Inside one, each directory is a namespace named after itself: its files share one top level with no pulls between them, and another directory's member is reached as `terminals's read-key`. A directory offers what its files declare, and their `permanently` constants. Only the file you run runs; its neighbors contribute declarations only. One name declared twice in a directory is refused, naming both files.
 
 ## Examples
 

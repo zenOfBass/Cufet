@@ -812,7 +812,7 @@ if __name__ == '__main__':
     if 'closures' in sys.argv:
         sys.argv.remove('closures')
         CLOSURES = True
-        assert regions.HOME == 'forward', 'closures are modelled on the runtime that forwards: add `forward`'
+        assert regions.HOME == 'forward', 'closures are modeled on the runtime that forwards: add `forward`'
     if 'passing' in sys.argv:
         sys.argv.remove('passing')
         PASSING = TRIES = True
@@ -841,7 +841,7 @@ if __name__ == '__main__':
     if 'text' in sys.argv:
         sys.argv.remove('text')
         TEXT = True
-        assert regions.HOME == 'forward', 'text is modelled on the runtime that forwards: add `forward`'
+        assert regions.HOME == 'forward', 'text is modeled on the runtime that forwards: add `forward`'
     ONLY = tuple(a for a in sys.argv if a in regions.MUTANTS)
     sys.argv = [a for a in sys.argv if a not in regions.MUTANTS]
     if len(sys.argv) > 1 and sys.argv[1] == 'mutants':

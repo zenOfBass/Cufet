@@ -227,7 +227,7 @@ public class NamedArgumentTests
             "Bind number to twice, given (the number n): Return n * 2. Done. " +
             "State cast twice on (the entry for \"a\" in m but void is 0)."));
 
-    // ⚠ NOT parenthesised, deliberately. `(the entry for …)` inside brackets is an ordinary
+    // ⚠ NOT parenthesized, deliberately. `(the entry for …)` inside brackets is an ordinary
     // sub-expression and never reaches the named-field question — the first version of this test
     // wrapped it and passed with the bug fully present.
     [Fact]

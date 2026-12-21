@@ -25,7 +25,7 @@ Pull a rabbit as hopper.
         Close orders.
     Done.
 
-    // Two tickets are cancelled.
+    // Two tickets are canceled.
     Have hopper start a task:
         Send 17 through cancels.
         Send 18 through cancels.
@@ -35,7 +35,7 @@ Pull a rabbit as hopper.
     Define orders-open as true.
     Define cancels-open as true.
     Define packed as 0.
-    Define cancelled as 0.
+    Define canceled as 0.
     While orders-open or cancels-open, repeat:
         Pull an automatic rabbit as grace.
             If orders-open:
@@ -54,11 +54,11 @@ Pull a rabbit as hopper.
                         The cancels-open becomes false.
                     Done.
                     Otherwise:
-                        Increment cancelled by 1.
+                        Increment canceled by 1.
                     Done.
                 Done.
             Done.
         Done.
     Done.
-    State "packed {packed} orders, cancelled {cancelled} tickets".
+    State "packed {packed} orders, canceled {canceled} tickets".
 Done.

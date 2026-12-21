@@ -17,7 +17,7 @@ namespace Cufet.Interpreter.Tests;
 /// <para>
 /// ★★ Scaling is the one matrix operation that CANNOT FAIL — there are no dimensions to disagree
 /// — so it gives a plain `matrix`, not `matrix or failure`, and needs no `Try` around it. Making
-/// it fallible for consistency with its neighbours would force a failure handler around an
+/// it fallible for consistency with its neighbors would force a failure handler around an
 /// operation with no failure in it, which teaches a reader the opposite of the truth.
 /// </para>
 /// </remarks>

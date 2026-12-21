@@ -16,7 +16,7 @@
     both backends like every other program here.
 
     ⚠ `needs` is GENERATED, not hand-kept: `cufet pulls circuits.cufe` prints what the loader
-    actually resolved. Re-run it after adding a file to this directory — a neighbour is a
+    actually resolved. Re-run it after adding a file to this directory — a neighbor is a
     dependency now, with nothing written down to say so.
 
     ⚠ Paths are relative to the PROJECT ROOT — the directory holding this file — not to

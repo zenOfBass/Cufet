@@ -1,6 +1,6 @@
 /*  The checker's walk over a program — `TypeChecker.Check` in `src/Interpreter/TypeChecker.Core.cs`.
 
-    A judgement gives back `void or failure` (or `node or failure`, for a type): nothing when all is
+    A judgment gives back `void or failure` (or `node or failure`, for a type): nothing when all is
     well, or a failure whose message is `error\t` and the C# checker's words, or `unsupported\t`
     and what this checker met that it cannot judge yet.
 
@@ -10,7 +10,7 @@
 */
 
 Pull a book on collections.
-    /// What a name stands for in a scope — C#'s `TypeInfo`. `judged`: a judgement's `it`, whose reads
+    /// What a name stands for in a scope — C#'s `TypeInfo`. `judged`: a judgment's `it`, whose reads
     /// carry the type their arm gives it. `of-block`: a `permanently` that is its block's own, which no
     /// function sees.
     Define object binding with (the node shape, the node established-by, the number line, the fact permanent,
@@ -397,10 +397,10 @@ Pull a book on collections.
         // A module's carried types become ordinary top-level objects before anything else.
         Define program as cast one's lift-carried-types on (written).
         // Held for the question a task's captured write asks: does anything outside it read the name?
-        // What was written, before its neighbours arrive — as C# holds it.
+        // What was written, before its neighbors arrive — as C# holds it.
         The one's whole-program becomes program.
         // A file inside a project: its folder's and the folders above it brought in ahead of it.
-        Define located as cast one's with-neighbours on (written) or pass the failure off.
+        Define located as cast one's with-neighbors on (written) or pass the failure off.
         The located becomes cast one's with-book-files on (located) or pass the failure off.
         If the number of located's children is not the number of written's children:
             The program becomes cast one's lift-carried-types on (located).
@@ -522,7 +522,7 @@ Pull a book on collections.
             If shadowing is false and (the entry for name in cast one's innermost) is void:
                 Define value-type as cast field-of on (statement, 7).
                 // ★ An axiom has no type until its declaration tags it, so it is tagged here: a
-                // body may fill or run one declared further on, here or in a neighbour's file.
+                // body may fill or run one declared further on, here or in a neighbor's file.
                 // The pull is checked when the declaration itself is reached.
                 If (cast field-of on (statement, 2))'s kind is "AxiomLiteral":
                     The value-type becomes cast unknown-type.
@@ -670,7 +670,7 @@ Pull a book on collections.
                 Done.
                 If all-handlers, return true.
             Done.
-            // A judgement that reached here is total, so every arm returning is enough.
+            // A judgment that reached here is total, so every arm returning is enough.
             If statement's kind is "JudgeStatement":
                 Define every-arm as true.
                 For each arm in (cast field-of on (statement, 2))'s children, repeat:

@@ -73,7 +73,7 @@ public class YieldTests
             """));
     }
 
-    // ── Yield. — basic behaviour ──────────────────────────────────────────────
+    // ── Yield. — basic behavior ──────────────────────────────────────────────
 
     [Fact]
     public void Yield_WithNoInterrupt_ResumesNormally()

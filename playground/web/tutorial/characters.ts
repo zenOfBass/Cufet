@@ -5,7 +5,7 @@
 // strip is measured in six small squares, and gets the letter whose ink fits those six best.
 //
 // ★ The FACES are set by hand, on top of what the light chose. Left to the light, an eye was a
-// grey letter among grey letters, and Maria's two eyes never matched (the light comes from one side).
+// gray letter among gray letters, and Maria's two eyes never matched (the light comes from one side).
 //
 // The first half of the file knows nothing of the page, so the test can run it: where a face's
 // letters land is worked out there, and drawing them is all the second half does.
@@ -16,9 +16,9 @@ import type { Who } from './lesson';
 
 /** Three rows of four: a turn and a stretch, then where it sits. */
 type Place = readonly [number, number, number, number, number, number, number, number, number, number, number, number];
-type Colour = readonly [number, number, number];
+type Color = readonly [number, number, number];
 type Point = readonly [x: number, y: number];
-interface Shape { place: Place; colour: Colour; }
+interface Shape { place: Place; color: Color; }
 
 function join(a: Place, b: Place): Place {
     const row = (r0: number, r1: number, r2: number, r3: number) => [
@@ -39,8 +39,8 @@ const CAMERA = rolled(0.16);
 /** Collects shapes: x is forward, y is up, z is to the side. */
 function gather() {
     const shapes: Shape[] = [];
-    const add = (on: Place, x: number, y: number, z: number, a: number, b: number, c: number, colour: Colour, tip = 0) => {
-        shapes.push({ place: chain(on, at(x, y, z), tipped(tip), size(a, b, c)), colour });
+    const add = (on: Place, x: number, y: number, z: number, a: number, b: number, c: number, color: Color, tip = 0) => {
+        shapes.push({ place: chain(on, at(x, y, z), tipped(tip), size(a, b, c)), color });
     };
     return { shapes, add };
 }
@@ -49,12 +49,12 @@ const FUR = {
     hopper: { fur: [214, 166, 120], pale: [250, 232, 210] },
     grace: { fur: [176, 186, 206], pale: [244, 246, 255] },
 } as const;
-const PINK: Colour = [240, 140, 140];
-const GREEN: Colour = [112, 158, 84];
-const DARK_GREEN: Colour = [84, 126, 70];
-const CREAM: Colour = [222, 226, 160];
-const STONE: Colour = [126, 130, 142];
-const PAPER: Colour = [251, 246, 233];
+const PINK: Color = [240, 140, 140];
+const GREEN: Color = [112, 158, 84];
+const DARK_GREEN: Color = [84, 126, 70];
+const CREAM: Color = [222, 226, 160];
+const STONE: Color = [126, 130, 142];
+const PAPER: Color = [251, 246, 233];
 
 // ── How they move ───────────────────────────────────────────────────────────────────────────
 
@@ -334,7 +334,7 @@ export class Rabbit extends Character {
             add(body, 0.3 + p.reach * 0.1, 0.3, s * 0.18, 0.12, 0.26, 0.11, fur, p.reach * 0.6);
             add(head, 0.16, 0.06, s * 0.2, 0.22, 0.2, 0.16, fur);
             // ★ Hopper's near ear is crooked and Grace's are straight, so the two are told apart by
-            // shape and not only by colour. It flops BACK: forward, it hid behind the other ear.
+            // shape and not only by color. It flops BACK: forward, it hid behind the other ear.
             const crooked = this.who === 'hopper' && s === 1, flop = crooked ? p.flop : 0;
             const { base, tip } = p.ears[s < 0 ? 0 : 1]!;
             const ear = chain(head, at(0.08, 0.46, s * 0.17), rolled(s * (0.16 + p.splay)), tipped(base + 0.22 * flop));
@@ -448,13 +448,13 @@ export function homeFor(grid: Grid, side: number, narrow: boolean): number {
 }
 
 /** One letter set by hand. A space clears its cell. */
-export interface SetLetter { column: number; row: number; letter: string; colour: string; }
+export interface SetLetter { column: number; row: number; letter: string; color: string; }
 
 export function faceOf(character: Rabbit | Frog, grid: Grid): SetLetter[] {
     const { unit, cellWidth, font, middle, ground } = grid;
     const across = (x: number) => (middle + x * unit) / cellWidth, down = (y: number) => (ground - y * unit) / font;
     const letters: SetLetter[] = [];
-    const set = (column: number, row: number, letter: string, colour = '#ffffff') => { letters.push({ column, row, letter, colour }); };
+    const set = (column: number, row: number, letter: string, color = '#ffffff') => { letters.push({ column, row, letter, color }); };
 
     if (character instanceof Frog) {
         // ★ Counted out from her middle column, so the two sides always match, and her mouth never
@@ -504,25 +504,25 @@ export function faceOf(character: Rabbit | Frog, grid: Grid): SetLetter[] {
 
 // ── Light ───────────────────────────────────────────────────────────────────────────────────
 
-function unitLength(x: number, y: number, z: number): Colour {
+function unitLength(x: number, y: number, z: number): Color {
     const l = Math.hypot(x, y, z);
     return [x / l, y / l, z / l];
 }
 const KEY = unitLength(0.05, 0.62, 0.8), RIM = unitLength(-0.8, 0.45, -0.35);
 
 /** A shape made ready to be looked at: where it is, how far it reaches, and the way back into it. */
-interface Solid { into: readonly number[]; x: number; y: number; z: number; rx: number; ry: number; depth: number; colour: Colour; }
+interface Solid { into: readonly number[]; x: number; y: number; z: number; rx: number; ry: number; depth: number; color: Color; }
 interface Figure { solids: Solid[]; left: number; right: number; bottom: number; top: number; frog: boolean; }
 
 function figureOf(character: Rabbit | Frog): Figure {
-    const solids = character.shapes().map(({ place, colour }): Solid => {
+    const solids = character.shapes().map(({ place, color }): Solid => {
         const [a, b, c, x, d, e, f, y, g, h, i, z] = join(CAMERA, place);
         const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
         const into = [(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det,
             (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det,
             (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det];
         return {
-            into, x, y, z, colour, rx: Math.hypot(a, b, c), ry: Math.hypot(d, e, f),
+            into, x, y, z, color, rx: Math.hypot(a, b, c), ry: Math.hypot(d, e, f),
             depth: into[2]! ** 2 + into[5]! ** 2 + into[8]! ** 2,
         };
     });
@@ -533,8 +533,8 @@ function figureOf(character: Rabbit | Frog): Figure {
     };
 }
 
-/** What is seen at one point: the nearest shape's colour, and how brightly it is lit. Null is air. */
-function look(figure: Figure, px: number, py: number): { light: number; colour: Colour } | null {
+/** What is seen at one point: the nearest shape's color, and how brightly it is lit. Null is air. */
+function look(figure: Figure, px: number, py: number): { light: number; color: Color } | null {
     if (px < figure.left || px > figure.right || py < figure.bottom || py > figure.top) return null;
     let nearest = -Infinity, hit: Solid | null = null, hx = 0, hy = 0, hz = 0;
     for (const s of figure.solids) {
@@ -557,7 +557,7 @@ function look(figure: Figure, px: number, py: number): { light: number; colour: 
         m[1]! * hx + m[4]! * hy + m[7]! * hz, m[2]! * hx + m[5]! * hy + m[8]! * hz);
     const key = Math.max(0, nx * KEY[0] + ny * KEY[1] + nz * KEY[2]);
     const rim = Math.max(0, nx * RIM[0] + ny * RIM[1] + nz * RIM[2]);
-    return { light: Math.min(1, 0.2 + 0.8 * key + 0.45 * rim * rim), colour: hit.colour };
+    return { light: Math.min(1, 0.2 + 0.8 * key + 0.45 * rim * rim), color: hit.color };
 }
 
 // ── The page's half: letters on a canvas ────────────────────────────────────────────────────
@@ -903,15 +903,15 @@ export class Characters {
         for (let row = 0; row * font < height; row++) for (let column = 0; column * cellWidth < width; column++) {
             const x = column * cellWidth, y = row * font;
             const wx = worldX(x + cellWidth / 2), wy = worldY(y + font / 2);
-            const put = (letter: string, colour: string) => {
-                g.fillStyle = colour;
+            const put = (letter: string, color: string) => {
+                g.fillStyle = color;
                 g.fillText(letter, x + cellWidth / 2, y + font / 2);
             };
             // Whether this cell is one of those where Maria and her pond have arrived.
             const arrived = scatter(column * 3.7 + row * 11.3) < pond;
             const set = byHand.get(`${column},${row}`);
             if (set && (arrived || !set.frog)) {
-                if (set.letter !== ' ') put(set.letter, set.colour);
+                if (set.letter !== ' ') put(set.letter, set.color);
                 continue;
             }
 
@@ -927,7 +927,7 @@ export class Characters {
                 if (!seen) continue;
                 filled++;
                 light += seen.light;
-                red += seen.colour[0]; green += seen.colour[1]; blue += seen.colour[2];
+                red += seen.color[0]; green += seen.color[1]; blue += seen.color[2];
             }
             if (filled) {
                 const letter = inks.nearest(want), k = (0.42 + 0.75 * light / filled) / filled;

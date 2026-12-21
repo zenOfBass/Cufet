@@ -106,7 +106,7 @@ public class BookLoadingTests : IDisposable
             Done.
             """);
         // ⚠⚠ THIS A★ERTION USED TO READ `"outer loaded\n40"`, because `outer.cufe` carried a
-        // top-level `State` and a pull RAN it. That is exactly the behaviour now refused — a
+        // top-level `State` and a pull RAN it. That is exactly the behavior now refused — a
         // pulled file is a library, so its top level declares and does not act. The test's subject
         // is unchanged and is the whole of its name: one book may pull another.
         Assert.Equal("40", Run("""
@@ -345,7 +345,7 @@ public class BookLoadingTests : IDisposable
 
     // ── A bundled book's own file scope ──────────────────────────────────
     //
-    // ★ Two changes that only work together. A bundled book's top level is now PRIVATISED the same
+    // ★ Two changes that only work together. A bundled book's top level is now PRIVATIZED the same
     // way an external book's is — `log-two` in `math.cufe` becomes `log-two in math` — and because
     // that name has a space in it and can never be written, a book's bodies may now import their
     // own file scope. Before, they imported NOTHING from the top level, because the prelude is
@@ -421,9 +421,9 @@ public class BookLoadingTests : IDisposable
     public void EveryBundledBook_ChecksCleanOnItsOwn()
     {
         // ⚠⚠ THE GAP THAT LET A BROKEN PRELUDE SHIP. Every other test checks a PROGRAM, which gets
-        // the prelude spliced and privatised. Nobody checked a bundled book the way the editor does
+        // the prelude spliced and privatized. Nobody checked a bundled book the way the editor does
         // — `cufet check src/Interpreter/Prelude/math.cufe`, where the book IS the program and
-        // nothing privatises it. Narrowing a book's top-level import broke exactly that path, and
+        // nothing privatizes it. Narrowing a book's top-level import broke exactly that path, and
         // the whole suite stayed green while the extension put a red squiggle on `math.cufe`
         // four lines below the constant it said was undefined.
         //

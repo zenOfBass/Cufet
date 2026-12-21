@@ -35,7 +35,7 @@ Done.
 
 // An object cannot go in a text hole — a hole takes what `converted to text` takes, and that is
 // text, number, fact and bits. So a vector says how to spell itself.
-Bind text to spelt, given (the vec2 point):
+Bind text to spelled, given (the vec2 point):
     Return "({point's x}, {point's y})".
 Done.
 
@@ -43,10 +43,10 @@ Define here as a new vec2 { the x 3, the y 4 }.
 Define step as a new vec2 { the x 1, the y 2 }.
 
 State "A vector and its operators:".
-State "  here          = {cast spelt on (here)}".
-State "  here + step   = {cast spelt on (here + step)}".
-State "  here * 2      = {cast spelt on (here * 2)}".
-State "  2 * here      = {cast spelt on (2 * here)}".
+State "  here          = {cast spelled on (here)}".
+State "  here + step   = {cast spelled on (here + step)}".
+State "  here * 2      = {cast spelled on (here * 2)}".
+State "  2 * here      = {cast spelled on (2 * here)}".
 State "  here * step   = {here * step}          (the dot product — a number, not a vector)".
 
 // ── A function called by name ──────────────────────────────────────────────────────────────────

@@ -84,7 +84,7 @@ Pull a book on collections.
         Exit with 1.
     Done.
 
-    // A project's files, parsed once for the whole run — every file of a folder loads its neighbours.
+    // A project's files, parsed once for the whole run — every file of a folder loads its neighbors.
     Define shared-trees as a map from text to node.
     For each name in files, repeat:
         State "file\t{name}".

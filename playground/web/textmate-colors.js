@@ -1,13 +1,13 @@
-// How the editor gets VS Code's colours: vscode-textmate matches the theme, Monaco only paints.
+// How the editor gets VS Code's colors: vscode-textmate matches the theme, Monaco only paints.
 //
 // Monaco matches a theme against ONE string per token, by dotted prefix. VS Code matches it against
 // the token's whole scope stack, and where nothing matches a scope it falls back to the scope
-// around it. Handing Monaco the innermost scope therefore lost every colour that came from an
-// outer scope: inside a string's `{…}` the theme has no rule, VS Code showed the string's colour,
+// around it. Handing Monaco the innermost scope therefore lost every color that came from an
+// outer scope: inside a string's `{…}` the theme has no rule, VS Code showed the string's color,
 // and the playground showed plain text.
 //
 // So vscode-textmate, given the theme, does the matching — VS Code's own code doing VS Code's own
-// matching — and hands back each token's colour and style packed in one number. This turns that
+// matching — and hands back each token's color and style packed in one number. This turns that
 // number into a token name Monaco can look up, and writes the one rule per name that paints it.
 // The editor and VS Code then agree by construction, not by a converter's imitation of the rules.
 //
@@ -48,8 +48,8 @@ function fontStyleWords(bits) {
 }
 
 /**
- * The Monaco rules painting every name monacoTokenName can give, for the registry's colour map:
- * each colour in each of the sixteen combinations of style. An empty fontStyle is written out, not
+ * The Monaco rules painting every name monacoTokenName can give, for the registry's color map:
+ * each color in each of the sixteen combinations of style. An empty fontStyle is written out, not
  * left off, so that no other rule's style can reach these tokens.
  * @param {readonly string[]} colorMap  the registry's getColorMap(): index 0 is unused
  * @returns {{ token: string, foreground: string, fontStyle: string }[]}

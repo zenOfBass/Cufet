@@ -169,7 +169,7 @@ public class PipelineForeignTests : PipelineTestBase
     [Fact]
     public void Axiom_WrittenTwice_IsWrappedOnce()
     {
-        // Two returns of the same axiom paste the foreign text once. Not an optimisation — it is
+        // Two returns of the same axiom paste the foreign text once. Not an optimization — it is
         // what makes the wrapper's name a function of the SOURCE, which is also how the
         // interpreter's shim cache is keyed.
         string c = GenerateC("""
@@ -242,7 +242,7 @@ public class PipelineForeignTests : PipelineTestBase
     [Fact]
     public void Axiom_SplicesNumbersTextAndFacts()
     {
-        // ★ Values cross, never text. The C side receives a marshalled `long long`, a `const char*`
+        // ★ Values cross, never text. The C side receives a marshaled `long long`, a `const char*`
         // and an `int` — the axiom is fixed at its definition and cannot be assembled from strings,
         // which is the same reason `Run "grep" with arguments (…)` has no shell injection.
         const string src = """
@@ -600,7 +600,7 @@ public class PipelineForeignTests : PipelineTestBase
         // ⚠ PURE winsock functions, deliberately. `socket()` was the obvious choice and is the
         // wrong one: whether it succeeds depends on whether WSAStartup has run in THIS PROCESS, and
         // the two backends are not the same process — a compiled binary starts clean, while the
-        // interpreter's shim is called inside a .NET host that has already initialised winsock. The
+        // interpreter's shim is called inside a .NET host that has already initialized winsock. The
         // backends genuinely disagreed, and neither was wrong. See the note in REFERENCE about
         // process-global C state; a test must not assert across that.
 
@@ -913,7 +913,7 @@ public class PipelineForeignTests : PipelineTestBase
     public void Release_TheWordFreeIsNotReserved()
     {
         // ★ The clause costs no reserved word: `it`, `with` and `and` were already tokens, and
-        // `free` is recognised by lexeme after `, and`, where nothing else can appear. That matters
+        // `free` is recognized by lexeme after `, and`, where nothing else can appear. That matters
         // for a word this ordinary — someone will want it for a binding or a field.
         const string src = """
             Define free as 3.

@@ -25,19 +25,19 @@ Since 2026-12-20 the user reacts to the lesson in play, not to this draft: this 
 *Grace writes:*
 
 ```cufet
-Define object flower with (the text colour, the number petals):
+Define object flower with (the text color, the number petals):
     Bind text to describe:
-        Return "A {one's colour} flower, with {one's petals} petals.".
+        Return "A {one's color} flower, with {one's petals} petals.".
     Done.
 Done.
-Define daisy as a new flower { the colour "white", the petals 12 }.
+Define daisy as a new flower { the color "white", the petals 12 }.
 State cast daisy's describe.
 ```
 
 > **Grace:** The first line ends with a colon now, so the flower has more to say. Inside it, a function. What do you think the last line says, friend?
 
 - **A.** `A white flower, with 12 petals.` ✓
-- **B.** `A {one's colour} flower, with {one's petals} petals.`
+- **B.** `A {one's color} flower, with {one's petals} petals.`
 - **C.** Cufet refuses it: what's `one`?
 
 ```output
@@ -65,12 +65,12 @@ A white flower, with 12 petals.
 *Hopper writes:*
 
 ```cufet
-Define object flower with (the text colour, the number petals):
+Define object flower with (the text color, the number petals):
     Bind void to bloom:
         One's petals becomes one's petals + 1.
     Done.
 Done.
-Define daisy as a new flower { the colour "white", the petals 12 }.
+Define daisy as a new flower { the color "white", the petals 12 }.
 Cast daisy's bloom.
 Cast daisy's bloom.
 State daisy's petals.
@@ -97,15 +97,15 @@ State daisy's petals.
 *Grace writes:*
 
 ```cufet
-Define object flower with (the text colour, the number petals):
+Define object flower with (the text color, the number petals):
     Bind text to describe:
-        Return "A {one's colour} flower, with {one's petals} petals.".
+        Return "A {one's color} flower, with {one's petals} petals.".
     Done.
     Bind void to grow, given (the number extra):
         One's petals becomes one's petals + extra.
     Done.
 Done.
-Define daisy as a new flower { the colour "white", the petals 12 }.
+Define daisy as a new flower { the color "white", the petals 12 }.
 Cast daisy's grow on (3).
 State cast daisy's describe.
 ```
@@ -133,12 +133,12 @@ A white flower, with 15 petals.
 *Hopper writes:*
 
 ```cufet
-Define object flower with (the text colour, the number petals):
+Define object flower with (the text color, the number petals):
     Bind void to bloom:
         The petals becomes petals + 1.
     Done.
 Done.
-Define daisy as a new flower { the colour "white", the petals 12 }.
+Define daisy as a new flower { the color "white", the petals 12 }.
 Cast daisy's bloom.
 State daisy's petals.
 ```

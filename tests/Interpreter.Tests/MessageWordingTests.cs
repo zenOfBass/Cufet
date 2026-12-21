@@ -76,7 +76,7 @@ public class MessageWordingTests
     [Theory]
     [InlineData("Define the (number or text) x as 5.\nState x is a number.\nState x is not a text.")]
     [InlineData("Bind fact to holds, given (the element e, the series of element s):\n    Define the (number or text) x as 5.\n    Return x is a element.\nDone.\nState cast holds on (1, a series of number with (1)).")]
-    [InlineData("Define object box with (the number n).\nDefine c as a catalogue with (a new box { the n 1 }, 2).\nState item 1 of c is a box.\nJudge item 1 of c, where it is:\n    A box, state \"box\".\n    Otherwise, state \"no\".\nDone.")]
+    [InlineData("Define object box with (the number n).\nDefine c as a catalog with (a new box { the n 1 }, 2).\nState item 1 of c is a box.\nJudge item 1 of c, where it is:\n    A box, state \"box\".\n    Otherwise, state \"no\".\nDone.")]
     [InlineData("Define shorthand shape as (number or text).\nDefine the (number or text) x as 5.\nState x is a shape.")]
     public void ADefinedTypeTestedFor_IsAccepted(string source) =>
         new TypeChecker().Check(new Parser(new CufetLexer(source).Tokenize()).Parse());
@@ -271,7 +271,7 @@ public class MessageWordingTests
     public void AUnionThatIsNotANamedVariable_IsPointedAtJudge()
     {
         // Narrowing reaches variables alone, so an `If` would not help here.
-        var message = CheckFails("Define items as a catalogue of (number or text) with (1, \"a\").\nState (item 1 of items) + 1.");
+        var message = CheckFails("Define items as a catalog of (number or text) with (1, \"a\").\nState (item 1 of items) + 1.");
         Assert.Contains("This value could be any of (number or text). Check which it is first: 'Judge …, where it is:' with an arm for 'A number'.", message);
     }
 

@@ -407,7 +407,7 @@ public sealed class Parser
     /// <remarks>
     /// ⚠ Only the bare spelling. `Define regex fact <name>` would be declaring what a pattern gives
     /// back, and a pattern always gives back the same thing — so unlike `cufet`, there is no second
-    /// form to recognise here.
+    /// form to recognize here.
     /// </remarks>
     private static bool NamesRegex(CufetType? declared) => declared switch
     {
@@ -853,8 +853,8 @@ public sealed class Parser
         var tok = Peek();
 
         // ★ `void` as a TYPE. Everything after the parser already expected it — `(T or void)`
-        // normalises to a voidable below, the compiler's `is a` handles `x is a void`, and a Judge
-        // over a voidable is a judgement over two cases — but no path here produced one, so
+        // normalizes to a voidable below, the compiler's `is a` handles `x is a void`, and a Judge
+        // over a voidable is a judgment over two cases — but no path here produced one, so
         // `x is a void`, `(number or void)` and a `Judge` arm `A void` were all refused as "expected
         // type name". Found by writing the tutorial's lesson on choosing.
         if (tok.Type == TokenType.Void)
@@ -957,7 +957,7 @@ public sealed class Parser
             return new FactType();
         }
         // 'address' is contextual for the same reason 'text' and 'bits' are — a type name
-        // recognised by lexeme rather than a reserved word, which is what keeps `the text address`
+        // recognized by lexeme rather than a reserved word, which is what keeps `the text address`
         // usable as an ordinary field name. DESIGN made that a condition of choosing the word.
         if (tok.Type == TokenType.Identifier &&
             (tok.Lexeme.Equals("address", StringComparison.OrdinalIgnoreCase) ||
@@ -966,7 +966,7 @@ public sealed class Parser
             Advance();
             return AddressType.Instance;
         }
-        // 'bits' is contextual, like 'text' and 'fact' — a type name recognised by lexeme rather
+        // 'bits' is contextual, like 'text' and 'fact' — a type name recognized by lexeme rather
         // than a reserved word, so it stays usable as an ordinary name. Plural deliberately: a
         // bit is one bit and 0xFF is eight, and it pairs with 'fact' as one bit against N.
         if (tok.Type == TokenType.Identifier &&
@@ -1037,8 +1037,8 @@ public sealed class Parser
             Advance();
             return ChaseType.Instance;
         }
-        // catalogue [of (A or B)] as a type annotation — series of union type
-        if (tok.Type == TokenType.CatalogueKw)
+        // catalog [of (A or B)] as a type annotation — series of union type
+        if (tok.Type == TokenType.CatalogKw)
         {
             Advance(); SkipNoise();
             if (Peek().Type == TokenType.Of)
@@ -1840,7 +1840,7 @@ public sealed class Parser
     /// <para>
     /// ★★ THE LANGUAGE INVITES THIS ONE. The inline form takes no `Done.` at all —
     /// `If x is 1, state "one".` then `Otherwise, state "other".` — while the block form requires
-    /// one before every arm. Two neighbouring spellings disagree about it, so the message names
+    /// one before every arm. Two neighboring spellings disagree about it, so the message names
     /// both rather than only refusing.
     /// </para>
     /// </remarks>
@@ -2637,7 +2637,7 @@ public sealed class Parser
         var col = lineTok.Column;
         SkipNoise();                             // eats 'a' (singular forms); no-op for 'books'
 
-        // `Pull an automatic rabbit.` — the mode word is recognised only where `rabbit` follows it,
+        // `Pull an automatic rabbit.` — the mode word is recognized only where `rabbit` follows it,
         // so none of the three is reserved.
         string? mode = null;
         if (Peek().Type == TokenType.Identifier && IsRabbitModeWord(Peek().Lexeme)
@@ -2750,7 +2750,7 @@ public sealed class Parser
 
         // `Have rabbit …` addresses the enclosing one; `Have hopper …` names the agent. The bare
         // form still leaves the name null, so everything downstream reads exactly as before —
-        // un-reserving the word changed how it is RECOGNISED, not what it means.
+        // un-reserving the word changed how it is RECOGNIZED, not what it means.
         string? rabbitName = null;
         if (IsRabbitWord(Peek())) Advance();
         else rabbitName = Consume(TokenType.Identifier).Lexeme;
@@ -3035,7 +3035,7 @@ public sealed class Parser
             {
                 var moreTok = Advance();
                 throw new ParseException(moreTok.Line, moreTok.Column,
-                    "'is more than' isn't a comparison Cufet recognises — did you mean 'is greater than'? " +
+                    "'is more than' isn't a comparison Cufet recognizes — did you mean 'is greater than'? " +
                     "For example: 'While count is greater than 0, repeat:'.");
             }
             default:
@@ -3074,7 +3074,7 @@ public sealed class Parser
     //   expr-not      → "not" expr-not | comparison
     //   expr-and      → expr-not  ( "and" expr-not  )*
     //   expr-or       → expr-and  ( "or"  expr-and  )*
-    // not/and/or included here so parenthesised grouping works in condition context
+    // not/and/or included here so parenthesized grouping works in condition context
     // (e.g. not (flag or other)) — same precedence as the condition grammar.
 
     private IExpression ParseExpression()
@@ -3491,7 +3491,7 @@ public sealed class Parser
                 baseExpr = new TextConvert(baseExpr, line, col);
             }
             // 'converted to hex/binary/octal' crosses from a quantity to a bit pattern. The base
-            // names are contextual, like 'text' — recognised here and ordinary identifiers
+            // names are contextual, like 'text' — recognized here and ordinary identifiers
             // everywhere else.
             else if (targetTok.Type == TokenType.Identifier
                      && BitsBaseFor(targetTok.Lexeme) is { } toBase)
@@ -3581,7 +3581,7 @@ public sealed class Parser
                     Advance(); // consume 'by'
                     SkipNoise(); // eats optional 'the' article before field name, or 'a' before 'function'
                     // A name may be a field or a function — the checker decides. A lambda can only
-                    // be a function, so it is recognised here by its keyword.
+                    // be a function, so it is recognized here by its keyword.
                     if (Peek().Type == TokenType.FunctionKw)
                     {
                         var keyTok = Peek();
@@ -3683,7 +3683,7 @@ public sealed class Parser
         SkipNoise(); // articles are noise before any value
         // `the text at <address>` — reading through a foreign pointer, and the only read there is.
         // ★ Matched by LEXEME on both words, so neither `text` nor `at` is reserved: `at` is
-        // already recognised this way for `<bits> at <n> bits` and `item at (r, c)`, and `text` has
+        // already recognized this way for `<bits> at <n> bits` and `item at (r, c)`, and `text` has
         // always been a contextual type name. The pair is what makes the phrase unmistakable.
         if (IsWord("text") && IsWordAfterCurrent("at"))
         {
@@ -4138,7 +4138,7 @@ public sealed class Parser
             case TokenType.Unbury:
             {
                 // unbury <stash> — an EXPRESSION giving `voidable T`, so the spent case is narrowed
-                // like any other absent value rather than signalled out of band.
+                // like any other absent value rather than signaled out of band.
                 var unTok = Advance();
                 SkipNoise();
                 baseExpr = new UnburyExpression(ParseUnary(), unTok.Line, unTok.Column);
@@ -4207,10 +4207,10 @@ public sealed class Parser
                 baseExpr = new ObjectLiteral(typeName, positionals2, namedFields2, newLine, newCol, newTypeArgs);
                 break;
             }
-            case TokenType.CatalogueKw:
+            case TokenType.CatalogKw:
             {
-                // "a catalogue [of (A or B)] [with (...)]" — heterogeneous series
-                var catLineTok = Advance(); // consume 'catalogue'
+                // "a catalog [of (A or B)] [with (...)]" — heterogeneous series
+                var catLineTok = Advance(); // consume 'catalog'
                 var catLine = catLineTok.Line;
                 var catCol = catLineTok.Column;
                 SkipNoise();
@@ -5896,7 +5896,7 @@ public sealed class Parser
     ///
     /// ⚠ `number` lexes as a KEYWORD while `text`, `fact` and `bits` are contextual identifiers,
     /// so this cannot simply consume an Identifier — it matches the WORD, which is the same way
-    /// every other contextual type name is recognised in this parser.
+    /// every other contextual type name is recognized in this parser.
     /// </remarks>
     private string ParseOverloadOperandTypeName()
     {
@@ -6394,16 +6394,16 @@ public sealed class Parser
     // expression is wrapped in TextConvert (text/number/fact — type-checker enforces).
     // ── Contextual words ─────────────────────────────────────────────────
     //
-    // A contextual word is an ordinary Identifier that one construct recognises by LEXEME in one
+    // A contextual word is an ordinary Identifier that one construct recognizes by LEXEME in one
     // specific position. Everywhere else it is just a name.
     //
     // This is how the standard library pays for its own vocabulary. A reserved word is taken from
     // every program in the language, whether or not it pulls the book that wanted it — so
     // reserving 'rows' for the collections book means no program anywhere can have a variable
     // called `rows`. The cost compounds with each book added, and it has already bitten once.
-    // Recognising by shape instead keeps the word available.
+    // Recognizing by shape instead keeps the word available.
     //
-    // Deliberately NOT scope-aware: the word is recognised in its shape whether or not the book
+    // Deliberately NOT scope-aware: the word is recognized in its shape whether or not the book
     // was pulled, and using the feature without it is a type error — which it already was. That
     // is strictly less machinery for the same diagnosis.
     //
@@ -6417,7 +6417,7 @@ public sealed class Parser
     }
 
     // Consume a word that is no longer reserved, inside a frame that has already committed to it.
-    // The token form still arrives when `EffectiveType` recognised the shape; the bare identifier
+    // The token form still arrives when `EffectiveType` recognized the shape; the bare identifier
     // arrives everywhere else. Both are the keyword here, because by this point the surrounding
     // frame leaves nothing else the word could be.
     private Token ConsumeFreedWord(TokenType type, string word) =>
@@ -6434,7 +6434,7 @@ public sealed class Parser
     };
 
     // Decodes a Bits token into value, display base and width. The lexer has already validated
-    // the digits and stripped the '_' separators, and normalised the prefix to lowercase — so the
+    // the digits and stripped the '_' separators, and normalized the prefix to lowercase — so the
     // lexeme is "0" + base + digits, and the digit COUNT is what sets the width. That is why
     // 0x0F and 0xF are different values here despite being equal numerically: the first is 8
     // bits, the second is 4, and `not` reads that width.
@@ -6505,8 +6505,8 @@ public sealed class Parser
     /// <summary>Is this token the word `rabbit` — an ordinary identifier, not a keyword?</summary>
     /// <remarks>
     /// ★ `rabbit` names a module, exactly as `math` and `collections` do, and none of them is
-    /// reserved. The parser still has to RECOGNISE the name in three places, because pulling a
-    /// rabbit opens a region and `Have rabbit …` addresses the enclosing one — but recognising a
+    /// reserved. The parser still has to RECOGNIZE the name in three places, because pulling a
+    /// rabbit opens a region and `Have rabbit …` addresses the enclosing one — but recognizing a
     /// name is not reserving a word, and a writer may now use `rabbit` for their own names.
     /// Case-insensitive, like every other word in the language.
     /// </remarks>
@@ -6524,7 +6524,7 @@ public sealed class Parser
     /// ★ The `on` is what makes this decidable, and it is why the word need not be reserved:
     /// `Pull a book on math.` and `Pull book.` differ in their SECOND token, so one look settles
     /// which is meant — and a writer keeps `book` for a module of their own, and for
-    /// `For each book in books`. The same move as `IsRabbitWord`: recognise the word where it
+    /// `For each book in books`. The same move as `IsRabbitWord`: recognize the word where it
     /// does a job, rather than take it away everywhere.
     /// </remarks>
     private bool IsBookWord(Token tok, string word) =>
@@ -6643,7 +6643,7 @@ public sealed class Parser
     // `a matrix with (...)` is a matrix literal.
     //
     // Only words whose shape has a MANDATORY distinguishing token can be freed this way.
-    // 'catalogue' and 'atlas' cannot: their tails are optional, so `a catalogue` on its own is
+    // 'catalog' and 'atlas' cannot: their tails are optional, so `a catalog` on its own is
     // valid and is indistinguishable from a variable of that name. They stay reserved, and that
     // is the line — not an oversight.
     private TokenType EffectiveType(Token tok)

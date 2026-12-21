@@ -7,7 +7,7 @@
 
         0   driven low
         1   driven high
-        x   unknown — uninitialised, or contended
+        x   unknown — uninitialized, or contended
         z   high impedance — floating, not driven at all
 
     ⚠⚠ THE TABLES BELOW COME FROM VERILOG, NOT FROM REASONING ABOUT UNCERTAINTY. That
@@ -16,7 +16,7 @@
     grounded input pins an AND gate low no matter what the other input turns out to be.
     Likewise `1 or x` is 1. Those two entries are the ones a from-scratch derivation misses,
     and they are exactly the ones that make four-valued simulation useful — without them a
-    single uninitialised wire would turn a whole circuit to x and tell you nothing.
+    single uninitialized wire would turn a whole circuit to x and tell you nothing.
 
     ★ These tables are an EXTERNAL answer key. Nobody on this project invented them; they
     are in the Verilog standard, and anyone can check this file against it. Most of the

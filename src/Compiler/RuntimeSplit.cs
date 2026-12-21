@@ -385,7 +385,7 @@ public static class RuntimeSplit
     }
 
     // The first occurrence of `target` that is not inside a string, a character literal, or — for
-    // anything but '(' itself — a parenthesised group.
+    // anything but '(' itself — a parenthesized group.
     private static int IndexOfTopLevel(string text, char target)
     {
         int parens = 0;

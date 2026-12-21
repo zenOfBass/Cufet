@@ -7,7 +7,7 @@
 
     ★ C# rewrites each burying body into a machine of steps once checking is over, and refuses what
     cannot be split: a `Return`, a bury inside a `Try`, a rabbit block, a task or a file block, a
-    bury in a `for each` over something that is not a series, or in the `Otherwise` of a judgement
+    bury in a `for each` over something that is not a series, or in the `Otherwise` of a judgment
     whose leftovers cannot be named. Those refusals are asked here, after everything else, by
     walking each body the way the machine builder would; `stash-machine.cufe` then builds it.
 
@@ -313,9 +313,9 @@ Pull a book on collections.
                         Done.
                         If closed is false:
                             Return a failure (cast refusal-of on (
-                                "'{key}' buries inside the 'Otherwise' of a judgement on something that is not a closed union", "",
+                                "'{key}' buries inside the 'Otherwise' of a judgment on something that is not a closed union", "",
                                 cast stash-where on (statement, at-row), "bury from inside that 'Otherwise'",
-                                "The leftover cases have to be named to resume into them, and only a closed union lists what they are. Judge a closed union, or move the bury out of the judgement.")).
+                                "The leftover cases have to be named to resume into them, and only a closed union lists what they are. Judge a closed union, or move the bury out of the judgment.")).
                         Done.
                     Done.
                 Done.
@@ -354,7 +354,7 @@ Pull a book on collections.
                 If kind is "WithOpenStatement", the kind-words becomes "file block".
                 Return a failure (cast refusal-of on ("'{key}' buries inside a {kind-words}, which can't be split into steps", "",
                     cast stash-where on (statement, at-row), "bury from inside a {kind-words}",
-                    "A Try block, a rabbit block, a task and a file block each carry something — a handler, a region, a thread, an open file — that a resumption cannot restore. Move the bury out of it, or use an If, a While or a judgement.")).
+                    "A Try block, a rabbit block, a task and a file block each carry something — a handler, a region, a thread, an open file — that a resumption cannot restore. Move the bury out of it, or use an If, a While or a judgment.")).
             Done.
         Done.
     Done.

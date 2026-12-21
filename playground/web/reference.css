@@ -2,7 +2,7 @@
   The language reference's pages (site/reference/), built by build-reference.mjs.
 
   ★ The palette comes from theme-chrome.css, generated from the same VS Code theme as the editor,
-  and the code colours from code.css, generated from that theme too. Nothing here picks a colour of
+  and the code colors from code.css, generated from that theme too. Nothing here picks a color of
   its own; the values in :root are only fallbacks for a missing generated sheet, as in app.css.
 */
 
@@ -62,7 +62,7 @@
 
 html, body { margin: 0; }
 
-/* The browser's own scrollbars are light; these take the theme's colours. */
+/* The browser's own scrollbars are light; these take the theme's colors. */
 html { scrollbar-color: var(--faint) var(--bg-sunken); }
 
 /* A link to a section (#see-also, a search result) stops the heading BELOW the sticky header,

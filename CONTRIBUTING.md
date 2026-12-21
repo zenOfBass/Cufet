@@ -124,7 +124,7 @@ Remove-MpPreference -ExclusionPath "$env:TEMP\cufet-tests"   # to undo
 
 **The instrument degrades too.** `dotnet build` and `dotnet test` leave MSBuild worker nodes alive between invocations, and a dozen of them on an eight-core machine will quietly spoil any timing you take afterwards — including the timing of whatever you just changed. Run `dotnet build-server shutdown` first, and set `MSBUILDDISABLENODEREUSE=1` for the run itself.
 
-⚠ **Do not buy the time back by lowering `-O2` in the harness.** It would work, and it costs the two things the suite exists for: `-O2` is what turns latent undefined behaviour into a wrong answer instead of a forgiving one, and a harness that compiles differently from `cufet build` stops testing what ships.
+⚠ **Do not buy the time back by lowering `-O2` in the harness.** It would work, and it costs the two things the suite exists for: `-O2` is what turns latent undefined behavior into a wrong answer instead of a forgiving one, and a harness that compiles differently from `cufet build` stops testing what ships.
 
 The test baseline is roughly **2,350 interpreter + 360 lexer + 1,570 compiler**, all green. The exact total wobbles with feature churn; what matters is the floor — the load-bearing guarantee tests must stay present and passing:
 
@@ -236,8 +236,8 @@ The interpreter is the **oracle**. A program's compiled output must equal its in
 
 The narrow exception is behavior that is *genuinely* undefined or platform-owned, where there is no single right answer to converge on: last-ULP differences in `pow` (`Math.Pow` *is* the platform libm), and filesystem enumeration order. Two well-defined behaviors differing is never in that category.
 
-> **Casing used to be on that list and should not have been.** `"héllo" in uppercase` was `HÉLLO` interpreted and `HéLLO` compiled, because the emitted C carried no case table — but Unicode says exactly what uppercasing `é` is, so the clause above excluded it by its own last sentence. It was an exception covering a missing implementation, and it is now closed: both backends read one generated table (`CaseTableData`, from `tools/gen-case-table.cs`), so they cannot disagree rather than being tested for agreeing. Worth remembering when adding to this list: "the backends differ" is not evidence that a behaviour is undefined.
-> And note the shape of the fix, because it generalises. Generating the C table from .NET would have made the two agree *at generation time* while the interpreter still asked ICU at run time — a newer Unicode arriving with a runtime upgrade would silently reopen the gap, and a test would only report it after it was already true. **Prefer a single source both backends read over two implementations plus a drift test.**
+> **Casing used to be on that list and should not have been.** `"héllo" in uppercase` was `HÉLLO` interpreted and `HéLLO` compiled, because the emitted C carried no case table — but Unicode says exactly what uppercasing `é` is, so the clause above excluded it by its own last sentence. It was an exception covering a missing implementation, and it is now closed: both backends read one generated table (`CaseTableData`, from `tools/gen-case-table.cs`), so they cannot disagree rather than being tested for agreeing. Worth remembering when adding to this list: "the backends differ" is not evidence that a behavior is undefined.
+> And note the shape of the fix, because it generalizes. Generating the C table from .NET would have made the two agree *at generation time* while the interpreter still asked ICU at run time — a newer Unicode arriving with a runtime upgrade would silently reopen the gap, and a test would only report it after it was already true. **Prefer a single source both backends read over two implementations plus a drift test.**
 
 Two consequences for contributors:
 
@@ -288,7 +288,7 @@ Things that are true of the codebase and must stay true. Breaking one of these t
 
 ## Known limitations
 
-Behaviour that is understood, deliberate or accepted — not bugs waiting to be found. User-facing sharp edges are also called out in [docs/GRAMMAR.md](docs/GRAMMAR.md) §8.
+Behavior that is understood, deliberate or accepted — not bugs waiting to be found. User-facing sharp edges are also called out in [docs/GRAMMAR.md](docs/GRAMMAR.md) §8.
 
 - **Nested-function-type parameter placeholder names** — in a function-type annotation, a nested function-type parameter requires a placeholder name that is parsed and discarded. Minor syntax wart. Acceptable; revisit only if nested function types become common (unlikely).
 
@@ -298,4 +298,4 @@ Behaviour that is understood, deliberate or accepted — not bugs waiting to be 
 
 - **SIGINT interruptibility differs by backend.** *Interpreted:* yield-point-only. `Yield.`, blocked channel receives, and blocked task-awaits are interrupt points, so a program that yields naturally is interruptible without polling — but a tight loop with no yield points is not. *Compiled:* genuinely preemptive, via a real `sigaction` handler and per-thread `sigsetjmp` landing pads. A thread blocked in a channel receive really wakes, and a running worker task really unwinds — running its destructors and closing its files on the way out.
 
-- **Destructor timing has two known gaps, matched deliberately on both backends.** Unmakers fire at block scope exit, LIFO, for `Define`d object bindings — but not at function-frame exit and not at top level. The compiler reproduces the interpreter's behaviour exactly, including those gaps and including the double-fire on a value copy, rather than fixing one side into disagreement with the other. Escaping objects are handled by the region model: a value stored outward is deep-copied into the destination's region, so there is no dangling object for a destructor to chase. Closing the frame-exit gap is a language decision about ownership, not a backend limitation.
+- **Destructor timing has two known gaps, matched deliberately on both backends.** Unmakers fire at block scope exit, LIFO, for `Define`d object bindings — but not at function-frame exit and not at top level. The compiler reproduces the interpreter's behavior exactly, including those gaps and including the double-fire on a value copy, rather than fixing one side into disagreement with the other. Escaping objects are handled by the region model: a value stored outward is deep-copied into the destination's region, so there is no dangling object for a destructor to chase. Closing the frame-exit gap is a language decision about ownership, not a backend limitation.

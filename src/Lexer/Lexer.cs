@@ -169,14 +169,14 @@ public sealed class Lexer
     // Words that OPEN a statement but are deliberately left unreserved, so a program can still
     // use them as ordinary names. Only these may be written with a capital and still lex — see
     // the note in ReadWord for why that is free rather than a concession.
-    private static readonly HashSet<string> CapitalisableStatementWords =
+    private static readonly HashSet<string> CapitalizableStatementWords =
         new(StringComparer.OrdinalIgnoreCase) { "output", "seed", "make" };
 
     // Statement words that were RENAMED, with what to write instead. A renamed word is usually
     // free again in lowercase — `add` is an ordinary name since `Add … to` became `Insert … into`
-    // — so its capitalised spelling reaches the lowercase rule below, which answered with the
+    // — so its capitalized spelling reaches the lowercase rule below, which answered with the
     // truth ("must start with a lowercase letter") and nothing a writer of the old form could use.
-    // Only the capitalised spelling is caught: that is the one that cannot be a name.
+    // Only the capitalized spelling is caught: that is the one that cannot be a name.
     private static readonly Dictionary<string, string> RenamedStatementWords = new(StringComparer.Ordinal)
     {
         ["Add"] = "'Add' is not a statement any more — it became 'Insert … into'. "
@@ -471,8 +471,8 @@ public sealed class Lexer
             // does not get to take a name from every program that never pulls its book.
             // 'seed' is CONTEXTUAL too — see Parser.IsSeedStatement. It was the one piece of book
             // vocabulary held back, on the reasoning that 'Seed the chance with <n>.' is written
-            // capitalised and an identifier must start lowercase. Capitalised contextual statement
-            // words settled that (see CapitalisableStatementWords), so the word goes back to the
+            // capitalized and an identifier must start lowercase. Capitalized contextual statement
+            // words settled that (see CapitalizableStatementWords), so the word goes back to the
             // programs that never pull the book — `Define seed as 42.` is a natural thing to write
             // in exactly the code that would.
             "unto"       => TokenType.Unto,
@@ -498,7 +498,7 @@ public sealed class Lexer
             // ★ `rabbit` is NOT reserved. It is a module's name, exactly like `math`,
             // `collections` and `chance` — none of which is a keyword either — and reserving it
             // was the last thing making the rabbit a privileged builtin rather than a module
-            // that ships in the box. The parser recognises the NAME where it needs to.
+            // that ships in the box. The parser recognizes the NAME where it needs to.
             "have"       => TokenType.HaveKw,
             "task"       => TokenType.TaskKw,
             "send"       => TokenType.Send,
@@ -514,11 +514,11 @@ public sealed class Lexer
             // ★ `book` and `books` are NOT reserved. They appear in exactly one spelling —
             // `Pull a book on <name>.` — and a word spent on a single construct is a name a
             // writer loses forever: `For each book in books` is a line this language should be
-            // able to write. The parser recognises them positionally, where `on` follows.
+            // able to write. The parser recognizes them positionally, where `on` follows.
             // 'matrix' is contextual — 'a matrix with …' in expression position (the 'with' is
             // mandatory, so it disambiguates) and by lexeme in type position.
             // 'at' is contextual — only in 'the item at (row, col) of <matrix>'.
-            "catalogue"  => TokenType.CatalogueKw,
+            "catalog"  => TokenType.CatalogKw,
             "atlas"      => TokenType.AtlasKw,
             // 'rows' and 'columns' are contextual. They reach the ordinary named-access path
             // ('the rows of m'), and the TYPE of the target decides whether that means a
@@ -542,7 +542,7 @@ public sealed class Lexer
             //   interrupt                        — 'is'         environment          — 'variable'
             //   read                             — 'line'/'all'
             //
-            // They are recognised in `Parser.EffectiveType` and by lexeme where a frame needs
+            // They are recognized in `Parser.EffectiveType` and by lexeme where a frame needs
             // them. `channel`, `entry`, `key` and `interrupt` had each already cost a rename in
             // this repository's own code — see the audit that found them.
             _           => TokenType.Identifier,
@@ -550,16 +550,16 @@ public sealed class Lexer
 
         // A contextual statement word may also be written with a capital. Such a word is NOT
         // reserved — a program can still call a variable `output` — and this costs nothing to
-        // allow, because the CAPITALISED spelling could never have been an identifier in the
+        // allow, because the CAPITALIZED spelling could never have been an identifier in the
         // first place: the rule immediately below already forbids it. Reserving the lowercase
-        // form would take a name away from every program; permitting the capitalised one takes
+        // form would take a name away from every program; permitting the capitalized one takes
         // none, and it lets a statement begin with a capital like every other statement.
         //
         // The lexeme is kept as it was typed. These are matched case-insensitively by the parser
         // where the statement's shape allows, so the capital is meaningful only in that position:
         // `Output` is not another way to spell a variable named `output`.
         if (type == TokenType.Identifier && !char.IsLower(lexeme[0])
-            && CapitalisableStatementWords.Contains(normalized))
+            && CapitalizableStatementWords.Contains(normalized))
             return new Token(type, lexeme, _line, ColumnAt(start));
 
         // Identifiers must start with a lowercase letter — uppercase-initial is reserved

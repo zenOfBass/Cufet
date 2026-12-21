@@ -192,7 +192,7 @@ public sealed partial class Interpreter
         return produced ?? VoidValue.Instance;
     }
 
-    /// <summary>Runs an axiom and gives back the marshalled Cufet value.</summary>
+    /// <summary>Runs an axiom and gives back the marshaled Cufet value.</summary>
     /// <remarks>
     /// ★ Everything hard about this is on the other side of IForeignRunner. What is here is the
     /// one thing the interpreter owns: knowing that an axiom has run.

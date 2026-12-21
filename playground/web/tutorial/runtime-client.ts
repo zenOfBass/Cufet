@@ -86,7 +86,7 @@ export class RuntimeClient {
 
     /**
      * Ask a question that is not a run (`check`, `tokens`). Answers null rather than waiting when
-     * the runtime is not up, so the editor's colouring never queues behind a boot.
+     * the runtime is not up, so the editor's coloring never queues behind a boot.
      */
     async ask(kind: RequestKind, source: string): Promise<string | null> {
         if (!this.booted) return null;

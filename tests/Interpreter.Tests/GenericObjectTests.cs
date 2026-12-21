@@ -15,7 +15,7 @@ namespace Cufet.Interpreter.Tests;
 /// ★★ Filling happens in the FRONT END: `a stack of number` becomes an ordinary definition named
 /// `stack of number`, spliced into the program, and neither backend learns what a template is. Same
 /// move the language already makes for stashes (lowered to closures before either backend runs) and
-/// for interface parameters (specialised per conformer).
+/// for interface parameters (specialized per conformer).
 /// </remarks>
 public class GenericObjectTests
 {
@@ -378,7 +378,7 @@ public class GenericObjectTests
     public void ANamedFieldAccess_StillMeansFieldAccess_InAnExpression()
     {
         // ★ The guard on the other side. `the <name> of <thing>` in an EXPRESSION is what the
-        // lookahead existed to recognise, and the fix must not have bought type positions at its
+        // lookahead existed to recognize, and the fix must not have bought type positions at its
         // expense — the two are the same tokens, told apart only by where they sit.
         Assert.Equal("Ada", Run("""
             Define object person with (the text city).

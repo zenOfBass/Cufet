@@ -110,7 +110,7 @@ static IEnumerable<string> UnknownFlags(IEnumerable<string> rest, params string[
 /// <para>
 /// ★★ **The file being READ and the file it STANDS FOR are two questions**, and until directory
 /// namespaces they had one answer. An editor checking unsaved text writes it to a scratch file,
-/// and the front end resolves a program's neighbours, its namespaces and its `books/` folder
+/// and the front end resolves a program's neighbors, its namespaces and its `books/` folder
 /// against the directory the file is IN — so a scratch copy in the temp directory is not the same
 /// program. It is checked with no project at all and answers about a file nobody wrote.
 /// </para>
@@ -161,7 +161,7 @@ static TypeChecker MakeChecker(string sourcePath)
         SourceDirectory = Path.GetDirectoryName(Path.GetFullPath(sourcePath)),
 
         // And, inside a project, the REST of that directory is part of the program — which needs
-        // to know which file is the one being run, so it can leave it out of its own neighbours.
+        // to know which file is the one being run, so it can leave it out of its own neighbors.
         SourceFile = Path.GetFullPath(sourcePath),
     };
 
@@ -202,7 +202,7 @@ static void Help()
 
         tokens writes the semantic kind — variable, function, type, parameter, property,
         namespace — of every name it can place, as one JSON object per line. A grammar
-        cannot tell those apart in Cufet, so an editor layers this over its own colouring.
+        cannot tell those apart in Cufet, so an editor layers this over its own coloring.
         Exit: 0 when the file was classified, 1 when it does not lex, parse or type-check
         (an unchecked file cannot be classified reliably), 2 when it cannot be read.
 
@@ -389,7 +389,7 @@ static void Check(string[] rest)
 }
 
 // Semantic tokens: what each NAME in the file is — a variable, a function, a type, a parameter,
-// a field, a book. A TextMate grammar already colours keywords, strings, numbers and comments,
+// a field, a book. A TextMate grammar already colors keywords, strings, numbers and comments,
 // and cannot do any of these, because nothing about the spelling of a Cufet name says which it
 // is. This command supplies the missing layer and nothing else.
 //
@@ -400,7 +400,7 @@ static void Check(string[] rest)
 // shape `check --json` uses, so an editor parses both with one reader.
 //
 // A file that does not type-check is not classified: name resolution is exactly what the front
-// end was in the middle of when it gave up, and half-resolved kinds would colour words wrongly.
+// end was in the middle of when it gave up, and half-resolved kinds would color words wrongly.
 // The error prints like `check`'s and the exit code says so.
 //
 // Exit: 0 classified (even with no names in the file), 1 the file has an error, 2 unreadable.
@@ -569,7 +569,7 @@ static void WriteWarnings(string file, DiagnosticBag bag)
 /// <summary>A lex, parse or type refusal from a verb that runs or builds, and the exit that follows.</summary>
 /// <remarks>
 /// ⚠ The message says "Here on line 2" and nothing else, which is enough when the program is one
-/// file. In a project the refused line may sit in a NEIGHBOUR — `cufet main.cufe` refusing a line of
+/// file. In a project the refused line may sit in a NEIGHBOR — `cufet main.cufe` refusing a line of
 /// `helper.cufe` — and "line 2" then points into the file that was run, where it is wrong. `check`
 /// always named the file; these verbs now do too, when it is not the one they were given.
 /// </remarks>
@@ -1239,7 +1239,7 @@ static void Interpret(string[] args)
     if (args.Length > 0)
     {
         // Reached by a mistyped verb as well as a missing file, since anything that is not a
-        // recognised verb is treated as a path — so point at the usage text rather than
+        // recognized verb is treated as a path — so point at the usage text rather than
         // letting an unhandled exception print a stack trace at someone.
         try { source = File.ReadAllText(args[0]); }
         catch (Exception e) when (IsReadFailure(e))

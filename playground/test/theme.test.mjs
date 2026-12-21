@@ -1,9 +1,9 @@
-// The playground's editor colours Cufet as VS Code does.
+// The playground's editor colors Cufet as VS Code does.
 //
 // VS Code (and the reference pages, build-reference.mjs) match the theme against each token's whole
 // TextMate scope stack. The playground has vscode-textmate do that matching too, then hands Monaco
-// a token name per colour and a rule per name (web/textmate-colours.js). This colours every example
-// in docs/reference/ both ways and compares colour and style, token by token.
+// a token name per color and a rule per name (web/textmate-colors.js). This colors every example
+// in docs/reference/ both ways and compares color and style, token by token.
 //
 // The VS Code side is built here from the raw theme file, on purpose NOT through build-theme.mjs,
 // so a mistake there shows up as a difference instead of being shared by both sides.
@@ -11,7 +11,7 @@
 // ★ Found on its first run (2026-12-07), while the playground still matched with Monaco's own rules:
 // every number, bit literal, boolean and escape was BOLD in the playground and not in VS Code (the
 // converter dropped the theme's `"fontStyle": ""`), and code inside a string's `{…}` was plain text
-// where VS Code shows the string's colour (Monaco was handed only the innermost scope).
+// where VS Code shows the string's color (Monaco was handed only the innermost scope).
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import textmate from 'vscode-textmate';
 import oniguruma from 'vscode-oniguruma';
 import { convertTheme, embeddedRule } from '../build-theme.mjs';
-import { monacoRulesFor, monacoTokens } from '../web/textmate-colours.js';
+import { monacoRulesFor, monacoTokens } from '../web/textmate-colors.js';
 import { TokenTheme } from '../node_modules/monaco-editor/esm/vs/editor/common/languages/supports/tokenization.js';
 import { vs_dark } from '../node_modules/monaco-editor/esm/vs/editor/standalone/common/themes.js';
 
@@ -60,7 +60,7 @@ async function grammarWith(theme) {
     return { grammar: await registry.loadGrammar('source.cufet'), colorMap: registry.getColorMap() };
 }
 
-let vsCode;       // VS Code's colouring: the raw theme, matched by vscode-textmate
+let vsCode;       // VS Code's coloring: the raw theme, matched by vscode-textmate
 let playgroundTm; // the playground's registry, given the theme as build.mjs ships it
 let monacoTheme;  // and the Monaco theme the page defines from it
 
@@ -82,7 +82,7 @@ before(async () => {
     const { monaco } = converted;
     assert.equal(monaco.inherit, true, 'the test builds Monaco\'s inherited rules; if the theme stops inheriting, follow it');
     // As cufet-language.ts defines it, and as StandaloneTheme.tokenTheme then assembles it: the
-    // base theme's rules, the editor colours as the default rule, then the theme's own rules.
+    // base theme's rules, the editor colors as the default rule, then the theme's own rules.
     const rules = [...monaco.rules, ...monacoRulesFor(playgroundTm.colorMap)];
     monacoTheme = TokenTheme.createFromRawTokenTheme([
         ...vs_dark.rules,
@@ -91,8 +91,8 @@ before(async () => {
     ], []);
 });
 
-test('the playground colours every reference example as VS Code does', () => {
-    const monacoColours = monacoTheme.getColorMap().map(c => c?.toString().toUpperCase());
+test('the playground colors every reference example as VS Code does', () => {
+    const monacoColors = monacoTheme.getColorMap().map(c => c?.toString().toUpperCase());
     const differences = new Map();
     let compared = 0;
     for (const { file, lines } of examples()) {
@@ -114,7 +114,7 @@ test('the playground colours every reference example as VS Code does', () => {
                 const name = shown.findLast(t => t.startIndex <= token.startIndex)?.scopes ?? '';
                 const m = monacoTheme.match(0, name);
                 const want = `${vsCode.colorMap[FOREGROUND(meta)]?.toUpperCase()}${STYLE[FONT_STYLE(meta) & 3]}`;
-                const got = `${monacoColours[FOREGROUND(m)]}${STYLE[FONT_STYLE(m) & 3]}`;
+                const got = `${monacoColors[FOREGROUND(m)]}${STYLE[FONT_STYLE(m) & 3]}`;
                 compared++;
                 if (want === got) continue;
                 const key = `${token.scopes.at(-1)}: VS Code ${want}, playground ${got}`;
@@ -126,25 +126,25 @@ test('the playground colours every reference example as VS Code does', () => {
     assert.deepEqual([...differences].map(([k, v]) => `${k} — e.g. ${v}`), []);
 });
 
-test('a hole is coloured as code, not as the text around it', () => {
+test('a hole is colored as code, not as the text around it', () => {
     const line = 'State "Hop {the hops} of {"a {the} b"}!". The';
     const { tokens } = playgroundTm.grammar.tokenizeLine2(line, textmate.INITIAL);
-    const colourAt = at => {
+    const colorAt = at => {
         let meta = 0;
         for (let i = 0; i < tokens.length && tokens[i] <= at; i += 2) meta = tokens[i + 1];
         return playgroundTm.colorMap[FOREGROUND(meta)];
     };
-    const plain = colourAt(line.lastIndexOf('The')), text = colourAt(line.indexOf('Hop'));
+    const plain = colorAt(line.lastIndexOf('The')), text = colorAt(line.indexOf('Hop'));
     assert.notEqual(plain, text);
-    assert.equal(colourAt(line.indexOf('the')), plain, '`the` in a hole is not the colour of `The` outside one');
-    assert.equal(colourAt(line.lastIndexOf('the')), plain, 'nor in a hole inside a hole');
-    assert.equal(colourAt(line.indexOf(' of ') + 1), text, 'the text after a hole is text again');
-    assert.equal(colourAt(line.indexOf(' b"') + 1), text, 'and so is text inside a hole');
+    assert.equal(colorAt(line.indexOf('the')), plain, '`the` in a hole is not the color of `The` outside one');
+    assert.equal(colorAt(line.lastIndexOf('the')), plain, 'nor in a hole inside a hole');
+    assert.equal(colorAt(line.indexOf(' of ') + 1), text, 'the text after a hole is text again');
+    assert.equal(colorAt(line.indexOf(' b"') + 1), text, 'and so is text inside a hole');
 });
 
 test('Monaco still knows a string from a comment from code, for quotes and brackets', () => {
     // Monaco decides where to auto-close a quote from the token's name (`notIn: ['string',
-    // 'comment']` in cufet-language.ts), and a colour-named token carries no scope. The type rides
+    // 'comment']` in cufet-language.ts), and a color-named token carries no scope. The type rides
     // along as the name's last segment; this checks it arrives.
     const line = 'State "a {x} b". // done';
     const { tokens } = playgroundTm.grammar.tokenizeLine2(line, textmate.INITIAL);

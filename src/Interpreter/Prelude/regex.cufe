@@ -28,7 +28,7 @@
 // before either backend sees a program, so there is exactly one of this and nothing to diverge.
 //
 // ★ An AUTOMATON, never backtracking. A backtracking engine can hang forever on a pattern that
-// looks fine; the usual defence is a timeout, and a timeout is nondeterministic where the oracle
+// looks fine; the usual defense is a timeout, and a timeout is nondeterministic where the oracle
 // demands byte-for-byte agreement. It matters more here than elsewhere: this engine is itself
 // written in Cufet, so backtracking's worst case on a slow host is not "slow" but "never finishes".
 //

@@ -32,7 +32,7 @@ cp -r "$PWD/editors/vscode" ~/.vscode/extensions/cufet
 
 Then **quit VS Code completely and start it again** — not *Developer: Reload Window*. Reloading
 restarts the workbench but can reuse a cached extension scan, so a newly-added extension may not
-be picked up until the process restarts. Open a `.cufe` file to confirm: it should be coloured,
+be picked up until the process restarts. Open a `.cufe` file to confirm: it should be colored,
 and the language indicator in the status bar should read `Cufet`.
 
 > **Do not symlink it.** A junction (`New-Item -ItemType Junction`) or symlink looks like it
@@ -123,17 +123,17 @@ run and build tasks declare no matcher rather than one that would never fire.
 
 ## About the highlighting
 
-**A grammar assigns scopes; your theme assigns colours.** So this file names scopes from the
-standard vocabulary every theme already styles, and never picks a colour — whatever theme you
+**A grammar assigns scopes; your theme assigns colors.** So this file names scopes from the
+standard vocabulary every theme already styles, and never picks a color — whatever theme you
 use, Cufet arrives already fitting in.
 
 Scope names are three parts, `<standard-prefix>.<cufet-role>.cufet`, so a theme that only knows
-`keyword.control` colours them anyway, while a theme with a wide palette can pull
+`keyword.control` colors them anyway, while a theme with a wide palette can pull
 `keyword.control.flow.cufet` and `keyword.control.statement.cufet` apart if it wants to.
 
 **Articles and prepositions get no scope at all.** `a`, `an`, `the`, `of`, `to`, `as`, `with`,
 `on`, `by`, `from`, `in`, `at`, `for`, `after` and `through` render as plain body text. Cufet
-reads like English *because* it is full of them; colouring them would turn every line into a
+reads like English *because* it is full of them; coloring them would turn every line into a
 wall of keyword. Unscoped, they recede, and the words that carry meaning carry the line. This is
 deliberate.
 
@@ -143,17 +143,17 @@ Two consequences worth knowing about:
   This is why the grammar fences keywords with `(?<![\w-])` instead of `\b` — with `\b`, the
   `add` in `add-edge` would light up as a keyword. `wordPattern` knows it too, so
   double-clicking `add-edge` selects all of it.
-- **Binary `-` needs spaces**, and now you can see it: `count - 1` colours the `-` as an
+- **Binary `-` needs spaces**, and now you can see it: `count - 1` colors the `-` as an
   operator, while `count-1` stays one flat identifier. The sharp edge is visible instead of
   waiting to surprise you.
 
 ### Known limits
 
 Several of Cufet's accessor words — `first`, `last`, `value`, `result`, `all` — are *contextual*
-rather than reserved: the parser recognises them only in a particular shape, and you are free to
+rather than reserved: the parser recognizes them only in a particular shape, and you are free to
 name a variable `first`. The grammar anchors on the article in front of them, which reproduces
 that shape closely enough to keep `the key of pair` and `the value of pair` looking alike. A
-variable actually named `first` will pick up the accessor colour when written as `the first`.
+variable actually named `first` will pick up the accessor color when written as `the first`.
 
 The checker reports one diagnostic at a time, because the front end stops at the first error.
 Fix it and the next one appears.

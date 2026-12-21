@@ -22,7 +22,7 @@ namespace Cufet.Interpreter;
 // written down rather than left to be discovered.
 //
 // Only the operations that COUNT or RETURN a position need this. Searching, splitting and
-// replacing are already identical on both backends because UTF-8 is self-synchronising: the
+// replacing are already identical on both backends because UTF-8 is self-synchronizing: the
 // bytes of one character can never appear inside another, so a byte-wise substring search finds
 // exactly what a character-wise one would.
 public static class TextPositions

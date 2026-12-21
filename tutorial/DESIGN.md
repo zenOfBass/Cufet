@@ -19,7 +19,7 @@ possibly a child.
 
 - **Everyone is drawn out of text characters,** lit and moving. Grace, Hopper and Maria are made of the same stuff as the programs.
 - **Chunky:** big enough that each character can be read. Fine detail is not the aim.
-- **Hopper** is brown, and his near ear is crooked. **Grace** is blue-grey, with straight ears, and moves more calmly. **Maria** is a round green frog with gold eyes, on a stone in a pond.
+- **Hopper** is brown, and his near ear is crooked. **Grace** is blue-gray, with straight ears, and moves more calmly. **Maria** is a round green frog with gold eyes, on a stone in a pond.
 - **Faces are placed by hand:** an eye is `o`, `O` when startled, `^` when happy and `-` for a blink; a rabbit's nose is a pink `Y`. Hopper's eyes are set high, and Grace's are level with her nose. An eye stays put while its owner talks, and Maria's two always match.
 - **They react:** they hop in and out, work at the keyboard, jump for joy at a right answer, and prick up their ears at a wrong one. Nobody is ever sad at the player.
 - **Maria hardly moves.** Whatever happens, she blinks.
@@ -32,7 +32,7 @@ possibly a child.
 - **Like Animal Crossing:** the words appear a letter at a time, with little noises, so a conversation has its own pace. They pause for a breath at the end of a sentence.
 - **The first click or Enter says the rest at once; the next one moves on.**
 - **Each has a voice:** Hopper's is high and quick, Grace's is lower and calmer, and Maria's is slow and croaks. A question goes up at the end.
-- **The bubbles are like a storybook's:** warm cream and a little uneven, with the speaker's name on a tag in their own colour. The rest of the screen is dark and made of letters, so a bubble is plainly somebody talking, and not code.
+- **The bubbles are like a storybook's:** warm cream and a little uneven, with the speaker's name on a tag in their own color. The rest of the screen is dark and made of letters, so a bubble is plainly somebody talking, and not code.
 - **An answer to type isn't spoken.** It appears when the words are done.
 - **Typing taps softly,** like a quiet typewriter: a letter, a space, Enter and a deletion each have their own tap. The player's own typing is quieter than the rabbits'.
 - **Sound can be turned off,** by a button at the top, and it stays off. A browser allows no sound before the first click or key, so a small start screen comes first. With sound off there's none.
@@ -118,7 +118,7 @@ to learn it.
 Everyone does the same material. Testing out might come later, not now.
 
 The order is a net, not a line. The **trunk** comes first, then **main topics** and **side quests**
-open as their neighbours are done. A main topic never requires a side quest. The net itself,
+open as their neighbors are done. A main topic never requires a side quest. The net itself,
 with the evidence for every edge, is in [`tools/curriculum-net/`](../tools/curriculum-net/).
 
 **The trunk**, in order:
@@ -148,7 +148,7 @@ with the evidence for every edge, is in [`tools/curriculum-net/`](../tools/curri
   to let Cufet do the sum, use a variable, or use `Otherwise`, the game checks the code for it, since
   typing the answer in by hand can produce the same output. A shortcut gets a rabbit's nudge
   toward what was asked, not "done".
-- **A right program may know more than the lesson.** If it does the task with something not taught yet (`Increment` in lesson 4, `For each` in lesson 6), the rabbits say so and it counts. Only when the step is for practising one particular thing do they ask for that one, and they never say the player did by hand what Cufet did.
+- **A right program may know more than the lesson.** If it does the task with something not taught yet (`Increment` in lesson 4, `For each` in lesson 6), the rabbits say so and it counts. Only when the step is for practicing one particular thing do they ask for that one, and they never say the player did by hand what Cufet did.
 - **No hard breaks between lessons, for now.** The format isn't decided, so the dialogue never
   says "next time" or "another day"; one lesson leads straight into the next.
 - The working scripts are [lesson-1-draft.md](lesson-1-draft.md) (saying words: the opening, several lines, the joke),

@@ -4,9 +4,9 @@ using Cufet.Lexer;
 
 namespace Cufet.Compiler;
 
-/// <summary>The C types a program needs SYNTHESISED</summary>
+/// <summary>The C types a program needs SYNTHESIZED</summary>
 /// <remarks>
-/// <para>The C types a program needs SYNTHESISED — interfaces monomorphized, operator overloads resolved, and a struct per distinct record, series, map and failable shape.</para>
+/// <para>The C types a program needs SYNTHESIZED — interfaces monomorphized, operator overloads resolved, and a struct per distinct record, series, map and failable shape.</para>
 /// <para>
 /// ★ One class across several files, carved along the boundaries the generator already drew
 /// for itself — these were its own section banners, not lines chosen by whoever split it. The
@@ -634,7 +634,7 @@ static int cufet_str_code_point(const char* s) {
         // ★ Registered HERE, before any body is emitted, not at main-emission time. Bodies emit
         // first, so a function reading a constant needs its type already known — see
         // SeedSharedConstantTypes. Types are computed in source order and recorded into _varTypes as
-        // they go, so a constant whose initialiser reads an earlier constant resolves.
+        // they go, so a constant whose initializer reads an earlier constant resolves.
         // ★ A function-VALUED top-level binding is hoisted for the same reason and by the same
         // mechanism. `Define doubler as a function given (…): … Done.` was emitted as a LOCAL OF
         // MAIN, so a method calling it got "unresolved call — not a known function or method"
@@ -1485,7 +1485,7 @@ static int cufet_str_code_point(const char* s) {
     // name to match the interpreter's canonical print order). Records are C VALUE
     // structs — assignment copies, which reproduces the interpreter's value semantics
     // exactly (nested records/objects copy deeply; series fields are shared pointers).
-    // ★ Stashes are normalised away on the way in, so no arm below — and nothing that reads a
+    // ★ Stashes are normalized away on the way in, so no arm below — and nothing that reads a
     // signature — ever sees one. See NoStashes for why the front end keeps the distinction and the
     // back end must not.
     private string TypeSig(CufetType t) => TypeSigRaw(NoStashes(t));
@@ -1683,7 +1683,7 @@ static int cufet_str_code_point(const char* s) {
         // ★ The ONE open union IS a by-value struct, and something holding it by value — a
         // voidable, which is what every atlas lookup gives back — has to come after it. Listed as
         // "no struct to order against" until 2026-11-27, so `cvd_N { cun_open val; }` was emitted
-        // first and gcc refused every program that made an open atlas. An open catalogue escaped
+        // first and gcc refused every program that made an open atlas. An open catalog escaped
         // only because a series holds a pointer. When the open union has no cases it is emitted
         // before everything else, so naming it here is harmless.
         UnionType { Cases: null } => OpenUnionStruct,
@@ -1850,7 +1850,7 @@ static int cufet_str_code_point(const char* s) {
     // plus the voidable-V struct that lookups return). Returns the C struct name.
     /// <summary>The map a set is stored as: its element, keyed to itself.</summary>
     /// <remarks>
-    /// ★★ A set is NOT normalised into a map by TypeOf, and that is deliberate. Doing so made a
+    /// ★★ A set is NOT normalized into a map by TypeOf, and that is deliberate. Doing so made a
     /// set indistinguishable from a map everywhere — including in the two places that must tell
     /// them apart — because a variable's recorded type is whatever TypeOf said. Keeping SetType
     /// intact and converting HERE, at each point a C struct is actually needed, means the
@@ -1875,15 +1875,15 @@ static int cufet_str_code_point(const char* s) {
 
     // Ensures a tagged struct exists for `voidable <inner>` (and its inner's nested structs).
     // Ensures a `cun_N` tagged struct exists for this CLOSED union (and its case types). Open unions
-    // (`a catalogue with (…)` — UnionType.Open) are CAT.2 (bounded whole-program tag set) → clean throw.
+    // (`a catalog with (…)` — UnionType.Open) are CAT.2 (bounded whole-program tag set) → clean throw.
     private string RegisterUnionStruct(UnionType ut)
     {
         // ★ A BACKSTOP, not a limitation — and the message must not pretend otherwise.
         //
-        // It used to read "open catalogues … are not yet supported by the compiler; use a closed
-        // catalogue … Open unions are the CAT.2 slice." Two things wrong with that. Open
-        // catalogues ARE supported — they compile through the bounded whole-program tag set, and
-        // `a catalogue with (1, "two", 3)` builds and runs today — so the message described a
+        // It used to read "open catalogs … are not yet supported by the compiler; use a closed
+        // catalog … Open unions are the CAT.2 slice." Two things wrong with that. Open
+        // catalogs ARE supported — they compile through the bounded whole-program tag set, and
+        // `a catalog with (1, "two", 3)` builds and runs today — so the message described a
         // shipped feature as missing and would have sent a reader rewriting working code. And
         // "the CAT.2 slice" is this project's internal numbering, which names nothing a user can
         // look up.
@@ -1894,7 +1894,7 @@ static int cufet_str_code_point(const char* s) {
         if (ut.Cases == null)
             throw new CompilerException(
                 "★ This is a bug in the Cufet compiler, not in your program.\n\n"
-              + "An open union reached the closed-union struct builder. Open catalogues are "
+              + "An open union reached the closed-union struct builder. Open catalogs are "
               + "supported — they use a separate whole-program tag set — so nothing in your "
               + "program needs changing.\n\n"
               + "Please report it with the program that produced it.");
@@ -1991,7 +1991,7 @@ static int cufet_str_code_point(const char* s) {
                     throw new CompilerException(
                         $"'{objName}' contains itself directly, and a value of it would have no fixed size. " +
                         $"A field holding a '{objName}' — or a 'voidable {objName}', a record containing one, " +
-                        $"or a catalogue case — stores it inline, so the type would never end. " +
+                        $"or a catalog case — stores it inline, so the type would never end. " +
                         $"Hold the nested values in a container instead: `the series of {objName} children` " +
                         $"works, because a series is a reference. A recursive shape needs that indirection.");
                 if (!visiting.Add(ot.Name)) return;                 // already on this path — no cycle of our own
@@ -2075,7 +2075,7 @@ static int cufet_str_code_point(const char* s) {
         sb.AppendLine("// ── Record / object / voidable shapes (value structs) ──");
         if (openEmpty)
         {
-            // An open catalogue that never receives a value (`Define items as a catalogue.`): a
+            // An open catalog that never receives a value (`Define items as a catalog.`): a
             // tag-only struct — nothing can ever be widened in, so there is no payload to hold.
             sb.AppendLine($"typedef struct {{ int tag; }} {OpenUnionStruct};");
             sb.AppendLine($"static void {OpenUnionStruct}_write({OpenUnionStruct} v) {{ (void)v; }}");

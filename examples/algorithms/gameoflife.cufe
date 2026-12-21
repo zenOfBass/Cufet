@@ -54,7 +54,7 @@ Bind matrix to next-board, given (the matrix board):
         For each c in range 1 to the columns of board, repeat:
             Define alive as item at (r, c) of board.
             Define n as cast count-neighbors on (board, r, c).
-            // Three neighbours makes a cell live; two only sustains one already living.
+            // Three neighbors makes a cell live; two only sustains one already living.
             If n is 3 or (alive is 1 and n is 2), the item at (r, c) of next becomes 1.
         Done.
     Done.

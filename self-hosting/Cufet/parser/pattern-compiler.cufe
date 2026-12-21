@@ -468,7 +468,7 @@ Pull a book on collections.
         Return cast one's character on (ch).
     Done.
 
-    /// One character inside a class, with escapes honoured.
+    /// One character inside a class, with escapes honored.
     Bind text or failure to class-character unto pattern-reader:
         Define ch as cast one's peek-char.
         If ch is not "\\":

@@ -391,7 +391,7 @@ public class PipelineTextFailureTests : PipelineTestBase
     }
 
     // The headline test, and it deliberately does NOT compare the printed path. Two runtimes can
-    // canonicalise the same directory differently (casing, separators, symlink resolution), so
+    // canonicalize the same directory differently (casing, separators, symlink resolution), so
     // asserting on the string would test path spelling rather than the feature. Writing to a
     // RELATIVE filename after the change proves the change actually took effect, on both sides.
     [Fact]
@@ -603,7 +603,7 @@ public class PipelineTextFailureTests : PipelineTestBase
     [Fact]
     public void Judge_OverANonUnion_PicksItsArmWhenCompiled()
     {
-        // The checker accepts a type judgement over a plain value with an Otherwise, and the
+        // The checker accepts a type judgment over a plain value with an Otherwise, and the
         // compiler used to refuse it ("not a closed union"). Its type is known when compiling, so
         // the arm is chosen then. The `A text` arm reads `it` as text, which `it` is not: it is
         // never emitted, or gcc would reject it. The subject still runs once.

@@ -87,7 +87,7 @@ function reportMissingExecutable(attempted) {
 //
 // ⚠⚠ The `--as` is not a nicety. This used to say a copy "behaves identically to the original"
 // because nothing resolved a path relative to the source file. That stopped being true: a
-// program's neighbours, its directory namespaces and its `books/` folder are all found from the
+// program's neighbors, its directory namespaces and its `books/` folder are all found from the
 // directory the file is IN, so a copy in the temp directory is a DIFFERENT program — one with no
 // project at all, reporting names as undefined that are perfectly well defined next door.
 //
@@ -169,7 +169,7 @@ function checkDocument(document) {
 // Which files the last check OF a given file put diagnostics on, so the next one can take them
 // back. Keyed by the checked document; the values are the files its report actually named.
 //
-// ⚠ Without this a fixed error is immortal: the re-check reports nothing about the neighbour,
+// ⚠ Without this a fixed error is immortal: the re-check reports nothing about the neighbor,
 // so nothing overwrites the entry, and the squiggle stays on a file that is now correct.
 const wroteDiagnosticsFor = new Map();
 
@@ -189,10 +189,10 @@ function publishDiagnostics(document, byFile) {
 // ★★ THE REPORT SAYS WHICH FILE, AND IT IS NOT ALWAYS THE ONE BEING CHECKED. `check --json`
 // has always emitted a `file` field, and this used to parse it and throw it away — pinning every
 // diagnostic to the document in front of the reader, at the reported LINE NUMBER. So an error in
-// a neighbour landed on whatever happened to be open, on a line with nothing wrong with it.
+// a neighbor landed on whatever happened to be open, on a line with nothing wrong with it.
 //
 // ⚠⚠ Rare while only a PULLED book could do that; constant the day a directory became a
-// namespace and every neighbour was part of the program. MEASURED 2026-09-21: a reserved word
+// namespace and every neighbor was part of the program. MEASURED 2026-09-21: a reserved word
 // used as a name in `steering.cufe:18` was shown on line 18 of `snake.cufe`, which is a sentence
 // in a comment. The user reported it twice before it was believed, because a MISPLACED squiggle
 // reads exactly like a STALE one.
@@ -259,13 +259,13 @@ function fingerprint(text) {
 // What a TextMate grammar cannot know. A regex over one line has no way to tell whether a bare
 // word is a variable, a function, a type, a parameter or a field — and in a language whose surface
 // is English, most of a line IS bare words. `cufet tokens --json` answers that from the real front
-// end, so the colours agree with the type checker by construction rather than by resemblance.
+// end, so the colors agree with the type checker by construction rather than by resemblance.
 //
 // The names are the LSP standard ones, in the order src/Interpreter/SemanticTokens.cs declares.
-// That is what lets any colour theme handle them with no per-theme configuration here.
+// That is what lets any color theme handle them with no per-theme configuration here.
 // Order is the wire format — it must match SemanticTokenLegend.Kinds in the producer exactly.
 // 'keyword' is last and covers the contextual statement words (`output`, `seed`) that lex as
-// identifiers, so the grammar cannot colour them without also colouring a variable of the same
+// identifiers, so the grammar cannot color them without also coloring a variable of the same
 // name. The producer has the parse and settles it.
 const SEMANTIC_LEGEND = new vscode.SemanticTokensLegend(
     ['namespace', 'type', 'parameter', 'variable', 'property', 'function', 'keyword'],
@@ -273,14 +273,14 @@ const SEMANTIC_LEGEND = new vscode.SemanticTokensLegend(
 
 // ── One run of `cufet tokens --json` per version of a document ──────────────
 //
-// ★ The colours and the hover read the SAME output, so it is run once per version of the document
+// ★ The colors and the hover read the SAME output, so it is run once per version of the document
 // and shared. Each hover used to run it afresh: inside a project that checks the whole folder (10
 // seconds for the compiler written in Cufet, measured 2026-12-11), so a hover sat on "Loading…",
 // moving the mouse started more runs on top of it, and most hit the timeout and showed nothing.
 // Now a hover is a lookup, and one that arrives while the run is still going waits for that run.
 //
 // ⚠ Keyed on the document's VERSION, which every edit and every reload from disk moves. Cleared
-// whole when any Cufet file is saved, since inside a project a neighbour's names are this file's
+// whole when any Cufet file is saved, since inside a project a neighbor's names are this file's
 // names too; and an entry goes when its document closes.
 const tokenRuns = new Map();   // uri → { version, run: Promise<token[] | null> }
 
@@ -298,7 +298,7 @@ function tokensFor(document) {
                 cleanup();
 
                 // A file that does not type-check has no reliable names to report — `tokens`
-                // exits non-zero and says nothing. The grammar keeps colouring it, the squiggles
+                // exits non-zero and says nothing. The grammar keeps coloring it, the squiggles
                 // from `check` explain the problem, and a hover built from a stale parse would be
                 // worse than none.
                 if (error && !stdout.trim()) { resolve(null); return; }
@@ -354,9 +354,9 @@ function encodeModifiers(names) {
 // ★ There is no name resolution here, and that is the point. `cufet tokens --json` already answers
 // positionally and already carries each name's doc — on USAGES as well as declarations — so hover
 // is a lookup in a stream this extension reads anyway. An editor-side resolver would be a second
-// implementation of scoping that could disagree with the colours; this cannot.
+// implementation of scoping that could disagree with the colors; this cannot.
 //
-// A lookup in the run the colours share (`tokensFor`), never a run of its own.
+// A lookup in the run the colors share (`tokensFor`), never a run of its own.
 const hoverProvider = {
     async provideHover(document, position) {
         const tokens = await tokensFor(document);
@@ -414,8 +414,8 @@ function activate(context) {
             if (checkOn() !== 'never') checkDocument(document);
         }),
         vscode.workspace.onDidSaveTextDocument(document => {
-            // Inside a project a neighbour's names are this file's names too, so every held run may
-            // be out of date — whatever `checkOn` says, since the colours and the hover still read them.
+            // Inside a project a neighbor's names are this file's names too, so every held run may
+            // be out of date — whatever `checkOn` says, since the colors and the hover still read them.
             if (document.languageId === LANGUAGE) tokenRuns.clear();
             if (checkOn() === 'never') return;
             checkDocument(document);
@@ -423,7 +423,7 @@ function activate(context) {
             // only on itself. Inside a project a directory is one namespace, so saving
             // `board.cufe` can fix — or break — `snake.cufe` without `snake.cufe` changing at all.
             // Before directory namespaces this was true only of a file you PULLED, which was rare
-            // enough to live with; now it is true of every neighbour, and a squiggle that survives
+            // enough to live with; now it is true of every neighbor, and a squiggle that survives
             // the edit that fixed it is worse than no squiggle.
             //
             // ⚠ Every open one, not a computed set: working out which files a project reaches
@@ -449,7 +449,7 @@ function activate(context) {
         }),
         vscode.workspace.onDidCloseTextDocument(document => {
             // ⚠ And whatever ITS report put on other files. A diagnostic this document's
-            // check placed on a neighbour has nobody left to take it back once this one is
+            // check placed on a neighbor has nobody left to take it back once this one is
             // closed, so it would outlive the only thing that knew about it.
             const key = document.uri.toString();
             for (const uriString of wroteDiagnosticsFor.get(key) || [])

@@ -76,10 +76,10 @@ public sealed partial class CodeGenerator
     private readonly List<(string Name, UnionType Type)> _unionStructs = new();
     private int _unionCounter;
 
-    // CAT.2 — OPEN unions (`a catalogue with (…)`). ★ ALL open unions are ONE front-end type
+    // CAT.2 — OPEN unions (`a catalog with (…)`). ★ ALL open unions are ONE front-end type
     // (`UnionType.Open`: Cases == null, and Equals returns true for ANY two opens — MEASURED to be
-    // observable: two differently-populated open catalogues are interchangeable, `a2 becomes a1` and
-    // both pass to `given (the catalogue c)`). So a per-location case set would be UNSOUND; there is
+    // observable: two differently-populated open catalogs are interchangeable, `a2 becomes a1` and
+    // both pass to `given (the catalog c)`). So a per-location case set would be UNSOUND; there is
     // exactly ONE `cun_open` over the BOUNDED whole-program set of concrete types ever widened into an
     // open union. The set is filled by a DISCOVERY PRE-PASS (the body pass run once into a throwaway)
     // so it is COMPLETE before any `is a` tag check is emitted — function bodies emit before main, so
@@ -232,7 +232,7 @@ public sealed partial class CodeGenerator
 
     // Does the program mention an OPEN union anywhere (so the discovery pre-pass is worth running)?
     // Walks AST nodes AND their CufetType annotations — an open union can appear only via a type
-    // annotation (`a catalogue …` / `an atlas …`), never as a value literal.
+    // annotation (`a catalog …` / `an atlas …`), never as a value literal.
     private static bool ProgramUsesOpenUnion(object? node)
     {
         switch (node)
@@ -249,7 +249,7 @@ public sealed partial class CodeGenerator
             default:
                 // Keyed on the NAMESPACE, not on IStatement/IExpression: `ConditionArm` and
                 // `JudgeArm` implement neither, so matching the interfaces walked past every `If`
-                // arm and every judgement — and an open union first seen inside one would have
+                // arm and every judgment — and an open union first seen inside one would have
                 // been left out of the whole-program discovery this pass exists to perform.
                 if (node.GetType().Namespace != typeof(IStatement).Namespace) return false;
                 foreach (var prop in node.GetType().GetProperties())
@@ -606,7 +606,7 @@ public sealed partial class CodeGenerator
     // ⚠ MEASURED 2026-09-06, and it is what settled this: `__attribute__((musttail))` on the
     // number-returning form is REFUSED by gcc — *"cannot tail-call: return value used after
     // call"* — while the same shape returning a fact is accepted and loops at -O0. So the shape we
-    // hand gcc never asked for a tail call; relying on the optimiser to rescue it made the property
+    // hand gcc never asked for a tail call; relying on the optimizer to rescue it made the property
     // depend on the user's toolchain, and CI on an older gcc is where that surfaced.
     //
     // Set while a function that may loop back on itself is being emitted; null everywhere else.
@@ -688,9 +688,9 @@ public sealed partial class CodeGenerator
     /// <summary>The type a read is narrowed to here, and the C accessor that reaches it — or null.</summary>
     /// <remarks>
     /// ★ The CHECKER decides narrowing and writes it onto the read (<c>VariableReference.NarrowedType</c>);
-    /// this only turns that type into C, from the type the variable's C holds — a judgement's `it`
+    /// this only turns that type into C, from the type the variable's C holds — a judgment's `it`
     /// included, reached from the subject's. It used to work every narrowing out again from the same
-    /// syntax — the guard, the then-arm, the else by elimination, a grouped test, a judgement's arms —
+    /// syntax — the guard, the then-arm, the else by elimination, a grouped test, a judgment's arms —
     /// and each new rule then had to be written twice, the first fix to one copy
     /// being a divergence until the other caught up (ROADMAP, rules-twice). Measured before the
     /// switch, 2026-10-26: over the whole compiler suite the two agreed on every narrowed read.
@@ -713,7 +713,7 @@ public sealed partial class CodeGenerator
     private (CufetType Type, string Access) Reach(CufetType from, CufetType to)
     {
         if (from.Equals(to)) return (from, "");
-        // A judgement's `void` arm: nothing to reach, so read as it is held.
+        // A judgment's `void` arm: nothing to reach, so read as it is held.
         if (to is VoidType) return (from, "");
         if (from is VoidableType voidable && to is not VoidableType)
         {
@@ -1306,7 +1306,7 @@ public sealed partial class CodeGenerator
             if (StaticKindMatches(cases[i], tested)) hits.Add(i);
         if (hits.Count > 1)
             throw new CompilerException(
-                $"this catalogue's cases can't be told apart at runtime: `is a {FormatTypeName(tested)}` matches " +
+                $"this catalog's cases can't be told apart at runtime: `is a {FormatTypeName(tested)}` matches " +
                 $"{hits.Count} of its cases. Narrowing would reinterpret one case as " +
                 "another. Use cases distinguishable by type.");
         return hits.Count == 1 ? hits[0] : -1;
@@ -1356,7 +1356,7 @@ public sealed partial class CodeGenerator
         BookType b      => $"book '{b.Name}'",
         AxiomType a     => FormatAxiomTypeName(a),
         TermType        => "term",
-        UnionType u     => u.Cases == null ? "catalogue value"
+        UnionType u     => u.Cases == null ? "catalog value"
                              : string.Join(" or ", u.Cases.Select(FormatTypeName)),
         // Unreachable while every CufetType above has an arm — pinned by
         // EveryCufetType_HasAName in the compiler tests, which fails the moment a new one does not.
@@ -1727,7 +1727,7 @@ public sealed partial class CodeGenerator
     // blocked channel-waits are made interruptible), gated separately at emission.
     //
     // ★ This was a hand-written switch with an arm per statement type, and it had gone stale: no arm
-    // for JudgeStatement, so a poll inside a judgement compiled with NO signal substrate while the
+    // for JudgeStatement, so a poll inside a judgment compiled with NO signal substrate while the
     // interpreter handled it cooperatively — a silent divergence. The interpreter decides the same
     // question with the same walk (Interpreter.MentionsInterrupts), so the two cannot drift again.
     // `YieldStatement` is here and not there on purpose: Yield needs the substrate to have a
@@ -1888,7 +1888,7 @@ public sealed partial class CodeGenerator
         // crosses a thread boundary and so is the task's OWN copy; writing to it changes only that
         // copy. See TaskCaptures for why this is a refusal rather than a silent copy.
         // A captured TASK HANDLE means this body awaits another task. It rides as the awaited task's
-        // result-box pointer — shared, never copied, because a box is a synchronisation object like
+        // result-box pointer — shared, never copied, because a box is a synchronization object like
         // a channel rather than arena memory.
         //
         // A cycle cannot be built out of these: awaiting a task requires its name to be in scope,
@@ -1955,7 +1955,7 @@ public sealed partial class CodeGenerator
         foreach (var c in caps)
         {
             string m = MangleName(c);
-            // A captured task handle materialises under the same name the rabbit body uses for it,
+            // A captured task handle materializes under the same name the rabbit body uses for it,
             // so an await inside this task emits exactly the expression it would outside one.
             if (_varTypes[c] is TaskHandleType)
             {
@@ -2059,7 +2059,7 @@ public sealed partial class CodeGenerator
 
         // A named task gets a result box, held in a variable named exactly as the task is. That
         // naming is load-bearing: inside a task that awaits this one, the capture machinery
-        // materialises the captured handle under the SAME mangled name, so `the awaited result of
+        // materializes the captured handle under the SAME mangled name, so `the awaited result of
         // <name>` emits one expression that is correct in the rabbit body and in a task alike.
         if (lts.Name != null && resultType != null)
             sb.AppendLine($"{indent}cufet_rbox* {MangleName(lts.Name)} = cufet_rbox_new({ChanFreeEnv(resultType)});");

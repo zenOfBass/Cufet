@@ -6,7 +6,7 @@ namespace Cufet.Interpreter.Tests;
 
 // `Judge` — the exhaustive case construct.
 //
-// The tests that matter most are the refusals. A judgement that merely reads better than an
+// The tests that matter most are the refusals. A judgment that merely reads better than an
 // `Otherwise if` chain would be a second spelling of a construct that already exists; what earns
 // its place is that control can never fall off the end of one. So coverage is either PROVED (a
 // closed union whose cases are all handled) or DEFAULTED (`Otherwise`), and anything else is a
@@ -56,7 +56,7 @@ public class JudgeTests
     public void TheLastCase_CountsAsCovered()
     {
         // Regression: the remainder collapses to a bare type once one case is left, and removing
-        // from a non-union used to be a silent no-op — so a fully covered judgement reported its
+        // from a non-union used to be a silent no-op — so a fully covered judgment reported its
         // FINAL case as unhandled. Every arm order must therefore reach empty.
         Assert.Equal("a fact", Run(Union + "true.\n" +
             "Judge thing, where it is:\n" +
@@ -71,7 +71,7 @@ public class JudgeTests
     {
         // Regression: after `A number`, the rest of `(number or text or void)` folded into ONE
         // `voidable text`, and neither `A text` nor `A void` could take anything out of it — so a
-        // judgement naming all three cases was refused as leaving "voidable text" uncovered.
+        // judgment naming all three cases was refused as leaving "voidable text" uncovered.
         // Every arm order is walked, since the fold happens wherever void is one of the last two.
         const string subject = "Define the (number or text or void) x as void.\n";
         string[] arms = ["    A number, state \"n\".\n", "    A text, state \"t\".\n", "    A void, state \"v\".\n"];
@@ -161,7 +161,7 @@ public class JudgeTests
     public void TheSubjectMayBeAnExpression()
     {
         // ★ Narrowing is variable-level, so a bare `If` cannot narrow an expression — REFERENCE
-        // says to name it first. Binding to `it` IS naming it, so a judgement narrows where an
+        // says to name it first. Binding to `it` IS naming it, so a judgment narrows where an
         // `If` on the same expression could not.
         Assert.Equal("5", Run(
             "Define words as a series of text with (\"hello\").\n" +
@@ -249,7 +249,7 @@ public class JudgeTests
     }
 
     [Fact]
-    public void AValueJudgement_WithoutOtherwise_IsRefused()
+    public void AValueJudgment_WithoutOtherwise_IsRefused()
     {
         // ★ The refusal that makes value arms worth having at all.
         var ex = Assert.Throws<TypeException>(() => Run("""
@@ -281,7 +281,7 @@ public class JudgeTests
     [Fact]
     public void MixingTypeArmsAndValueArms_IsRefused()
     {
-        // Refused on purpose, not because it is hard: a judgement dispatching on a tag AND on a
+        // Refused on purpose, not because it is hard: a judgment dispatching on a tag AND on a
         // value has to answer what happens when both could match, and nothing has needed to ask.
         var ex = Assert.Throws<TypeException>(() => Run("""
             Define command as "cd".
@@ -297,7 +297,7 @@ public class JudgeTests
     [Fact]
     public void MixingTheOtherWayRound_IsAlsoRefused()
     {
-        // The rule is about the judgement, not about which kind happened to come first.
+        // The rule is about the judgment, not about which kind happened to come first.
         var ex = Assert.Throws<TypeException>(() => Run("""
             Define command as "cd".
             Judge command, where it is:
@@ -347,7 +347,7 @@ public class JudgeTests
     public void AValueArm_TakesNumbersNegativesAndFacts()
     {
         // `-1` is folded into the constant rather than carried as a unary minus, so an arm holds a
-        // value and not an expression to evaluate once per judgement.
+        // value and not an expression to evaluate once per judgment.
         Assert.Equal("interrupted\nyes", Run("""
             Define code as 0 - 1.
             Judge code, where it is:
@@ -367,7 +367,7 @@ public class JudgeTests
     public void AValueArm_DoesNotNarrowIt()
     {
         // ★ `it` reads at the subject's own type throughout. Matching "cd" says nothing about the
-        // type that the subject's declaration did not, which is why a value judgement works on a
+        // type that the subject's declaration did not, which is why a value judgment works on a
         // subject that is not a union at all — and why it costs the back ends no narrowing.
         Assert.Equal("cd is 2 long", Run("""
             Define command as "cd".

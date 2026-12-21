@@ -478,18 +478,18 @@ public class PipelineClosureTests : PipelineTestBase
         Assert.Equal(InterpretRaw(src, "hello\n"), CompileRaw(src, "hello\n"));
     }
 
-    // ── CAT.1: closed unions (catalogue) — the N-case generalization of voidable ──
+    // ── CAT.1: closed unions (catalog) — the N-case generalization of voidable ──
     // `cun_N { int tag; union { c0; c1; … } val; }` per closed union; widening sets the tag at the
     // (statically typed) store site; `is a <case>` is a genuine RUNTIME tag check; narrowing exposes
     // `.val.c<k>` at the case's concrete type. Scoped to KIND-DISTINGUISHABLE cases.
 
     [Fact]
-    public void Catalogue_ClosedUnion_ScalarsNarrowBothArms()
+    public void Catalog_ClosedUnion_ScalarsNarrowBothArms()
     {
         // Construct, iterate, narrow both arms (the else arm narrows exhaustively to the one
         // remaining case — matching the front-end's residual-union narrowing).
         const string src = """
-            Define stuff as a catalogue of (number or text) with (1, "two", 3).
+            Define stuff as a catalog of (number or text) with (1, "two", 3).
             For each item in stuff, repeat:
                 If item is a number, State "num:" joined to (item converted to text).
                 Otherwise, State "txt:" joined to item.
@@ -543,7 +543,7 @@ public class PipelineClosureTests : PipelineTestBase
     //
     // The emitter half above was the whole fix for `stash of T`; a plain `number function` field was
     // still rejected by the PARSER, so the shape the topological sort had just been taught to handle
-    // could not be written except through a stash. `stash of T` normalises to a FunctionType
+    // could not be written except through a stash. `stash of T` normalizes to a FunctionType
     // (CodeGenerator.NoStashes), so this is the same lowered thing under its own spelling — which is
     // why no emitter work was needed and why an oracle test is still the right guard.
 
@@ -654,7 +654,7 @@ public class PipelineClosureTests : PipelineTestBase
     }
 
     /// <summary>
-    /// A bury inside a judgement arm — the binding of `it` and its narrowing both survive.
+    /// A bury inside a judgment arm — the binding of `it` and its narrowing both survive.
     /// </summary>
     /// <remarks>
     /// ★ An oracle test for the usual reason: this always ran interpreted, because the interpreter
@@ -666,7 +666,7 @@ public class PipelineClosureTests : PipelineTestBase
     /// `the length of it` then only compile if the guard handed the narrowing back.
     /// </remarks>
     [Fact]
-    public void ABuryInsideAJudgementArm_CompilesWithTheNarrowingIntact()
+    public void ABuryInsideAJudgmentArm_CompilesWithTheNarrowingIntact()
     {
         const string src = """
             Bind number to walk, given (the rabbit helper, the series of (number or text) items):
@@ -703,7 +703,7 @@ public class PipelineClosureTests : PipelineTestBase
     /// match the subject's and substituting a narrower type would make every `.val.c&lt;k&gt;` index the
     /// wrong member.
     ///
-    /// The inner judgement is the probe for the arm: it needs no `Otherwise`, which is only true if
+    /// The inner judgment is the probe for the arm: it needs no `Otherwise`, which is only true if
     /// `text` was ruled out. `the length of v` is the probe for the else.
     /// </remarks>
     [Fact]
@@ -730,7 +730,7 @@ public class PipelineClosureTests : PipelineTestBase
     }
 
     /// <summary>
-    /// A bury inside a GROUPED judgement arm, and inside an `Otherwise` following several arms.
+    /// A bury inside a GROUPED judgment arm, and inside an `Otherwise` following several arms.
     /// </summary>
     /// <remarks>
     /// ★ Both were refused until a disjunction narrowed, and both lifted together — a residue is
@@ -933,12 +933,12 @@ public class PipelineClosureTests : PipelineTestBase
     // ── `is not void` across a split ──
 
     /// <summary>
-    /// A `x is not void` arm inside a burying body keeps its narrowing after the linearisation.
+    /// A `x is not void` arm inside a burying body keeps its narrowing after the linearization.
     /// </summary>
     /// <remarks>
     /// ⚠ REGRESSION, and a DIVERGENCE — which is why it has to live on this side. The machine
     /// builder carries an arm's condition into the arm's block as a guard so the narrowing survives
-    /// the split, but it recognised only `is a &lt;type&gt;` as narrowing. With no guard the block
+    /// the split, but it recognized only `is a &lt;type&gt;` as narrowing. With no guard the block
     /// ran with `value` back at the `voidable number` its slot holds, and the compiler refused
     /// `value is greater than 6` — "Binary operator 'Gt' on a 'voidable number'". The interpreter
     /// narrows by VALUE, so it ran the identical program and reported nothing wrong; an

@@ -66,7 +66,7 @@ public class NarrowingNeverWidensTests
     public void AClosedUnion_KeepsOnlyTheCasesTheTestLetsThrough()
     {
         Assert.Contains("with (text or fact) and number", Refusal("""
-            Define items as a catalogue of (number or text or fact) with (1, "two", true).
+            Define items as a catalog of (number or text or fact) with (1, "two", true).
             For each v in items, repeat:
                 If v is a (text or fact or bits):
                     State v + 1.

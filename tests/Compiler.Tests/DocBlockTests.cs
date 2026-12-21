@@ -20,7 +20,7 @@ namespace Cufet.Compiler.Tests;
 /// <list type="bullet">
 /// <item><c>```cufet</c> — a program. It must check clean.</item>
 /// <item><c>```cufet-fragment</c> — an illustration. It must PARSE, or fail only by running out
-/// of input. The docs are full of statement heads (<c>If x is 5:</c>) and phrase catalogues
+/// of input. The docs are full of statement heads (<c>If x is 5:</c>) and phrase catalogs
 /// (<c>nums sorted</c>) that teach a shape; completing them would bury the point. But a fragment
 /// that stops parsing for any OTHER reason has gone stale, and that is caught.</item>
 /// <item><c>```cufet-refused</c> — a counter-example. It must STAY refused. ⚠ This is the one
@@ -58,7 +58,7 @@ public class DocBlockTests
          "docs/reference/becomes.md", "docs/reference/bind.md", "docs/reference/bits.md",
          "docs/reference/blueprints.md", "docs/reference/bury-and-unbury.md",
          "docs/reference/but-on-failure.md", "docs/reference/but-void-is.md", "docs/reference/cast.md",
-         "docs/reference/catalogue-and-atlas.md", "docs/reference/chance.md", "docs/reference/channel.md",
+         "docs/reference/catalog-and-atlas.md", "docs/reference/chance.md", "docs/reference/channel.md",
          "docs/reference/chase.md", "docs/reference/collections.md", "docs/reference/comments.md",
          "docs/reference/comparison.md", "docs/reference/converted-to.md", "docs/reference/cufet.md",
          "docs/reference/define-interface.md", "docs/reference/define-object.md",
@@ -203,7 +203,7 @@ public class DocBlockTests
     }
 
     /// <summary>
-    /// True when every line of the block reads as a VALUE — the shape a phrase catalogue has.
+    /// True when every line of the block reads as a VALUE — the shape a phrase catalog has.
     /// </summary>
     /// <remarks>
     /// ⚠ Each line is given its own home rather than the block as a whole, because these blocks
@@ -397,7 +397,7 @@ public class DocBlockTests
 
     /// <summary>A message reduced to its WORDS: non-empty lines, trimmed, in order.</summary>
     /// <remarks>⚠ See the note above — indentation and blank lines belong to whoever is printing,
-    /// not to the language, so they are normalised away and nothing else is.</remarks>
+    /// not to the language, so they are normalized away and nothing else is.</remarks>
     private static string Words(string message) =>
         string.Join("\n", message.Replace("\r\n", "\n")
                                  .Split('\n')

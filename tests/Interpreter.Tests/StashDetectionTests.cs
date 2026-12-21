@@ -12,7 +12,7 @@ namespace Cufet.Interpreter.Tests;
 /// ★ Which makes the DETECTION WALK load-bearing, and this file is the proof the exhaustiveness
 /// suite demands before a new reflection walk may be registered. `ConditionArm` and `JudgeArm`
 /// implement neither `IExpression` nor `IStatement`, so a walk keyed on those interfaces reads
-/// straight past the body of every `If` and every judgement. A `bury` hiding in one would leave the
+/// straight past the body of every `If` and every judgment. A `bury` hiding in one would leave the
 /// function looking ordinary: `cast` would give a plain number instead of a stash, and the failure
 /// would surface far away as "'unbury' needs a stash".
 ///
@@ -29,12 +29,12 @@ public class StashDetectionTests
     }
 
     /// <summary>
-    /// Asserts the function was RECOGNISED as burying, by way of the state machine that only a
-    /// recognised one gets.
+    /// Asserts the function was RECOGNIZED as burying, by way of the state machine that only a
+    /// recognized one gets.
     /// </summary>
     /// <remarks>
     /// ★ Checking for the rewrite rather than for a clean check is what makes this discriminating.
-    /// An unrecognised burying function type-checks perfectly happily — its `bury` is simply left
+    /// An unrecognized burying function type-checks perfectly happily — its `bury` is simply left
     /// where it sits, and the mistake surfaces far away as "'unbury' needs a stash". The resume
     /// function only exists if the walk found the bury.
     /// </remarks>
@@ -67,7 +67,7 @@ public class StashDetectionTests
     // Measured by keying the walk on IStatement/IExpression instead of the namespace: the If-arm and
     // Judge-arm tests above and below both went red, and this one stayed GREEN — an `Otherwise`
     // body is reached through an ordinary property, not through a `ConditionArm`. It is kept as a
-    // behaviour test, not as a guard on the walk.
+    // behavior test, not as a guard on the walk.
     [Fact]
     public void ABuryInsideAnOtherwiseArm_StillMakesTheFunctionStashProducing()
     {
@@ -89,13 +89,13 @@ public class StashDetectionTests
     }
 
     /// <summary>
-    /// A `bury` hiding in a judgement ARM body is found by the walk.
+    /// A `bury` hiding in a judgment ARM body is found by the walk.
     /// </summary>
     /// <remarks>
     /// ★ `JudgeArm` implements neither `IExpression` nor `IStatement`, so a walk keyed on those
     /// interfaces reads straight past every arm body. The only `bury` here is inside an arm, which
     /// is what makes this discriminating — and the assertion is the REWRITE rather than a clean
-    /// check, because an unrecognised burying function type-checks perfectly happily and only
+    /// check, because an unrecognized burying function type-checks perfectly happily and only
     /// misbehaves far away, at the `unbury`.
     /// </remarks>
     [Fact]

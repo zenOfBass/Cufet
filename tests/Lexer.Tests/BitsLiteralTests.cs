@@ -28,9 +28,9 @@ public class BitsLiteralTests
     }
 
     [Fact]
-    public void Bits_PrefixIsCaseInsensitive_AndNormalisesToLowercase()
+    public void Bits_PrefixIsCaseInsensitive_AndNormalizesToLowercase()
     {
-        // Keywords are case-insensitive, so the prefix is too. The lexeme normalises so that
+        // Keywords are case-insensitive, so the prefix is too. The lexeme normalizes so that
         // 0X10 and 0x10 cannot be told apart downstream.
         Assert.Equal("0x10", One("0X10").Lexeme);
         Assert.Equal("0b10", One("0B10").Lexeme);
@@ -40,7 +40,7 @@ public class BitsLiteralTests
     [Fact]
     public void Bits_HexDigitsKeepTheirCase()
     {
-        // The digits are the value; only the prefix is normalised.
+        // The digits are the value; only the prefix is normalized.
         Assert.Equal("0xff", One("0xff").Lexeme);
         Assert.Equal("0xFF", One("0xFF").Lexeme);
     }

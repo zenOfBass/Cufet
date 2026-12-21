@@ -16,10 +16,10 @@ namespace Cufet.Interpreter.Tests;
 /// </para>
 /// <para>
 /// ⚠⚠ Every test here writes a REAL entry file, because the rule needs
-/// <see cref="TypeChecker.SourceFile"/> and not just the directory — a file's neighbours are its
+/// <see cref="TypeChecker.SourceFile"/> and not just the directory — a file's neighbors are its
 /// directory minus itself, and a checker that knows only the directory cannot subtract. That is
 /// also why the older suites nearby, which check a program built from a string, are untouched by
-/// all of this: they set no file, so they have no neighbours.
+/// all of this: they set no file, so they have no neighbors.
 /// </para>
 /// </remarks>
 [Collection("SourceMap")]
@@ -92,7 +92,7 @@ public class DirectoryNamespaceTests : IDisposable
     /// pull line, to say the thing the shared folder already said.
     /// </remarks>
     [Fact]
-    public void AFileReachesItsNeighbour_WithNothingPulledBetweenThem()
+    public void AFileReachesItsNeighbor_WithNothingPulledBetweenThem()
     {
         MarkProject();
         Write("", "helper", Helper);
@@ -106,12 +106,12 @@ public class DirectoryNamespaceTests : IDisposable
     /// directories has a blueprint above it.
     /// </remarks>
     [Fact]
-    public void WithNoBlueprintAbove_AFileHasNoNeighbours()
+    public void WithNoBlueprintAbove_AFileHasNoNeighbors()
     {
         Write("", "helper", Helper);
         var refusal = Refuses(Write("", "main", UsesHelper));
         // Still refused — the gate is unchanged. The WORDS changed (2026-09-26): this used to say
-        // "'doubled' isn't defined", and now names the neighbour and the missing blueprint, which
+        // "'doubled' isn't defined", and now names the neighbor and the missing blueprint, which
         // is the actual reason. Found by writing the tutorial's lesson on projects.
         Assert.Contains("'doubled' is declared in helper.cufe beside this file", refusal.Message);
         Assert.Contains("this folder is not a project", refusal.Message);
@@ -122,14 +122,14 @@ public class DirectoryNamespaceTests : IDisposable
     /// too — this is the same gate as above, reached from one level down.
     /// </remarks>
     [Fact]
-    public void AProjectFoundByWalkingUp_StillGivesNeighbours()
+    public void AProjectFoundByWalkingUp_StillGivesNeighbors()
     {
         MarkProject();
         Write("game", "helper", Helper);
         Assert.Equal("42", Run(Write("game", "main", UsesHelper)));
     }
 
-    // ── What a neighbour contributes, and what it does not ───────────────────
+    // ── What a neighbor contributes, and what it does not ───────────────────
 
     /// <remarks>
     /// ★★ ONLY THE FILE YOU RUN RUNS. This is NOT the decision <c>RefuseAProgram</c> makes about a
@@ -138,20 +138,20 @@ public class DirectoryNamespaceTests : IDisposable
     /// <c>tools/repl.cufe</c> both start something on their last line.
     /// </remarks>
     [Fact]
-    public void ANeighbourContributesItsDeclarations_AndRunsNothing()
+    public void ANeighborContributesItsDeclarations_AndRunsNothing()
     {
         MarkProject();
-        Write("", "helper", Helper + "\nState \"the neighbour ran\".\n");
+        Write("", "helper", Helper + "\nState \"the neighbor ran\".\n");
         Assert.Equal("42", Run(Write("", "main", UsesHelper)));
     }
 
     /// <remarks>
-    /// ★ A neighbour's helpers are PUBLIC, which is the difference between this and the book
+    /// ★ A neighbor's helpers are PUBLIC, which is the difference between this and the book
     /// loader's privacy rename. A pulled book's non-module declarations are renamed out of reach;
-    /// neighbours are one scope by definition, so there is nothing to hide from.
+    /// neighbors are one scope by definition, so there is nothing to hide from.
     /// </remarks>
     [Fact]
-    public void ANeighboursDeclarationsAreNotRenamedOutOfReach()
+    public void ANeighborsDeclarationsAreNotRenamedOutOfReach()
     {
         MarkProject();
         Write("", "helper", """
@@ -169,12 +169,12 @@ public class DirectoryNamespaceTests : IDisposable
     }
 
     /// <remarks>
-    /// ⚠ A neighbour keeps its own pulls, and they still resolve — from the project's shared
+    /// ⚠ A neighbor keeps its own pulls, and they still resolve — from the project's shared
     /// folder here, which is a place a qualification cannot reach and where `Pull` therefore
     /// survives.
     /// </remarks>
     [Fact]
-    public void ANeighbourKeepsItsOwnPull_IntoTheProjectsBooks()
+    public void ANeighborKeepsItsOwnPull_IntoTheProjectsBooks()
     {
         MarkProject();
         Write("books", "canvas", """
@@ -214,8 +214,8 @@ public class DirectoryNamespaceTests : IDisposable
     }
 
     /// <remarks>
-    /// ⚠ The file being CHECKED is part of the namespace too, so a name it shares with a neighbour
-    /// is the same collision — and is reported against the neighbour, since the file in front of
+    /// ⚠ The file being CHECKED is part of the namespace too, so a name it shares with a neighbor
+    /// is the same collision — and is reported against the neighbor, since the file in front of
     /// the reader is the one that claimed the name first.
     /// </remarks>
     [Fact]
@@ -245,11 +245,11 @@ public class DirectoryNamespaceTests : IDisposable
     }
 
     /// <remarks>
-    /// ⚠ And a file one directory away is not a neighbour, which is the other half of the same
+    /// ⚠ And a file one directory away is not a neighbor, which is the other half of the same
     /// statement. Reaching it is QUALIFICATION, not visibility.
     /// </remarks>
     [Fact]
-    public void AFileInAnotherDirectory_IsNotANeighbour()
+    public void AFileInAnotherDirectory_IsNotANeighbor()
     {
         MarkProject();
         Write("paint", "helper", Helper);
@@ -410,7 +410,7 @@ public class DirectoryNamespaceTests : IDisposable
     /// parsed every file in the root just to read a plan.
     /// </remarks>
     [Fact]
-    public void TheBlueprintIsNotANeighbour()
+    public void TheBlueprintIsNotANeighbor()
     {
         File.WriteAllText(Path.Combine(_root, BookLoading.BlueprintFile), Helper);
 
@@ -420,7 +420,7 @@ public class DirectoryNamespaceTests : IDisposable
 
     /// <remarks>⚠ The other direction: checking the blueprint brings in nobody.</remarks>
     [Fact]
-    public void CheckingTheBlueprint_BringsInNoNeighbours()
+    public void CheckingTheBlueprint_BringsInNoNeighbors()
     {
         MarkProject();
         Write("", "helper", Helper);
@@ -434,7 +434,7 @@ public class DirectoryNamespaceTests : IDisposable
 
     // ── The tree the blueprint draws ─────────────────────────────────────────
     //
-    // ★★ A folder is two things without a tree — how files are organised, and a namespace wall.
+    // ★★ A folder is two things without a tree — how files are organized, and a namespace wall.
     // The drawing says which: a folder at the left edge is its own namespace, one indented under
     // another is PART of it. Read, never run.
 

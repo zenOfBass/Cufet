@@ -77,7 +77,7 @@ async function sweepOne(file) {
         for (const path of JSON.parse(readFileSync(${JSON.stringify(join(site, 'seed-manifest.json'))}, "utf8")))
             runtime.PlaceFile(path, readFileSync(${JSON.stringify(site)} + "/" + path, "utf8"));
         // NOTE: no backticks below - this whole script lives in a template literal.
-        // Modelled on what worker.js does, because that is what a visitor experiences. An exception
+        // Modeled on what worker.js does, because that is what a visitor experiences. An exception
         // ESCAPING Run is not the same event as the runtime EXITING: the first is a host failure
         // whose message the page shows - the Process_PlatformNotSupported class, and the whole
         // point of this sweep - while the second means the runtime is gone. Without the

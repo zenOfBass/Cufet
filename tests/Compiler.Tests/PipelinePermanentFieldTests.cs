@@ -31,7 +31,7 @@ public class PipelinePermanentFieldTests : PipelineTestBase
     [Fact]
     public void NonPermanentField_OnTheSameObject_StillWrites()
     {
-        // `permanently` is per-FIELD. The guarantee must not leak onto its neighbours.
+        // `permanently` is per-FIELD. The guarantee must not leak onto its neighbors.
         const string src = """
             Define object user with (the text id permanently, the text name).
             Define alice as a new user { the id "u-1", the name "Alice" }.
@@ -125,7 +125,7 @@ public class PipelinePermanentFieldTests : PipelineTestBase
     }
 
     [Fact]
-    public void PermanentField_ComposesWithAConditionalInitialiser()
+    public void PermanentField_ComposesWithAConditionalInitializer()
     {
         // The pair this arc is about: `when` supplies the value, `permanently` fixes it. Before
         // the conditional expression there was no way to choose a permanent field's value at all.

@@ -31,7 +31,7 @@ public sealed partial class CodeGenerator
     // Emits a call's arguments against the callee's declared parameter types, so a value narrower
     // than its slot is widened on the way in — the same coercion a field set or a series element
     // already gets. Falls back to a plain emit when the signature is unknown (a call through a
-    // variable), which is the pre-existing behaviour and no worse than it was. A method's
+    // variable), which is the pre-existing behavior and no worse than it was. A method's
     // arguments go through EmitArgsAsMethodParams, below.
     private IEnumerable<string> EmitArgsAsParams(string funcName, IReadOnlyList<IExpression> args)
     {
@@ -698,7 +698,7 @@ public sealed partial class CodeGenerator
         _preEmits.Add($"{name}* {tmp} = {name}_new();");
         foreach (var elem in sl.Elements)
         {
-            // Coerce to the element type so a catalogue's elements WIDEN into the union (tag + payload),
+            // Coerce to the element type so a catalog's elements WIDEN into the union (tag + payload),
             // and a voidable-element series widens likewise.
             string elemExpr = EmitAsType(elem, elemType);
             _preEmits.Add($"{name}_append({tmp}, {elemExpr});");
@@ -779,7 +779,7 @@ public sealed partial class CodeGenerator
     /// ★ A function that left blanks is emitted once PER FILLING, under a name naming that filling
     /// (`first-two of number`). The name at the call site is the template's, and no body answers to
     /// it — the template is dropped before either backend runs. The checker records which filling
-    /// this call reached; this honours it, and the interpreter has the identical helper.
+    /// this call reached; this honors it, and the interpreter has the identical helper.
     /// </remarks>
     private static IExpression CalledFunction(IExpression written, string? resolved, int line, int column) =>
         resolved is null                   ? written
@@ -1048,7 +1048,7 @@ public sealed partial class CodeGenerator
 
     /// <summary>What the checker said a body gives back, as this backend writes it: null for nothing.</summary>
     /// <remarks>★ Asked first. Worked out here, from the body's returns, it has to know what every name in
-    /// them holds, and a loop's name, a judgement's `it` and a name defined in a `Try` or a rabbit were
+    /// them holds, and a loop's name, a judgment's `it` and a name defined in a `Try` or a rabbit were
     /// typed as a number (2026-11-25, found by docs/soundness/model/fuzz_cufet.py).</remarks>
     private static CufetType? CheckedReturn(CufetType gives) => gives is VoidType ? null : gives;
 
@@ -1421,7 +1421,7 @@ public sealed partial class CodeGenerator
         if (b.Left is VoidLiteral || b.Right is VoidLiteral)
         {
             var side = b.Left is VoidLiteral ? b.Right : b.Left;
-            // Narrowed to the `void` case of a union (`A void` in a judgement): always void. The
+            // Narrowed to the `void` case of a union (`A void` in a judgment): always void. The
             // value is the placeholder byte, so it is evaluated for its effects and then ignored.
             if (TypeOf(side) is VoidType)
                 return $"((void)({EmitExpr(side)}), {(eq ? 1 : 0)})";
@@ -1558,7 +1558,7 @@ public sealed partial class CodeGenerator
             case TokenType.And:     return $"({L} && {R})";
             case TokenType.Or:      return $"({L} || {R})";
             // On facts, xor cannot short-circuit either — both sides always decide the answer.
-            // '!=' on two normalised ints is exclusive-or.
+            // '!=' on two normalized ints is exclusive-or.
             case TokenType.Xor:     return $"(!!({L}) != !!({R}))";
         }
 

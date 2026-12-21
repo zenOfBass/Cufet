@@ -154,7 +154,7 @@ Pull a book on collections.
     Done.
 
     /// The type a narrowing gave a read, written onto it as C#'s `NarrowedType` — on every read,
-    /// so one checked again where nothing narrows it does not keep an old answer. A judgement's `it`
+    /// so one checked again where nothing narrows it does not keep an old answer. A judgment's `it`
     /// is narrowed too: its arm says what it is.
     Bind void to note-narrowing unto checker, given (the node said, the node found):
         Define name as cast unquoted on (cast field-of on (said, 1)).
@@ -766,12 +766,12 @@ Pull a book on collections.
         Define annotated as cast is-nothing on (annotation) is false.
         If annotated and cast beyond-types on (annotation), return a failure (cast not-judged on ("a series annotated {annotation's kind}")).
 
-        // A catalogue: its items need only fit the union, not match each other.
+        // A catalog: its items need only fit the union, not match each other.
         If annotated and annotation's kind is "UnionType":
             For each element in elements's children, repeat:
                 Define element-type as cast one's infer on (element) or pass the failure off.
                 If cast is-none on (element-type) is false and cast assignable on (annotation, element-type) is false:
-                    If cast beyond-types on (element-type), return a failure (cast not-judged on ("a catalogue item of a {element-type's kind}")).
+                    If cast beyond-types on (element-type), return a failure (cast not-judged on ("a catalog item of a {element-type's kind}")).
                     Return a failure (cast refusal-of on ("this item doesn't fit in a {cast type-words on (annotation)} collection",
                         "{cast capital on (cast one-of-type on (element-type))} is not one of the allowed types",
                         at-row, "add a {cast type-words on (element-type)} item",

@@ -12,9 +12,9 @@ const refusedSaying = (a: Attempt, fragment: string) =>
     a.outcome === 'refused' && a.output.includes(fragment);
 const said = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output).join(' ') : '';
 
-const FLOWER = 'Define object flower with (the text colour, the number petals):';
-const DAISY = 'Define daisy as a new flower { the colour "white", the petals 12 }.';
-const DESCRIBE = '    Bind text to describe:\n        Return "A {one\'s colour} flower, with {one\'s petals} petals.".\n    Done.';
+const FLOWER = 'Define object flower with (the text color, the number petals):';
+const DAISY = 'Define daisy as a new flower { the color "white", the petals 12 }.';
+const DESCRIBE = '    Bind text to describe:\n        Return "A {one\'s color} flower, with {one\'s petals} petals.".\n    Done.';
 const LUNCH = 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.';
 const SEVEN = ['It is 7 long.'];
 
@@ -41,7 +41,7 @@ export const methods: Lesson = {
         { kind: 'say', lines: [grace('The first line ends with a colon now, so the flower has more to say. Inside it, a function. What do you think the last line says, friend?')] },
         {
             kind: 'predict',
-            options: ['`A white flower, with 12 petals.`', "`A {one's colour} flower, with {one's petals} petals.`", "Cufet refuses it: what's `one`?"],
+            options: ['`A white flower, with 12 petals.`', "`A {one's color} flower, with {one's petals} petals.`", "Cufet refuses it: what's `one`?"],
             correct: 0,
             reactions: [
                 [hopper('It knows its own petals!')],

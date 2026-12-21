@@ -14,10 +14,10 @@ public class PipelineUnionBreadthTests : PipelineTestBase
 {
 
     [Fact]
-    public void OpenCatalogue_BuiltViaAdds_DiscoveryCatchesAddSites()
+    public void OpenCatalog_BuiltViaAdds_DiscoveryCatchesAddSites()
     {
         const string src = """
-            Define items as a catalogue.
+            Define items as a catalog.
             Insert 1 into items.
             Insert "two" into items.
             State the number of items.
@@ -35,19 +35,19 @@ public class PipelineUnionBreadthTests : PipelineTestBase
     // `ProgramUsesOpenUnion` decides whether whole-program open-union discovery runs at all. It is
     // the third walk to have carried the arm-record hole: `ConditionArm` and `JudgeArm` implement
     // neither IExpression nor IStatement, so a walk that descended by matching those interfaces saw
-    // nothing inside an `If` arm or a judgement — and a catalogue FIRST mentioned in one was left
+    // nothing inside an `If` arm or a judgment — and a catalog FIRST mentioned in one was left
     // out of the discovery it exists to trigger.
     //
-    // ★ The catalogue below is mentioned nowhere else. That is the whole test: a program that also
+    // ★ The catalog below is mentioned nowhere else. That is the whole test: a program that also
     // names one at the top level is rescued by that other mention and stays green with the bug back.
 
     [Fact]
-    public void OpenCatalogue_FirstSeenInsideAnIfArm_IsStillDiscovered()
+    public void OpenCatalog_FirstSeenInsideAnIfArm_IsStillDiscovered()
     {
         const string src = """
             Define flag as true.
             If flag is true:
-                Define items as a catalogue with (1, "two").
+                Define items as a catalog with (1, "two").
                 Insert true into items.
                 For each i in items, repeat:
                     If i is a number, State "n".
@@ -60,13 +60,13 @@ public class PipelineUnionBreadthTests : PipelineTestBase
     }
 
     [Fact]
-    public void OpenCatalogue_FirstSeenInsideAJudgeArm_IsStillDiscovered()
+    public void OpenCatalog_FirstSeenInsideAJudgeArm_IsStillDiscovered()
     {
         const string src = """
             Define the (number or text) subject as 7.
             Judge subject, where it is:
                 A number:
-                    Define items as a catalogue with (1, "two").
+                    Define items as a catalog with (1, "two").
                     Insert true into items.
                     For each i in items, repeat:
                         If i is a number, State "n".
@@ -81,12 +81,12 @@ public class PipelineUnionBreadthTests : PipelineTestBase
     }
 
     [Fact]
-    public void OpenCatalogue_IsATypeNeverWidenedIn_IsFalse()
+    public void OpenCatalog_IsATypeNeverWidenedIn_IsFalse()
     {
         // Bounded tag set: a type that never flows into any open union can't be in one, so the check
         // is statically false — matching the interpreter (the `fact` arm never fires).
         const string src = """
-            Define items as a catalogue with (1, "two").
+            Define items as a catalog with (1, "two").
             For each i in items, repeat:
                 If i is a fact, State "fact!".
                 Otherwise, If i is a number, State "n".
@@ -97,17 +97,17 @@ public class PipelineUnionBreadthTests : PipelineTestBase
     }
 
     [Fact]
-    public void OpenCatalogues_AreOneType_Interchangeable()
+    public void OpenCatalogs_AreOneType_Interchangeable()
     {
         // MEASURED: all open unions are the SAME front-end type — differently-populated open
-        // catalogues pass to the same parameter and assign to each other. So the case set must be
+        // catalogs pass to the same parameter and assign to each other. So the case set must be
         // GLOBAL (a per-location set would give interchangeable values different representations).
         const string src = """
-            Bind void to show, given (the catalogue c):
+            Bind void to show, given (the catalog c):
                 State the number of c.
             Done.
-            Define a1 as a catalogue with (1, "two").
-            Define a2 as a catalogue with (true).
+            Define a1 as a catalog with (1, "two").
+            Define a2 as a catalog with (true).
             Cast show on (a1).
             Cast show on (a2).
             a2 becomes a1.
@@ -117,12 +117,12 @@ public class PipelineUnionBreadthTests : PipelineTestBase
     }
 
     [Fact]
-    public void OpenCatalogue_NeverPopulated_IsDegenerate()
+    public void OpenCatalog_NeverPopulated_IsDegenerate()
     {
-        // An open catalogue that never receives a value: the discovered case set is empty, so the
+        // An open catalog that never receives a value: the discovered case set is empty, so the
         // tagged struct is tag-only (nothing can ever be widened in).
         const string src = """
-            Define items as a catalogue.
+            Define items as a catalog.
             State the number of items.
             """;
         Assert.Equal(InterpretRaw(src), CompileRaw(src));
@@ -130,8 +130,8 @@ public class PipelineUnionBreadthTests : PipelineTestBase
 
     // ★ An open ATLAS's lookup is a voidable holding the open union BY VALUE, so that voidable's struct
     // has to come after `cun_open`. It came first until 2026-11-27 and gcc refused every program that
-    // made one (`unknown type name 'cun_open'`); an open catalogue escaped because a series holds a
-    // pointer. Found while checking ROADMAP's claim that open catalogues still did not compile.
+    // made one (`unknown type name 'cun_open'`); an open catalog escaped because a series holds a
+    // pointer. Found while checking ROADMAP's claim that open catalogs still did not compile.
     [Fact]
     public void OpenAtlas_ItsLookupIsAVoidableOfTheOpenUnion_Compiles()
     {
@@ -152,20 +152,20 @@ public class PipelineUnionBreadthTests : PipelineTestBase
     }
 
     [Fact]
-    public void OpenCatalogue_DiscoveryIsComplete_AcrossEmissionOrder()
+    public void OpenCatalog_DiscoveryIsComplete_AcrossEmissionOrder()
     {
         // THE COMPLETENESS CRUX: function bodies emit BEFORE main, so this `is a fact` is emitted
         // before main's `Add true` — only a whole-program discovery PRE-PASS makes the fact tag exist
         // at that point. Without it the check would fold to false and print "other" instead of "fact".
         const string src = """
-            Bind void to show, given (the catalogue c):
+            Bind void to show, given (the catalog c):
                 For each i in c, repeat:
                     If i is a fact, State "fact".
                     Otherwise, If i is a number, State "num".
                     Otherwise, State "other".
                 Done.
             Done.
-            Define items as a catalogue.
+            Define items as a catalog.
             Insert 1 into items.
             Insert true into items.
             Cast show on (items).
@@ -174,12 +174,12 @@ public class PipelineUnionBreadthTests : PipelineTestBase
     }
 
     [Fact]
-    public void OpenCatalogue_ContainerCases_NarrowPrecisely()
+    public void OpenCatalog_ContainerCases_NarrowPrecisely()
     {
         // The OPEN-union twin, also lifted by ISA.2d: the discovered case set holds two container
         // types, which used to mean an empty instance of the non-tested one would diverge.
         const string src = """
-            Define mixed as a catalogue with ((a series of number with (1,2)), (a series of text with ("a"))).
+            Define mixed as a catalog with ((a series of number with (1,2)), (a series of text with ("a"))).
             For each m in mixed, repeat:
                 If m is a series of number, State "nums " joined to (the number of m converted to text).
                 Otherwise, State "other".
@@ -217,7 +217,7 @@ public class PipelineUnionBreadthTests : PipelineTestBase
     {
         const string src = """
             Define object slot with (the (number or text) value, the text label).
-            Define cat as a catalogue of (number or text) with (5, "hi").
+            Define cat as a catalog of (number or text) with (5, "hi").
             Define n as item 1 of cat.
             Define t as item 2 of cat.
             Define first as a new slot { the value n, the label "five" }.
@@ -240,7 +240,7 @@ public class PipelineUnionBreadthTests : PipelineTestBase
         // and before the record that holds it.
         const string src = """
             Define object tag with (the text name).
-            Define cat as a catalogue of (number or series of text or tag) with (7).
+            Define cat as a catalog of (number or series of text or tag) with (7).
             Define words as a series of text with ("a", "b").
             Insert words into cat.
             Define mk as a new tag { the name "boom" }.
@@ -278,7 +278,7 @@ public class PipelineUnionBreadthTests : PipelineTestBase
                     Return "t".
                 Done.
             Done.
-            Define cat as a catalogue of (number or text) with (42, "hi").
+            Define cat as a catalog of (number or text) with (42, "hi").
             Define x as item 1 of cat.
             Define y as item 2 of cat.
             State cast describe on (x).
@@ -302,11 +302,11 @@ public class PipelineUnionBreadthTests : PipelineTestBase
         // A union in RETURN position: `Bind (number or text) to …`. The cun_N returns by value like
         // any other value struct, and the caller can narrow the result.
         const string src = """
-            Bind (number or text) to pick, given (the fact flag, the catalogue of (number or text) src):
+            Bind (number or text) to pick, given (the fact flag, the catalog of (number or text) src):
                 If flag, return item 1 of src.
                 Return item 2 of src.
             Done.
-            Define cat as a catalogue of (number or text) with (7, "seven").
+            Define cat as a catalog of (number or text) with (7, "seven").
             Define one-v as cast pick on (true, cat).
             Define two-v as cast pick on (false, cat).
             State one-v.
@@ -323,7 +323,7 @@ public class PipelineUnionBreadthTests : PipelineTestBase
         // RuntimeIsType both RECURSE through a nested case), so no value can tell it apart from
         // the flat spelling — the compiler flattens it to ONE 3-case tagged struct.
         const string src = """
-            Define cat as a catalogue of (number or (text or fact)) with (1, "a", true).
+            Define cat as a catalog of (number or (text or fact)) with (1, "a", true).
             For each e in cat, repeat:
                 State e.
             Done.
@@ -337,7 +337,7 @@ public class PipelineUnionBreadthTests : PipelineTestBase
         // A runtime tag identifies ONE case, so a SET-valued test (`is a (number or text)`) is one
         // tag test per listed case, joined with `or`. It used to be refused.
         const string src = """
-            Define cat as a catalogue of (number or text) with (1, "a").
+            Define cat as a catalog of (number or text) with (1, "a").
             Define e as item 2 of cat.
             If e is a (number or text), State "yes".
             """;
@@ -352,7 +352,7 @@ public class PipelineUnionBreadthTests : PipelineTestBase
             Pull a rabbit.
                 Define ch as a channel of (number or text).
                 Have rabbit start a task:
-                    Define cat as a catalogue of (number or text) with (1, "two", 3).
+                    Define cat as a catalog of (number or text) with (1, "two", 3).
                     For each e in cat, repeat:
                         Send e through ch.
                     Done.
@@ -386,7 +386,7 @@ public class PipelineUnionBreadthTests : PipelineTestBase
                 Have rabbit start a task:
                     Define words as a series of text with ("p", "q").
                     Define holder as a new bag { the label "first", the body words }.
-                    Define box as a catalogue of (number or bag) with (1).
+                    Define box as a catalog of (number or bag) with (1).
                     Insert holder into box.
                     Define e as item 2 of box.
                     Send e through ch.
@@ -421,13 +421,13 @@ public class PipelineUnionBreadthTests : PipelineTestBase
         const string src = """
             Pull a rabbit.
                 Have rabbit start a task as pick:
-                    Define cat as a catalogue of (number or series of text) with (5).
+                    Define cat as a catalog of (number or series of text) with (5).
                     Define words as a series of text with ("x", "y", "z").
                     Insert words into cat.
                     Return item 2 of cat.
                 Done.
                 Have rabbit start a task as pod:
-                    Define c2 as a catalogue of (number or fact) with (7, true).
+                    Define c2 as a catalog of (number or fact) with (7, true).
                     Return item 2 of c2.
                 Done.
                 Define r as the awaited result of pick.
@@ -464,7 +464,7 @@ public class PipelineUnionBreadthTests : PipelineTestBase
             Done.
             Pull a rabbit.
                 Have rabbit start a task as grab:
-                    Define loose as a catalogue.
+                    Define loose as a catalog.
                     Define words as a series of text with ("m", "n", "o").
                     Insert 4 into loose.
                     Insert words into loose.
@@ -551,7 +551,7 @@ public class PipelineUnionBreadthTests : PipelineTestBase
             If held is other, state "two voids are equal".
             The other becomes 4.
             If held is not other, state "void is not 4".
-            Define items as a catalogue of (number or text or void) with (1, void, "x").
+            Define items as a catalog of (number or text or void) with (1, void, "x").
             For each item in items, repeat:
                 State item.
             Done.
@@ -651,9 +651,9 @@ public class PipelineUnionBreadthTests : PipelineTestBase
             Define the (number or text or void) w as void.
             If w is missing, state "absent matches the void case".
 
-            // A catalogue's item.
-            Define items as a catalogue with (1, "two").
-            If item 2 of items is "two", state "open catalogue item compared".
+            // A catalog's item.
+            Define items as a catalog with (1, "two").
+            If item 2 of items is "two", state "open catalog item compared".
             """;
         Assert.Equal(InterpretRaw(src), CompileRaw(src));
     }
@@ -736,7 +736,7 @@ public class PipelineUnionBreadthTests : PipelineTestBase
         Assert.Equal("10\n20\ntrue\nfalse\nc\ntrue\nfalse", Interpret(src));
     }
 
-    // ── Lifted refusals: `is a (A or B)`, re-tagging, judging an open catalogue ────
+    // ── Lifted refusals: `is a (A or B)`, re-tagging, judging an open catalog ────
     //
     // Each was accepted by `check`, run by the interpreter, and refused by `cufet build`.
 
@@ -746,12 +746,12 @@ public class PipelineUnionBreadthTests : PipelineTestBase
         // ★ The plain-number lines were wrong in the INTERPRETER: it compared the declared type
         // with the union as a whole, so `1 is a (number or text)` was false.
         const string src = """
-            Define items as a catalogue of (number or text or fact) with (1, "two", true).
+            Define items as a catalog of (number or text or fact) with (1, "two", true).
             For each v in items, repeat:
                 State v is a (text or fact).
                 If v is not a (number or fact), state "only the text".
             Done.
-            Define loose as a catalogue with (1, "two", true).
+            Define loose as a catalog with (1, "two", true).
             For each v in loose, repeat:
                 State v is a (number or text).
             Done.
@@ -776,9 +776,9 @@ public class PipelineUnionBreadthTests : PipelineTestBase
         const string src = """
             Define c as true.
             Define p as (a series with (1, 2)) when c, otherwise "x".
-            Define wider as a catalogue of (number or text or series of number).
+            Define wider as a catalog of (number or text or series of number).
             Insert p into wider.
-            Define loose as a catalogue.
+            Define loose as a catalog.
             Insert p into loose.
             Insert 5 into loose.
             State wider.
@@ -786,7 +786,7 @@ public class PipelineUnionBreadthTests : PipelineTestBase
             For each x in loose, repeat:
                 If x is a series of number, state the number of x.
             Done.
-            Define items as a catalogue of (number or text or fact) with (1, "two", true).
+            Define items as a catalog of (number or text or fact) with (1, "two", true).
             For each v in items, repeat:
                 If v is a (text or fact):
                     Define w as v.
@@ -803,10 +803,10 @@ public class PipelineUnionBreadthTests : PipelineTestBase
     }
 
     [Fact]
-    public void AJudgement_OverAnOpenCatalogue_DispatchesOnItsTag()
+    public void AJudgment_OverAnOpenCatalog_DispatchesOnItsTag()
     {
         const string src = """
-            Define loose as a catalogue with (1, "two", true, a series with (4, 5)).
+            Define loose as a catalog with (1, "two", true, a series with (4, 5)).
             For each v in loose, repeat:
                 Judge v, where it is:
                     A number, state it + 1.
@@ -816,7 +816,7 @@ public class PipelineUnionBreadthTests : PipelineTestBase
                 Done.
             Done.
             Pull a book on collections.
-                Define others as a catalogue with ("x").
+                Define others as a catalog with ("x").
                 For each v in others, repeat:
                     Judge v, where it is:
                         A matrix, state "never".

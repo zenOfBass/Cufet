@@ -606,7 +606,7 @@ Pull a book on collections.
         Define arms as cast listed.
         Define ordinal as 0.
         For each version in conditioned, repeat:
-            // Inside a judgement the parameter still holds the whole union; the condition reads
+            // Inside a judgment the parameter still holds the whole union; the condition reads
             // the narrowed name instead.
             Define condition as cast when-of on (version).
             Define place as 0.

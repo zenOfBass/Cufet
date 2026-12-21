@@ -71,8 +71,8 @@ public class ExampleOracleTests
     // ★★ This suite compares a program against itself, so it quietly assumes the program does not
     // change while it runs. It can: a full run takes ~7 minutes, most of it gcc, and the files
     // under test are ordinary source files sitting open in an editor. One typed character during a
-    // run produced a failure that read as a behaviour change and cost ~20 minutes to diagnose —
-    // the assertion said "the program's behaviour changed", which was true and useless.
+    // run produced a failure that read as a behavior change and cost ~20 minutes to diagnose —
+    // the assertion said "the program's behavior changed", which was true and useless.
     //
     // ★ Assets count. Both backends run with the working directory at the repo root, so a program
     // reading `examples/assets/sample.txt` reads the real file — and an edit landing BETWEEN the
@@ -255,8 +255,8 @@ public class ExampleOracleTests
     /// </remarks>
     /// <remarks>
     /// ⚠⚠ <c>SourceFile</c> as well as the directory, and that pairing is load-bearing here of all
-    /// places. Inside a project a file's NEIGHBOURS are part of the program, and the checker can
-    /// only leave a file out of its own neighbours if it knows which file it is. Setting one and
+    /// places. Inside a project a file's NEIGHBORS are part of the program, and the checker can
+    /// only leave a file out of its own neighbors if it knows which file it is. Setting one and
     /// not the other would give the two backends different programs for the same source — the
     /// compiled side goes through the CLI, which sets both — and a divergence the oracle would
     /// report as a compiler bug.
@@ -433,7 +433,7 @@ public class ExampleOracleTests
 
         // ★ Byte for byte, deliberately. Both runners return output VERBATIM — see the note on
         // Interpret — because the two backends are meant to agree on every byte, and a comparison
-        // that normalises line endings first cannot see a backend that rewrites them.
+        // that normalizes line endings first cannot see a backend that rewrites them.
         var interpreted = Interpret(file);
         // ⚠ Before blaming a backend. The two runs happen seconds apart and read real files.
         if (interpreted != compiled) FailIfTheCorpusMoved(file, "the two backends disagreed");
@@ -468,7 +468,7 @@ public class ExampleOracleTests
             FailIfTheCorpusMoved(file, "it no longer produces its recorded output");
         Assert.True(expected == Norm(interpreted.Output),
             $"{file} no longer produces its recorded output.\n" +
-            "Both backends agree, so this is not a divergence — the program's behaviour changed.\n" +
+            "Both backends agree, so this is not a divergence — the program's behavior changed.\n" +
             "If the new output is correct:\n" +
             "  CUFET_EXAMPLE_EXPECTED=1 dotnet test --filter ExampleOracleTests\n\n" +
             $"--- expected ---\n{expected}\n--- actual ---\n{Norm(interpreted.Output)}");
@@ -570,7 +570,7 @@ public class ExampleOracleTests
     /// <para>
     /// ★ Three things fall out for free. The CLI owns the 16 MB stack a deep recursion needs, so
     /// the harness no longer has to. The working directory is the child's, so the global lock this
-    /// used to serialise on is gone. And what is tested is the SHIPPED command rather than an
+    /// used to serialize on is gone. And what is tested is the SHIPPED command rather than an
     /// in-process reassembly of it that could drift from it.
     /// </para>
     /// <para>★ Returns output VERBATIM — see the note at the assertion.</para>
@@ -622,7 +622,7 @@ public class ExampleOracleTests
     /// </para>
     /// <para>
     /// It matters more now that builds are optimized: `-O2` is what turns latent undefined
-    /// behaviour into a wrong answer, where `-O0` forgave it. `-fno-sanitize-recover` makes a UBSan
+    /// behavior into a wrong answer, where `-O0` forgave it. `-fno-sanitize-recover` makes a UBSan
     /// finding ABORT rather than print to stderr and continue, because a harness that compares
     /// stdout would otherwise let the report scroll past and go green.
     /// </para>
@@ -645,7 +645,7 @@ public class ExampleOracleTests
     /// </summary>
     /// <remarks>
     /// ★★ MEASURED, and the reason this exists. A directory is one program, so every library file
-    /// in it builds the SAME program — its own declarations first, then its neighbours'. The 34
+    /// in it builds the SAME program — its own declarations first, then its neighbors'. The 34
     /// files of `tools/front-end/` were 34 gcc builds of one front end: 12.3 of this class's 15.6
     /// minutes (2026-09-30, from a `--logger trx` run), and this class runs its cases one after
     /// another, so it set the floor for the whole suite.
@@ -671,8 +671,8 @@ public class ExampleOracleTests
         if (BookLoading.ProjectRoot(folder) is { } root && ProjectTree.Read(root, new SourceMap()) is { } tree)
             folders = [.. tree.Folders(tree.NamespaceOf(folder))];
         var whole = new System.Text.StringBuilder(string.Join("|", folders));
-        foreach (var neighbour in folders.SelectMany(f => Directory.GetFiles(f, "*.cufe")).Order(StringComparer.Ordinal))
-            whole.Append('\u0000').Append(neighbour).Append('\u0000').Append(File.ReadAllText(neighbour));
+        foreach (var neighbor in folders.SelectMany(f => Directory.GetFiles(f, "*.cufe")).Order(StringComparer.Ordinal))
+            whole.Append('\u0000').Append(neighbor).Append('\u0000').Append(File.ReadAllText(neighbor));
         var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(whole.ToString())));
         if (CompiledLibraries.ContainsKey(key)) return;
@@ -749,7 +749,7 @@ public class ExampleOracleTests
                            || stderr.Contains("AddressSanitizer")
                            || stderr.Contains("LeakSanitizer")))
                 throw new Xunit.Sdk.XunitException(
-                    "A sanitizer reported undefined or unsafe behaviour in the generated program.\n" +
+                    "A sanitizer reported undefined or unsafe behavior in the generated program.\n" +
                     "This is a real defect in the emitted C or the runtime — it is not a flake, and\n" +
                     "the report below names the file and line.\n\n" + stderr);
 

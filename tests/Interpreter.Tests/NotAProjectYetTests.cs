@@ -40,7 +40,7 @@ public class NotAProjectYetTests : IDisposable
     [Theory]
     [InlineData("Define front as a new bed { the width 4, the depth 5 }.", "'bed' is declared in beds.cufe")]
     [InlineData("State cast bed-count on (3).",                             "'bed-count' is declared in counts.cufe")]
-    public void ANameANeighbourDeclares_SaysTheFolderIsNotAProject(string source, string names)
+    public void ANameANeighborDeclares_SaysTheFolderIsNotAProject(string source, string names)
     {
         var ex = CheckFails(source);
         Assert.Contains(names, ex.Message);
@@ -58,7 +58,7 @@ public class NotAProjectYetTests : IDisposable
     }
 
     [Fact]
-    public void ANameNoNeighbourDeclares_KeepsItsOwnWords()
+    public void ANameNoNeighborDeclares_KeepsItsOwnWords()
     {
         var ex = CheckFails("State cast nowhere-at-all on (3).");
         Assert.Contains("'nowhere-at-all' isn't defined", ex.Message);

@@ -463,7 +463,7 @@ public class CommentTests
         var carried = Assert.Single(LexTokens("/** Items:\n  *   - one\n  *     - nested\n  */\nfoo")[0].Leading);
         // ⚠ EXACT LINES, not Contains. "  *   - one" contains "  - one" as a substring, so a
         // Contains check here passed whether or not the star was stripped — measured, by removing
-        // the stripping and watching this test stay green while its neighbours went red.
+        // the stripping and watching this test stay green while its neighbors went red.
         var lines = carried.Text.Split('\n');
         Assert.Equal("  - one", lines[1]);
         Assert.Equal("    - nested", lines[2]);

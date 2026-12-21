@@ -19,7 +19,7 @@
 // What a rabbit IS, on the other hand, belongs here: an object that says `and region`, pulled
 // by name like any module. `Pull a rabbit as hopper.` opens its region, as pulling any region
 // does. What still sets the name apart is the parser: `Have rabbit …` addresses the enclosing
-// rabbit, which is why the parser still recognises the word.
+// rabbit, which is why the parser still recognizes the word.
 
 /// A region you can **bury** work in and **unbury** it from later.
 ///

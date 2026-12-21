@@ -40,13 +40,13 @@ public sealed partial class TypeChecker
     /// <summary>The language a pattern is written in — `Define regex <name> as [ … ].`</summary>
     /// <remarks>
     /// ★★ A language book Cufet READS ITSELF, like `cufet` and unlike `c-language`. Nothing is
-    /// marshalled, no toolchain is reached for, and no boundary is crossed — the pattern is parsed
+    /// marshaled, no toolchain is reached for, and no boundary is crossed — the pattern is parsed
     /// by the checker and lowered to an ordinary function before either backend meets the program.
     /// That is what makes it possible to REFUSE a malformed pattern where it is written.
     ///
     /// ⚠ It follows the `cufet` tag’s path and not C’s, and the difference is the whole design:
     /// `[ … ]` for C means "text an OUTSIDE compiler reads and Cufet never does". Here it means
-    /// "text CUFET reads". Reusing the foreign machinery would have marshalled a pattern across a
+    /// "text CUFET reads". Reusing the foreign machinery would have marshaled a pattern across a
     /// boundary that does not exist.
     ///
     /// ★ `regex` and not `regex-language`: named by ear, the same rule that gives `c-language` its

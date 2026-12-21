@@ -856,7 +856,7 @@ static CufetBits cufet_bits_mod(CufetBits a, CufetBits b, int line) {
 /* Shifting. The amount arrives as a CufetDec because it counts POSITIONS — a quantity, like the
    3 in "item 3 of s" — so it has to be whole and non-negative.
 
-   Note the >= 64 guards: shifting by at least the operand's width is UNDEFINED BEHAVIOUR in C,
+   Note the >= 64 guards: shifting by at least the operand's width is UNDEFINED BEHAVIOR in C,
    so the answer has to be written out rather than left to the hardware. */
 /* <number> converted to hex|binary|octal. Width is the smallest that holds the value, rounded up
    to whole digits of the target base, so 255 becomes 0xFF and 16 becomes 0x10. Raises rather than
@@ -1268,7 +1268,7 @@ static const char* cufet_str_trim(const char* s) {
     char* r = (char*)cufet_arena_alloc(n + 1);
     memcpy(r, start, n); r[n] = '\0'; return r;
 }
-/* Byte-wise, and correct for the same reason the search below is: UTF-8 is self-synchronising,
+/* Byte-wise, and correct for the same reason the search below is: UTF-8 is self-synchronizing,
    so a byte prefix (or suffix) of a valid text that is itself valid is a character one. */
 static int cufet_str_starts(const char* text, const char* affix) {
     size_t n = strlen(affix);
@@ -1279,7 +1279,7 @@ static int cufet_str_ends(const char* text, const char* affix) {
     return n <= t && memcmp(text + (t - n), affix, n) == 0;
 }
 static int cufet_str_find(const char* text, const char* sub) {
-    /* The SEARCH is byte-wise and that is correct — UTF-8 is self-synchronising, so one
+    /* The SEARCH is byte-wise and that is correct — UTF-8 is self-synchronizing, so one
        character's bytes can never occur inside another and a byte match is a character match.
        Only the POSITION it reports has to be converted, from bytes to characters. */
     const char* p = strstr(text, sub);
@@ -1945,7 +1945,7 @@ static int cufet_win_launch_errno(DWORD e) {
 /* The whole argv as ONE command line, which is what CreateProcess takes.
 
    ⚠ Writable, because CreateProcessA may modify the buffer it is handed — passing a literal or an
-   arena string it could write through is undefined behaviour that happens to work. */
+   arena string it could write through is undefined behavior that happens to work. */
 static char* cufet_win_command_line(char* const argv[]) {
     size_t total = 1;
     for (size_t i = 0; argv[i]; i++) total += strlen(cufet_win_quote(argv[i])) + 1;
@@ -2309,7 +2309,7 @@ static int cufet_run_pipeline(int n, const char* const programs[], char* const* 
 /* ⚠⚠ Reap a child across an INTERRUPT. The SIGINT handler is installed with no SA_RESTART, so a
    Ctrl-C makes waitpid return -1/EINTR — and the old code ignored the return value entirely,
    reporting the launch as finished while the child was very possibly still alive. Retrying is
-   also what makes a shell work: the terminal signalled the child too, so the next wait reaps it
+   also what makes a shell work: the terminal signaled the child too, so the next wait reaps it
    and the parent carries on to its own interrupt checkpoint instead of being torn down there. */
 static void cufet_wait_for(pid_t pid, int* st) {
     while (waitpid(pid, st, 0) < 0 && errno == EINTR) { }
@@ -2329,7 +2329,7 @@ static void cufet_wait_for(pid_t pid, int* st) {
    exit-code a plain number with nothing voidable: killed codes are >= 129, ordinary exits are
    0-128, so a caller who cares can tell which happened.
 
-   ⚠ -1 is the third case: neither exited nor signalled. Reachable in principle (a stopped child
+   ⚠ -1 is the third case: neither exited nor signaled. Reachable in principle (a stopped child
    reported through a wait this code does not ask for), not in practice here. It is a number a
    program can see, so it is documented rather than left to be discovered. */
 static int cufet_exit_status(int st) {
@@ -3027,7 +3027,7 @@ static CufetDec cufet_random_number(CufetDec low, CufetDec high, int line) {
 #if defined(__unix__) || defined(__APPLE__)
 #include <signal.h>
 #include <setjmp.h>
-/* The landing pad is established the same way everywhere; only the FLAVOUR of setjmp differs.
+/* The landing pad is established the same way everywhere; only the FLAVOR of setjmp differs.
    sigsetjmp/siglongjmp save and restore the signal mask, which is what makes the unwind safe from
    a signal-interrupted checkpoint — and which mingw has no notion of. */
 #define CUFET_SETJMP(b) sigsetjmp((b), 1)
@@ -3070,7 +3070,7 @@ static void cufet_checkpoint(void) {}
 
 /* ── A task fault travels to its rabbit, not to exit() ───────────────────────────────────────
    Where this thread writes an unhandled fault instead of ending the process. NULL on the main
-   thread, which is what keeps today's behaviour there: print and exit. A worker points it at its
+   thread, which is what keeps today's behavior there: print and exit. A worker points it at its
    own slot in its rabbit's table before running the body. */
 static _Thread_local char** cufet_fault_slot = NULL;
 
@@ -3254,7 +3254,7 @@ static void cufet_raise_task_faults(char** slots, cufet_rbox** boxes, int n) {
     /* ★★ READING A RESULT TAKES OWNERSHIP OF THE FAILURE. A task whose box an awaiter read is
        that awaiter's business — the type system makes them deal with it — so reporting it here
        too would announce every handled failure twice. A fire-and-forget task has no box and so
-       is never claimed, which is why yesterday's behaviour falls out of the same rule rather
+       is never claimed, which is why yesterday's behavior falls out of the same rule rather
        than being a second one. */
     for (int i = 0; i < n; i++) if (boxes[i] && boxes[i]->read) slots[i] = NULL;
     int count = 0;

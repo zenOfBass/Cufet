@@ -19,11 +19,11 @@ LABEL = dict(gen.LABEL, **{'own-book': 'Authoring books'})
 LESSONS = ['Saying words', 'Numbers', 'Variables', 'Becomes', 'Choosing', 'Repeating', 'Series', 'Functions', 'Void']
 
 SAYS = {
- 'text': 'Taking words apart, and putting them together.', 'maps': 'Looking things up by name.', 'records': 'Values with labelled parts.',
+ 'text': 'Taking words apart, and putting them together.', 'maps': 'Looking things up by name.', 'records': 'Values with labeled parts.',
  'sorting': 'Putting things in order.', 'things': 'Making your own kinds of things.', 'methods': 'Things that can do things.',
  'getset': 'Fields that work things out when they are read.', 'makers': 'Ways of making a thing, and unmaking it.', 'interfaces': 'Different things that can all do the same job.',
  'embedding': 'One thing built inside another.', 'overloading': 'Teaching + and - to your own things.', 'kinds': 'A value that can be one of several kinds.',
- 'catalogues': 'Collections that know their kinds.', 'shorthands': 'Short names for long kinds.', 'failure': 'What to do when something goes wrong.',
+ 'catalogs': 'Collections that know their kinds.', 'shorthands': 'Short names for long kinds.', 'failure': 'What to do when something goes wrong.',
  'files': 'Reading and writing files.', 'input': 'Asking the person at the keyboard.', 'args': 'What a program is told when it starts.',
  'processes': 'Starting other programs.', 'directories': 'Folders, and what is in them.', 'rabbits': 'Doing things for a while, then tidying up.',
  'tasks': 'Doing more than one thing at once.', 'channels': 'Passing messages between tasks.', 'modes': 'Choosing how tasks share the work.',

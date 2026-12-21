@@ -165,10 +165,10 @@ public class PipelineRecentTests : PipelineTestBase
     // "\r\n". A '\n' the program put INSIDE a text value is data, and rewriting it made the
     // compiled backend print something the interpreter did not.
     //
-    // ★ The oracle could not see it. Both runners normalised "\r\n" to "\n" before comparing, so
+    // ★ The oracle could not see it. Both runners normalized "\r\n" to "\n" before comparing, so
     // the rewritten data compared equal to the untouched data. It took a literal containing a
-    // "\r\n" PAIR — which normalisation cannot flatten — for the difference to surface at all.
-    // The comparison is byte-exact now; these tests pin the behaviour directly so the two halves
+    // "\r\n" PAIR — which normalization cannot flatten — for the difference to surface at all.
+    // The comparison is byte-exact now; these tests pin the behavior directly so the two halves
     // (data preserved, terminator agreed) are each named rather than implied.
 
     [Fact]
@@ -182,7 +182,7 @@ public class PipelineRecentTests : PipelineTestBase
     [Fact]
     public void EmbeddedCarriageReturnNewline_SurvivesAsTyped()
     {
-        // The shape that finally exposed it, because normalising cannot flatten a pair.
+        // The shape that finally exposed it, because normalizing cannot flatten a pair.
         Assert.Equal("a\r\nb" + Environment.NewLine, CompileRaw("State \"a\\r\\nb\"."));
         Assert.Equal(InterpretRaw("State \"a\\r\\nb\"."), CompileRaw("State \"a\\r\\nb\"."));
     }

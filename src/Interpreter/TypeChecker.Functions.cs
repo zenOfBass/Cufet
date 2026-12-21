@@ -854,7 +854,7 @@ public sealed partial class TypeChecker
                 // Conformance check: argument must be an object type that conforms to the interface.
                 //
                 // ★★ `book` IS-A `module`, so a BOOK satisfies a `module` parameter — the one
-                // interface relationship the language has, and it was not honoured here. MEASURED
+                // interface relationship the language has, and it was not honored here. MEASURED
                 // 2026-09-17: an object declaring `and book` was refused at a `module` parameter,
                 // with a hint telling the author to "Add 'and module'" to something that already IS
                 // one. ⚠ It stayed invisible because `pennies` was the only `and book` in the repo
@@ -1056,7 +1056,7 @@ public sealed partial class TypeChecker
     // Computes and caches the concrete rabbit depth of a CastExpression's return value.
     // Called right before returning from InferCastExpr so nested casts are already cached.
     //   sig == null  → nothing is known about the callee (a function value, a recursive call not
-    //                  yet analysed): the result may be fresh, so it lives HERE.
+    //                  yet analyzed): the result may be fresh, so it lives HERE.
     //   sig == []    → the result is in no region at all; depth 0.
     //   sig == [i,…] → max depth of contributing args; ReceiverDepthIndex (-1) → receiver depth;
     //                  FreshDepthIndex → the depth of this call, since a call pushes no arena and
@@ -1451,7 +1451,7 @@ public sealed partial class TypeChecker
         {
             (SeriesType p, SeriesType a)                 => Unify(p.ElementType, a.ElementType, blanks, found),
             // ⚠ A stash is a container like the rest of these, and leaving it out did not fail
-            // loudly: the arm below answers "matched" for any pair it does not recognise, so
+            // loudly: the arm below answers "matched" for any pair it does not recognize, so
             // `stash of thing` matched `stash of number` and bound NOTHING — and the blank was then
             // reported as one nothing passed in could fill. `series of thing` worked the whole time,
             // which is what made it look like a rule about blanks rather than a missing case.

@@ -255,7 +255,7 @@ def main():
     seed = int(args[1]) if len(args) > 1 else 1
     regions.HOME = 'forward' if 'forward' in sys.argv else None
     if 'text' in sys.argv:
-        assert 'forward' in sys.argv, 'text is modelled on the runtime that forwards: add `forward`'
+        assert 'forward' in sys.argv, 'text is modeled on the runtime that forwards: add `forward`'
         search.TEXT = True
         TYPES += ('X', 'SX')
     if 'mapshapes' in sys.argv:

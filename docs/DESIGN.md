@@ -19,7 +19,7 @@ Every decision below follows from one of these. A decision that follows from non
 3. **Roles readable by eye.** Every uppercase word is a keyword and every lowercase word a name; `{}` is the object world and `()` the data world. A word is reserved only when nothing beside it could tell it from a name, since a reserved word is taken from every program.
 4. **One language, two backends.** The interpreter and the compiler run one language: what a program prints is what it means. What the two can't agree on is refused, not left to differ.
 5. **Lifetime is the only asymmetry.** A module may own a lifetime and a book may not. Regions are depth arithmetic, and a refusal goes where the hazard is, not where it might be.
-6. **Foreign code is an inert value behind one marker.** C enters as a value, an `address`, inside the rabbit block, and is never modelled.
+6. **Foreign code is an inert value behind one marker.** C enters as a value, an `address`, inside the rabbit block, and is never modeled.
 
 ## Books, modules and lifetime
 
@@ -50,9 +50,9 @@ How the language reads on the page.
 
 - **A comma takes one thing inline; a colon opens a block.** One rule for every body. A body whose header declares its type (`Bind number to …`) may drop `Return`; a task's header declares nothing, so a task keeps it. `Try` and a function with no name keep the block: a handler is the part least worth compressing, and a function with no name sits in argument lists, where a comma already separates.
 
-- **`Judge` covers every value, by proof or by `Otherwise`.** No set of values can be proved to exhaust a type, so a value judgement always needs `Otherwise`. Type arms and value arms don't mix: a value arm narrows nothing, and the two would have to say which wins when both match. A dead arm warns rather than refuses.
+- **`Judge` covers every value, by proof or by `Otherwise`.** No set of values can be proved to exhaust a type, so a value judgment always needs `Otherwise`. Type arms and value arms don't mix: a value arm narrows nothing, and the two would have to say which wins when both match. A dead arm warns rather than refuses.
 
-- **A word is reserved only when nothing beside it can tell it from a name** (pillar 3). A word stays a name where its phrase has a mandatory neighbour (`a channel OF`), a slot no value fills (`and region`), or a type that decides (`the length of` text). `catalogue`, `the arguments`, `position` and `alphabetic` have none of these, so they stay reserved: deciding by what's in scope would make a line's meaning depend on the lines above it.
+- **A word is reserved only when nothing beside it can tell it from a name** (pillar 3). A word stays a name where its phrase has a mandatory neighbor (`a channel OF`), a slot no value fills (`and region`), or a type that decides (`the length of` text). `catalog`, `the arguments`, `position` and `alphabetic` have none of these, so they stay reserved: deciding by what's in scope would make a line's meaning depend on the lines above it.
 
 - **A line break in text is `\n`, and a character is a code point** (pillar 4). Otherwise a program's meaning would depend on how the tree was checked out, or on the backend (UTF-16 interpreted, UTF-8 compiled). Graphemes would need Unicode tables the emitted C doesn't carry. `<<…>>` turns off escapes and holes together, since `"` and `{` are the two characters a quoted literal can't hold plainly.
 
@@ -128,7 +128,7 @@ Which capabilities are spelled into the language and which are pulled from a boo
 
 - **`chance` is apart from `math`: effectful against pure.** `math` gives the same outputs for the same inputs and `chance` holds state, and keeping them apart keeps that line visible for testing and for threads. `chance` has no members: its forms are grammar, and pulling it licenses them. It still has a Cufet layer, so no book sits outside the rule that a module is an object.
 
-- **There is no iterator: a stash is one.** It gives values one at a time and goes wherever a value goes, so a separate steppable thing would be a second way to say it, and `For each` over a stash is one more source for the loop. `For each` over an object of your own stays refused: a real structure has several orders (a tree at least three), so the walk is named, and a named walk is a stash. The name is Turing's: he buried silver near Bletchley, kept the enciphered directions, and never found it again. The note travelled and the silver stayed, which is why a stash carried out of its region is refused.
+- **There is no iterator: a stash is one.** It gives values one at a time and goes wherever a value goes, so a separate steppable thing would be a second way to say it, and `For each` over a stash is one more source for the loop. `For each` over an object of your own stays refused: a real structure has several orders (a tree at least three), so the walk is named, and a named walk is a stash. The name is Turing's: he buried silver near Bletchley, kept the enciphered directions, and never found it again. The note traveled and the silver stayed, which is why a stash carried out of its region is refused.
 
 - **Every scoped thing is pulled the same way.** Books, rabbits, modules and regions alike: `Pull <thing>.` opens a block, `Done.` closes it, and what was pulled is in scope only inside.
 
@@ -138,7 +138,7 @@ Which capabilities are spelled into the language and which are pulled from a boo
 
 ### The pattern engine is an automaton, written in Cufet
 
-One engine per backend, .NET's and POSIX's, would be two dialects that disagree about greediness, classes and empty matches on inputs nobody tested; one engine spliced in before either backend sees the program has nothing to diverge from (pillar 4). A backtracking engine can hang on an innocent pattern, and its usual defence, a timeout, is nondeterministic; written in Cufet, its worst case is not slow but never finishing. So backreferences, lookahead and lookbehind are out for good, since they need backtracking. Captures are only not yet: an automaton can carry them.
+One engine per backend, .NET's and POSIX's, would be two dialects that disagree about greediness, classes and empty matches on inputs nobody tested; one engine spliced in before either backend sees the program has nothing to diverge from (pillar 4). A backtracking engine can hang on an innocent pattern, and its usual defense, a timeout, is nondeterministic; written in Cufet, its worst case is not slow but never finishing. So backreferences, lookahead and lookbehind are out for good, since they need backtracking. Captures are only not yet: an automaton can carry them.
 
 A book on a language does not choose its contents. `[a-z]` and `{2,5}` mean what they mean in every regex: what Cufet invents waits for a need, but what a book covers follows the language it names.
 
@@ -162,7 +162,7 @@ What could still carry a label is readability: in a triple-nested loop, a reader
 
 - **A book, not core.** A build vocabulary in the language would spend permanent surface; a build script is an ordinary program using an ordinary library. A blueprint computes its own paths, and never declares a library, since libraries are pulled by the programs that are built.
 
-- **Two shortcuts were declined.** Inferring `makes` from `runs` would teach the build book one program's behaviour and go silently wrong if that changed, and `needs` cannot be inferred that way at all. A step constructor in the book would be the first item of the vocabulary declined above; a helper written in the blueprint itself does the job.
+- **Two shortcuts were declined.** Inferring `makes` from `runs` would teach the build book one program's behavior and go silently wrong if that changed, and `needs` cannot be inferred that way at all. A step constructor in the book would be the first item of the vocabulary declined above; a helper written in the blueprint itself does the job.
 
 - **A project is a directory holding `blueprint.cufe`, and only its location is read.** Every tool that resolves a pull needs the project root, and none should run a build description to import a book: finding a file is a walk up the tree, running one is arbitrary code.
 
@@ -198,13 +198,13 @@ What could still carry a label is readability: in a triple-nested loop, a reader
 
 - **The file list cannot live in the blueprint.** The editor, `check` and `run` resolve names without running anything, and reading a plan means running it.
 
-- **What a directory offers is its declarations.** A type or a `permanently` value is a name of the directory; a plain `Define` is a program's working variable and is not. Only the file you run runs: a neighbour contributes declarations, since two programs sharing a directory is ordinary. The blueprint is in no namespace, and a directory does not qualify itself.
+- **What a directory offers is its declarations.** A type or a `permanently` value is a name of the directory; a plain `Define` is a program's working variable and is not. Only the file you run runs: a neighbor contributes declarations, since two programs sharing a directory is ordinary. The blueprint is in no namespace, and a directory does not qualify itself.
 
 - **A qualified name is rewritten before the hoist** into one name no one can write (`read-key in terminals`), so the checker and both backends meet an ordinary declaration and none learns that directories exist. The rewrite runs before any scope exists, so a declaration taking a directory's name is refused; a parameter or a loop variable of that name is not.
 
 ### The tree the blueprint draws
 
-- **A folder is two things, how files are organised and a namespace wall, and at size they pull apart.** So the blueprint may draw the tree, folders only, and the drawing says which each folder is: at the left edge, its own namespace; indented under another, part of it.
+- **A folder is two things, how files are organized and a namespace wall, and at size they pull apart.** So the blueprint may draw the tree, folders only, and the drawing says which each folder is: at the left edge, its own namespace; indented under another, part of it.
 
 - **The drawing is data, read and never run.** `tree`'s body is one `Return` of written-out text, parsed as a drawing, so resolving a name still runs nothing. Once there is a tree it names every source folder, since a partial one would be read as the whole.
 
@@ -222,7 +222,7 @@ What the toolchain is, and what it declines to become.
 
 - **`cufet page` writes a book's page, and is small because the language did the work.** A signature is English, so a page copies the declaration out; a book is an object, so its members are a list the checker already holds. It prints to stdout and decides nothing about where a page lives, as `check`, `tokens` and `pulls` report and let you redirect.
 
-- **The bundled books keep `BOOKS.md`.** It holds an inventory and book-level behaviour, while the `///` comments carry each member's meaning, so there was nothing to generate away. `BookDocumentationTests` keeps the inventory true in both directions.
+- **The bundled books keep `BOOKS.md`.** It holds an inventory and book-level behavior, while the `///` comments carry each member's meaning, so there was nothing to generate away. `BookDocumentationTests` keeps the inventory true in both directions.
 
 - **A book whose surface is syntax or a native member has no page**, and says why: there's no declaration to read. Parameters can't be documented one by one, because the language has no syntax for it.
 
@@ -262,7 +262,7 @@ The two arcs where soundness was the whole problem.
 
 - **A rabbit with a channel is an actor.** It has an identity (`Pull a rabbit as hopper`), a mailbox (a channel), several kinds of message (a channel of a union), proof that each kind is handled (`Judge`), and a way to be stopped (`Close`). Other languages need a select because a channel there carries one type; Cufet puts the alternation in the type. A message-send shorthand was declined: an explicit channel gives an inbox and an outbox, each typed and closed on its own. See `examples/concurrency/actor-mailbox.cufe`.
 
-- **No repeating task form.** A `While` with a `Try` inside an ordinary task does more: it survives a faulting job, keeps a tally and counts what it dropped. The repeating form's one distinctive behaviour was swallowing a fault silently, and "let it crash" doesn't apply where each turn has no state to lose. It was built once and removed; don't rebuild it without answering this.
+- **No repeating task form.** A `While` with a `Try` inside an ordinary task does more: it survives a faulting job, keeps a tally and counts what it dropped. The repeating form's one distinctive behavior was swallowing a fault silently, and "let it crash" doesn't apply where each turn has no state to lose. It was built once and removed; don't rebuild it without answering this.
 
 ### Composition modes for rabbits
 
@@ -352,9 +352,9 @@ The shim calls through a generated switch over the signature shapes it supports;
 
 - **A parameter is named in the axiom with its article:** `[open(the file-path, the flags)]`. `the file-path` is never valid C or SQL, so the marker needs no escaping, and it reads as its declaration does. Each symbol failed: `?` says nothing about which argument, `#` is the C preprocessor, and `{}` is taken twice in Cufet and is C's commonest punctuation.
 
-- **The text is fixed where it is written, and only values vary**, as `run` takes a list of values and never a command string. C receives a marshalled number and SQL a bound parameter; neither receives text, so an axiom cannot be assembled from strings. The one edge: `the file-path` inside a string literal in the foreign text is filled too.
+- **The text is fixed where it is written, and only values vary**, as `run` takes a list of values and never a command string. C receives a marshaled number and SQL a bound parameter; neither receives text, so an axiom cannot be assembled from strings. The one edge: `the file-path` inside a string literal in the foreign text is filled too.
 
-- **A pattern takes no parameters.** The marker works because the embedded language has syntax it violates, and every character sequence is a valid regex, so no marker could be told from literal text; no regex flavour interpolates either. So a pattern is fixed where it is written, and a bad one is refused at its declaration.
+- **A pattern takes no parameters.** The marker works because the embedded language has syntax it violates, and every character sequence is a valid regex, so no marker could be told from literal text; no regex flavor interpolates either. So a pattern is fixed where it is written, and a bad one is refused at its declaration.
 
 ### What an axiom gives back is on its declaration
 
@@ -394,11 +394,11 @@ A compiled program is standalone C, so running Cufet at run time would need a Cu
 
 Why the interpreter and the compiler must agree, and what that agreement is standing in for.
 
-- **The interpreter is the oracle, and every disagreement is a bug** (pillar 4). Compiled output must equal interpreted output, and a divergence never ships as a documented caveat. Cufet has no written formal semantics, so the interpreter is the definition, and agreement is how a second implementation is checked against the only definition there is. There's no undefined behaviour to differ inside: "consult your implementation" teaches a rule that holds until it silently doesn't. The exceptions are what the platform genuinely owns: the last place of `pow`, the order a directory lists in, and running out of stack.
+- **The interpreter is the oracle, and every disagreement is a bug** (pillar 4). Compiled output must equal interpreted output, and a divergence never ships as a documented caveat. Cufet has no written formal semantics, so the interpreter is the definition, and agreement is how a second implementation is checked against the only definition there is. There's no undefined behavior to differ inside: "consult your implementation" teaches a rule that holds until it silently doesn't. The exceptions are what the platform genuinely owns: the last place of `pow`, the order a directory lists in, and running out of stack.
 
 - **Every disagreement has a forced resolution:** make it exact on both sides, or make the compiler refuse. A refusal admits that one backend can't yet do what the other does; silence is a program that means two things.
 
-- **Running out of stack is caught, not predicted.** The interpreter refuses at a fixed depth with an ordinary exception, which `In case of exception` catches. A compiled program uses the room it has, then says it ran out and exits 1, uncatchable. Predicting overflow would take a check on every call, and any such check takes a local's address, which stops gcc turning a tail call into a loop, so a program that ran in constant space would die. The compiler itself turns a function's call to itself in tail position into a jump, at every optimisation level, so that case never depends on gcc. What isn't accepted is silence: an overflow always says so.
+- **Running out of stack is caught, not predicted.** The interpreter refuses at a fixed depth with an ordinary exception, which `In case of exception` catches. A compiled program uses the room it has, then says it ran out and exits 1, uncatchable. Predicting overflow would take a check on every call, and any such check takes a local's address, which stops gcc turning a tail call into a loop, so a program that ran in constant space would die. The compiler itself turns a function's call to itself in tail position into a jump, at every optimization level, so that case never depends on gcc. What isn't accepted is silence: an overflow always says so.
 
 - **What agreement costs, and doesn't prove.** Making the interpreter the definition makes an interpreter bug correct, and nothing in the rule catches two backends agreeing on a wrong answer. Comparing output over a written suite samples one observable on the programs someone thought of; interleaving, timing, memory and programs that never end all escape it. A random program can't be compared at all, so its tests assert what it checks about itself. The way from "tested to agree" to "both conform" is wider observables, generated programs, and in the end a written semantics.
 

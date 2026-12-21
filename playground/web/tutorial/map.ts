@@ -2,11 +2,11 @@
 // Places done and open have their names; the rest are small dots, so there is more to find.
 
 import { PLACES, LINES } from './map-places';
-import { neighbours, stateOf } from './map-rules';
+import { neighbors, stateOf } from './map-rules';
 import type { Place, State } from './map-rules';
 
 const SVG = 'http://www.w3.org/2000/svg';
-const near = neighbours(LINES);
+const near = neighbors(LINES);
 const byId = new Map(PLACES.map(p => [p.id, p]));
 
 function make<K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<string, string | number> = {}): SVGElementTagNameMap[K] {

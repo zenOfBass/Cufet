@@ -147,7 +147,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         // A store from a nested rabbit into an outer one, of each kind: the escape notes (2026-11-07).
         "Define object box with (the number size, the text label).\nPull a rabbit.\n    Define tally as 0.\n    Define names as a series of text.\n    Define ages as a map from text to number.\n    Define crate as a new box { the size 1, the label \"a\" }.\n    Define pair as a record with (the left \"x\").\n    Pull a rabbit.\n        Define made as \"built {tally}\".\n        The tally becomes 5.\n        Insert made into names.\n        In ages, the entry for made becomes 3.\n        The crate's label becomes made.\n        The left of pair becomes made.\n        The crate's size becomes 2.\n    Done.\n    State tally.\nDone.\n",
         // Composition modes for rabbits — automatic, sequential, parallel — and each refusal (2026-11-07).
-        "Pull a rabbit.\n    Define orders as a channel of text.\n    Define cancels as a channel of number.\n    Send \"kale\" through orders.\n    Send \"carrots\" through orders.\n    Close orders.\n    Send 17 through cancels.\n    Send 18 through cancels.\n    Define orders-open as true.\n    Define handled as 0.\n    While handled is less than 4, repeat:\n        Pull an automatic rabbit as dispatcher.\n            If orders-open:\n                Have dispatcher start a task for an order in orders:\n                    If order is void:\n                        The orders-open becomes false.\n                    Done.\n                    Otherwise:\n                        State \"packing {order}\".\n                        Increment handled by 1.\n                    Done.\n                Done.\n            Done.\n            Have dispatcher start a task for a ticket in cancels:\n                State \"cancelling ticket {ticket but void is 0}\".\n                Increment handled by 1.\n            Done.\n        Done.\n    Done.\n    State \"handled {handled}\".\nDone.\n",
+        "Pull a rabbit.\n    Define orders as a channel of text.\n    Define cancels as a channel of number.\n    Send \"kale\" through orders.\n    Send \"carrots\" through orders.\n    Close orders.\n    Send 17 through cancels.\n    Send 18 through cancels.\n    Define orders-open as true.\n    Define handled as 0.\n    While handled is less than 4, repeat:\n        Pull an automatic rabbit as dispatcher.\n            If orders-open:\n                Have dispatcher start a task for an order in orders:\n                    If order is void:\n                        The orders-open becomes false.\n                    Done.\n                    Otherwise:\n                        State \"packing {order}\".\n                        Increment handled by 1.\n                    Done.\n                Done.\n            Done.\n            Have dispatcher start a task for a ticket in cancels:\n                State \"canceling ticket {ticket but void is 0}\".\n                Increment handled by 1.\n            Done.\n        Done.\n    Done.\n    State \"handled {handled}\".\nDone.\n",
         "Pull a rabbit.\n    Define orders as a channel of text.\n    Send \"a\" through orders.\n    Pull an automatic rabbit.\n        Define label as \"seen\".\n        If true:\n            Have rabbit start a task for an order in orders:\n                State \"{label} {order but void is \"\"}\".\n                The label becomes \"changed\".\n            Done.\n        Done.\n        State label.\n    Done.\nDone.\n",
         "Pull a rabbit.\n    Define orders as a channel of text.\n    Pull an automatic rabbit.\n        Have rabbit start a task for an order in orders:\n            If order is void:\n                Return.\n            Done.\n            State \"x\".\n        Done.\n    Done.\nDone.\n",
         "Pull a rabbit.\n    Define orders as a channel of text.\n    Pull an automatic rabbit.\n        For each n in range 1 to 2, repeat:\n            Have rabbit start a task for an order in orders:\n                State n.\n            Done.\n        Done.\n    Done.\nDone.\n",
@@ -301,9 +301,9 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define stages as a series of series of text.\nTry to:\n    Run \"seq\" | run stages.\nDone.\nIn case of failure:\n    State \"no\".\nDone.",
         "Define stages as a series of number.\nTry to:\n    Run stages.\nDone.\nIn case of failure:\n    State \"no\".\nDone.",
         // A type TEST needs the book's pull too (2026-12-04: the user ruled out exempting it).
-        "Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    Judge v, where it is:\n        A matrix, state \"never\".\n        Otherwise, state \"plain\".\n    Done.\nDone.",
-        "Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    If v is a matrix, state \"m\".\nDone.",
-        "Pull a book on collections.\n    Define others as a catalogue with (\"x\").\n    For each v in others, repeat:\n        Judge v, where it is:\n            A matrix, state \"never\".\n            Otherwise, state \"plain\".\n        Done.\n        If v is a chase, state \"c\".\n    Done.\nDone.",
+        "Define others as a catalog with (\"x\").\nFor each v in others, repeat:\n    Judge v, where it is:\n        A matrix, state \"never\".\n        Otherwise, state \"plain\".\n    Done.\nDone.",
+        "Define others as a catalog with (\"x\").\nFor each v in others, repeat:\n    If v is a matrix, state \"m\".\nDone.",
+        "Pull a book on collections.\n    Define others as a catalog with (\"x\").\n    For each v in others, repeat:\n        Judge v, where it is:\n            A matrix, state \"never\".\n            Otherwise, state \"plain\".\n        Done.\n        If v is a chase, state \"c\".\n    Done.\nDone.",
         // A stash can't be permanent (provisional).
         "Bind number to tally, given (the rabbit helper):\n    Have helper bury 1.\nDone.\nPull a rabbit as hopper.\n    Define s as cast tally on (hopper) permanently.\nDone.",
         "Define n as 0.\nRepeat:\n    Increment n by 1.\nUntil n is 3.",
@@ -422,10 +422,10 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define x as a new math { }.",
         "Define x as a new rabbit { }.",
         "Define object math with (the text word).",
-        "Define object leaf with (the text word).\nDefine x as a new leaf { the word \"a\" }.\nState x's colour.",
-        "Define object leaf with (the text word).\nDefine x as a new leaf { the word \"a\" }.\nState the colour of x.",
+        "Define object leaf with (the text word).\nDefine x as a new leaf { the word \"a\" }.\nState x's color.",
+        "Define object leaf with (the text word).\nDefine x as a new leaf { the word \"a\" }.\nState the color of x.",
         "Define object leaf with (the text word).\nDefine x as a new leaf { the word \"a\" }.\nThe x's word becomes 5.",
-        "Define object leaf with (the text word).\nDefine x as a new leaf { the word \"a\" }.\nThe x's colour becomes 5.",
+        "Define object leaf with (the text word).\nDefine x as a new leaf { the word \"a\" }.\nThe x's color becomes 5.",
         "Define object leaf with (the text word).\nDefine x as a new leaf { the word \"a\" }.\nThe word of x becomes 5.",
         "Define object leaf with (the text word permanently).\nDefine x as a new leaf { the word \"a\" }.\nThe x's word becomes \"b\".",
         "Define object leaf with (the text word, the number id permanently).\nDefine x as a new leaf { the word \"a\", the id 1 }.\nThe id of x becomes 2.",
@@ -458,7 +458,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define object leaf with (the text word).\nDefine xs as a series of leaf.\nInsert a new leaf { the word \"a\" } into xs.\nInsert 5 into xs.",
         "Define t as \"abc\".\nState the length of t.\nState the length of 5.",
         "Define t as \"abc\".\nState the size of t.",
-        "Define t as 5.\nState the colour of t.",
+        "Define t as 5.\nState the color of t.",
         // A signature naming an unknown type twice leaves a BLANK: a template, set aside unchecked.
         "Bind series of thing to wrap, given (the thing x):\n    Return a series with (x).\nDone.\nState 1.",
         "Bind series of thing to wrap, given (the thing x):\n    Return mystery.\nDone.\nState 1.",
@@ -513,7 +513,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Bind rabbit to make, given (the rabbit helper):\n    Return helper.\nDone.",
         // Methods bound 'unto' a type: joining it, colliding, and a type that is not there.
         "Define object leaf with (the text word).\nBind text to shout unto leaf, given (the number times):\n    Return one's word.\nDone.\nDefine x as a new leaf { the word \"a\" }.\nState cast x's shout on (2).\nState cast shout on (x, 3).",
-        "Define object leaf with (the text word).\nBind text to shout unto leaf:\n    Return one's colour.\nDone.",
+        "Define object leaf with (the text word).\nBind text to shout unto leaf:\n    Return one's color.\nDone.",
         "Define object leaf with (the text word).\nBind text to shout unto leaf:\n    Return word.\nDone.",
         "Define object leaf with (the text word):\n    Bind text to shout:\n        Return one's word.\n    Done.\nDone.\nBind text to shout unto leaf:\n    Return \"x\".\nDone.",
         "Define object leaf with (the text word).\nBind text to shout unto leaf:\n    Return \"x\".\nDone.\nBind text to shout unto leaf:\n    Return \"y\".\nDone.",
@@ -531,7 +531,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Bind number or failure to half, given (the number n):\n    If n is 0, return a failure \"zero\".\n    Return n / 2.\nDone.\nState cast half on (4) but on failure 0.",
         "Bind number or failure to half, given (the number n):\n    If n is 0, return a failure \"zero\".\n    Return n / 2.\nDone.\nState cast half on (4).",
         "Bind number or failure to half, given (the number n):\n    Return n / 2.\nDone.\nCast half on (4).",
-        "Bind number or failure to half, given (the number n):\n    Return n / 2.\nDone.\nTry to:\n    State cast half on (4) + 1.\n    Cast half on (2).\nDone.\nIn case of failure:\n    State the message of the failure.\n    State the category of the failure but void is \"none\".\n    State the colour of the failure.\nDone.",
+        "Bind number or failure to half, given (the number n):\n    Return n / 2.\nDone.\nTry to:\n    State cast half on (4) + 1.\n    Cast half on (2).\nDone.\nIn case of failure:\n    State the message of the failure.\n    State the category of the failure but void is \"none\".\n    State the color of the failure.\nDone.",
         "Bind number or failure to half, given (the number n):\n    Return n / 2.\nDone.\nState cast half on (4) but on failure \"x\".",
         "State 5 but on failure 0.",
         "Bind number or failure to half, given (the number n):\n    Return n / 2.\nDone.\nBind number to whole:\n    Return cast half on (4) or pass the failure off.\nDone.",
@@ -603,7 +603,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define bad as a map with (a series with (1) : 1).",
         "Define object leaf with (the text word).\nDefine bad as a map from leaf to number.",
         "Define ages as a map from text to twig.",
-        "Define ages as a map from text to number.\nFor each pair in ages, repeat:\n    State the key of pair joined to \"!\".\n    State the value of pair + 1.\n    State the colour of pair.\nDone.",
+        "Define ages as a map from text to number.\nFor each pair in ages, repeat:\n    State the key of pair joined to \"!\".\n    State the value of pair + 1.\n    State the color of pair.\nDone.",
         "Define ages as a map from text to number.\nRemove \"a\" from ages.\nRemove 5 from ages.",
         "Define ages as a map from text to number.\nState the number of ages.",
         "Define kept as a map from text to series of numbers.\nPull a rabbit.\n    Define xs as a series with (1).\n    In kept, the entry for \"a\" becomes xs.\nDone.",
@@ -617,7 +617,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         // Records: literals, fields by name and by position, record types in annotations, series and map keys.
         "Define car as a record with (\"hatchback\", the make \"Honda\", the year 2021).\nState the make of car.\nState the first of car joined to \"!\".\nThe make of car becomes \"Toyota\".\nThe first of car becomes \"coupe\".\nState the year of car + 1.",
         "Define car as a record with (the make \"Honda\", the year 2021).\nState the mkae of car.",
-        "Define car as a record with (the make \"Honda\", the year 2021).\nState the colour of car.",
+        "Define car as a record with (the make \"Honda\", the year 2021).\nState the color of car.",
         "Define car as a record with (\"hatchback\").\nState the make of car.",
         "Define car as a record with (the make \"Honda\", the make \"Ford\").",
         "Define car as a record with (the make \"Honda\").\nThe make of car becomes 5.",
@@ -633,9 +633,9 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define car as a record with (\"a\", 2).\nDefine n as 1.\nState item n of car.",
         "Define spots as a series of (number or text or fact) with (1, \"a\", true).\nFor each v in spots, repeat:\n    If v is not a (number or text):\n        If v, state \"fact\".\n    Done.\nDone.",
         "Define spots as a series of (number or text or fact) with (1, \"a\", true).\nFor each v in spots, repeat:\n    If v is a (number or text), state \"nt\".\n    Otherwise:\n        If v, state \"fact\".\n    Done.\nDone.",
-        "Define items as a catalogue of (number or text or void).\nDefine ages as a map from text to (number or text) with (\"x\" : 1).\nInsert (the entry for \"x\" in ages) into items.\nState items.",
-        "Define items as a catalogue of (number or text).\nDefine ages as a map from text to number with (\"x\" : 1).\nInsert (the entry for \"x\" in ages) into items.",
-        "Define items as a catalogue with (1, \"a\").\nFor each v in items, repeat:\n    Judge v, where it is:\n        A number, state it.\n        A text, state it.\n    Done.\nDone.",
+        "Define items as a catalog of (number or text or void).\nDefine ages as a map from text to (number or text) with (\"x\" : 1).\nInsert (the entry for \"x\" in ages) into items.\nState items.",
+        "Define items as a catalog of (number or text).\nDefine ages as a map from text to number with (\"x\" : 1).\nInsert (the entry for \"x\" in ages) into items.",
+        "Define items as a catalog with (1, \"a\").\nFor each v in items, repeat:\n    Judge v, where it is:\n        A number, state it.\n        A text, state it.\n    Done.\nDone.",
         "Define object box with (the number width).\nDefine b as a new box { the width 2 }.\nState the first of b.",
         "Define r as a record with (the width 2).\nDefine n as 1.\nState item n of r.",
         "Define r as a record with (the width 2).\nThe first of r becomes 3.",
@@ -678,7 +678,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define car as a record with (the make \"a\").\nDefine the record like (the number make) other as car.",
         "Define car as a record with (the make \"a\").\nDefine loose as the make of car but void is \"b\".",
         "Define none-yet as a series of numbers.\nDefine car as a record with (the first-one the first of none-yet).",
-        // Unions: widening into one, 'is a' and what an If's arms narrow, guards, Judge, 'when … otherwise', catalogues, atlases and union keys.
+        // Unions: widening into one, 'is a' and what an If's arms narrow, guards, Judge, 'when … otherwise', catalogs, atlases and union keys.
         "Define the (number or text) x as 42.\nThe x becomes \"hello\".\nState x is 42.",
         "Define the (number or text) x as true.",
         "Define the (number or text) x as 42.\nThe x becomes true.",
@@ -738,11 +738,11 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define the number fee as 0 when true, otherwise \"no\".",
         "Define name as \"one\" when 1 is 1,\n    otherwise \"two\" when 2 is 2,\n    otherwise \"many\".\nState the length of name.",
         "Define the (number or text) x as 4.\nDefine y as x when true, otherwise true.\nIf y is a fact, state \"f\".",
-        "Define items as a catalogue of (number or text) with (42, \"hello\").\nDefine first as the first of items.\nIf first is a number, state first + 1.\nOtherwise, state the length of first.",
-        "Define items as a catalogue of (number or text) with (42, true).",
-        "Define items as a catalogue of (number or text).\nInsert 3 into items.\nInsert \"a\" into items.\nInsert false into items.",
-        "Define items as a catalogue with (42, \"hello\", (1 is 1)).\nInsert 5 into items.\nFor each item in items, repeat:\n    State item is 42.\nDone.",
-        "Define items as a catalogue.\nState the number of items.",
+        "Define items as a catalog of (number or text) with (42, \"hello\").\nDefine first as the first of items.\nIf first is a number, state first + 1.\nOtherwise, state the length of first.",
+        "Define items as a catalog of (number or text) with (42, true).",
+        "Define items as a catalog of (number or text).\nInsert 3 into items.\nInsert \"a\" into items.\nInsert false into items.",
+        "Define items as a catalog with (42, \"hello\", (1 is 1)).\nInsert 5 into items.\nFor each item in items, repeat:\n    State item is 42.\nDone.",
+        "Define items as a catalog.\nState the number of items.",
         "Define mp as an atlas from text to (number or text) with (\"x\" : 42, \"y\" : \"hello\").\nDefine v as the entry for \"x\" in mp.\nIf v is not void:\n    If v is a number, state v + 1.\nDone.",
         "Define mp as an atlas from text to (number or text) with (\"x\" : 42, \"y\" : true).",
         "Define mp as an atlas from text to (number or text).\nIn mp, the entry for \"a\" becomes 4.\nIn mp, the entry for \"b\" becomes false.",
@@ -758,8 +758,8 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define the (number or text) x as 4.\nState the length of x.",
         "Define the (number or text) x as 4.\nState x joined to \"!\".",
         "Define the (number or text) x as 4.\nState \"!\" joined to x.",
-        "Define items as a catalogue of (number or text) with (1, \"a\").\nState (item 1 of items) + 1.",
-        "Define items as a catalogue of (number or text) with (1, \"a\").\nState the length of item 1 of items.",
+        "Define items as a catalog of (number or text) with (1, \"a\").\nState (item 1 of items) + 1.",
+        "Define items as a catalog of (number or text) with (1, \"a\").\nState the length of item 1 of items.",
         "Define the (number or text) x as 4.\nState x + \"a\".",
         "Define the (text or fact) x as true.\nState x + 1.",
         "Define the (number or text) x as 4.\nDefine the (number or fact) y as 4.\nState x + y.",
@@ -839,7 +839,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define rs as a series of records like (the number age).\nState rs sorted by height.",
         "Define rs as a series of records like (the fact alive).\nState rs sorted by alive.",
         "Define rs as a series of records like (number).\nState rs sorted by age.",
-        "Define object pet with (the number age, the text name).\nDefine ps as a series with (a new pet { the age 3, the name \"a\" }).\nState ps sorted by age.\nState ps sorted by colour.",
+        "Define object pet with (the number age, the text name).\nDefine ps as a series with (a new pet { the age 3, the name \"a\" }).\nState ps sorted by age.\nState ps sorted by color.",
         "Bind number to weight, given (the number n):\n    Return 0 - n.\nDone.\nDefine xs as a series with (3, 1).\nState xs sorted by weight.",
         "Bind fact to weight, given (the number n):\n    Return true.\nDone.\nDefine xs as a series with (3, 1).\nState xs sorted by weight.",
         "Bind number to weight, given (the text n):\n    Return 1.\nDone.\nDefine xs as a series with (3, 1).\nState xs sorted by weight.",
@@ -952,8 +952,8 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define object circle with (the number radius):\n    Set size given (the number s):\n        One's radius becomes s.\n    Done.\nDone.\nDefine c as a new circle { the radius 1 }.\nThe size of c becomes \"big\".",
         "Define object circle with (the number radius):\n    Set size given (the number s):\n        One's radius becomes s.\n    Done.\nDone.\nDefine c as a new circle { the radius 1 }.\nState c's size.",
         "Define object circle with (the number radius):\n    Get area as number:\n        Return one's radius * 3.\n    Done.\nDone.\nDefine c as a new circle { the radius 1 }.\nc'sarea becomes 5.",
-        "Define object circle with (the number radius):\n    Get area as number:\n        Return one's radius * 3.\n    Done.\nDone.\nDefine c as a new circle { the radius 1 }.\nState the colour of c.",
-        "Define object circle with (the number radius):\n    Get area as number:\n        Return one's radius * 3.\n    Done.\nDone.\nDefine c as a new circle { the radius 1 }.\nState c's colour.",
+        "Define object circle with (the number radius):\n    Get area as number:\n        Return one's radius * 3.\n    Done.\nDone.\nDefine c as a new circle { the radius 1 }.\nState the color of c.",
+        "Define object circle with (the number radius):\n    Get area as number:\n        Return one's radius * 3.\n    Done.\nDone.\nDefine c as a new circle { the radius 1 }.\nState c's color.",
         "Define object circle with (the number radius):\n    Get area as number:\n        Return one's radius * mystery.\n    Done.\nDone.",
         "Define object circle with (the number radius).\nGet doubled unto circle as number:\n    Return one's radius * 2.\nDone.\nSet halved unto circle given (the number h):\n    One's radius becomes h * 2.\nDone.\nDefine c as a new circle { the radius 1 }.\nState c's doubled + 1.\nc'shalved becomes 4.",
         "Get doubled unto circle as number:\n    Return 2.\nDone.",
@@ -1061,7 +1061,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define object stack of element with (the series of element items).\nDefine counts as a new stack of number of text { the items a series of number }.",
         "Define object box with (the number size).\nDefine b as a new box of number { the size 1 }.",
         "Define object stack of element with (the series of element items):\n    Bind element to top:\n        Return item 1 of one's items + 1.\n    Done.\nDone.\nDefine counts as a new stack of number { the items a series of number }.\nDefine names as a new stack of text { the items a series of text }.",
-        "Define object pair of left-thing of right-thing with (the left-thing one-side, the right-thing other-side).\nDefine labelled as a new pair of number of text { the one-side 7, the other-side \"seven\" }.\nState labelled's one-side + 1.\nState labelled's other-side + 1.",
+        "Define object pair of left-thing of right-thing with (the left-thing one-side, the right-thing other-side).\nDefine labeled as a new pair of number of text { the one-side 7, the other-side \"seven\" }.\nState labeled's one-side + 1.\nState labeled's other-side + 1.",
         "Define object stack of element with (the series of element items).\nBind number to size-of, given (the stack of number s):\n    Return the number of s's items.\nDone.\nDefine counts as a new stack of number { the items a series of number }.\nState cast size-of on (counts) + 1.\nDefine names as a new stack of text { the items a series of text }.\nState cast size-of on (names).",
         "Define object stack of element with (the series of element items).\nBind number to peek unto stack of number:\n    Return the number of one's items.\nDone.\nDefine counts as a new stack of number { the items a series of number }.\nState cast peek on counts + 1.\nDefine names as a new stack of text { the items a series of text }.\nState cast peek on names.",
         "Define object stack of element with (the series of element items).\nBind element to first-item unto stack:\n    Return item 1 of one's items.\nDone.\nDefine counts as a new stack of number { the items a series of number }.\nState cast first-item on counts + 1.\nDefine names as a new stack of text { the items a series of text }.\nState cast first-item on names + 1.",
@@ -1316,7 +1316,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Bind void to outer-fn, given (the series of number xs):\n    Define keep as a series of series of number.\n    Bind void to inner-fn:\n        Insert xs into keep.\n    Done.\n    Cast inner-fn.\nDone.\nState 1.",
         "Bind series of number to same, given (the series of number xs):\n    Return xs.\nDone.\nDefine keep as a series of series of number.\nPull a rabbit.\n    Pull a rabbit.\n        Define inner as a series of number with (1).\n        Insert cast same on (inner) into keep.\n    Done.\nDone.",
         "Bind series of number to same, given (the series of number xs):\n    Return xs.\nDone.\nPull a rabbit.\n    Define keep as a series of series of number.\n    Pull a rabbit.\n        Define inner as a series of number with (1).\n        Insert cast same on (inner) into keep.\n    Done.\nDone.",
-        // The stash machine's paths — a type test's guard and its eliminated else, 'is not void', While with a reassigned parameter, Repeat with Skip and Stop, For each named and not, judgements on a closed union and on values, a method, a stash value with delegation, a burying function nested in another.
+        // The stash machine's paths — a type test's guard and its eliminated else, 'is not void', While with a reassigned parameter, Repeat with Skip and Stop, For each named and not, judgments on a closed union and on values, a method, a stash value with delegation, a burying function nested in another.
         "Bind number to picks, given (the rabbit helper, the (number or text) value):\n    If value is a number:\n        Have helper bury value.\n    Done.\n    Otherwise:\n        Have helper bury 0.\n    Done.\nDone.\nPull a rabbit as hopper.\n    Define drawn as cast picks on (hopper, 3).\n    State unbury drawn.\nDone.",
         "Bind number to present, given (the rabbit helper, the voidable number value):\n    If value is not void:\n        Have helper bury value + 1.\n    Done.\n    If value is void:\n        Have helper bury 0.\n    Done.\nDone.\nPull a rabbit as hopper.\n    State unbury cast present on (hopper, 4).\nDone.",
         "Bind number to tallying, given (the rabbit helper, the number limit):\n    Define n as 0.\n    While n is less than limit, repeat:\n        Have helper bury n.\n        The n becomes n + 1.\n        The limit becomes limit - 0.\n    Done.\nDone.\nPull a rabbit as hopper.\n    For each got in cast tallying on (hopper, 3), repeat:\n        State got.\n    Done.\nDone.",
@@ -1328,7 +1328,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define object ticker with (the number first).\nBind number to ticks unto ticker, given (the rabbit helper):\n    Define n as one's first.\n    While n is less than one's first + 2, repeat:\n        Have helper bury n.\n        Increment n by 1.\n    Done.\nDone.\nDefine clock as a new ticker { the first 5 }.\nPull a rabbit as hopper.\n    For each got in cast clock's ticks on (hopper), repeat:\n        State got.\n    Done.\nDone.",
         "Bind number to inner-one, given (the rabbit helper):\n    Have helper bury 1.\n    Have helper bury 2.\nDone.\nBind number to outer-one, given (the rabbit helper, the stash of number source):\n    For each got in source, repeat:\n        Have helper bury got * 10.\n    Done.\nDone.\nPull a rabbit as hopper.\n    For each got in cast outer-one on (hopper, cast inner-one on (hopper)), repeat:\n        State got.\n    Done.\nDone.",
         "Bind number to total, given (the number n):\n    Bind number to upward, given (the rabbit helper):\n        Have helper bury n.\n    Done.\n    Define sum as 0.\n    Pull a rabbit as hopper.\n        For each got in cast upward on (hopper), repeat:\n            Increment sum by got.\n        Done.\n    Done.\n    Return sum.\nDone.\nState cast total on (4).",
-        // Style warnings — a lowercase keyword opening a line (and the wrapped, mid-line and article-led near misses), nested bare-it loops, a directory changed after a task starts, a type definition replaced, and a judgement arm that can never run — by value, number, bit pattern, fact and type, and with nothing repeated.
+        // Style warnings — a lowercase keyword opening a line (and the wrapped, mid-line and article-led near misses), nested bare-it loops, a directory changed after a task starts, a type definition replaced, and a judgment arm that can never run — by value, number, bit pattern, fact and type, and with nothing repeated.
         "define x as 1.\nstate x.",
         "If 1 is 1,\n    state \"one\".",
         "Define x as 1. state x.",
@@ -1396,8 +1396,8 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         // A narrowing keeps what the name held that the test lets through, and never widens it: `is a (number or text)` on a number leaves a number, in an If, an `and`, its right side, a Judge arm, a voidable and a closed union.
         "Define n as 1.\nIf n is a (number or text):\n    State n + 1.\nDone.\nIf n is a (number or text) and n > 0:\n    State n + 2.\nDone.\nState (n is a (number or text)) and (n + 1 > 0).\nJudge n, where it is:\n    A number or a text, state it + 3.\n    Otherwise, state \"other\".\nDone.",
         "Define m as a map with (\"a\" : 1).\nDefine got as the entry for \"a\" in m.\nIf got is a (number or text):\n    State got + 4.\nDone.\nIf got is a (number or void):\n    State got + 5.\nDone.",
-        "Define items as a catalogue of (number or text or fact) with (1, \"two\", true).\nFor each v in items, repeat:\n    If v is a (number or bits):\n        State v + 5.\n    Done.\n    If v is a (text or fact or bits):\n        State v + 1.\n    Done.\nDone.",
-        "Define items as a catalogue of (series of number or text) with (\"a\").\nFor each v in items, repeat:\n    If v is a (series of text or text):\n        State the length of v.\n    Done.\nDone.",
+        "Define items as a catalog of (number or text or fact) with (1, \"two\", true).\nFor each v in items, repeat:\n    If v is a (number or bits):\n        State v + 5.\n    Done.\n    If v is a (text or fact or bits):\n        State v + 1.\n    Done.\nDone.",
+        "Define items as a catalog of (series of number or text) with (\"a\").\nFor each v in items, repeat:\n    If v is a (series of text or text):\n        State the length of v.\n    Done.\nDone.",
         // A function that takes an interface is called, never held as a value (2026-11-28).
         "Define interface greeter for the text function greet.\nDefine object cat with (the text name) and greeter.\nBind text to greet unto cat:\n    Return one's name.\nDone.\nDefine object dog with (the text name) and greeter.\nBind text to greet unto dog:\n    Return \"woof \" joined to one's name.\nDone.\nBind text to hello, given (the greeter g):\n    Return cast greet on g.\nDone.\nState cast hello on (a new cat { the name \"tom\" }).\nDefine h as hello.\n",
         "Define interface greeter for the text function greet.\nDefine object cat with (the text name) and greeter.\nBind text to greet unto cat:\n    Return one's name.\nDone.\nDefine object dog with (the text name) and greeter.\nBind text to greet unto dog:\n    Return \"woof \" joined to one's name.\nDone.\nDefine h as a function given (the greeter g): Return cast greet on g. Done.\n",
@@ -1405,9 +1405,9 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define interface greeter for the text function greet.\nDefine object cat with (the text name) and greeter.\nBind text to greet unto cat:\n    Return one's name.\nDone.\nBind text to hello, given (the greeter g):\n    Return cast greet on g.\nDone.\nDefine h as hello.\n",
         // An `If` arm that cannot run is warned of, once checking is done (2026-11-28).
         "Define n as 1.\nIf n is a text:\n    State \"text\".\nDone.\nIf n is not a number:\n    State n + 1.\nDone.\nIf n > 0 and n is a fact:\n    State \"fact\".\nDone.\nState n.\n",
-        "Define m as a map with (\"a\" : 1).\nDefine got as the entry for \"a\" in m.\nIf got is a text:\n    State \"text\".\nDone.\nDefine items as a catalogue of (number or text) with (1, \"two\").\nFor each v in items, repeat:\n    If v is a fact:\n        State \"fact\".\n    Done.\nDone.\n",
+        "Define m as a map with (\"a\" : 1).\nDefine got as the entry for \"a\" in m.\nIf got is a text:\n    State \"text\".\nDone.\nDefine items as a catalog of (number or text) with (1, \"two\").\nFor each v in items, repeat:\n    If v is a fact:\n        State \"fact\".\n    Done.\nDone.\n",
         "Bind number to later-one, given (the text t):\n    If t is a number, return 1.\n    Return 2.\nDone.\nBind number to earlier-one, given (the number n):\n    If n is a text, return 1.\n    Return cast later-one on (\"x\").\nDone.\nState cast earlier-one on (3).\n",
-        "Define interface greeter for the text function greet.\nDefine object cat with (the text name) and greeter.\nBind text to greet unto cat:\n    Return one's name.\nDone.\nDefine object dog with (the text name) and greeter.\nBind text to greet unto dog:\n    Return \"woof \" joined to one's name.\nDone.\nBind text to which, given (the greeter g):\n    If g is a cat, return \"cat\".\n    Return \"dog\".\nDone.\nState cast which on (a new dog { the name \"rex\" }).\nDefine table as a map from text to (text or number or fact).\nIn table, the entry for \"k\" becomes \"v\".\nDefine found as the entry for \"k\" in table.\nIf found is a text, state found.\nDefine items as a catalogue of (number or text) with (1, \"two\").\nFor each v in items, repeat:\n    If v is a text, state v.\nDone.\n",
+        "Define interface greeter for the text function greet.\nDefine object cat with (the text name) and greeter.\nBind text to greet unto cat:\n    Return one's name.\nDone.\nDefine object dog with (the text name) and greeter.\nBind text to greet unto dog:\n    Return \"woof \" joined to one's name.\nDone.\nBind text to which, given (the greeter g):\n    If g is a cat, return \"cat\".\n    Return \"dog\".\nDone.\nState cast which on (a new dog { the name \"rex\" }).\nDefine table as a map from text to (text or number or fact).\nIn table, the entry for \"k\" becomes \"v\".\nDefine found as the entry for \"k\" in table.\nIf found is a text, state found.\nDefine items as a catalog of (number or text) with (1, \"two\").\nFor each v in items, repeat:\n    If v is a text, state v.\nDone.\n",
         "Define interface greeter for the text function greet.\nDefine object cat with (the text name) and greeter.\nBind text to greet unto cat:\n    Return one's name.\nDone.\nDefine object dog with (the text name) and greeter.\nBind text to greet unto dog:\n    Return \"woof \" joined to one's name.\nDone.\nBind text to again, given (the greeter g, the number n):\n    If n is 0, return cast greet on g.\n    Return cast again on (g, n - 1).\nDone.\nState cast again on (a new cat { the name \"tom\" }, 2).\n",
         // An object that holds its own type by value is refused; through a container it is not (2026-11-28).
         "Define object node with (the text label, the voidable node next).\nState 1.\n",
@@ -1482,7 +1482,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Bind number to early:\n    Return 1.\nDone.\nDefine c-language wrapped, given (the c-language axiom inner), as [(the inner)] permanently.\n",
         // Source as a result that can fail, in a series, in a map, and through methods (2026-11-03).
         "Pull books on collections, and the c-language.\n    Define c-language wrapped, given (the c-language axiom inner), as [(the inner)].\n\n    Bind c-language axiom or failure to maybe-c, given (the number n):\n        If n is 0, return a failure \"zero\".\n        Return wrapped on ([x]).\n    Done.\n\n    Bind c-language axiom or failure to passed-on, given (the number n):\n        Define held as cast maybe-c on (n) or pass the failure off.\n        Return wrapped on (held).\n    Done.\n\n    Bind series of c-language axiom or failure to several:\n        Define found as a series of c-language axiom.\n        Define one-more as cast maybe-c on (1) or pass the failure off.\n        Insert one-more into found.\n        Insert wrapped on ([y]) into found.\n        Return found.\n    Done.\n\n    Define object writer with (the map from text to c-language axiom redirects).\n\n    Bind void to remember unto writer, given (the text name, the c-language axiom code):\n        In one's redirects, the entry for name becomes code.\n    Done.\n\n    Bind c-language axiom to recall unto writer, given (the text name):\n        Return the entry for name in one's redirects but void is wrapped on ([none]).\n    Done.\n\n    Try to:\n        State cast passed-on on (1).\n        For each piece in cast several, repeat:\n            State \"piece {piece}\".\n        Done.\n        State cast passed-on on (0).\n    Done.\n    In case of failure:\n        State \"failed: {the message of the failure}\".\n    Done.\n\n    Define the writer pen as a new writer { the redirects a map from text to c-language axiom }.\n    Cast pen's remember on (\"a\", wrapped on ([z])).\n    State cast pen's recall on (\"a\").\n    State cast pen's recall on (\"b\").\n\n    Define out as a chase.\n    Insert (wrapped on ([q]) converted to text) into out.\n    State out converted to text.\n    Define tail as wrapped on ([r]).\n    If tail converted to text is \"(r)\", state \"same\".\nDone.\n",
-        "Pull a book on the c-language.\n    Bind text to labelled, given (the text axiom):\n        Return axiom.\n    Done.\n    Define the series of c-language axiom kept as a series of c-language axiom.\n    Define c-language axiom as [1 + 1].\n    Insert axiom into kept.\n    State cast labelled on (\"x\").\n    State the number of kept.\nDone.\n",
+        "Pull a book on the c-language.\n    Bind text to labeled, given (the text axiom):\n        Return axiom.\n    Done.\n    Define the series of c-language axiom kept as a series of c-language axiom.\n    Define c-language axiom as [1 + 1].\n    Insert axiom into kept.\n    State cast labeled on (\"x\").\n    State the number of kept.\nDone.\n",
         // A bare `[…]` first, and an axiom declared inside the function using it (2026-11-03).
         "Pull a book on the c-language.\n    Bind c-language axiom to c-but-void, given (the text type-name, the c-language axiom value, the c-language axiom fallback):\n        Define c-language or-default, given (the term type-c, the c-language axiom value, the c-language axiom fallback),\n            as [({ the type-c cf_v = the value; cf_v.has ? cf_v.value : (the fallback); })].\n        Return or-default on (type-name, value, fallback).\n    Done.\n    Bind c-language axiom to c-pair, given (the c-language axiom left, the c-language axiom right):\n        Define c-language or-default, given (the c-language axiom left, the c-language axiom right), as [pair(the left, the right)].\n        Return or-default on (left, right).\n    Done.\n    State cast c-but-void on (\"cvo_number\", [held], cast c-pair on ([a], [b])).\nDone.\n",
         "Pull a book on the c-language.\n    Bind number to twice, given (the number n):\n        Return n * 2.\n    Done.\n    State cast twice on ([1]).\nDone.\n",
@@ -1498,7 +1498,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Bind series of number to launder, given (the series of number s, the (number or text) flag):\n    Judge flag, where it is:\n        A number, return s.\n        A text, return s.\n    Done.\nDone.\nDefine outer as a series of number.\nPull a rabbit.\n    Define inner as a series of number with (1, 2, 3).\n    outer becomes cast launder on (inner, 1).\nDone.\nState outer.\n",
         "Bind series of series of number to wrap, given (the series of number s):\n    Define result as a series of series of number.\n    Insert s into result.\n    Return result.\nDone.\nDefine outer as a series of series of number.\nPull a rabbit.\n    Define inner as a series of number with (1, 2, 3).\n    outer becomes cast wrap on (inner).\nDone.\nState outer.\n",
         "Define object bag with (the series of number items).\nBind bag to make-bag, given (the series of number s):\n    Return a new bag { the items s }.\nDone.\nDefine keeper as a new bag { the items (a series of number) }.\nPull a rabbit.\n    Define inner as a series of number with (1, 2, 3).\n    keeper becomes cast make-bag on (inner).\nDone.\nState keeper's items.\n",
-        "Define outer as a series of number.\nPull a rabbit.\n    Define inner as a series of number with (1, 2, 3).\n    Define either as a catalogue of (number or series of number) with (0).\n    Insert inner into either.\n    For each entry in either, repeat:\n        Judge entry, where it is:\n            A number, state \"n\".\n            A series of number, outer becomes it.\n        Done.\n    Done.\nDone.\nState outer.\n",
+        "Define outer as a series of number.\nPull a rabbit.\n    Define inner as a series of number with (1, 2, 3).\n    Define either as a catalog of (number or series of number) with (0).\n    Insert inner into either.\n    For each entry in either, repeat:\n        Judge entry, where it is:\n            A number, state \"n\".\n            A series of number, outer becomes it.\n        Done.\n    Done.\nDone.\nState outer.\n",
         // What a function stores into what it is given, judged at each cast and each hand-over
         // (2026-11-14; docs/SOUNDNESS.md, obligation O4). Refused and accepted alike: each is here
         // so the two checkers give the same answer in the same words.
@@ -1985,7 +1985,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
     /// One file still checks every file of its folder and compares every one of their trees. What the
     /// others added was only themselves as the file checked: the few lines that differ by which file
     /// that is, and their style advice, which is read from the file checked alone.
-    /// A blueprint brings no neighbours, and a small folder costs next to nothing, so both stay whole.
+    /// A blueprint brings no neighbors, and a small folder costs next to nothing, so both stay whole.
     /// </remarks>
     private static List<string> CheckedCorpus()
     {
@@ -2074,7 +2074,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         new() { ["top/shared.cufe"] = "Define shorthand pair as (number or text).", ["top/app/app.cufe"] = "Define the pair x as \"a\".\nState x." },
         new() { ["top/lib/lib.cufe"] = "Define shorthand pair as (number or text).\nBind number to doubled, given (the pair n):\n    Judge n, where it is:\n        A number, return n * 2.\n        A text, return 0.\n    Done.\nDone.", ["top/app/app.cufe"] = CallsLib + "\nDefine the pair y as 5." },
         new() { ["top/lib/lib.cufe"] = "Define shorthand pair as (number or text).\nBind number to doubled, given (the pair n):\n    Judge n, where it is:\n        A number, return n * 2.\n        A text, return 0.\n    Done.\nDone.", ["top/app/app.cufe"] = "Define shorthand pair as fact.\nDefine the pair y as true.\n" + CallsLib },
-        // A block in a folder: its `Cite` and the block itself come along with a neighbour, and the
+        // A block in a folder: its `Cite` and the block itself come along with a neighbor, and the
         // names the folder hides reach inside it — what it reads, what it is `unto`, what a hole says.
         new() { ["top/lib/lib.cufe"] = "Define object box with (the number held).\nBind number to base unto box:\n    Return one's held.\nDone.\nBind number to doubled, given (the number n):\n    Define made as a new box { the held n }.\n    Return cast made's once.\nDone.\nBind number to helper, given (the number n):\n    Return n * 2.\nDone.\n", ["top/lib/rungs.cufe"] = "Pull a book on cufet.\n    Define cufet stepped, given (the term made, the number function next unto box, the number amount), as [\n        Bind number to made unto box:\n            Return cast helper on (cast one's next + amount).\n        Done.\n    ].\n    Cite stepped on (\"once\", base, 1).\nDone.\n", ["top/app/app.cufe"] = ProjectHelper + CallsLib },
         // The same with the `Cite` in a third file, and a carried `Cite` placing only declarations.

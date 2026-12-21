@@ -284,7 +284,7 @@ Bind fact to key-waiting:
     Done.
 
 /*  One keypress, as a number the Cufet above can read without knowing what machine it is on.
-    The normalising is the whole point of doing it here: POSIX sends an arrow key as an escape
+    The normalizing is the whole point of doing it here: POSIX sends an arrow key as an escape
     sequence and Windows sends it as a two-byte extended code, and a line editor written on the
     raw bytes would have both of those spellings inside it. Up and Down are named rather than
     swallowed because history is the one thing a line editor uses them for; every other key in
@@ -464,7 +464,7 @@ Done.
     which is how a line editor ends up with the cursor a column adrift after some combination
     nobody tried — there is no combination here, because there is only one drawing.
 
-    ⚠⚠ It repaints only from the first column that DIFFERS, and that is not an optimisation —
+    ⚠⚠ It repaints only from the first column that DIFFERS, and that is not an optimization —
     it is the difference between working and unusable. Repainting the whole line meant walking
     the cursor to column one and back on every keystroke, and at a terminal you SEE that: the
     cursor visibly slides to the start of the line and returns before each character appears.

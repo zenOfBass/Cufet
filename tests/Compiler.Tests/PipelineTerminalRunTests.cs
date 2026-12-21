@@ -86,7 +86,7 @@ public class PipelineTerminalRunTests : PipelineTestBase
     /// <para>
     /// ★ Cufet has no way to write to stderr, so the child cannot be a Cufet program: it is the
     /// platform's own shell running a loop. That is also why this is Linux-gated like its
-    /// neighbours — the Windows half of the same code is exercised by hand and by `shell.cufe`,
+    /// neighbors — the Windows half of the same code is exercised by hand and by `shell.cufe`,
     /// which is no longer skipped there.
     /// </para>
     /// </remarks>

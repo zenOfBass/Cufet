@@ -1,6 +1,6 @@
 /*  Four design patterns, and what is left of them once functions are values.
 
-    A pattern is an answer to a question the language asks. Half the classic catalogue
+    A pattern is an answer to a question the language asks. Half the classic catalog
     answers questions Cufet does not ask, so those are not in this file — writing them
     here would mean writing around the language instead of in it:
 
@@ -12,7 +12,7 @@
         Singleton     is `permanently`.
         Iterator      is a stash — see `examples/language/stashes.cufe`.
 
-    The four below survive, because each one arranges behaviour rather than working
+    The four below survive, because each one arranges behavior rather than working
     around a missing feature. Underneath they are one idea wearing four hats: a
     function is a value, so it can be stored, passed, wrapped, and kept in a list.
 

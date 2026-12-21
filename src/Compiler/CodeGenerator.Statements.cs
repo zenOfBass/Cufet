@@ -349,8 +349,8 @@ public sealed partial class CodeGenerator
 
                 // ★ A shared constant lives at FILE scope, because a top-level function may read
                 // it and a local in main is invisible to one. Declared there and ASSIGNED here,
-                // rather than initialised in place: a Cufet initialiser is not a C constant
-                // expression (a number is built by cufet_dec_lit), so a static initialiser would
+                // rather than initialized in place: a Cufet initializer is not a C constant
+                // expression (a number is built by cufet_dec_lit), so a static initializer would
                 // not compile. Assigning at the top of main is safe because nothing can call a
                 // function before main starts.
                 if (_sharedConstants.Contains(d))
@@ -719,7 +719,7 @@ public sealed partial class CodeGenerator
                     // ★ A rabbit is an ordinary OBJECT now (`Prelude/rabbit.cufe`), so its C is the
                     // struct the prelude's definition already makes the emitter declare, and it
                     // needs no type of its own here. That is what lets a rabbit reach an interface
-                    // parameter: monomorphization specialises on a concrete object type, and a
+                    // parameter: monomorphization specializes on a concrete object type, and a
                     // marker type was not one.
                     var rabbitType = ObjType(TypeChecker.RabbitModuleName);
                     sb.AppendLine($"{inner}{EmitCType(rabbitType)} {MangleName(rabbitName)} = {{0}};");
@@ -938,7 +938,7 @@ public sealed partial class CodeGenerator
                     }
                     string chNm = SeriesDisplayName(sa.Series);
 
-                    // ⚠⚠ POSITION is honoured here, and was not until 2026-09-12 — this emitted a
+                    // ⚠⚠ POSITION is honored here, and was not until 2026-09-12 — this emitted a
                     // bare append for every form, so `Insert "!" into the start of out` appended.
                     // The interpreter had the identical bug, so the two backends AGREED and the
                     // oracle saw nothing: the blind spot is always "wrong in the same way twice".
@@ -981,7 +981,7 @@ public sealed partial class CodeGenerator
                 }
 
                 string ser = SeriesStructOf(sa.Series);
-                // Coerce into the series' ELEMENT type so adding to a catalogue widens into the union.
+                // Coerce into the series' ELEMENT type so adding to a catalog widens into the union.
                 var saElem = (TypeOf(sa.Series) as SeriesType)?.ElementType;
                 // The series, then the value, then the place — the interpreter's order, though
                 // the value is written first.
@@ -1262,7 +1262,7 @@ public sealed partial class CodeGenerator
                 EmitForEachRange(sb, fe, range, indent);
                 break;
 
-            // ⚠ BEFORE the map arm, which it would otherwise match: TypeOf normalises a set to a
+            // ⚠ BEFORE the map arm, which it would otherwise match: TypeOf normalizes a set to a
             // MapType, so only the RAW type still says which of the two was written.
             case ForEachStatement fe when TypeOf(fe.Series) is SetType:
                 EmitForEachSet(sb, fe, indent);
@@ -1334,7 +1334,7 @@ public sealed partial class CodeGenerator
     {
         var subjType = TypeOf(judge.Subject);
 
-        // The checker has already refused a judgement that mixes the two kinds, so the first arm
+        // The checker has already refused a judgment that mixes the two kinds, so the first arm
         // speaks for all of them.
         if (judge.Arms.Count > 0 && judge.Arms[0].IsValueArm)
         {
@@ -1408,7 +1408,7 @@ public sealed partial class CodeGenerator
         if (hadIt) _varTypes["it"] = prevIt!; else _varTypes.Remove("it");
     }
 
-    // A type judgement over a value that is neither a union nor a voidable: its type is known here,
+    // A type judgment over a value that is neither a union nor a voidable: its type is known here,
     // so the arm is chosen here — the first whose type matches, else `Otherwise`. The arms that
     // cannot match are not emitted at all, since their reads of `it` are typed as something `it`
     // is not. The subject is still worked out, once, as the interpreter does.
@@ -1433,7 +1433,7 @@ public sealed partial class CodeGenerator
         if (hadIt) _varTypes["it"] = prevIt!; else _varTypes.Remove("it");
     }
 
-    // A VALUE judgement is an ordinary if/else-if chain over `it`, and that is the whole of it.
+    // A VALUE judgment is an ordinary if/else-if chain over `it`, and that is the whole of it.
     // There is no tag to switch on, and — because a value arm narrows nothing — none of the
     // narrowing machinery the type path above has to carry.
     private void EmitValueJudge(StringBuilder sb, JudgeStatement judge, string indent, CufetType subjType)
@@ -1449,9 +1449,9 @@ public sealed partial class CodeGenerator
         sb.AppendLine($"{inner}{EmitCType(subjType)} {itName} = {subjExpr};");
 
         // ⚠⚠ `it` is REBOUND here and the side tables are keyed by NAME, so an enclosing
-        // judgement's narrowing of `it` has to be dropped or it is composed onto this one's
-        // accesses. Nothing in a value arm narrows — but a value judgement nested inside a TYPE
-        // judgement's arm inherits that arm's `.val.cN` unless it is cleared, which is the defect
+        // judgment's narrowing of `it` has to be dropped or it is composed onto this one's
+        // accesses. Nothing in a value arm narrows — but a value judgment nested inside a TYPE
+        // judgment's arm inherits that arm's `.val.cN` unless it is cleared, which is the defect
         // the type path documents, reached from the other side. It could only ever show up as a
         // DIVERGENCE: the interpreter shadows `it` properly, so no interpreter test can go red.
         bool hadIt = _varTypes.TryGetValue("it", out var prevIt);
@@ -1591,7 +1591,7 @@ public sealed partial class CodeGenerator
         sb.AppendLine($"{inner}{RangeStepGuard(st, range.Line)}");
         // ⚠ Ascending or EMPTY — a range that ends below where it starts does not count down.
         // See EvaluateRangeExpr for the measurement that changed it; both backends had the
-        // inferred-direction behaviour and both had to lose it together.
+        // inferred-direction behavior and both had to lose it together.
         sb.AppendLine($"{inner}for (CufetDec {iterName} = {s}; cufet_cmp({iterName}, {e}) <= 0; {iterName} = cufet_add({iterName}, {st})) {{");
         // Track the loop variable's type (a number) so it resolves in the body — and so a task
         // spawned in the body can capture it (consistent with the series/map foreach).
@@ -1919,17 +1919,17 @@ public sealed partial class CodeGenerator
     /// Full static type of an expression, with every stash already read as the closure it is.
     /// </summary>
     /// <remarks>
-    /// ★ The normalisation is here, at the one funnel, rather than at each of the places that go on
+    /// ★ The normalization is here, at the one funnel, rather than at each of the places that go on
     /// to ask what a type IS. A `stash of T` reaches the back end by two routes — a written
     /// annotation on a parameter or a field, and the closure `cast` of a burying function produces —
     /// and everything downstream (assignment, calls, which C struct a series holds) compares the two
-    /// for equality. Normalising once means none of that code learns the word "stash"; normalising
+    /// for equality. Normalizing once means none of that code learns the word "stash"; normalizing
     /// at the use sites would mean remembering to, every time, forever.
     /// </remarks>
     /// <summary>A call to this axiom's wrapper, emitting the wrapper the first time it is needed.</summary>
     /// <remarks>
     /// ★ The foreign text is pasted into this program's own C, which is all "compiling an axiom"
-    /// means for this backend — there is no marshalling layer and no dynamic dispatch, because the
+    /// means for this backend — there is no marshaling layer and no dynamic dispatch, because the
     /// signature is known here and gcc can see both sides at once. The interpreter reaches the same
     /// place the long way round, through a shim built out of the same wrapper.
     /// </remarks>
@@ -2017,10 +2017,10 @@ public sealed partial class CodeGenerator
 
             var savedPre = new List<string>(_preEmits);
             _preEmits.Clear();
-            var marshalled = axiom.Parameters
+            var marshaled = axiom.Parameters
                 .Select((p, i) => ForeignArgumentFrom(p.Type, $"p{i}", line))
                 .ToList();
-            string body = ForeignResultFrom(axiom, $"{fnName}({string.Join(", ", marshalled)})");
+            string body = ForeignResultFrom(axiom, $"{fnName}({string.Join(", ", marshaled)})");
             var inner = new List<string>(_preEmits);
             _preEmits.Clear();
             _preEmits.AddRange(savedPre);
@@ -2043,12 +2043,12 @@ public sealed partial class CodeGenerator
     {
         string fnName = EnsureAxiomWrapper(axiom);
 
-        // ★ Marshalled per parameter, from the CUFET type the checker put on the declaration —
+        // ★ Marshaled per parameter, from the CUFET type the checker put on the declaration —
         // the writer names no C type anywhere, and this is the only place one is chosen.
-        var marshalled = axiom.Parameters
+        var marshaled = axiom.Parameters
             .Select((p, i) => ForeignArgumentFrom(p.Type, EmitExpr(args![i]), line))
             .ToList();
-        return ForeignResultFrom(axiom, $"{fnName}({string.Join(", ", marshalled)})");
+        return ForeignResultFrom(axiom, $"{fnName}({string.Join(", ", marshaled)})");
     }
 
     /// <summary>The wrapper function for this axiom, emitted once and named.</summary>
@@ -2510,9 +2510,9 @@ public sealed partial class CodeGenerator
     // alphabetical, matching the interpreter's RunResultType exactly. A launch failure is the `or
     // failure`; a command that runs and exits nonzero is a SUCCESS record with that exit-code.
     // ⚠⚠ Builds its own types rather than reading TText/TNumber, and that is not style. A static
-    // field initialiser referencing another static field of the same PARTIAL class depends on the
+    // field initializer referencing another static field of the same PARTIAL class depends on the
     // order the compiler was handed the files — so after the split this one could have been
-    // initialised before the fields it read, capturing nulls into a record every `run` uses. The
+    // initialized before the fields it read, capturing nulls into a record every `run` uses. The
     // compiler warned (CS8619) and only a CLEAN build showed it; incremental builds skip the file.
     private static readonly RecordType RunResultRecordType = new RecordType(
         Array.Empty<CufetType>(),
@@ -2546,7 +2546,7 @@ public sealed partial class CodeGenerator
     /// </summary>
     /// <remarks>
     /// ⚠ A rule the interpreter implemented and the compiler did not — a documented language
-    /// behaviour with one back end. Nothing in the corpus met it, because every module that uses
+    /// behavior with one back end. Nothing in the corpus met it, because every module that uses
     /// `math` today pulls it in its own file, and ModulePullTests covers the rule thoroughly on the
     /// interpreter alone. Found 2026-08-31 by a two-file example whose module rounds with `math`.
     /// </remarks>
@@ -3133,7 +3133,7 @@ public sealed partial class CodeGenerator
                                // `terminals` alone did this, and it broke `tools/repl.cufe` the
                                // same day a seventh was added.
                                //
-                               // ★ The guard is the one its NEIGHBOURS already use — the named
+                               // ★ The guard is the one its NEIGHBORS already use — the named
                                // function branch above and the deferred module branch below both
                                // ask `_varTypes` whether the name still means what their map
                                // thinks. This arm was the one that did not.
@@ -3143,7 +3143,7 @@ public sealed partial class CodeGenerator
                                       ? EmitAxiomValue(axiomSource, v.Line)
 
                                // A deferred module name as a VALUE. A module carries no state — the
-                               // pull emits a zero-initialised struct for exactly this reason — so the
+                               // pull emits a zero-initialized struct for exactly this reason — so the
                                // receiver can be built here rather than threaded in from the caller.
                                 : !_varTypes.ContainsKey(v.Name) && DeferredModuleType(v.Name) is { } dm
                                     ? $"({EmitCType(dm)}){{0}}"
@@ -3300,7 +3300,7 @@ public sealed partial class CodeGenerator
                 if (TypeSig(eu) == TypeSig(ut)) return EmitExpr(expr);
                 if (eu.Cases != null) return Retag(expr, eu, ut);
                 throw new CompilerException(
-                    "storing an open catalogue's value into a catalogue with declared cases is not " +
+                    "storing an open catalog's value into a catalog with declared cases is not " +
                     "supported — narrow it to one case first (`If v is a number: …`) and store that.");
             }
             // ★ A voidable into a union with a void case (2026-11-30): absent is that case's tag,
@@ -3318,7 +3318,7 @@ public sealed partial class CodeGenerator
             int k = UnionCaseIndex(ut, et0);
             if (k < 0)
                 throw new CompilerException(
-                    $"a value of type '{(et0 == null ? "unknown" : FormatTypeName(et0))}' is not one of this catalogue's declared cases.");
+                    $"a value of type '{(et0 == null ? "unknown" : FormatTypeName(et0))}' is not one of this catalog's declared cases.");
             // `void` into a union with a void case: the tag says it all, and `void` has no C value.
             if (et0 is VoidType) return $"(({cun}){{ .tag = {k} }})";
             return $"(({cun}){{ .tag = {k}, .val.c{k} = {EmitExpr(expr)} }})";
@@ -3333,7 +3333,7 @@ public sealed partial class CodeGenerator
             // ★ LOAD-BEARING: passing an already-voidable value straight through is right only
             // because a voidable cannot nest — there is no outer layer left to wrap it into. That
             // is guaranteed at the type, by VoidableType's constructor, and not by this line; if
-            // that normalisation were ever removed this would hand back a cvd_<inner> where a
+            // that normalization were ever removed this would hand back a cvd_<inner> where a
             // cvd_<outer> is wanted, silently. It did exactly that once, and gcc caught it after
             // `check --native` had already passed.
             if (TypeOf(expr) is VoidableType) return EmitExpr(expr);                     // already voidable

@@ -4,7 +4,7 @@
 Define outer as a series of number.
 Pull a rabbit.
     Define inner as a series of number with (1, 2, 3).
-    Define either as a catalogue of (number or series of number) with (0).
+    Define either as a catalog of (number or series of number) with (0).
     Insert inner into either.
     For each entry in either, repeat:
         Judge entry, where it is:

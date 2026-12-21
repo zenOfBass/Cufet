@@ -16,7 +16,7 @@ namespace Cufet.Interpreter.Tests;
 /// </para>
 /// <para>
 /// ★ The pair this restores already exists for loops: `For each item in items` names the iterand,
-/// bare `it` is the implicit one. Making the parenthesised form a RENAME rather than a synonym is
+/// bare `it` is the implicit one. Making the parenthesized form a RENAME rather than a synonym is
 /// what keeps it from being two spellings of one thing, and nesting is what earns it — an inner
 /// handler should not have to shadow a name the outer one is still using.
 /// </para>

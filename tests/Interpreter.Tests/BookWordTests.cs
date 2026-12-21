@@ -10,10 +10,10 @@ namespace Cufet.Interpreter.Tests;
 // A reserved word is taken from EVERY program in the language, whether or not it pulls the book
 // that wanted it. Reserving `guess` for the chance book means no program anywhere can have a
 // variable called `guess` — and the cost compounds with each book added. So book words are
-// recognised by SHAPE in the one position that needs them, and are ordinary names everywhere
+// recognized by SHAPE in the one position that needs them, and are ordinary names everywhere
 // else, exactly like the ordinal words and the I/O form words.
 //
-// Deliberately not scope-aware: the word is recognised in its shape whether or not the book was
+// Deliberately not scope-aware: the word is recognized in its shape whether or not the book was
 // pulled, and using the feature without the book is a type error — which it already was.
 public class BookWordTests
 {
@@ -112,7 +112,7 @@ public class BookWordTests
     [Fact]
     public void Matrix_LiteralStillParsesWhenMatrixIsAlsoAVariable()
     {
-        // 'a matrix with (...)' is recognised by the mandatory 'with'; a bare `matrix` is a name.
+        // 'a matrix with (...)' is recognized by the mandatory 'with'; a bare `matrix` is a name.
         Assert.Equal("1", Run(
             "Pull a book on collections. Define matrix as 99. " +
             "Define m as a matrix with ((1, 2), (3, 4)). State the item at (1, 1) of m. Done."));
@@ -132,8 +132,8 @@ public class BookWordTests
     // ── 'seed' is contextual too ─────────────────────────────────────────
     //
     // It was the one piece of chance vocabulary held back, because `Seed the chance with <n>.` is
-    // written capitalised and an identifier must start lowercase. Once a contextual statement word
-    // could be capitalised, that reason went away — and `seed` is a name worth having back, since
+    // written capitalized and an identifier must start lowercase. Once a contextual statement word
+    // could be capitalized, that reason went away — and `seed` is a name worth having back, since
     // the code most likely to want it is exactly the code that pulls this book.
 
     [Fact]
@@ -145,7 +145,7 @@ public class BookWordTests
     [Fact]
     public void Seed_TheStatementAndAVariableOfThatNameCoexist()
     {
-        // The statement is recognised by the word 'chance' following, so the two never collide.
+        // The statement is recognized by the word 'chance' following, so the two never collide.
         Assert.Equal("7", Run(
             "Pull a book on chance. Define seed as 7. Seed the chance with seed. State seed. Done."));
     }
@@ -175,12 +175,12 @@ public class BookWordTests
     }
 
     [Fact]
-    public void CatalogueAndAtlas_StayReservedBecauseTheirTailsAreOptional()
+    public void CatalogAndAtlas_StayReservedBecauseTheirTailsAreOptional()
     {
-        // 'a catalogue' and 'an atlas' are complete on their own, so there is no mandatory
+        // 'a catalog' and 'an atlas' are complete on their own, so there is no mandatory
         // following word to tell them apart from a variable of the same name. A word can only
         // go contextual when its shape has a mandatory distinguishing token.
-        Assert.Throws<ParseException>(() => Run("Define catalogue as 1."));
+        Assert.Throws<ParseException>(() => Run("Define catalog as 1."));
         Assert.Throws<ParseException>(() => Run("Define atlas as 1."));
     }
 
@@ -215,7 +215,7 @@ public class BookWordTests
     public void Matrix_ShapeWinsEvenWhenTheWordIsAlsoAVariable()
     {
         // A local named 'at' does not stop 'the item at (r, c) of m' from parsing as indexing:
-        // the word is recognised by position, and that position cannot hold a variable.
+        // the word is recognized by position, and that position cannot hold a variable.
         Assert.Equal("4", Run(
             "Pull a book on collections. " +
             "Define at as 99. Define m as a matrix with ((1, 2), (3, 4)). " +

@@ -1090,7 +1090,7 @@ MUTANT = None      # set to one of MUTANTS to remove a single rule of checker B
 
 MUTANTS = {
     'store-no-bound':       'a store into a series made here does not compare levels',
-    'param-store-unsummarised': 'a store into a parameter is not recorded for the caller to check',
+    'param-store-unsummarized': 'a store into a parameter is not recorded for the caller to check',
     'param-store-any-depth': 'a parameter that is stored into may be passed from any depth',
     'store-into-anything':  'a store is allowed into a series whose level is not known exactly',
     'becomes-no-bound':     'a reassignment does not compare the value against the slot',
@@ -1100,7 +1100,7 @@ MUTANTS = {
     'no-override':          'growth is not redirected to the series being grown',
     'join-takes-left':      'after an If, the first arm is believed',
     'field-no-bound':       "a field set does not compare the value against the object's slot",
-    'setone-unsummarised':  "a method setting `one`'s field is not recorded for the caller to check",
+    'setone-unsummarized':  "a method setting `one`'s field is not recorded for the caller to check",
     'setone-any-slot':      "the caller does not check where the receiver is held",
     'receiver-keeps-region': "after a method that sets `one`, the receiver is believed unchanged",
     'object-unregioned':    'an object parameter or result carries no region',
@@ -1631,7 +1631,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
         elif target[0] == 'A':
             if r is not None and ub(r) > 0:
                 raise Reject()
-            if MUTANT != 'param-store-unsummarised':
+            if MUTANT != 'param-store-unsummarized':
                 st['mut'].add(target[1])
             ann[sid] = {'ov': 0, 'copy': None}
         elif MUTANT == 'store-into-anything':
@@ -1780,7 +1780,7 @@ def _B_body(body, env, funcs, summaries, ann, st):
             # The variable's own struct is changed; for a method's receiver, the caller's. A box
             # with a second series field still leads to that one too.
             set_carried(s[2], s[3], others=(k == 'setf' and SPARE))
-            if s[2] == 'one' and st['method'] and MUTANT != 'setone-unsummarised':
+            if s[2] == 'one' and st['method'] and MUTANT != 'setone-unsummarized':
                 st['setone'] = True
         elif k == 'insf':
             target = env.region.get(s[2])

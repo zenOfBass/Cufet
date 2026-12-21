@@ -370,7 +370,7 @@ public sealed partial class TypeChecker
     {
         // ★★ `and book and module` says nothing `and book` does not, and it READS as a claim to be
         // both kinds at once — which is the one thing an object cannot be. `book` is-a `module`, so
-        // the pair is refused rather than quietly resolved in `book`'s favour, which is what used
+        // the pair is refused rather than quietly resolved in `book`'s favor, which is what used
         // to happen: the `module` was ignored and the object pulled as a book.
         //
         // ⚠ Refused at the DECLARATION rather than at the pull. The pull already knows what to do;
@@ -440,7 +440,7 @@ public sealed partial class TypeChecker
 
     /// <summary>
     /// A field that holds the object's own type by value — directly, or through a voidable, a
-    /// failable, a record, a catalogue case, another object or an embedding — is refused.
+    /// failable, a record, a catalog case, another object or an embedding — is refused.
     /// </summary>
     /// <remarks>
     /// ★ An object is a value and its fields are stored inside it, so such a type never ends. The
@@ -463,7 +463,7 @@ public sealed partial class TypeChecker
                 null, od.Line, od.Column,
                 $"give '{od.Name}' a field that holds a {FormatType(field)}",
                 $"An object is a value: its fields are stored inside it, so a field holding a '{od.Name}' — or a "
-              + $"'voidable {od.Name}', a record holding one, or a catalogue case — would never end. Hold the nested "
+              + $"'voidable {od.Name}', a record holding one, or a catalog case — would never end. Hold the nested "
               + $"values in a container instead: 'the series of {od.Name} children' works, because a series is a reference.");
         }
     }
@@ -667,11 +667,11 @@ public sealed partial class TypeChecker
         // running sum is called `total`. That is not a name clash to dodge by renaming: the book
         // was written without sight of the program, so nothing in the program should reach it.
         // ★ A bundled book's layer imports ITS OWN file-scope names rather than nothing at all.
-        // Safe only because those names are privatised — see ImportOwnBookNames for the bug the
+        // Safe only because those names are privatized — see ImportOwnBookNames for the bug the
         // blanket refusal was written for, and why the rename retires it.
         //
         // ⚠⚠ EXCEPT WHEN THE BOOK IS THE PROGRAM. `cufet check src/Interpreter/Prelude/math.cufe`
-        // checks a bundled book on its own, and nothing privatises it there — there is no host to
+        // checks a bundled book on its own, and nothing privatizes it there — there is no host to
         // hide from, so `WithPrelude` returns the file untouched. Its top level is then entirely
         // the book's own, which is the one case where importing all of it is exactly right. Asking
         // for the renamed name here instead reported `'log-ten' isn't defined` on the very file
@@ -1225,7 +1225,7 @@ public sealed partial class TypeChecker
         // ★★ A MODULE HANDS OUT WHAT ITS INTERFACE DECLARES, and nothing else.
         //
         // Declaring no interface hands out everything — a module IS an object and an object exposes
-        // its methods, so that is the consistent behaviour rather than an accidental default. The
+        // its methods, so that is the consistent behavior rather than an accidental default. The
         // interface is a POSITIVE declaration of what you offer, not a marker on what you keep.
         //
         // ⚠ `one` is the exemption, and it is the whole of it: inside a module's own body a member

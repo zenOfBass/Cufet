@@ -67,7 +67,7 @@ public class PipelineTopLevelDataTests : PipelineTestBase
     [Fact]
     public void SharedConstants_ComposeWithEachOther()
     {
-        // Source order, and an initialiser reading an earlier constant.
+        // Source order, and an initializer reading an earlier constant.
         const string src = """
             Define max-retries as 3 permanently.
             Define total-budget as max-retries * 10 permanently.

@@ -105,7 +105,7 @@ public sealed class SeriesType : CufetType
 /// <remarks>
 /// ★ Not a collection. A series HAS its elements; a stash PRODUCES them, one resumption at a time,
 /// and cannot be re-read, counted, or indexed. It exists because a value that is expensive or
-/// infinite to materialise can still be walked — which is the whole reason `For each` over a
+/// infinite to materialize can still be walked — which is the whole reason `For each` over a
 /// user-defined type was not worth building as external iteration.
 ///
 /// ⚠ **One live resumption, resumed in order.** That restriction is what makes the whole feature a
@@ -312,10 +312,10 @@ public sealed class ObjectType : CufetType
 
     /// <summary>The blanks FILLED at a use site — `a stack of number` carries one.</summary>
     /// <remarks>
-    /// ★ Transient. The checker resolves a parameterised shell into a concrete definition named for
+    /// ★ Transient. The checker resolves a parameterized shell into a concrete definition named for
     /// its filling (`stack of number`), so by the time either backend sees a type there are no
     /// arguments left to carry — monomorphization in the front end, the way stashes lower before
-    /// the backends and interface parameters specialise per conformer. They ARE part of equality
+    /// the backends and interface parameters specialize per conformer. They ARE part of equality
     /// even so: two unresolved shells that differ only in their filling are different types, and
     /// nominal-by-name alone would call them the same.
     /// </remarks>
@@ -377,7 +377,7 @@ public sealed class VoidType : CufetType
 // nothing" adds no state a program could observe — which is why a lookup on a voidable-valued map
 // already returns a flat answer and asks you to use `has key` when the distinction matters.
 //
-// Normalising in the constructor collapses any depth by induction (each layer sees an already-flat
+// Normalizing in the constructor collapses any depth by induction (each layer sees an already-flat
 // inner). It is done here because the invariant is load-bearing downstream: the compiler's
 // EmitAsType passes an already-voidable value straight through, which is correct only if no outer
 // layer exists to wrap it into. Before this, `Define the voidable voidable number x as <voidable>.`
@@ -612,7 +612,7 @@ public sealed class UnionType : CufetType
 // survives into a detached body where ordinary data does not. This used to be answered by
 // "is its type a BookType", which meant BOOKS survived and a writer's own module did not; the
 // two are the same thing now, and the flag says what was actually meant.
-// Judged: a judgement's `it`, whose reads carry the type their arm gives it (VariableReference.NarrowedType).
+// Judged: a judgment's `it`, whose reads carry the type their arm gives it (VariableReference.NarrowedType).
 public record TypeInfo(CufetType Type, IExpression EstablishingExpr, int EstablishingLine, bool Permanent = false, int RabbitDepth = 0, bool IsParameter = false, bool IsPulledModule = false, bool Judged = false, bool OfItsBlock = false)
 {
     /// <summary>A `permanently` constant every body may read: the program's, not a block's own.</summary>
@@ -823,7 +823,7 @@ public sealed partial class TypeChecker
     private readonly Dictionary<ForEachStatement, IStatement> _stashDrains =
         new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>Parameterised definitions, by name — templates awaiting a filling.</summary>
+    /// <summary>Parameterized definitions, by name — templates awaiting a filling.</summary>
     /// <remarks>
     /// ★ Held apart from <c>_objectDefs</c> deliberately: a template is not a type. `stack` alone
     /// names nothing a value can have, and only `stack of number` does — so the template never
@@ -914,7 +914,7 @@ public sealed partial class TypeChecker
     /// </summary>
     /// <remarks>
     /// The walk itself lives in StashTransform, which needs the identical boundary when it decides
-    /// whether a statement has to be linearised. One rule, stated once.
+    /// whether a statement has to be linearized. One rule, stated once.
     /// </remarks>
     private static bool BuriesValues(BindStatement bind) => StashTransform.ContainsBury(bind.Body);
 
@@ -922,7 +922,7 @@ public sealed partial class TypeChecker
     /// Notes a local's type for the state machine, and refuses a name that means two things.
     /// </summary>
     /// <remarks>
-    /// ★ Linearising a body FLATTENS its scopes — a local declared inside a loop or an arm ends up a
+    /// ★ Linearizing a body FLATTENS its scopes — a local declared inside a loop or an arm ends up a
     /// function-wide slot — so two sibling blocks that each declare `x` at different types would
     /// collide in one slot. Cufet already requires `a shadow` to reuse a name from an ENCLOSING
     /// scope (refused outright below); this catches the sibling case, which is legal everywhere else.
@@ -1073,7 +1073,7 @@ public sealed partial class TypeChecker
     /// who had, in `beds.cufe` next door. The missing fact is that a folder's files see each other
     /// only inside a PROJECT, which a `blueprint.cufe` makes. Found by writing the tutorial's
     /// lesson on projects, whose first step is exactly this.
-    /// ⚠ Asked only after a name has FAILED, and it reads the neighbours' TEXT rather than loading
+    /// ⚠ Asked only after a name has FAILED, and it reads the neighbors' TEXT rather than loading
     /// them: it needs to know which file to name, not what the file means, and a failed lookup is
     /// no place to start compiling other files. Nothing here changes what a program is.
     /// </remarks>
@@ -1081,7 +1081,7 @@ public sealed partial class TypeChecker
     {
         if (SourceDirectory is null || BookLoading.ProjectRoot(SourceDirectory) is not null) return null;
         // ⚠ TOP-LEVEL declarations only — at the start of a line, unindented. An indented one is a
-        // method inside an object or a helper inside a pull, and neither is something a neighbour
+        // method inside an object or a helper inside a pull, and neither is something a neighbor
         // would see in a project either, so pointing at a blueprint would be false advice. The
         // first version matched those and told a module's own caller to write a blueprint.
         var escaped = System.Text.RegularExpressions.Regex.Escape(name);
@@ -1093,10 +1093,10 @@ public sealed partial class TypeChecker
         // through its name, never seen flatly, so its declarations are not this mistake either.
         var library = new System.Text.RegularExpressions.Regex(@"\band\s+(book|module|region)\b",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        IEnumerable<string> neighbours;
-        try { neighbours = Directory.EnumerateFiles(SourceDirectory, "*.cufe").Order(StringComparer.Ordinal).ToList(); }
+        IEnumerable<string> neighbors;
+        try { neighbors = Directory.EnumerateFiles(SourceDirectory, "*.cufe").Order(StringComparer.Ordinal).ToList(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
-        foreach (var file in neighbours)
+        foreach (var file in neighbors)
         {
             if (SourceFile is not null && string.Equals(Path.GetFullPath(file), SourceFile, StringComparison.OrdinalIgnoreCase))
                 continue;
@@ -1277,12 +1277,12 @@ public sealed partial class TypeChecker
     /// <summary>The file being checked, when it came from disk — WHICH one, not just where.</summary>
     /// <remarks>
     /// ⚠ <see cref="SourceDirectory"/> cannot answer this and the directory-namespace rule needs
-    /// it: a file's neighbours are its directory MINUS itself, and without the name the file would
+    /// it: a file's neighbors are its directory MINUS itself, and without the name the file would
     /// bring itself in a second time and collide with every declaration it has.
     /// <para>
-    /// ★ Null means no neighbours, ever — a pasted program, a program built from a string, or any
+    /// ★ Null means no neighbors, ever — a pasted program, a program built from a string, or any
     /// caller that has only told us a directory. Nothing else is gated on it, so an old caller
-    /// keeps exactly its old behaviour.
+    /// keeps exactly its old behavior.
     /// </para>
     /// </remarks>
     public string? SourceFile { get; init; }
@@ -1423,14 +1423,14 @@ public sealed partial class TypeChecker
         // assume every declaration is already here.
         if (SourceDirectory is not null)
         {
-            // ⭐⭐ NEIGHBOURS BEFORE PULLS, and that ordering is the whole of how the two meet. A
+            // ⭐⭐ NEIGHBORS BEFORE PULLS, and that ordering is the whole of how the two meet. A
             // file's directory-mates are part of the program before `Expand` looks at a single
             // pull, so `declaredHere` below counts what they declare — and a pull naming a
-            // neighbour resolves to the declaration that is now here rather than loading the file
+            // neighbor resolves to the declaration that is now here rather than loading the file
             // a second time, privately renamed, under a name the program already holds.
-            var withNeighbours = BookLoading.Neighbours(program.Statements, SourceFile, Sources, _preludeStatements);
-            if (!ReferenceEquals(withNeighbours, program.Statements))
-                program = new Program(withNeighbours);
+            var withNeighbors = BookLoading.Neighbors(program.Statements, SourceFile, Sources, _preludeStatements);
+            if (!ReferenceEquals(withNeighbors, program.Statements))
+                program = new Program(withNeighbors);
 
             // ★★ A MODULE DECLARED HERE WINS OVER A FILE OF THE SAME NAME. REFERENCE states that
             // order — "a bundled book, then a module defined here, then `‹name›.cufe` beside the
@@ -1447,7 +1447,7 @@ public sealed partial class TypeChecker
             // check does not catch it because the entry file is not yet in the chain.
             //
             // ⚠ Only a MODULE-conforming declaration counts. An ordinary object that happens to
-            // share a name with a neighbouring book must not hide it — the pull would then fail
+            // share a name with a neighboring book must not hide it — the pull would then fail
             // on a type that was never pullable, instead of loading the file that was.
             var declaredHere = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var s in AstSearch.EveryStatement(program.Statements))
@@ -1467,7 +1467,7 @@ public sealed partial class TypeChecker
         program = ModuleTypeLifting.Expand(program, out var moduleCarried);
         _moduleCarriedTypes = moduleCarried;
 
-        // ⭐ After loading, so a neighbour's shorthand is here and a book's is already private; before
+        // ⭐ After loading, so a neighbor's shorthand is here and a book's is already private; before
         // citing, dispatch and the hoist, every one of which reads written types.
         program = ShorthandExpansion.Expand(program, out _shorthandNames);
 
@@ -1849,7 +1849,7 @@ public sealed partial class TypeChecker
             if (constant.Shadow || Scope.ContainsKey(constant.Name)) continue;
 
             // ★ An axiom has no type until its declaration tags it, so it is tagged here: a body may
-            // fill or run a `permanently` axiom declared further on, in this file or a neighbour's.
+            // fill or run a `permanently` axiom declared further on, in this file or a neighbor's.
             // ⚠ Which file is read first depends on which one was opened — asked of only one entry
             // point, this looked fine and failed in the editor. The pull is checked when the
             // declaration itself is reached, where the scopes around it exist.
@@ -2620,7 +2620,7 @@ public sealed partial class TypeChecker
             if (stmt is not ObjectDefinition od) continue;
 
             // ★ A bundled book's name belongs to the bundled book. The prelude's own definition of
-            // it is the one exception — that IS the book's Cufet layer — and it is recognised by
+            // it is the one exception — that IS the book's Cufet layer — and it is recognized by
             // reference, so a writer's definition of the same name is refused rather than silently
             // shadowing (or being shadowed by) the book at the pull site.
             if (_instantiationDepth == 0
@@ -2698,10 +2698,10 @@ public sealed partial class TypeChecker
                 }
             }
 
-            // ★ A parameterised definition is a TEMPLATE, not a type. Registering it as one would
+            // ★ A parameterized definition is a TEMPLATE, not a type. Registering it as one would
             // send Pass2ResolveTypes hunting for a type named `element`, which is the writer's
             // blank rather than anything defined — so it is held aside and instantiated on demand,
-            // once per filling, the way an interface-taking function is specialised per conformer.
+            // once per filling, the way an interface-taking function is specialized per conformer.
             if (od.TypeParameters is { Count: > 0 })
             {
                 // ★★ An `unto` member aimed at a TEMPLATE joins the template itself, so every
@@ -3033,7 +3033,7 @@ public sealed partial class TypeChecker
             {
                 var subjectType = InferType(judge.Subject);
 
-                // ★ What StashTransform needs to split this judgement into steps: `it` becomes an
+                // ★ What StashTransform needs to split this judgment into steps: `it` becomes an
                 // ordinary hoisted local there, and its slot has to hold the subject at its WIDEST
                 // — every arm narrows it, so an arm's type would be too small to store.
                 if (subjectType != null)
@@ -3043,37 +3043,37 @@ public sealed partial class TypeChecker
                 // returns null once nothing is left. For a subject that is NOT a union it
                 // returns the type unchanged, which is exactly what makes `Otherwise` mandatory
                 // there — coverage can never be proved for a type with no enumerable cases.
-                // ⚠ ONE KIND OF ARM PER JUDGEMENT. Refused here rather than in the parser because
+                // ⚠ ONE KIND OF ARM PER JUDGMENT. Refused here rather than in the parser because
                 // the offending arm is the one whose kind differs from the first, and only a pass
                 // that has seen them all knows which that is — a parser refusing at the second arm
                 // blames whichever was written second, which is as often the innocent one.
                 //
-                // The rule is conservative on purpose: a judgement that dispatches on a tag AND on
+                // The rule is conservative on purpose: a judgment that dispatches on a tag AND on
                 // a value has to answer what happens when both could match, and no program has
                 // needed to ask. Relaxing this later takes nothing back.
-                bool valueJudgement = judge.Arms.Count > 0 && judge.Arms[0].IsValueArm;
+                bool valueJudgment = judge.Arms.Count > 0 && judge.Arms[0].IsValueArm;
                 foreach (var arm in judge.Arms)
                 {
-                    if (arm.IsValueArm == valueJudgement) continue;
+                    if (arm.IsValueArm == valueJudgment) continue;
                     throw TypeError(
-                        "this judgement mixes arms that match a type with arms that match a value",
-                        valueJudgement
-                            ? "The first arm matches a value, so every arm in this judgement has to"
-                            : "The first arm matches a type, so every arm in this judgement has to",
+                        "this judgment mixes arms that match a type with arms that match a value",
+                        valueJudgment
+                            ? "The first arm matches a value, so every arm in this judgment has to"
+                            : "The first arm matches a type, so every arm in this judgment has to",
                         arm.Line, arm.Column,
-                        "match a type and a value in one judgement",
-                        "Split it into two judgements, or test the odd case with an 'If' inside the "
+                        "match a type and a value in one judgment",
+                        "Split it into two judgments, or test the odd case with an 'If' inside the "
                       + "arm it belongs to.");
                 }
 
                 // ★ A value arm removes NOTHING from what is left to cover. Values are not cases of
                 // a type, so no set of them can ever be proved to exhaust one — which is what makes
-                // `Otherwise` mandatory for a value judgement, by the same machinery that makes it
+                // `Otherwise` mandatory for a value judgment, by the same machinery that makes it
                 // mandatory for any subject that is not a closed union.
                 // ★ A voidable IS a two-case union — the value, or void — so `A number` and `A void`
                 // cover it and need no `Otherwise`. Without this the voidable was one opaque case
-                // that no arm could remove, and a judgement naming both was told it covered neither.
-                CufetType? remaining = subjectType is VoidableType judgedVoidable && !valueJudgement
+                // that no arm could remove, and a judgment naming both was told it covered neither.
+                CufetType? remaining = subjectType is VoidableType judgedVoidable && !valueJudgment
                     ? new UnionType([judgedVoidable.Inner, CufetType.Void])
                     : subjectType;
 
@@ -3113,14 +3113,14 @@ public sealed partial class TypeChecker
                         // ★ A voidable left over is split back into its two cases first.
                         // RemoveFromUnion folds `(T or void)` into `voidable T`, so a three-case
                         // union with void in it became ONE opaque case after its first arm, and
-                        // neither `A text` nor `A void` could take anything out of it — a judgement
+                        // neither `A text` nor `A void` could take anything out of it — a judgment
                         // naming every case was refused as leaving "voidable text" uncovered.
                         if (remaining is VoidableType leftVoidable)
                             remaining = new UnionType([leftVoidable.Inner, CufetType.Void]);
                         // RemoveFromUnion collapses a two-case union to the bare survivor, and
                         // then declines to remove anything from it because it is no longer a
                         // UnionType. The last case therefore has to be retired here, or a
-                        // fully-covered judgement reports its final case as unhandled.
+                        // fully-covered judgment reports its final case as unhandled.
                         if (remaining is not null && remaining.Equals(oneCase)) remaining = null;
                         else remaining = RemoveFromUnion(remaining, oneCase);
                     }
@@ -3151,15 +3151,15 @@ public sealed partial class TypeChecker
                     NoteGiven("it", otherwiseGiven, replacing: false);
                     try { CheckBlock(judge.OtherwiseBody); } finally { ExitScope(); }
                 }
-                else if (remaining != null && valueJudgement)
+                else if (remaining != null && valueJudgment)
                 {
-                    // ⚠ Not "does not cover X" — the arms of a value judgement never covered
+                    // ⚠ Not "does not cover X" — the arms of a value judgment never covered
                     // anything, and telling the author a type is left over sends them looking for a
                     // missing case that could not exist. What is missing is the Otherwise.
                     throw TypeError(
-                        "this judgement has no 'Otherwise'",
+                        "this judgment has no 'Otherwise'",
                         $"No set of values can be proved to exhaust {FormatType(remaining)}, so a "
-                      + "judgement that matches values has to say what happens to the rest",
+                      + "judgment that matches values has to say what happens to the rest",
                         judge.Line, judge.Column,
                         "leave the remaining values unhandled",
                         "End it with 'Otherwise, ...'.");
@@ -3167,10 +3167,10 @@ public sealed partial class TypeChecker
                 else if (remaining is UnionType { Cases: null })
                 {
                     // ⚠ Not "does not cover open union": nothing is left over that an arm could name.
-                    // A catalogue made without its cases can hold a value of any type at all.
+                    // A catalog made without its cases can hold a value of any type at all.
                     throw TypeError(
-                        "this judgement has no 'Otherwise'",
-                        "The catalogue this came from was made without listing its types, so it can hold a value of any type, and no list of arms covers them all",
+                        "this judgment has no 'Otherwise'",
+                        "The catalog this came from was made without listing its types, so it can hold a value of any type, and no list of arms covers them all",
                         judge.Line, judge.Column,
                         "leave the other types unhandled",
                         "End it with 'Otherwise, ...'.");
@@ -3178,7 +3178,7 @@ public sealed partial class TypeChecker
                 else if (remaining != null)
                 {
                     throw TypeError(
-                        $"this judgement does not cover {FormatType(remaining)}",
+                        $"this judgment does not cover {FormatType(remaining)}",
                         $"Every case has to be handled, and {FormatType(remaining)} is left over",
                         judge.Line, judge.Column,
                         "leave a case unhandled",
@@ -3733,7 +3733,7 @@ public sealed partial class TypeChecker
                 $"define '{define.Name}' again in the same block",
                 "Each name can only be defined once per block. Use 'becomes' to reassign it, or choose a different name.");
 
-        // ★ Shadowing cannot survive linearisation. The state machine flattens every scope in the
+        // ★ Shadowing cannot survive linearization. The state machine flattens every scope in the
         // body into one, so an inner `x` and the outer `x` it deliberately hides would become the
         // same slot — the shadow would silently clobber what it was written to protect.
         if (define.Shadow && _recordingStashFn != null)
@@ -3883,7 +3883,7 @@ public sealed partial class TypeChecker
         // `return` — the checker's original leniency, which reads lost and `becomes` kept by
         // oversight: the program started, ran every line above, and stopped at this one. Nothing
         // depended on it (measured 2026-11-21: refusing it, both suites objected only where they
-        // pinned the old behaviour). Found by the tutorial's lesson on `becomes`, whose lesson
+        // pinned the old behavior). Found by the tutorial's lesson on `becomes`, whose lesson
         // two promises "if one line doesn't make sense, it won't start at all".
         if (!TryLookup(becomes.Name, out var existing))
         {
@@ -4101,7 +4101,7 @@ public sealed partial class TypeChecker
         // "written down anywhere" and "the type of the declaration that names it" different things.
         var resolved = t is null or AxiomType ? t : ResolveParamType(t);
         // Set on every read, null included: a node checked again elsewhere must not keep an old answer.
-        // A judgement's `it` is narrowed too: its arm says what it is.
+        // A judgment's `it` is narrowed too: its arm says what it is.
         // A task's name is only waited on — see TaskNameAsValue (provisional).
         if (expr is VariableReference handleRead && resolved is TaskHandleType && !_awaitingTaskName)
             throw TaskNameAsValue(handleRead);
@@ -4301,7 +4301,7 @@ public sealed partial class TypeChecker
     /// program should reach it.
     /// </para>
     /// <para>
-    /// ★ What changed is that a bundled book's own top-level names are now PRIVATISED, the same as
+    /// ★ What changed is that a bundled book's own top-level names are now PRIVATIZED, the same as
     /// an external book's — <c>log-two</c> in <c>math.cufe</c> becomes <c>log-two in math</c>. That
     /// name has a space in it and cannot be written, so importing it can collide with nothing a
     /// program could ever declare. The guard could stop refusing everything and start refusing
@@ -4703,7 +4703,7 @@ public sealed partial class TypeChecker
             // plain `matrix` rather than `matrix or failure`, and needs no `Try` around it.
             //
             // ⚠ That asymmetry is deliberate and is the whole design question this settled: making
-            // scaling fallible for consistency with its neighbours would force a failure handler
+            // scaling fallible for consistency with its neighbors would force a failure handler
             // around an operation with no failure in it, which teaches a reader the opposite of the
             // truth. `*` is fallible on two matrices because the dimensions can disagree; nothing
             // about the operator promises that.
@@ -4902,10 +4902,10 @@ public sealed partial class TypeChecker
     // do not.
     //
     // ★ A union rather than an error, because the language already infers one from mixed
-    // elements — `a catalogue with (1, "two")` is a union nobody declared. Refusing here would
+    // elements — `a catalog with (1, "two")` is a union nobody declared. Refusing here would
     // make the conditional narrower than the collection literal sitting next to it, and would
     // reopen the hole this feature exists to close: a `permanently` binding could only be
-    // conditionally initialised when the two arms happened to have the same type.
+    // conditionally initialized when the two arms happened to have the same type.
     //
     // Strictness is still available where it is wanted, through the annotation the language
     // already has: `Define the number fee as 0 when member is true, otherwise 25.` makes a
@@ -5001,7 +5001,7 @@ public sealed partial class TypeChecker
     /// `x is a A or x is a B or …` — every operand a POSITIVE type test on the SAME variable.
     /// </summary>
     /// <remarks>
-    /// ★ This is what a grouped judgement arm means, said as a condition. It is the only way to
+    /// ★ This is what a grouped judgment arm means, said as a condition. It is the only way to
     /// state "one of these, but not the others", which is why a residue could not be carried across
     /// a resumption until it existed: a single test names one case and elimination names all but
     /// one, and a group is neither.
@@ -5119,7 +5119,7 @@ public sealed partial class TypeChecker
             // Pull...Done scopes are transparent: if the Pull body definitely returns, so does the Pull.
             // A Judge that reaches the checker has already been proved total — either it covers a
             // closed union exhaustively or it carries an Otherwise. So if every arm returns, the
-            // whole judgement returns, and there is no fall-off-the-end path to worry about.
+            // whole judgment returns, and there is no fall-off-the-end path to worry about.
             if (stmt is JudgeStatement judge
                 && judge.Arms.All(a => DefinitelyReturns(a.Body))
                 && (judge.OtherwiseBody == null || DefinitelyReturns(judge.OtherwiseBody)))
@@ -5233,7 +5233,7 @@ public sealed partial class TypeChecker
         var paramTypes = bind.Parameters.Select(p => p.Type).ToList();
         // A NESTED function buries on exactly the same terms as a top-level one — see
         // Pass1Hoist, which does this for free functions. Registering it only there left
-        // an inner generator unrecognised, so its missing terminal `Return` was reported
+        // an inner generator unrecognized, so its missing terminal `Return` was reported
         // as an error in a function that was never going to return.
         if (BuriesValues(bind)) _buryingFunctions.Add(bind.Name);
         var registered = new FunctionType(paramTypes,

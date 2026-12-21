@@ -93,7 +93,7 @@ State cast add-up on (a series with (4, 1, 6)).
 
 > **Hopper:** Grace out-hopped me!
 >
-> **Grace:** I've been practising.
+> **Grace:** I've been practicing.
 >
 > **Hopper:** Real rabbits can hop all day, you know.
 >
@@ -242,7 +242,7 @@ Keep going!
 >
 > **Grace:** Then it gives back nothing. And Cufet has a word for nothing.
 >
-> **Hopper:** My favourite kind of word.
+> **Hopper:** My favorite kind of word.
 >
 > **Grace:** If we're going to learn nothing properly, we should ask Maria. Nobody knows more about nothing.
 >

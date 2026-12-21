@@ -343,22 +343,22 @@ Pull a book on collections.
         Define subject-type as cast one's infer on (subject) or pass the failure off.
         If cast is-none on (subject-type) is false, cast one's record-stash-local on ("it", subject-type, at-row) or pass the failure off.
 
-        // ⚠ One kind of arm per judgement — the one that differs from the FIRST is to blame.
-        Define value-judgement as false.
-        If the number of arms is greater than 0, the value-judgement becomes cast is-value-arm on (item 1 of arms).
+        // ⚠ One kind of arm per judgment — the one that differs from the FIRST is to blame.
+        Define value-judgment as false.
+        If the number of arms is greater than 0, the value-judgment becomes cast is-value-arm on (item 1 of arms).
         For each arm in arms, repeat:
-            If cast is-value-arm on (arm) is not value-judgement:
-                Define said as "The first arm matches a type, so every arm in this judgement has to".
-                If value-judgement, the said becomes "The first arm matches a value, so every arm in this judgement has to".
-                Return a failure (cast refusal-of on ("this judgement mixes arms that match a type with arms that match a value",
-                    said, cast number-of on (cast field-of on (arm, 3)), "match a type and a value in one judgement",
-                    "Split it into two judgements, or test the odd case with an 'If' inside the arm it belongs to.")).
+            If cast is-value-arm on (arm) is not value-judgment:
+                Define said as "The first arm matches a type, so every arm in this judgment has to".
+                If value-judgment, the said becomes "The first arm matches a value, so every arm in this judgment has to".
+                Return a failure (cast refusal-of on ("this judgment mixes arms that match a type with arms that match a value",
+                    said, cast number-of on (cast field-of on (arm, 3)), "match a type and a value in one judgment",
+                    "Split it into two judgments, or test the odd case with an 'If' inside the arm it belongs to.")).
             Done.
         Done.
 
         // What is still unaccounted for. A voidable is judged as the two cases it is.
         Define remaining as subject-type.
-        If subject-type's kind is "VoidableType" and value-judgement is false:
+        If subject-type's kind is "VoidableType" and value-judgment is false:
             The remaining becomes cast union-of on (a series with (cast field-of on (subject-type, 1), cast plain-type on ("VoidType"))).
         Done.
 
@@ -410,19 +410,19 @@ Pull a book on collections.
             Return.
         Done.
         If cast is-none on (remaining), return.
-        If cast beyond-types on (remaining), return a failure (cast not-judged on ("a judgement leaving a {remaining's kind}")).
-        If value-judgement:
-            Return a failure (cast refusal-of on ("this judgement has no 'Otherwise'",
-                "No set of values can be proved to exhaust {cast type-words on (remaining)}, so a judgement that matches values has to say what happens to the rest",
+        If cast beyond-types on (remaining), return a failure (cast not-judged on ("a judgment leaving a {remaining's kind}")).
+        If value-judgment:
+            Return a failure (cast refusal-of on ("this judgment has no 'Otherwise'",
+                "No set of values can be proved to exhaust {cast type-words on (remaining)}, so a judgment that matches values has to say what happens to the rest",
                 at-row, "leave the remaining values unhandled", "End it with 'Otherwise, ...'.")).
         Done.
         // Not "does not cover open union": nothing is left over that an arm could name.
         If cast is-open-union on (remaining):
-            Return a failure (cast refusal-of on ("this judgement has no 'Otherwise'",
-                "The catalogue this came from was made without listing its types, so it can hold a value of any type, and no list of arms covers them all",
+            Return a failure (cast refusal-of on ("this judgment has no 'Otherwise'",
+                "The catalog this came from was made without listing its types, so it can hold a value of any type, and no list of arms covers them all",
                 at-row, "leave the other types unhandled", "End it with 'Otherwise, ...'.")).
         Done.
-        Return a failure (cast refusal-of on ("this judgement does not cover {cast type-words on (remaining)}",
+        Return a failure (cast refusal-of on ("this judgment does not cover {cast type-words on (remaining)}",
             "Every case has to be handled, and {cast type-words on (remaining)} is left over",
             at-row, "leave a case unhandled",
             "Add an arm for it, or end with 'Otherwise, ...' to say what happens to everything else.")).

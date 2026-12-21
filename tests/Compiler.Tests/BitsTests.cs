@@ -476,7 +476,7 @@ public class BitsTests
     [Fact]
     public void Bits_LeftShiftPastTheCeilingRaises()
     {
-        // Shifting by at least the width is undefined behaviour in C, so the answer is written
+        // Shifting by at least the width is undefined behavior in C, so the answer is written
         // out explicitly in the emitted code rather than left to the hardware.
         var ex = Assert.Throws<RuntimeException>(() => Interpret("State 0x1 shifted left by 64."));
         Assert.Contains("64 bits", ex.Message);

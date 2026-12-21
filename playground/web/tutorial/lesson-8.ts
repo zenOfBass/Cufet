@@ -70,7 +70,7 @@ export const lesson8: Lesson = {
             reactions: [
                 [
                     hopper('Grace out-hopped me!'),
-                    grace("I've been practising."),
+                    grace("I've been practicing."),
                     hopper('Real rabbits can hop all day, you know.'),
                     grace('One day, Hopper.'),
                 ],
@@ -234,7 +234,7 @@ export const lesson8: Lesson = {
             kind: 'say', lines: [
                 hopper("Now I want a function that just says hello to a friend. It doesn't need to give anything back."),
                 grace('Then it gives back nothing. And Cufet has a word for nothing.'),
-                hopper('My favourite kind of word.'),
+                hopper('My favorite kind of word.'),
                 grace("If we're going to learn nothing properly, we should ask Maria. Nobody knows more about nothing."),
                 hopper('To the pond!'),
             ],

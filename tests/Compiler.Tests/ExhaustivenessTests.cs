@@ -90,7 +90,7 @@ public class ExhaustivenessTests
             "wrong place.");
     }
 
-    // ── The per-type behavioural switches ───────────────────────────
+    // ── The per-type behavioral switches ───────────────────────────
     //
     // ★★ The half of this job that was deferred when these tests were written. The entry then said
     // the tests "close the door new constructs came through rather than judging the existing cells,
@@ -331,7 +331,7 @@ public class ExhaustivenessTests
     //
     // `ConditionArm` (every `If`/`Otherwise` arm) and `JudgeArm` implement NEITHER interface. They
     // are plain records that HOLD statements, so that gate steps straight over the condition and
-    // the body of every `If` and every judgement. It reads as complete, which is why it kept being
+    // the body of every `If` and every judgment. It reads as complete, which is why it kept being
     // written — asking "is this an AST node?" as a disjunction of the two interfaces is simply the
     // wrong question, and the namespace is the right one.
     //
@@ -340,7 +340,7 @@ public class ExhaustivenessTests
     // entirely — `check --native` reported no problems while the interpreter printed 5 and the
     // compiled binary printed 0.
     //
-    // The behavioural tests for those two live in PipelineMemoryTests and PipelineEscapeTests, and
+    // The behavioral tests for those two live in PipelineMemoryTests and PipelineEscapeTests, and
     // they only cover walks that already exist. This is the part they cannot do: fail on the SEVENTH
     // walk, written the same wrong way, before anyone runs a program through it.
     //
@@ -366,7 +366,7 @@ public class ExhaustivenessTests
         // detection calls the same one. Proof it sees inside ConditionArm and JudgeArm:
         // Interpreter.Tests/StashDetectionTests. Both arm tests were shown RED by keying the walk on
         // IStatement/IExpression instead of the namespace. (The Otherwise test in that file stayed
-        // green under the same break and is labelled there as not discriminating — an `Otherwise`
+        // green under the same break and is labeled there as not discriminating — an `Otherwise`
         // body is an ordinary property.)
         "StashTransform.cs: Search",
         // Q1 for cufet blocks: a block may reach only for names that belong to the PROGRAM, so a
@@ -460,7 +460,7 @@ public class ExhaustivenessTests
             "a reflection walk over the AST gates its descent on IExpression/IStatement:\n  "
             + string.Join("\n  ", offenders)
             + "\n\nConditionArm and JudgeArm implement neither, so this walks past the condition and "
-            + "body of every `If` arm and every judgement. Gate on the namespace instead — "
+            + "body of every `If` arm and every judgment. Gate on the namespace instead — "
             + "`node.GetType().Namespace == typeof(IStatement).Namespace` — or on nothing at all.");
 
         // The same shape outside a walk is still the wrong question, so it is banned everywhere.
@@ -512,7 +512,7 @@ public class ExhaustivenessTests
     /// <remarks>
     /// !! `Cite` shipped without being one. It went into TokenType, into the lexer's keyword
     /// switch, and into GRAMMAR.md's table — and nothing said the TextMate grammar was a fourth
-    /// place, so it rendered as plain text with every keyword around it coloured. Nothing failed;
+    /// place, so it rendered as plain text with every keyword around it colored. Nothing failed;
     /// a reader noticed it in a screenshot.
     ///
     /// ★ What this proves and what it does not. It proves the grammar has an OPINION about every
@@ -570,7 +570,7 @@ public class ExhaustivenessTests
             $"{unknown.Count} reserved word(s) the editor grammar has never heard of: "
             + string.Join(", ", unknown)
             + "\n\nA word the lexer reserves but the grammar does not mention renders as plain text "
-            + "while the keywords around it are coloured, and nothing else in this suite notices. "
+            + "while the keywords around it are colored, and nothing else in this suite notices. "
             + "Add it to the rule it belongs to in editors/vscode/syntaxes/cufet.tmLanguage.json "
             + "— or, if it is an article or a preposition, to the rule that deliberately leaves "
             + "those unpainted.");
@@ -582,7 +582,7 @@ public class ExhaustivenessTests
     /// ★★ The test above is ONE-DIRECTIONAL, and that gap was measured rather than guessed:
     /// un-reserving `descend` on 2026-09-19 removed it from the lexer, and the editor grammar kept
     /// painting it. Nothing failed. A word the lexer no longer reserves but the grammar still
-    /// colours makes an ORDINARY NAME look like a keyword — the same class of silent wrongness the
+    /// colors makes an ORDINARY NAME look like a keyword — the same class of silent wrongness the
     /// test above exists to prevent, arrived at from the other side.
     /// </para>
     /// <para>
@@ -592,8 +592,8 @@ public class ExhaustivenessTests
     /// today, and that is a feature. Those words were not spent, and painting them is still right.
     /// </para>
     /// <para>
-    /// ★ So the rule is "reserved OR recognised contextually", and a contextual word is
-    /// recognisable without an allow-list: the parser compares it BY LEXEME, so it appears as a
+    /// ★ So the rule is "reserved OR recognized contextually", and a contextual word is
+    /// recognizable without an allow-list: the parser compares it BY LEXEME, so it appears as a
     /// string literal in src/. `descend` appeared zero times; the six above appear 2–15 times.
     /// No hand-kept exception list, for the same reason the test above declines one.
     /// </para>
@@ -653,7 +653,7 @@ public class ExhaustivenessTests
             $"{dead.Count} word(s) the editor paints that the language no longer knows: "
             + string.Join(", ", dead)
             + "\n\nThe lexer does not reserve it and nothing in src/ compares it by lexeme, so it is "
-            + "an ORDINARY NAME the editor colours as a keyword. Remove it from the rule it sits in "
+            + "an ORDINARY NAME the editor colors as a keyword. Remove it from the rule it sits in "
             + "in editors/vscode/syntaxes/cufet.tmLanguage.json.");
     }
 
@@ -831,7 +831,7 @@ public class ExhaustivenessTests
     /// </summary>
     /// <remarks>
     /// <para>
-    /// ⚠⚠ A SOURCE scan, because the behaviour cannot run here. `Process.Start` throws
+    /// ⚠⚠ A SOURCE scan, because the behavior cannot run here. `Process.Start` throws
     /// <c>PlatformNotSupportedException</c> only on a platform without processes — wasm, which is
     /// what the playground is — and this suite runs on a desktop where it works. So there is no way
     /// to reach the path at run time, and the structural property is the testable one.

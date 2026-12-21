@@ -74,11 +74,11 @@ Done.
 
 // The undoing pass is the circuit last gate first — its order turned round, never sorted, since
 // sorting a circuit would destroy the very thing that makes it a circuit.
-Bind catalogue of (flip or flip-if or flip-if-both) to undoing, given (the catalogue of (flip or flip-if or flip-if-both) circuit):
+Bind catalog of (flip or flip-if or flip-if-both) to undoing, given (the catalog of (flip or flip-if or flip-if-both) circuit):
     Return circuit in reverse.
 Done.
 
-Bind bits to drive, given (the catalogue of (flip or flip-if or flip-if-both) circuit, the bits register):
+Bind bits to drive, given (the catalog of (flip or flip-if or flip-if-both) circuit, the bits register):
     Define current as register.
     For each gate in circuit, repeat:
         The current becomes cast apply on (gate, current).
@@ -98,16 +98,16 @@ Done.
     the carry-in of the next, so a wire is a carry on the way in and a sum bit on the way
     out. The left wire survives untouched; the right one is left holding `left xor right`,
     and that is the garbage. */
-Bind catalogue of (flip or flip-if or flip-if-both) to full-adder, given (the number left-wire, the number right-wire, the number carry-in, the number carry-out):
-    Return a catalogue of (flip or flip-if or flip-if-both) with (
+Bind catalog of (flip or flip-if or flip-if-both) to full-adder, given (the number left-wire, the number right-wire, the number carry-in, the number carry-out):
+    Return a catalog of (flip or flip-if or flip-if-both) with (
         a new flip-if-both { the left-control left-wire, the right-control right-wire, the target carry-out },
         a new flip-if { the control left-wire, the target right-wire },
         a new flip-if-both { the left-control right-wire, the right-control carry-in, the target carry-out },
         a new flip-if { the control right-wire, the target carry-in }).
 Done.
 
-Bind catalogue of (flip or flip-if or flip-if-both) to two-bit-adder:
-    Define circuit as a catalogue of (flip or flip-if or flip-if-both).
+Bind catalog of (flip or flip-if or flip-if-both) to two-bit-adder:
+    Define circuit as a catalog of (flip or flip-if or flip-if-both).
     For each gate in cast full-adder on (1, 3, 5, 6), repeat: Insert gate into circuit. Done.
     For each gate in cast full-adder on (2, 4, 6, 7), repeat: Insert gate into circuit. Done.
     Return circuit.

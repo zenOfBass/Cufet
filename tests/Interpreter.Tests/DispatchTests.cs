@@ -98,7 +98,7 @@ public class DispatchTests
         // nothing at the call site says which node it holds — so the version is chosen from the
         // tag the value carries. This is the shape a lexer, parser or type checker is made of.
         Assert.Equal("1\n5\n-4", Run(Nodes + Eval + """
-            Define nodes as a catalogue of (num-node or add-node or neg-node) with (
+            Define nodes as a catalog of (num-node or add-node or neg-node) with (
                 a new num-node { the value 1 },
                 a new add-node { the left 2, the right 3 },
                 a new neg-node { the operand 4 }).
@@ -231,7 +231,7 @@ public class DispatchTests
                 Return "sum".
             Done.
 
-            Define nodes as a catalogue of (num-node or add-node) with (
+            Define nodes as a catalog of (num-node or add-node) with (
                 a new num-node { the value 0 },
                 a new num-node { the value 7 },
                 a new add-node { the left 0, the right 3 },
@@ -248,7 +248,7 @@ public class DispatchTests
     {
         // ★ `xor` carries no expressive power — the atoms already negate — but leaving it out
         // would be arbitrary: `and`, `xor` and `or` are one family on one precedence line. It
-        // normalises to a disjunction, which is how `left is 0 xor right is 0` is shown disjoint
+        // normalizes to a disjunction, which is how `left is 0 xor right is 0` is shown disjoint
         // from `left is 0 and right is 0`.
         Assert.Equal("1\n2\n3", Run(Nodes + """
             Bind number to fold, given (the add-node node) when node's left is 0 xor node's right is 0:
@@ -288,7 +288,7 @@ public class DispatchTests
     public void BothArgumentsArePickedAtRunTime()
     {
         // ★★ The feature. Neither argument's type is known at the call — both are elements of a
-        // catalogue — so the version comes from two tags read in turn. That is what a type
+        // catalog — so the version comes from two tags read in turn. That is what a type
         // checker dispatching on (node, expected) is made of.
         //
         // ⚠⚠ Each nested `Judge` rebinds `it`, so the outer argument's narrowed value has to be
@@ -296,9 +296,9 @@ public class DispatchTests
         // that declared the narrow type.
         Assert.Equal("num/int" + LF + "num/text" + LF + "text/int" + LF + "text/text",
             Run(Typed + Check + """
-            Define nodes as a catalogue of (num-lit or text-lit) with (
+            Define nodes as a catalog of (num-lit or text-lit) with (
                 a new num-lit { the value 1 }, a new text-lit { the value "x" }).
-            Define wants as a catalogue of (int-type or text-type) with (
+            Define wants as a catalog of (int-type or text-type) with (
                 a new int-type, a new text-type).
             For each n in nodes, repeat:
                 For each w in wants, repeat:
@@ -326,7 +326,7 @@ public class DispatchTests
             Bind text to check, given (the text-lit node, the int-type want): Return "text/int". Done.
             Bind text to check, given (the text-lit node, the text-type want): Return "text/text". Done.
 
-            Define nodes as a catalogue of (num-lit or text-lit) with (
+            Define nodes as a catalog of (num-lit or text-lit) with (
                 a new num-lit { the value 0 },
                 a new num-lit { the value 5 },
                 a new text-lit { the value "x" }).

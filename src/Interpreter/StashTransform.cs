@@ -117,7 +117,7 @@ public static class StashTransform
                 // ★ A METHOD that buries becomes two methods, where a free function becomes two
                 // functions — and both stay methods on purpose. The dispatch reads `one's <field>`
                 // like the body it came from, so leaving it a method is what makes the receiver
-                // resolve; the alternative is rewriting every `one` in the body into a synthesised
+                // resolve; the alternative is rewriting every `one` in the body into a synthesized
                 // parameter, which is more machinery for a worse result.
                 //
                 // ⚠ The walk did not come in here at all before, so a burying function nested
@@ -311,7 +311,7 @@ public static class StashTransform
             return [resume, factory];
         }
 
-        // ── Linearisation ──────────────────────────────────────────────────────────────────────
+        // ── Linearization ──────────────────────────────────────────────────────────────────────
 
         /// <summary>
         /// Emits <paramref name="stmts"/> starting in block <paramref name="cur"/>, and answers
@@ -400,7 +400,7 @@ public static class StashTransform
 
                 case JudgeStatement judge:
                 {
-                    // ★ A judgement arm carries TWO things across a split, where an `If` arm carries
+                    // ★ A judgment arm carries TWO things across a split, where an `If` arm carries
                     // one. The NARROWING is a guard, exactly as it is for an `If`. The BINDING is
                     // handled by making `it` an ordinary local: it earns a hoisting slot like any
                     // other name, so the subject is evaluated ONCE here and every later block
@@ -449,7 +449,7 @@ public static class StashTransform
                     // leftover is statable the same way — as a disjunction of the cases still
                     // standing. It needs the subject's own case list, which is why the checker
                     // records `it` at its WIDEST type.
-                    // ⚠ A VALUE judgement's Otherwise needs no guard and so is not held to the
+                    // ⚠ A VALUE judgment's Otherwise needs no guard and so is not held to the
                     // closed-union demand below: there is no narrowing to restore on resuming into
                     // it, because none of the arms narrowed on the way past.
                     IExpression? elseGuard = null;
@@ -458,12 +458,12 @@ public static class StashTransform
                         _facts.Locals.TryGetValue((_factsKey, ItName), out var subjectType);
                         if (subjectType is not UnionType { Cases: { } subjectCases })
                             throw Refuse(
-                                $"'{_factsKey}' buries inside the 'Otherwise' of a judgement on something "
+                                $"'{_factsKey}' buries inside the 'Otherwise' of a judgment on something "
                               + "that is not a closed union",
                                 "bury from inside that 'Otherwise'",
                                 "The leftover cases have to be named to resume into them, and only a closed "
                               + "union lists what they are. Judge a closed union, or move the bury out of "
-                              + "the judgement.", Where(judge));
+                              + "the judgment.", Where(judge));
 
                         var taken = judge.Arms.SelectMany(a => a.Cases).ToList();
                         var residue = subjectCases.Where(c => !taken.Any(t => t.Equals(c))).ToList();
@@ -529,7 +529,7 @@ public static class StashTransform
                         $"bury from inside a {Describe(stmt)}",
                         "A Try block, a rabbit block, a task and a file block each carry something — a "
                       + "handler, a region, a thread, an open file — that a resumption cannot restore. "
-                      + "Move the bury out of it, or use an If, a While or a judgement.", Where(stmt));
+                      + "Move the bury out of it, or use an If, a While or a judgment.", Where(stmt));
             }
         }
 
@@ -581,7 +581,7 @@ public static class StashTransform
         /// Two sources, and the rule for each is a consequence of the shape above. A PARAMETER is
         /// handed to the resume function afresh on every call, so it only needs a slot if the body
         /// REASSIGNS it. A LOCAL that ended up at the top level of a block did so because
-        /// linearisation put it there, which means the block it belongs to is one the machine can
+        /// linearization put it there, which means the block it belongs to is one the machine can
         /// re-enter — so it gets a slot whether or not it strictly needs one. Hoisting a local that
         /// never crosses a bury costs one series and changes nothing.
         /// </remarks>
@@ -781,7 +781,7 @@ public static class StashTransform
     private const string ResumePrefix = "stash_resume_";
 
     // ⚠ The one name here a user CAN write, and deliberately so: `it` is the language's own name
-    // for a judgement's subject and a for-each's iterator, so the machine has to use exactly it.
+    // for a judgment's subject and a for-each's iterator, so the machine has to use exactly it.
     private const string ItName = "it";
 
     // Likewise `one` — the receiver's name inside any method, and the first argument of a method
@@ -808,7 +808,7 @@ public static class StashTransform
     /// <summary>The first suspension in this body, or null — for a refusal that can point at it.</summary>
     /// <remarks>
     /// ★ Reuses <see cref="Search"/> rather than walking again. A second walk keyed on the
-    /// interfaces instead of the NAMESPACE would read past every `If` and judgement arm, which is
+    /// interfaces instead of the NAMESPACE would read past every `If` and judgment arm, which is
     /// the standing trap in this codebase; sharing the one walk makes that impossible here.
     /// </remarks>
     internal static BuryStatement? FindBury(object? node)
@@ -834,7 +834,7 @@ public static class StashTransform
     /// refused by the compiler for operating on a voidable. The interpreter narrows by value and
     /// never noticed, so it ran the same program happily; a divergence, and one with NO `For each`
     /// or anything new in it. Both front ends already treat this shape as narrowing
-    /// (`TryGetNotVoidNarrowing`, `NotVoidNarrow`) — only the linearisation did not.
+    /// (`TryGetNotVoidNarrowing`, `NotVoidNarrow`) — only the linearization did not.
     ///
     /// ★ The one-armed shape only. `x is void` narrows nothing on the way IN (x is void there, and
     /// void is what the slot already says), so its guard would restore nothing.
@@ -868,7 +868,7 @@ public static class StashTransform
     /// <remarks>
     /// ★ Keyed on the NAMESPACE, not on IExpression/IStatement — ConditionArm and JudgeArm
     /// implement neither, so matching the interfaces walks straight past the body of every `If` and
-    /// every judgement. Same rule as AstSearch; see its note.
+    /// every judgment. Same rule as AstSearch; see its note.
     /// </remarks>
     private static bool Search(object? node, Func<object, bool> hit, Func<object, bool> opaque)
     {
@@ -897,12 +897,12 @@ public static class StashTransform
 }
 
 /// <summary>
-/// A shape inside a burying body that this pass cannot linearise.
+/// A shape inside a burying body that this pass cannot linearize.
 /// </summary>
 /// <remarks>
 /// <para>
 /// ★ A clean refusal, not a crash. Straight-line code, `If`, `While`, `Repeat until`, `For each`
-/// over a series, `Stop` and `Skip` all lower; a judgement, a `Try`, or a rabbit block holding a
+/// over a series, `Stop` and `Skip` all lower; a judgment, a `Try`, or a rabbit block holding a
 /// bury does not, because each of them carries context — a narrowing, a handler, a region — that a
 /// step number cannot restore. A program that would be mis-lowered is told so, rather than
 /// compiling into something subtly wrong.

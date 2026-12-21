@@ -101,7 +101,7 @@ Pull a book on collections.
         Insert statement into (cast one's machine-block on (at))'s body.
     Done.
 
-    // ── Linearising ───────────────────────────────────────────────────────
+    // ── Linearizing ───────────────────────────────────────────────────────
 
     /// Emits `statements` from block `current`, and says which block carries on. `continue-to` and
     /// `break-to` are the enclosing loop's steps, or -1 outside one.
@@ -232,7 +232,7 @@ Pull a book on collections.
         Return past.
     Done.
 
-    /// `it is a A or it is a B …` at an arm's place, or the judgement's when there is no arm.
+    /// `it is a A or it is a B …` at an arm's place, or the judgment's when there is no arm.
     Bind node to machine-any-of unto machine, given (the series of node cases, the node at-row, the node at-col):
         Define test as cast made on ("IsTypeCheck", a series with (cast one's machine-var on ("it"), item 1 of cases,
             cast flag on (false), at-row, at-col)).

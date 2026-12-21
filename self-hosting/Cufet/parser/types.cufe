@@ -1,4 +1,4 @@
-/*  Types, where a type is written — ParseTypeAnnotationCore and its neighbours in
+/*  Types, where a type is written — ParseTypeAnnotationCore and its neighbors in
     `src/Interpreter/Parser.cs`.
 
     A type is a node like any other, named after the C# class it stands for: `(NumberType)`,
@@ -167,8 +167,8 @@ Pull a book on collections.
             Return cast plain-type on ("ChaseType").
         Done.
 
-        // catalogue [of T] — a series whose elements are a union; atlas [from K to V] — a map.
-        If kind is "CatalogueKw":
+        // catalog [of T] — a series whose elements are a union; atlas [from K to V] — a map.
+        If kind is "CatalogKw":
             Cast one's advance.
             Cast one's skip-noise.
             If cast one's peek-kind is "Of":

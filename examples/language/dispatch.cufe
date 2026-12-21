@@ -8,7 +8,7 @@
 // things are worth watching:
 //
 //   - The version is chosen from what the value IS, not from what the call site knows. Everything
-//     below walks a catalogue, so at the call site every node is one-of-three and nothing more.
+//     below walks a catalog, so at the call site every node is one-of-three and nothing more.
 //   - A version may add a `when`, and two conditions that could BOTH hold are refused rather than
 //     ranked. `left is 0` alone would overlap `right is 0` on `0 + 0`, so the narrower one says so.
 //   - Two arguments can tell versions apart, which is what a type checker actually needs: the
@@ -117,7 +117,7 @@ Done.
 
 // ── Walking them ───────────────────────────────────────────────────────────────────────────────
 
-Define nodes as a catalogue of (number-literal or text-literal or sum) with (
+Define nodes as a catalog of (number-literal or text-literal or sum) with (
     a new number-literal { the value 42 },
     a new text-literal { the value "hello" },
     a new sum { the left 0, the right 9 },

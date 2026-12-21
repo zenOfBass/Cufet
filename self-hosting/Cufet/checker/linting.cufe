@@ -3,7 +3,7 @@
     ★ Advice, never a refusal: these are said about a program that checks, after `ok`, as
     `warning <line>:<column> <message>`, in the order C# says them — a lowercase keyword opening a
     line, one bare-`it` loop inside another, a directory changed after a rabbit started a task, a
-    type definition a later one replaces, and a judgement arm that can never run.
+    type definition a later one replaces, and a judgment arm that can never run.
 
     ⚠ Read from the program AS WRITTEN — before checking writes its notes into the tree, and with
     the tokens and statement starts the parser saw. The cited copies of a cufet block do not exist
@@ -73,9 +73,9 @@ Pull a book on collections.
                     Define word as (item index of tokens)'s lexeme.
                     Define first as the characters from 1 to 1 of word.
                     If word is not "" and first is not (first in uppercase):
-                        Define capitalised as (first in uppercase) joined to (the characters from 2 to the end of word).
+                        Define capitalized as (first in uppercase) joined to (the characters from 2 to the end of word).
                         Cast warn on (found, at-line, at-column,
-                            "this line opens with '{word}' — write '{capitalised}'. A statement reads as a sentence, and a sentence starts with a capital. Keywords are case-insensitive, so this changes nothing but how the line reads.").
+                            "this line opens with '{word}' — write '{capitalized}'. A statement reads as a sentence, and a sentence starts with a capital. Keywords are case-insensitive, so this changes nothing but how the line reads.").
                     Done.
                 Done.
             Done.
@@ -270,7 +270,7 @@ Pull a book on collections.
         Done.
     Done.
 
-    // ── A judgement arm that can never run ────────────────────────────────
+    // ── A judgment arm that can never run ────────────────────────────────
 
     Bind void to unreachable-arms, given (the series of node everything, the series of token tokens, the series of text found):
         Define index-at as a map from text to number.

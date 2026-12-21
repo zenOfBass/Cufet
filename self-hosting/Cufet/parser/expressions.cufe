@@ -229,7 +229,7 @@ Pull a book on collections.
         If kind is "More":
             Define more-tok as cast one's advance.
             Return a failure (cast one's refused on (more-tok,
-                "'is more than' isn't a comparison Cufet recognises — did you mean 'is greater than'? "
+                "'is more than' isn't a comparison Cufet recognizes — did you mean 'is greater than'? "
                 joined to "For example: 'While count is greater than 0, repeat:'.")).
         Done.
         Define right as cast one's joined-to or pass the failure off.

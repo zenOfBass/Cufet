@@ -126,7 +126,7 @@ await cp(join(here, '..', 'editors', 'vscode', 'syntaxes', 'cufet.tmLanguage.jso
 await cp(join(here, 'node_modules', 'vscode-oniguruma', 'release', 'onig.wasm'),
          join(out, 'onig.wasm'));
 
-// Arctic Candy Darker by Kenan Salar, MIT, vendored under vendor/ with its licence.
+// Arctic Candy Darker by Kenan Salar, MIT, vendored under vendor/ with its license.
 const theme = await convertTheme(
     join(here, 'vendor', 'arctic-candy-dark', 'Arctic Candy Darker-color-theme.json'));
 
@@ -137,12 +137,12 @@ await writeFile(join(out, 'cufet-textmate-theme.json'), JSON.stringify(theme.tex
 await writeFile(join(out, 'theme-chrome.css'), chromeStylesheet(theme.chrome));
 
 console.log(`\ntheme: ${theme.monaco.rules.length} token rules, ` +
-            `${Object.keys(theme.monaco.colors).length} editor colours, ` +
+            `${Object.keys(theme.monaco.colors).length} editor colors, ` +
             `${Object.values(theme.chrome).filter(Boolean).length} chrome variables`);
 
 // --- 3. the typeface ---------------------------------------------------------------------------
 
-// JetBrains Mono, SIL Open Font Licence 1.1, vendored rather than fetched from a font CDN for the
+// JetBrains Mono, SIL Open Font License 1.1, vendored rather than fetched from a font CDN for the
 // same reason Monaco is: a language's front door should not stop looking right because someone
 // else's server is having a bad day.
 //
@@ -175,10 +175,10 @@ for (const file of ['index.html', 'app.css', 'tutorial.html', 'tutorial.css'])
 // The rabbit, as artwork rather than as the character U+1F407. A character is drawn by whatever
 // emoji font the visitor's OS ships, so the one mark on the page was a different animal on Windows,
 // Android and iOS. Shipping Noto's own SVG pins it. Copied from vendor/ rather than kept in web/ so
-// the asset has one home, next to the licence it arrived with.
+// the asset has one home, next to the license it arrived with.
 await cp(join(here, 'vendor', 'noto-emoji', 'emoji_u1f407.svg'), join(out, 'rabbit.svg'));
 
-// The language reference, docs/reference/*.md, as pages under reference/. Coloured here by the
+// The language reference, docs/reference/*.md, as pages under reference/. Colored here by the
 // grammar and theme copied above, so its examples look as they do in the editor. A link to a page
 // that does not exist, or a page the index leaves out, stops the build.
 const referencePages = await buildReference({

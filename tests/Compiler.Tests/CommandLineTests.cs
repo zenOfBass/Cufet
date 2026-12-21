@@ -133,7 +133,7 @@ public class CommandLineTests
         var (exit, output, err) = WithSibling(StampingBlocks,
             "State cast lib's stamped.\nState cast lib's plain-made.\n");
         Assert.True(exit == 0, err);
-        // No `ran`: a plain `Define` placed from a neighbour would have run on the way in.
+        // No `ran`: a plain `Define` placed from a neighbor would have run on the way in.
         Assert.Equal("7\n8", output.Replace("\r\n", "\n").TrimEnd('\n'));
     }
 
@@ -280,15 +280,15 @@ public class CommandLineTests
         Assert.Contains("Here on line 10", err);
     }
 
-    // ── A refusal in a neighbour names its file ───────────────────────────
+    // ── A refusal in a neighbor names its file ───────────────────────────
 
     [Fact]
-    public void ARefusalInANeighbouringFile_NamesThatFile_WhenRunOrBuilt()
+    public void ARefusalInANeighboringFile_NamesThatFile_WhenRunOrBuilt()
     {
         // ⚠ "Here on line 2" pointed into the file that was RUN, where line 2 is something else
         // entirely. `check` always named the file; running and building printed the bare message.
-        // Found writing the Cufet parser, whose files are neighbours in one directory.
-        var dir = Directory.CreateTempSubdirectory("cufet-neighbour-").FullName;
+        // Found writing the Cufet parser, whose files are neighbors in one directory.
+        var dir = Directory.CreateTempSubdirectory("cufet-neighbor-").FullName;
         try
         {
             File.WriteAllText(Path.Combine(dir, "blueprint.cufe"), "");
@@ -837,7 +837,7 @@ public class CommandLineTests
     // ── `--as=<path>`: checking text that is not where it belongs ────────────────────
     //
     // ★★ An editor checking UNSAVED text writes it to a scratch file, because the front end only
-    // reads files. That was harmless until a program's neighbours, its directory namespaces and
+    // reads files. That was harmless until a program's neighbors, its directory namespaces and
     // its `books/` folder all started being found from the directory the file is IN — at which
     // point a copy in the temp directory became a DIFFERENT program, checked with no project at
     // all. `--as` says which file the copy stands for.
@@ -859,7 +859,7 @@ public class CommandLineTests
     /// nothing at all. This is the half that must stay RED-able.
     /// </remarks>
     [Fact]
-    public void AScratchCopyOutsideItsProject_IsCheckedWithoutItsNeighbours()
+    public void AScratchCopyOutsideItsProject_IsCheckedWithoutItsNeighbors()
     {
         string scratch = WriteScratchCopyOf(TheRealFile);
         try

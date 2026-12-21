@@ -65,7 +65,7 @@ public sealed partial class Interpreter
     private volatile bool _interruptRequested;
 
     // ⚠⚠ Non-zero while a launched child HAS THIS TERMINAL. An interrupt arriving then is the
-    // child’s — the terminal signalled it too — so this program neither records it nor counts it
+    // child’s — the terminal signaled it too — so this program neither records it nor counts it
     // toward the second-press escape below. Without this a shell dies on the second Ctrl-C of any
     // child, because it cannot acknowledge anything until the child it is waiting for is gone.
     //
@@ -143,7 +143,7 @@ public sealed partial class Interpreter
     //
     // ⚠ Callers must save _hiddenTopLevelData before calling and restore it in their finally.
     // A bundled book's OWN file-scope names, and nothing else — the runtime mirror of
-    // TypeChecker.ImportOwnBookNames, where the reasoning lives. A book's top level is privatised
+    // TypeChecker.ImportOwnBookNames, where the reasoning lives. A book's top level is privatized
     // to `<name> in <book>`, which has a space in it and so can never be a name a writer wrote:
     // importing it can collide with nothing, which is what let the blanket refusal be narrowed.
     private void ImportOwnBookNames(List<Dictionary<string, object>> savedScopes, string book)
@@ -784,10 +784,10 @@ public sealed partial class Interpreter
         //
         // ★ The SECOND Ctrl-C is left alone, so the OS terminates. Taking the kill away is only
         // defensible while something can still act on the flag; if a first Ctrl-C has already been
-        // recorded and the program has not acknowledged it, nothing is listening and cancelling
+        // recorded and the program has not acknowledged it, nothing is listening and canceling
         // again would make the process unkillable from its own terminal. `Acknowledge the
         // interrupt.` clears the flag, so a program that genuinely handles interrupts gets the
-        // polite behaviour every time and never reaches this path.
+        // polite behavior every time and never reaches this path.
         //
         // Skipped in the browser, where Console.CancelKeyPress throws PlatformNotSupported —
         // there is no Ctrl-C to intercept. Being in the CONSTRUCTOR, it otherwise made every
@@ -799,13 +799,13 @@ public sealed partial class Interpreter
 
     /// <summary>One Ctrl-C. True to keep the process alive; false to let the OS have it.</summary>
     /// <remarks>
-    /// ★ A method rather than a lambda body so a test can press the key. Synthesising a real
+    /// ★ A method rather than a lambda body so a test can press the key. Synthesizing a real
     /// Ctrl-C is not something a test can do portably, and the alternative — a hook that repeats
     /// this decision in the test — would assert that the copy is right about nothing.
     /// </remarks>
     internal bool InterruptArrived()
     {
-        // ★★ Recorded, but not COUNTED. A child holding the terminal was signalled by that terminal
+        // ★★ Recorded, but not COUNTED. A child holding the terminal was signaled by that terminal
         // directly; what it does about that is its own answer, and a shell has to survive as many
         // Ctrl-Cs as anyone cares to press. Only for a program in charge of its own interrupts —
         // one that never mentions them still stops, launch or no launch.
@@ -1210,7 +1210,7 @@ public sealed partial class Interpreter
                 // ★ A chase takes the characters of a text, however many there are. Appending what
                 // you just built is the operation a buffer exists for, and it is the common case.
                 //
-                // ⚠⚠ But POSITION is honoured, and it was not until 2026-09-12: this branch called
+                // ⚠⚠ But POSITION is honored, and it was not until 2026-09-12: this branch called
                 // Append unconditionally, so `Insert "!" into the start of out` appended instead of
                 // prepending — SILENTLY, with no error, for every positional form. The bug survived
                 // a probe that only checked whether each operation RAN. BOOKS.md promises a chase

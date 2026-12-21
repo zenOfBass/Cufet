@@ -20,21 +20,21 @@ namespace Cufet.Compiler.Tests;
 /// nothing and lets the work spread across cores. No test changed.
 ///
 /// Keep new tests in the class whose theme fits, and add a class rather than growing one past
-/// its neighbours — the suite is now only as fast as its largest class.
+/// its neighbors — the suite is now only as fast as its largest class.
 /// </summary>
 public abstract class PipelineTestBase
 {
-    // ★ Raw vs normalised, and which one the ORACLE uses.
+    // ★ Raw vs normalized, and which one the ORACLE uses.
     //
     // The oracle assertion — interpreted output equals compiled output — must compare the bytes
     // exactly, because the two backends are supposed to agree on every byte. It used to compare
     // through Norm, and that hid a whole axis: with "\r\n" collapsed to "\n" on both sides, a
     // compiled backend that turned every '\n' in the DATA into "\r\n" compared equal to an
     // interpreter that left it alone. The bug was invisible for as long as the harness existed
-    // and only surfaced when a literal happened to contain a "\r\n" PAIR, which normalisation
+    // and only surfaced when a literal happened to contain a "\r\n" PAIR, which normalization
     // could not flatten. A test that cannot see a difference is not testing for it.
     //
-    // So: CompileRaw/InterpretRaw for backend-vs-backend, and Compile/Interpret — which normalise
+    // So: CompileRaw/InterpretRaw for backend-vs-backend, and Compile/Interpret — which normalize
     // — only where the expected value is a C# literal written with '\n' and no view on line
     // endings. Norm also drops trailing newlines, which is the second thing it was hiding.
     protected static string Norm(string s) => s.Replace("\r\n", "\n").TrimEnd('\n');
@@ -50,7 +50,7 @@ public abstract class PipelineTestBase
     /// platform-owned exception, and asserting an exact string there asserts a coincidence — this
     /// one passed for months and then failed in CI.
     ///
-    /// NOT a licence to soften a real divergence. Where a program does order its output — an
+    /// NOT a license to soften a real divergence. Where a program does order its output — an
     /// await, a channel, a join — the exact comparison is the whole point and stays.
     /// </summary>
     protected static void AssertSameLinesInAnyOrder(string expected, string actual)
@@ -525,7 +525,7 @@ public abstract class PipelineTestBase
 
             // ★ UNDEFINED as well as ADDRESS, and `-fno-sanitize-recover` so a finding ABORTS.
             // UBSan's default is to print to stderr and carry on, which for a harness that compares
-            // stdout means undefined behaviour passes silently — the report scrolls past and the
+            // stdout means undefined behavior passes silently — the report scrolls past and the
             // test goes green. Aborting turns it into a failure with the report attached.
             //
             // This matters more now that builds are optimized: -O2 is what turns latent UB into a

@@ -3,16 +3,16 @@
   so this file only styles what surrounds it.
 
   ★ THE PALETTE IS NOT DEFINED HERE. It is generated into theme-chrome.css from the same VS Code
-  theme the editor is coloured with (see build-theme.mjs), and that stylesheet is linked BEFORE
+  theme the editor is colored with (see build-theme.mjs), and that stylesheet is linked BEFORE
   this one. A page whose chrome is invented next to a themed editor never quite matches it — the
-  greys are a different temperature, and it reads as two designs bolted together.
+  grays are a different temperature, and it reads as two designs bolted together.
 
   The values below are only fallbacks, for the case where the generated sheet is missing. They
-  are the theme's own colours, so the page still looks right rather than merely working.
+  are the theme's own colors, so the page still looks right rather than merely working.
 */
 
 /*
-  JetBrains Mono — SIL Open Font Licence 1.1, vendored (see vendor/jetbrains-mono/LICENSE).
+  JetBrains Mono — SIL Open Font License 1.1, vendored (see vendor/jetbrains-mono/LICENSE).
   Four faces because the theme uses all of them: comments render italic, constants bold.
   font-display: swap so text is readable immediately and reflows when the face arrives.
 */
@@ -74,7 +74,7 @@ html, body {
     margin: 0;
 }
 
-/* The browser's own scrollbars are light; these take the theme's colours. The editor draws its own. */
+/* The browser's own scrollbars are light; these take the theme's colors. The editor draws its own. */
 html { scrollbar-color: var(--faint) var(--bg-sunken); }
 
 body {
@@ -316,8 +316,8 @@ button {
     transition: filter 120ms ease, opacity 120ms ease;
 }
 
-/* Brightened rather than given a second hard-coded colour — the accent comes from the theme, so
-   any hover shade written here would be a guess about a colour this file does not choose. */
+/* Brightened rather than given a second hard-coded color — the accent comes from the theme, so
+   any hover shade written here would be a guess about a color this file does not choose. */
 button:hover:not(:disabled) { filter: brightness(1.12); }
 
 button:disabled {
@@ -325,7 +325,7 @@ button:disabled {
     cursor: default;
 }
 
-/* While a program is in flight the same button stops it. Coloured with the theme's error red so
+/* While a program is in flight the same button stops it. Colored with the theme's error red so
    it reads as an interrupt rather than a second way to start something. */
 button.is-stop {
     background: var(--error);

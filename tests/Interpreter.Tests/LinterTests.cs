@@ -29,7 +29,7 @@ public class LinterTests
     }
 
     [Fact]
-    public void TheSuggestionIsTheCapitalisedWord()
+    public void TheSuggestionIsTheCapitalizedWord()
     {
         var only = Assert.Single(Lint("Define x as 1.\nif x is 1, State \"one\"."));
         Assert.Contains("opens with 'if'", only.Message);
@@ -41,7 +41,7 @@ public class LinterTests
     public void ContextualStatementWords_AreFlagged()
     {
         // `output` and `seed` open statements while lexing as identifiers. Both were made
-        // capitalisable so that this rule could reach them at all.
+        // capitalizable so that this rule could reach them at all.
         Assert.Equal(["output"], Words("Bind void to emit:\n    output 1.\nDone."));
         Assert.Equal(["seed"], Words("Pull a book on chance.\n    seed the chance with 42.\nDone."));
     }
@@ -96,8 +96,8 @@ public class LinterTests
     [Fact]
     public void ALineOpeningWithAVariablesOwnName_IsLeftAlone()
     {
-        // Capitalising this would rename the variable. Only an article could supply the capital,
-        // and whether that reads naturally is the judgement half of the rule.
+        // Capitalizing this would rename the variable. Only an article could supply the capital,
+        // and whether that reads naturally is the judgment half of the rule.
         Assert.Empty(Lint("Define total as 0.\ntotal becomes 5.\nState total."));
     }
 
@@ -141,7 +141,7 @@ public class LinterTests
     }
 
     [Fact]
-    public void AlreadyCapitalised_SaysNothing()
+    public void AlreadyCapitalized_SaysNothing()
     {
         Assert.Empty(Lint("Define xs as a series of number with (1, 2).\nFor each n in xs, repeat:\n    State n.\nDone."));
     }
@@ -382,10 +382,10 @@ public class LinterTests
             """));
     }
 
-    // ── An arm a judgement can never reach ────────────────────────────────
+    // ── An arm a judgment can never reach ────────────────────────────────
     //
     // Weighted toward the quiet cases on purpose, following this file's own rule: a false warning
-    // on a judgement that is already right would be worse than not having the rule.
+    // on a judgment that is already right would be worse than not having the rule.
 
     [Fact]
     public void ADuplicateTypeArm_IsReported()
@@ -420,7 +420,7 @@ public class LinterTests
     [Fact]
     public void ACaseAGroupedArmAlreadyTook_IsReported()
     {
-        // ★ Why the seen-set is per JUDGEMENT and not per arm: a grouped arm handles every case it
+        // ★ Why the seen-set is per JUDGMENT and not per arm: a grouped arm handles every case it
         // names, so a later arm naming one of them is just as dead.
         var only = Assert.Single(Lint("""
             Judge thing, where it is:
@@ -462,7 +462,7 @@ public class LinterTests
     }
 
     [Fact]
-    public void ANestedJudgementIsReachedToo()
+    public void ANestedJudgmentIsReachedToo()
     {
         // ⚠ The walk has to key on the NAMESPACE, not on IStatement: `JudgeArm` implements neither
         // AST interface, so a hand-written walk goes straight past every arm body and this dead arm
@@ -483,7 +483,7 @@ public class LinterTests
     }
 
     [Fact]
-    public void AJudgementWithNoOverlap_IsNotReported()
+    public void AJudgmentWithNoOverlap_IsNotReported()
     {
         Assert.Empty(Lint("""
             Judge thing, where it is:
@@ -507,17 +507,17 @@ public class LinterTests
     }
 
     [Fact]
-    public void TheSameValueInTwoSEPARATEJudgements_IsNotReported()
+    public void TheSameValueInTwoSEPARATEJudgments_IsNotReported()
     {
-        // ★ The seen-set is per judgement. Two judgements over the same subject naming the same
+        // ★ The seen-set is per judgment. Two judgments over the same subject naming the same
         // value are two independent decisions, and neither arm is dead.
         Assert.Empty(Lint("""
             Judge command, where it is:
-                "cd", state "first judgement".
+                "cd", state "first judgment".
                 Otherwise, state "rest".
             Done.
             Judge command, where it is:
-                "cd", state "second judgement".
+                "cd", state "second judgment".
                 Otherwise, state "rest".
             Done.
             """));

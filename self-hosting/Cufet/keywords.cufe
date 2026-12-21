@@ -123,7 +123,7 @@ Bind map from text to text to keyword-table:
         "awaited" : "Awaited",
         "pull" : "Pull",
         "cite" : "Cite",
-        "catalogue" : "CatalogueKw",
+        "catalog" : "CatalogKw",
         "atlas" : "AtlasKw",
         "directory" : "DirectoryKw",
         "path" : "PathKw",

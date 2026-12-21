@@ -1,21 +1,21 @@
-# catalogue and atlas
+# catalog and atlas
 
 ## Purpose
 
-A catalogue is a series that holds values of several types, and an atlas a map whose values may be of several types.
+A catalog is a series that holds values of several types, and an atlas a map whose values may be of several types.
 
 ## Syntax
 
 ```
-a catalogue of (<type> or <type>) with (<value>, …)
-a catalogue with (<value>, …)
+a catalog of (<type> or <type>) with (<value>, …)
+a catalog with (<value>, …)
 an atlas from <type> to (<type> or <type>) with (<key> : <value>, …)
 an atlas
 ```
 
 ## Semantics
 
-**A catalogue** is a series of a union, and an **atlas** a map whose values are a union. Each does everything a series or a map does.
+**A catalog** is a series of a union, and an **atlas** a map whose values are a union. Each does everything a series or a map does.
 
 **Closed or open.** A closed one lists its types, and a value outside them is refused. An open one, with no types given, takes any value: `an atlas` alone has text keys and any value.
 
@@ -23,12 +23,12 @@ an atlas
 
 **Passing an open one** where an interface is wanted is refused: name the element type.
 
-`catalogue` and `atlas` are reserved words.
+`catalog` and `atlas` are reserved words.
 
 ## Examples
 
 ```cufet
-Define items as a catalogue of (number or text) with (42, "hello").
+Define items as a catalog of (number or text) with (42, "hello").
 For each thing in items, repeat:
     Judge thing, where it is:
         A number, state it + 1.

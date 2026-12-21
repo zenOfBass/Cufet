@@ -116,7 +116,7 @@ def classify(cufet, scratch, raw, previous_tag):
     # mislabelling an illustration retires nothing today and then hides a genuine break later.
     body = [l for l in raw.strip().split("\n") if l.strip()]
 
-    # A catalogue of statement HEADS — `If x is 5:`, `While count < bound, repeat:`,
+    # A catalog of statement HEADS — `If x is 5:`, `While count < bound, repeat:`,
     # `In case of failure:`. The docs list these to show surface forms; a body would be noise.
     #
     # ⚠ TWO block-opening heads in a row is NOT this shape, even though it looks like it: the
@@ -126,7 +126,7 @@ def classify(cufet, scratch, raw, previous_tag):
     if body and all(l.rstrip().endswith((":", ",")) or l.lstrip().startswith("←") for l in body):
         return "cufet-fragment"
 
-    # A catalogue of PHRASES — `nums sorted`, `the length of s`. No statement ends here at all,
+    # A catalog of PHRASES — `nums sorted`, `the length of s`. No statement ends here at all,
     # so nothing was ever meant to run.
     if body and not any(l.rstrip().endswith(".") for l in body):
         return "cufet-fragment"
@@ -170,8 +170,8 @@ def main():
                     continue
                 counts[tag] = counts.get(tag, 0) + 1
                 edits.append((open_at, tag))
-                # ⚠ A counter-example mislabelled as a fragment quietly retires a real check, and
-                # a live sample mislabelled `refused` hides a broken doc. Both are invisible to
+                # ⚠ A counter-example mislabeled as a fragment quietly retires a real check, and
+                # a live sample mislabeled `refused` hides a broken doc. Both are invisible to
                 # everything downstream, so this is the category a person has to read.
                 if tag == "cufet-refused":
                     review.append(f"  {path}:{open_at + 2}  |  " + raw.strip().split(chr(10))[0][:62])
@@ -194,7 +194,7 @@ def main():
         print(f"  {tag:16} {n}")
     if review:
         print()
-        print("proposed cufet-refused — read these, they are what judgement decides:")
+        print("proposed cufet-refused — read these, they are what judgment decides:")
         for line in review:
             print(line)
     if not args.apply:

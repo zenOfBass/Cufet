@@ -68,4 +68,4 @@ Clubs
 
 ## See also
 
-[`Insert`](insert.md) · [`Remove`](remove.md) · [`For each`](for-each.md) · [range](range.md) · [Sorting](sorting.md) · [Access](access.md) · [catalogue and atlas](catalogue-and-atlas.md) · [Regions](regions.md)
+[`Insert`](insert.md) · [`Remove`](remove.md) · [`For each`](for-each.md) · [range](range.md) · [Sorting](sorting.md) · [Access](access.md) · [catalog and atlas](catalog-and-atlas.md) · [Regions](regions.md)

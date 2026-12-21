@@ -1,4 +1,4 @@
-/*  A file checked where it sits — `BookLoading.Neighbours`, `ProjectTree` and `SourceMap` in C#.
+/*  A file checked where it sits — `BookLoading.Neighbors`, `ProjectTree` and `SourceMap` in C#.
 
     ★ A file inside a PROJECT — under a folder holding `blueprint.cufe` — is part of more than
     itself: the files of its folder, and of each folder above it in its namespace, are part of its
@@ -522,7 +522,7 @@ Pull a book on collections.
         Return found.
     Done.
 
-    /// What a neighbour contributes: everything it declares, and nothing it does.
+    /// What a neighbor contributes: everything it declares, and nothing it does.
     Bind node to declarations-only, given (the node statements):
         Define kept as cast listed.
         For each statement in statements's children, repeat:
@@ -616,7 +616,7 @@ Pull a book on collections.
             "Rename one of them. Folders beside each other may share a name; a folder and one above it may not.").
     Done.
 
-    // ── Neighbours ────────────────────────────────────────────────────────
+    // ── Neighbors ────────────────────────────────────────────────────────
 
     /// The program with what its folder and the folders above it declare brought in ahead of it, and
     /// every folder or namespace it qualifies loaded under its own names — unchanged when the file is
@@ -679,7 +679,7 @@ Pull a book on collections.
         Return unseen-names.
     Done.
 
-    Bind node or failure to with-neighbours unto checker, given (the node statements):
+    Bind node or failure to with-neighbors unto checker, given (the node statements):
         If one's source-file is "", return statements.
         Define self as one's source-file.
         If (cast file-part on (self) in lowercase) is "blueprint.cufe", return statements.
@@ -913,7 +913,7 @@ Pull a book on collections.
         Cast refuse-a-shadowed-namespace on (written, qualifiers, own-name) or pass the failure off.
         Cast refuse-a-member-not-there on (written, reach) or pass the failure off.
 
-        // ⚠⚠ A loaded group does not see the program that loaded it — C#'s note in `Neighbours`. A
+        // ⚠⚠ A loaded group does not see the program that loaded it — C#'s note in `Neighbors`. A
         // name the group writes and does not declare is renamed in it as though it owned it, and is
         // refused; a name it declares below its top level is left alone, and this file's
         // declaration of it renamed instead.

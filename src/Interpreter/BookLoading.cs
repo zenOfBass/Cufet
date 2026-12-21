@@ -160,7 +160,7 @@ public static class BookLoading
     /// <remarks>
     /// ⚠ No blueprint above the file means NO PROJECT, and everything gated on this is then
     /// exactly what it was before any of it existed: the pulling file's own directory and nowhere
-    /// else, and no neighbours. A loose `.cufe` in a downloads folder keeps working and keeps
+    /// else, and no neighbors. A loose `.cufe` in a downloads folder keeps working and keeps
     /// meaning the same thing — and so does every file under `examples/`, which is why the
     /// directory-namespace rule could land without touching the corpus.
     /// </remarks>
@@ -214,18 +214,18 @@ public static class BookLoading
     /// 2026-09-20 in `docs/DESIGN.md` after `tools/snake` met the module system three times in a
     /// session. A folder's files already ARE a group of declarations under one name; a `Pull`
     /// between two of them says that a second time, and saying it twice is what this removes.
-    /// Nothing is renamed and nothing is hidden — neighbours are one scope by definition, which is
+    /// Nothing is renamed and nothing is hidden — neighbors are one scope by definition, which is
     /// the whole difference between this and <see cref="MakePrivate"/>.
     /// </para>
     /// <para>
     /// ⚠⚠ GATED ON A BLUEPRINT ABOVE, and that gate is what makes the rule safe to land. A file
-    /// with no project over it has no neighbours, so every `.cufe` under `examples/` behaves
+    /// with no project over it has no neighbors, so every `.cufe` under `examples/` behaves
     /// exactly as it did — which matters, because top-level name collisions between files in one
     /// directory are everywhere there (`play` in five files of `examples/parsing` alone) and not
     /// one of those directories is a project.
     /// </para>
     /// <para>
-    /// ★★ ONLY THE FILE YOU RUN RUNS. A neighbour contributes its top-level DECLARATIONS and
+    /// ★★ ONLY THE FILE YOU RUN RUNS. A neighbor contributes its top-level DECLARATIONS and
     /// nothing else — see <see cref="DeclarationsOnly"/>. That is not the same decision as
     /// <see cref="RefuseAProgram"/>, and deliberately: a pulled file is a LIBRARY and may not be a
     /// program, but two programs sharing a directory is the ordinary case — `tools/shell.cufe` and
@@ -234,17 +234,17 @@ public static class BookLoading
     /// </para>
     /// <para>
     /// ⚠ `blueprint.cufe` is in the directory and is NOT in the namespace, in either direction: it
-    /// is never brought in as a neighbour, and checking it brings in nobody. It describes the
+    /// is never brought in as a neighbor, and checking it brings in nobody. It describes the
     /// project rather than belonging to it, and letting it join would mean `cufet build` parsed
     /// every file in the root to read a plan.
     /// </para>
     /// <para>
-    /// ★ Neighbours are taken in FILENAME ORDER, ordinal. The order cannot change what a program
+    /// ★ Neighbors are taken in FILENAME ORDER, ordinal. The order cannot change what a program
     /// means — declarations are hoisted — but it decides which file a collision refusal calls the
     /// first one, and two backends must agree about that.
     /// </para>
     /// </remarks>
-    public static IReadOnlyList<IStatement> Neighbours(
+    public static IReadOnlyList<IStatement> Neighbors(
         IReadOnlyList<IStatement> statements, string? sourceFile, SourceMap map,
         IReadOnlySet<IStatement>? prelude = null)
     {
@@ -702,7 +702,7 @@ public static class BookLoading
     /// </para>
     /// <para>
     /// ⚠⚠ ONLY WHERE THE NAMESPACE REALLY DECLARES THE MEMBER, and that condition is the safety
-    /// story, not an optimisation. This pass runs before any scope exists, so it cannot tell a
+    /// story, not an optimization. This pass runs before any scope exists, so it cannot tell a
     /// directory's name from a LOCAL that happens to share it — and a local named `terminals`
     /// whose object has a `read-key` is the one shape that would be captured wrongly. Requiring
     /// the member to exist narrows that to a coincidence in both halves at once, and the
@@ -867,7 +867,7 @@ public static class BookLoading
     /// <para>
     /// ⚠ A type a module CARRIES is not here either. It is nested inside the module's definition
     /// rather than a statement, and <see cref="ModuleTypeLifting"/> gives it a name with the
-    /// module's in it — so two neighbours may each carry a `spot` without collision.
+    /// module's in it — so two neighbors may each carry a `spot` without collision.
     /// </para>
     /// </remarks>
     private static IEnumerable<(string Name, int Line, int Column)> TopLevelNames(
@@ -899,12 +899,12 @@ public static class BookLoading
             }
     }
 
-    /// <summary>What a neighbour contributes: everything it DECLARES, and nothing it DOES.</summary>
+    /// <summary>What a neighbor contributes: everything it DECLARES, and nothing it DOES.</summary>
     /// <remarks>
     /// <para>
     /// ★★ The allowlist is <see cref="RefuseAProgram"/>'s, used as a FILTER instead of as a
     /// refusal — so the two answers to "what is a declaration" stay one answer. What differs is
-    /// only what happens to the rest: a pulled library may not have any, and a neighbour simply
+    /// only what happens to the rest: a pulled library may not have any, and a neighbor simply
     /// keeps its own.
     /// </para>
     /// <para>

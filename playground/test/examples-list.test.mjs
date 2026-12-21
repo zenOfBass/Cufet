@@ -68,7 +68,7 @@ test('the menu shows each example by a label, not its file name', () => {
         assert.ok(typeof example.label === 'string' && example.label.trim().length > 0,
             `${example.path} has no label, so the menu would show nothing for it`);
         assert.ok(example.label !== example.name || /\s|[A-Z]/.test(example.label),
-            `${example.path} is labelled with its file name, "${example.label}"`);
+            `${example.path} is labeled with its file name, "${example.label}"`);
     }
     const labels = listed.map(e => e.label);
     assert.deepEqual(labels.filter((l, i) => labels.indexOf(l) !== i), [], 'two examples share a label');
@@ -85,7 +85,7 @@ test('every listed example runs here', () => {
 
     assert.deepEqual(broken, [],
         'an example is offered in the picker that cannot do what it demonstrates here. Either a scan in '
-        + 'build.mjs stopped recognising the construct, an example started needing more stack than a '
+        + 'build.mjs stopped recognizing the construct, an example started needing more stack than a '
         + 'browser has, or the runtime gained a new way to refuse:\n  ' + broken.join('\n  '));
 });
 

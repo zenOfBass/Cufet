@@ -124,8 +124,8 @@ build in one step, and can also re-enable `InvariantGlobalization` (see the cspr
 
 - **Syntax highlighting.** The plan is to feed Monaco the *same* TextMate grammar the VS Code
   extension uses, through `monaco-editor-textmate` + `vscode-oniguruma`, rather than hand-port it
-  to Monarch — one grammar, so the two cannot drift. That bridge is also what lets a VS Code colour
-  theme work, since themes are scope→colour rules Monarch cannot consume.
+  to Monarch — one grammar, so the two cannot drift. That bridge is also what lets a VS Code color
+  theme work, since themes are scope→color rules Monarch cannot consume.
 - **Diagnostics.** `Check(source)` already returns JSON and is unused by the page.
 - **Running off the main thread.** The interpreter runs synchronously, so an accidental infinite
   loop freezes the tab. Worth fixing before the page is public.

@@ -95,7 +95,7 @@ public class NotASeriesTests
     [InlineData("Pull a book on collections.\n    Define x as a set of number with (1, 2).\n    State the number of x.\nDone.")]
     [InlineData("State item 1 of range 1 to 3.")]
     [InlineData("Pull a book on collections.\n    Define x as a chase.\n    Insert \"abc\" into x.\n    State item 1 of x.\n    State the number of x.\nDone.")]
-    [InlineData("Pull a book on collections.\n    Define x as a catalogue with (1, \"two\").\n    State the last of x.\nDone.")]
+    [InlineData("Pull a book on collections.\n    Define x as a catalog with (1, \"two\").\n    State the last of x.\nDone.")]
     [InlineData("Define x as a record with (1, 2).\nDefine n as 1.\nState item n of x.")]
     [InlineData("Define object pair with (number, number).\nDefine x as a new pair { 1, 2 }.\nDefine n as 1.\nState item n of x.")]
     [InlineData(Maybe + "If x is not void, state item 1 of x.")]

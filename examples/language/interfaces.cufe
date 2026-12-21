@@ -11,15 +11,15 @@
    ★ AN INTERFACE IS A PARAMETER TYPE AND NOTHING ELSE. It cannot be the
    element type of a container, a field, or a return type. That is what
    makes it free: the concrete type is known at every call site, so each
-   conformer gets its own specialised copy of the function — no vtables,
+   conformer gets its own specialized copy of the function — no vtables,
    no type tags, no dispatch at runtime.
 
    So a mixed crew is held as a CLOSED UNION, and Judge narrows each
    element back to a concrete type before the call. The union says which
    animals exist; the interface says what they must be able to do. Writing
-   `a catalogue with (...)` instead infers an OPEN union from the values
+   `a catalog with (...)` instead infers an OPEN union from the values
    and the call is refused — correctly, since an open union has no fixed
-   set of conformers to specialise for. */
+   set of conformers to specialize for. */
 
 Define interface crosser for {
     The text function crossing-style,
@@ -59,14 +59,14 @@ Bind text to herald-line, given (announcer who), "herald-line: {cast announce on
 
 Bind void to play:
     Define trickster as a new hopper { the name "Hopper" }.
-    Define crew as a catalogue of (hopper or thunderbird or beaver) with (
+    Define crew as a catalog of (hopper or thunderbird or beaver) with (
         trickster,
         a new thunderbird { the name "Thunderbird" },
         a new beaver { the name "Beaver" }).
     Define distance as 12.
     /* Judge narrows `it` to one concrete animal per arm, which is what
        report-crossing needs — the arms look repetitive because each one
-       compiles to a different specialisation. */
+       compiles to a different specialization. */
     For each who in crew, repeat:
         Judge who, where it is:
             A hopper, State cast report-crossing on (it, distance).

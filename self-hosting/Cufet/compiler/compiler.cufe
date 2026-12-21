@@ -88,7 +88,7 @@ Pull books on collections, and the c-language.
             Return "refused\t{cast flattened on (said)}".
         Done.
         // A program that only declares is a library, and `cufet build` refuses to build one — asked,
-        // as it asks, of the checked program: the bundled books left out, a folder's neighbours not.
+        // as it asks, of the checked program: the bundled books left out, a folder's neighbors not.
         If cast nothing-to-run on (handed-on):
             Return "library\t'{source-file}' declares things but never does anything — there is nothing to run.".
         Done.

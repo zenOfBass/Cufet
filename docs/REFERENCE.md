@@ -36,7 +36,7 @@ Cufet either runs interpreted or compiles to a native binary, and the two share 
     - [Series (collections)](#series-collections)
     - [Maps](#maps)
     - [Records](#records)
-    - [Catalogue and atlas (heterogeneous collections)](#catalogue-and-atlas-heterogeneous-collections)
+    - [Catalog and atlas (heterogeneous collections)](#catalog-and-atlas-heterogeneous-collections)
     - [Bit patterns (`bits`)](#bit-patterns-bits)
       - [Writing one](#writing-one)
       - [Width comes from the digit count](#width-comes-from-the-digit-count)
@@ -378,7 +378,7 @@ Done.
 a number
 ```
 
-**Every case is handled.** Over a closed union, arms naming every case need no `Otherwise`, and a missing case is refused ("this judgement does not cover fact"). Anything else needs `Otherwise`:
+**Every case is handled.** Over a closed union, arms naming every case need no `Otherwise`, and a missing case is refused ("this judgment does not cover fact"). Anything else needs `Otherwise`:
 
 ```cufet-fragment
 Judge thing, where it is:
@@ -427,15 +427,15 @@ Done.
 job control: bg
 ```
 
-- A judgement on values always needs `Otherwise`, and narrows nothing, so it works on a subject that is not a union.
+- A judgment on values always needs `Otherwise`, and narrows nothing, so it works on a subject that is not a union.
 - An arm's value is a literal: a number, text, a bit pattern, `true` or `false`.
-- One judgement cannot mix value arms and type arms.
+- One judgment cannot mix value arms and type arms.
 
 **Arms** take a comma for one statement, or a colon and `Done.` for a block, as `If` does.
 
 - Nothing may follow `Otherwise`.
 - An arm that an earlier one already covers never runs; `cufet check` warns.
-- A judgement whose arms all return counts as returning.
+- A judgment whose arms all return counts as returning.
 - An arm that means "do nothing" still has to say something: there is no empty statement.
 
 ---
@@ -523,7 +523,7 @@ Each of these is refused when the program is checked.
 
 | Shape | Instead |
 | --- | --- |
-| `Bury` in the `Otherwise` of a judgement whose arms name types, over a subject that is not a union | Make the subject a closed union, so the leftover cases have names. A judgement whose arms name values is fine. |
+| `Bury` in the `Otherwise` of a judgment whose arms name types, over a subject that is not a union | Make the subject a closed union, so the leftover cases have names. A judgment whose arms name values is fine. |
 | A `Judge` inside another, in a burying body | Give the inner subject a name of its own. |
 | `Bury` inside `Try to` or a rabbit block | — |
 | `Bury` inside `For each` over a map | Loop over a series. |
@@ -551,7 +551,7 @@ For each one-stash in many, repeat: State unbury one-stash. Done.   // 1, 10
 For each one-stash in many, repeat: State unbury one-stash. Done.   // 2, 11
 ```
 
-A `bury` inside a type test or a judgement keeps its narrowing when it resumes:
+A `bury` inside a type test or a judgment keeps its narrowing when it resumes:
 
 ```cufet
 Bind number to sizes, given (the rabbit helper, the series of (number or text) items):
@@ -942,13 +942,13 @@ A series given records works out their shape; an empty one says it with `like (�
 
 ---
 
-### Catalogue and atlas (heterogeneous collections)
+### Catalog and atlas (heterogeneous collections)
 
-A **catalogue** is a series of a union, and an **atlas** a map whose values are a union. Each is closed, listing its types, or open, taking any:
+A **catalog** is a series of a union, and an **atlas** a map whose values are a union. Each is closed, listing its types, or open, taking any:
 
 ```cufet-fragment
-Define items as a catalogue of (number or text) with (42, "hello").
-Define open-items as a catalogue with (42, "hello", (1 = 1)).
+Define items as a catalog of (number or text) with (42, "hello").
+Define open-items as a catalog with (42, "hello", (1 = 1)).
 Define mp as an atlas from text to (number or text) with ("x" : 42, "y" : "hello").
 Define anything as an atlas.                     ← text keys, any value
 ```
@@ -1183,7 +1183,7 @@ State the number of (cast first-two on (nums)).      → 2
 State the first of (cast first-two on (words)).      → "a"
 ```
 
-A name used once is a misspelt type, not a blank. A blank must appear in something passed in, and means one type throughout a call.
+A name used once is a misspelled type, not a blank. A blank must appear in something passed in, and means one type throughout a call.
 
 **A field may hold a function**, written as a function-typed parameter is: the return type, `function`, the field's name, then `given (…)`:
 ```cufet
@@ -1461,7 +1461,7 @@ Done.                              ← the unmaker runs here
 
 #### Recursive shapes
 
-An object cannot hold its own type by value, even through `voidable`, a record or a catalogue case: its fields are stored inline, so it would have no end. This is refused:
+An object cannot hold its own type by value, even through `voidable`, a record or a catalog case: its fields are stored inline, so it would have no end. This is refused:
 
 ```cufet-refused
 Define object node with (the text label, the voidable node next).
@@ -1594,7 +1594,7 @@ Bind number to eval, given (the add-node node):
     Return node's left + node's right.
 Done.
 
-Define nodes as a catalogue of (num-node or add-node) with (
+Define nodes as a catalog of (num-node or add-node) with (
     a new num-node { the value 1 },
     a new add-node { the left 2, the right 3 }).
 
@@ -1881,7 +1881,7 @@ A union holds one of several listed types:
 Define the (number or text) x as 42.
 ```
 
-Without narrowing, a union can only be stored, passed, compared with `is` and `is not`, and put in a catalogue or atlas. Anything that needs one type, such as arithmetic or `the length of`, needs it narrowed first.
+Without narrowing, a union can only be stored, passed, compared with `is` and `is not`, and put in a catalog or atlas. Anything that needs one type, such as arithmetic or `the length of`, needs it narrowed first.
 
 #### `is a <type>` / `is not a <type>`
 
@@ -2575,14 +2575,14 @@ Pull a rabbit.
                 State "packing {order but void is "nothing"}".
             Done.
             Have dispatcher start a task for a ticket in cancels:
-                State "cancelling ticket {ticket but void is 0}".
+                State "canceling ticket {ticket but void is 0}".
             Done.
         Done.
     Done.
 Done.
 ```
 ```output
-cancelling ticket 17
+canceling ticket 17
 packing kale
 packing carrots
 ```
@@ -2616,7 +2616,7 @@ Pull a rabbit.
                 Done.
             Done.
             Have dispatcher start a task for a ticket in cancels:
-                State "cancelling ticket {ticket but void is 0}".
+                State "canceling ticket {ticket but void is 0}".
                 Increment handled by 1.
             Done.
         Done.
@@ -2625,7 +2625,7 @@ Done.
 ```
 ```output
 packing kale
-cancelling ticket 17
+canceling ticket 17
 ```
 
 An automatic rabbit refuses a task that waits on nothing, a named task, a task given to it from inside one of its own tasks, and `for … in …` on any other rabbit's task.
@@ -2860,7 +2860,7 @@ State cast terminals's read-key.       ← tools/snake/snake.cufe reaching tools
 ```
 
 - A directory offers what its files declare: functions, object types, interfaces and `permanently` constants. A plain top-level `Define` belongs to its own file.
-- ⚠ **Only the file you run runs.** Its neighbours contribute their declarations and nothing else, so two programs can share a directory.
+- ⚠ **Only the file you run runs.** Its neighbors contribute their declarations and nothing else, so two programs can share a directory.
 - One name declared twice in a directory is refused, naming both files.
 - A name that is also a directory of the project is refused. A directory's own names are used bare inside it: `put`, not `terminals's put`.
 - Books, modules and `Pull` still work inside a project. They are for a book in `books/` and for a region's lifetime.
@@ -2977,7 +2977,7 @@ cufet pulls program.cufe            list the FILES it brings in
 cufet page book.cufe                write a reader's page for the book in it
 ```
 
-- `build` needs `gcc` on your `PATH`; the C it writes needs nothing beyond `-O2`, `-pthread` and `-lm`. Builds are always optimised.
+- `build` needs `gcc` on your `PATH`; the C it writes needs nothing beyond `-O2`, `-pthread` and `-lm`. Builds are always optimized.
 - `cufet build` with no file builds what `blueprint.cufe` describes ([BOOKS.md](BOOKS.md#blueprints-blueprints)); `cufet build blueprint.cufe` is refused.
 - A file whose top level only declares things has nothing to run, and `build` and `run` refuse it. `check` accepts it, so a library can be checked.
 - `install` fetches the books the blueprint pins, with `git`, into `books/` ([BOOKS.md](BOOKS.md#pinned-books-cufet-install)). ⚠ Reading a fetched book's pins runs its blueprint, so installing a book runs code from its repository; `install` names each blueprint before running it.
@@ -2993,9 +2993,9 @@ repl.cufe: shell.cufe
 repl.cufe: terminals/terminals.cufe
 ```
 
-It reports what was actually loaded, including neighbours in the same directory and files pulled by pulled files, but not bundled books. It works on a file that does not type-check.
+It reports what was actually loaded, including neighbors in the same directory and files pulled by pulled files, but not bundled books. It works on a file that does not type-check.
 
-**`check --as=<path>`** (and `tokens --as=`) checks a file as though it were at another path, since neighbours and books are found from where a file is. An editor uses it for unsaved text.
+**`check --as=<path>`** (and `tokens --as=`) checks a file as though it were at another path, since neighbors and books are found from where a file is. An editor uses it for unsaved text.
 
 **`cufet check --native`** also runs the compiler, without `gcc`, and reports what it would refuse. Only `cufet build` proves a program builds. If `gcc` refuses the C, that is a bug in Cufet, and the message says so.
 

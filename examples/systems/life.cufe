@@ -64,7 +64,7 @@ Pull a book on collections.
         Return the characters from spot to spot of row is "#".
     Done.
 
-    Bind number to neighbours, given (the series of text board, the number down, the number across):
+    Bind number to neighbors, given (the series of text board, the number down, the number across):
         Define total as 0.
         For each step-down in range 0 - 1 to 1, repeat:
             For each step-across in range 0 - 1 to 1, repeat:
@@ -91,7 +91,7 @@ Pull a book on collections.
         For each down in range 1 to height, repeat:
             Define row as a chase.
             For each across in range 1 to width, repeat:
-                Define count as cast neighbours on (board, down, across).
+                Define count as cast neighbors on (board, down, across).
                 Define here as cast live-at on (board, down, across).
 
                 Define lives as false.

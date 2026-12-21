@@ -41,11 +41,11 @@ Define object pair of left-thing of right-thing with (
     the right-thing other-side
 ).
 
-Define labelled as a new pair of number of text { the one-side 7, the other-side "seven" }.
+Define labeled as a new pair of number of text { the one-side 7, the other-side "seven" }.
 
 State "".
 State "Two blanks, filled in order:".
-State "  {labelled's one-side converted to text} is spelled {labelled's other-side}".
+State "  {labeled's one-side converted to text} is spelled {labeled's other-side}".
 
 // ── A function with a blank ────────────────────────────────────────────────────────────────────
 //

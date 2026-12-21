@@ -506,7 +506,7 @@ public class ChaseTests
     /// ★ It reached TWO of the three book-introduced types — `matrix` and `blueprints`' `step`.
     /// `chase` escaped only because a bare `a chase` is a complete construction, so it never
     /// failed the lookup that leads here. Every other collection can be built with no tail
-    /// (`a catalogue`, `an atlas`, `a series of number`, `a set of text`); `matrix` alone cannot,
+    /// (`a catalog`, `an atlas`, `a series of number`, `a set of text`); `matrix` alone cannot,
     /// which is why it was the one that walked into the wrong sentence.
     /// </remarks>
     [Fact]

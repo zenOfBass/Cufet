@@ -166,7 +166,7 @@ public sealed partial class TypeChecker
             $"'a random item from' requires a series, but found a {FormatType(seriesType)}",
             null, ri.Line, ri.Column,
             $"pick a random item from a {FormatType(seriesType)}",
-            "'a random item from' works on any series or catalogue.");
+            "'a random item from' works on any series or catalog.");
     }
 
     private CufetType InferRandomlyShuffled(RandomlyShuffled rs)
@@ -179,7 +179,7 @@ public sealed partial class TypeChecker
             $"'randomly shuffled' requires a series, but found a {FormatType(seriesType)}",
             null, rs.Line, rs.Column,
             $"shuffle a {FormatType(seriesType)}",
-            "'randomly shuffled' works on any series or catalogue.");
+            "'randomly shuffled' works on any series or catalog.");
     }
 
     private CufetType InferRandomGuess(RandomGuess rg)

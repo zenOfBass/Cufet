@@ -109,7 +109,7 @@ public enum TokenType
     In,       // "in" — also reserved for future membership test
 
     // ── Collections — operations ──────────────────────────────────────────
-    // ★ `first`..`tenth` and `last` have NO token: they are contextual identifiers, recognised
+    // ★ `first`..`tenth` and `last` have NO token: they are contextual identifiers, recognized
     // only in `the <ordinal> of <series>`. See OrdinalIdentifierTests.
     Item,     // "item" — parametric element access
     Of,       // "of" — connects element access / length to series name
@@ -178,7 +178,7 @@ public enum TokenType
     // ── Chance book (randomness) ───────────────────────────────────────────────
     Random,   // "random"   — in "a random number/item/guess"
     Randomly, // "randomly" — in "randomly shuffled <series>"
-    // 'seed' has no token: it is contextual, recognised by Parser.IsSeedStatement, so a program
+    // 'seed' has no token: it is contextual, recognized by Parser.IsSeedStatement, so a program
     // that never pulls the chance book keeps the name.
 
     // ── Range ─────────────────────────────────────────────────────────────────
@@ -221,7 +221,7 @@ public enum TokenType
     // ★ `book`, `books` and `rabbit` have NO token, deliberately — they are matched by lexeme
     // where the shape needs them, so `For each book in books` stays writable. See Lexer.cs.
     Pull,   // "pull"   — in "Pull a book on <name> [as <local>]." / "Pull books on <n>, <n>, ..."
-    CatalogueKw, // "catalogue" — heterogeneous series: element type is a union
+    CatalogKw, // "catalog" — heterogeneous series: element type is a union
     AtlasKw,     // "atlas"     — heterogeneous map:    value  type is a union
 
     Matrix,    // "matrix"  — type introduced by the 'collections' book

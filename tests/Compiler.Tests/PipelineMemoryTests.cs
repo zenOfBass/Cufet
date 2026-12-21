@@ -82,8 +82,8 @@ public class PipelineMemoryTests : PipelineTestBase
             State keeper's tag.
             """;
         Assert.Equal(InterpretRaw(intoObjectField), CompileRaw(intoObjectField));
-        const string intoCatalogue = """
-            Define keeper as a catalogue of (number or text) with (0).
+        const string intoCatalog = """
+            Define keeper as a catalog of (number or text) with (0).
             Pull a rabbit.
                 Insert ("a" joined to "b") into keeper.
             Done.
@@ -91,7 +91,7 @@ public class PipelineMemoryTests : PipelineTestBase
                 State k.
             Done.
             """;
-        Assert.Equal(InterpretRaw(intoCatalogue), CompileRaw(intoCatalogue));
+        Assert.Equal(InterpretRaw(intoCatalog), CompileRaw(intoCatalog));
     }
 
     [Fact]
@@ -611,10 +611,10 @@ public class PipelineMemoryTests : PipelineTestBase
     // set is filled by a discovery PRE-PASS (a fixed point), then CAT.1's machinery does the rest.
 
     [Fact]
-    public void OpenCatalogue_DiscoversCaseSet_AndNarrows()
+    public void OpenCatalog_DiscoversCaseSet_AndNarrows()
     {
         const string src = """
-            Define mixed as a catalogue with (1, "two", true).
+            Define mixed as a catalog with (1, "two", true).
             State the number of mixed.
             For each m in mixed, repeat:
                 If m is a number, State "n".

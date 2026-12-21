@@ -173,7 +173,7 @@ public class PipelinePathActionTests : PipelineTestBase
     }
 
     /// <remarks>
-    /// ★★ `make` IS NOT RESERVED. It is recognised only at a statement head with `directory`
+    /// ★★ `make` IS NOT RESERVED. It is recognized only at a statement head with `directory`
     /// following, the same way `output`, `Seed` and `The current directory` already are — so a word
     /// this ordinary stays available to every program. Spending it would have cost a name forever,
     /// and the naming rule's first question is whether a keyword is needed at all.

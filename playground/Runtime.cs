@@ -127,7 +127,7 @@ public static partial class Runtime
         $$"""{"line":{{line}},"severity":"{{severity}}","message":{{JsonString(message)}}}"""
         + "\n";
     // The name-kind layer the TextMate grammar cannot produce — the same walk `cufet tokens` runs,
-    // so the page and the editor colour a name from one source of truth. One JSON object per line,
+    // so the page and the editor color a name from one source of truth. One JSON object per line,
     // matching the CLI's shape. A program that does not type-check has no reliable kinds to report,
     // so it yields nothing rather than guesses: the squiggles from Check are the answer then.
     [JSExport]
@@ -137,7 +137,7 @@ public static partial class Runtime
         {
             var tokens  = new CufetLexer(source).Tokenize();
             var program = new Parser(tokens).Parse();
-            // See Run. Colouring a name that a loaded book declared needs the same loading.
+            // See Run. Coloring a name that a loaded book declared needs the same loading.
             var checker = new TypeChecker { SourceDirectory = "." };
             checker.Check(program);
 

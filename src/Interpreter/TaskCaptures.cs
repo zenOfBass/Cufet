@@ -21,7 +21,7 @@ namespace Cufet.Interpreter;
 /// <para>
 /// ★ Every walk here is keyed on the NAMESPACE rather than on IExpression/IStatement, because
 /// `ConditionArm` and `JudgeArm` implement neither and a walk keyed on the interfaces reads past
-/// the body of every `If` and every judgement. That is the most-repeated bug in this codebase.
+/// the body of every `If` and every judgment. That is the most-repeated bug in this codebase.
 /// </para>
 /// </remarks>
 public static class TaskCaptures
@@ -173,7 +173,7 @@ public static class TaskCaptures
         // ★ Keyed on the NAMESPACE, not on IExpression/IStatement — the same correction AstSearch
         // carries, and for the same reason. `ConditionArm` and `JudgeArm` are plain records that
         // HOLD statements without implementing either interface, so matching the interfaces walked
-        // straight past the condition AND the body of every `If` arm and every judgement.
+        // straight past the condition AND the body of every `If` arm and every judgment.
         //
         // The symptom was a task or closure that referenced an enclosing variable ONLY inside an
         // `If` arm: the name never reached `refs`, so it was never captured, and the emitted C said

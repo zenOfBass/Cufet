@@ -47,7 +47,7 @@
       and printed numbers with the ambient culture, so `1.5` was fifteen on a German machine and
       threw on a French one, while the compiled program printed 1.5 either way. Both are pinned to
       the invariant culture now (see CultureTests), which is what makes this flag a no-op for
-      behaviour — there is nothing culture-sensitive left for it to change.
+      behavior — there is nothing culture-sensitive left for it to change.
 
       ★ The playground is where that mattered most, because here the culture is the VISITOR's
       browser locale: one page could print two different answers to two readers.

@@ -6,7 +6,7 @@ namespace Cufet.Interpreter.Tests;
 
 // `void` written as a TYPE, and `at` used as an index — two gaps closed on 2026-09-26.
 //
-// ★ Everything past the parser already expected `void` as a type: `(T or void)` normalised to a
+// ★ Everything past the parser already expected `void` as a type: `(T or void)` normalized to a
 // voidable, the compiler's `is a` had an arm for it. No path produced one, so `x is a void`,
 // `(number or void)` and a Judge arm `A void` all died as "expected type name".
 public class VoidAsATypeTests
@@ -42,7 +42,7 @@ public class VoidAsATypeTests
         var program = new Parser(new CufetLexer(Lookup
             + "Judge count, where it is:\n    A number, state \"some\".\nDone.").Tokenize()).Parse();
         var ex = Assert.Throws<TypeException>(() => new TypeChecker().Check(program));
-        Assert.Contains("this judgement does not cover void", ex.Message);
+        Assert.Contains("this judgment does not cover void", ex.Message);
     }
 
     [Fact]

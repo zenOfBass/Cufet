@@ -101,7 +101,7 @@ public class PipelineRabbitModeTests : PipelineTestBase
                             Done.
                         Done.
                         Have dispatcher start a task for a ticket in cancels:
-                            State "cancelling ticket {ticket but void is 0}".
+                            State "canceling ticket {ticket but void is 0}".
                             Increment handled by 1.
                         Done.
                     Done.
@@ -109,7 +109,7 @@ public class PipelineRabbitModeTests : PipelineTestBase
                 State "handled {handled}".
             Done.
             """;
-        Assert.Equal("packing kale\npacking carrots\ncancelling ticket 17\ncancelling ticket 18\nhandled 4", Interpret(src));
+        Assert.Equal("packing kale\npacking carrots\ncanceling ticket 17\ncanceling ticket 18\nhandled 4", Interpret(src));
         Assert.Equal(Interpret(src), Compile(src));
     }
 

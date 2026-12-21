@@ -27,7 +27,7 @@ before(async () => {
 
 /** Everything a player can finish, from nothing done, playing in any order: and never `without`. */
 function reachable(without = new Set()) {
-    const near = map.neighbours(map.LINES), done = new Set();
+    const near = map.neighbors(map.LINES), done = new Set();
     for (;;) {
         const open = map.PLACES.filter(p => !done.has(p.id) && !without.has(p.id) && map.stateOf(p, done, near) === 'open');
         if (open.length === 0) return done;
@@ -66,7 +66,7 @@ test('the nine lessons are one trail, and the garden starts at Void', () => {
         assert.ok(map.LINES.some(([a, b]) => new Set([a, b]).has(`lesson${i}`) && new Set([a, b]).has(`lesson${i + 1}`)), `no line from lesson ${i} to ${i + 1}`);
     const fromVoid = map.LINES.filter(l => l.includes('lesson9')).flat().filter(id => !id.startsWith('lesson'));
     assert.ok(fromVoid.length > 0, 'nothing in the garden opens off Void');
-    const near = map.neighbours(map.LINES);
+    const near = map.neighbors(map.LINES);
     const first = new Set(map.PLACES.filter(p => map.stateOf(p, new Set(['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9']), near) === 'open').map(p => p.id));
     assert.deepEqual([...first].sort(), [...fromVoid].sort(), 'what opens after the lessons is what Void leads to');
 });

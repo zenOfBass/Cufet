@@ -14,7 +14,7 @@ namespace Cufet.Compiler.Tests;
 /// ★ The reason these are pipeline tests rather than interpreter tests is the monomorphization
 /// claim. Interface polymorphism lives at exactly one position — the function parameter — and the
 /// argument is always a concrete conformer at the call site, so a default has a concrete receiver
-/// every time and specialises per conformer. If that were wrong, the COMPILED side is where it
+/// every time and specializes per conformer. If that were wrong, the COMPILED side is where it
 /// would show, because it has no vtable to fall back on. Every case here asserts the two backends
 /// agree before it asserts anything else.
 ///
@@ -47,7 +47,7 @@ public class PipelineInterfaceDefaultTests : PipelineTestBase
     [Fact]
     public void AConformersOwnMethod_BeatsTheDefault()
     {
-        // Specialisation. `crow` writes its own, `pigeon` does not — one interface, two behaviours,
+        // Specialization. `crow` writes its own, `pigeon` does not — one interface, two behaviors,
         // and the compiled side has to reach a different body per conformer.
         const string src = """
             Define interface speaker for the text function speak.
@@ -77,7 +77,7 @@ public class PipelineInterfaceDefaultTests : PipelineTestBase
     [Fact]
     public void ADefault_CanCallTheRestOfTheContract()
     {
-        // ★ The point of defaults: a body written against the contract, specialised per conformer.
+        // ★ The point of defaults: a body written against the contract, specialized per conformer.
         // `describe` is written once and reaches each type's own `area`. Note `cast area on one`
         // rather than `one's area` — the possessive yields the method, it does not call it.
         const string src = """
@@ -213,9 +213,9 @@ public class PipelineInterfaceDefaultTests : PipelineTestBase
     [Fact]
     public void AMethodPromotedByEmbedding_BeatsTheDefault()
     {
-        // ★ Specialisation has to agree with conformance about what a type "has", and conformance
+        // ★ Specialization has to agree with conformance about what a type "has", and conformance
         // counts a method promoted through an embedded type. If the expansion looked only at the
-        // type's own body it would inject over the embedded one and silently change behaviour.
+        // type's own body it would inject over the embedded one and silently change behavior.
         const string src = """
             Define interface speaker for the text function speak.
 

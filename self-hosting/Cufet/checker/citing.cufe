@@ -436,7 +436,7 @@ Pull a book on collections.
         Return false.
     Done.
 
-    /// `RequireFillable`: a hole nothing can fill, or one its block does not honour.
+    /// `RequireFillable`: a hole nothing can fill, or one its block does not honor.
     Bind void or failure to require-fillable, given (the node block, the node hole, the series of node holes):
         Define name as cast unquoted on (cast field-of on (block, 1)).
         Define block-row as cast number-of on (cast field-of on (block, 3)).
@@ -692,7 +692,7 @@ Pull a book on collections.
             at-row, "cite '{written-name}'",
             "Declare it first: 'Define cufet {written-name} as [ ... ].'")).
     Done.
-    /// What a neighbour's `Cite` may place: a plain `Define` carried in would run.
+    /// What a neighbor's `Cite` may place: a plain `Define` carried in would run.
     Bind node to declarations-among, given (the node filled):
         Define declaring as cast listed.
         For each held in filled's children, repeat:

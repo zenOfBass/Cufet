@@ -18,7 +18,7 @@ namespace Cufet.Interpreter.Tests;
 /// <para>
 /// ⚠ MEASURED 2026-09-16, before this existed: the two places are NOT duplicates, and the ROADMAP's
 /// claim that they "say the same things" was wrong. BOOKS.md is an INVENTORY plus book-level
-/// behaviour (*"Each yields void for an empty series"*); the `///` carries per-member semantics
+/// behavior (*"Each yields void for an empty series"*); the `///` carries per-member semantics
 /// (*"`-2.5` floors to `-3`, not `-2`"*) that appear nowhere in BOOKS.md. They are complementary,
 /// so there is nothing to generate away. The only real staleness is the INVENTORY — which is
 /// exactly, and only, what these tests pin.
@@ -124,7 +124,7 @@ public class BookDocumentationTests
                 words.Add(word.Value);
         }
 
-        // ⚠ `\r?\n`: this reads the file verbatim, where a text-mode reader would have normalised
+        // ⚠ `\r?\n`: this reads the file verbatim, where a text-mode reader would have normalized
         // the line endings for us. The repo's endings are mixed, so assuming either one is a bug.
         var fence = new Regex(@"```[A-Za-z-]*\r?\n(.*?)```", RegexOptions.Singleline);
         foreach (Match block in fence.Matches(BooksDoc)) Harvest(block.Groups[1].Value);

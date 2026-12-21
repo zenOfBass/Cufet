@@ -5,7 +5,7 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
-    // Honours package exports maps, which Monaco depends on: the specifier
+    // Honors package exports maps, which Monaco depends on: the specifier
     // 'monaco-editor/editor/editor.api' is rewritten to './esm/vs/editor/editor.api.js' by the map.
     // Spelling the esm/vs prefix out resolves to esm/vs/esm/vs/... and fails — see app.ts.
     "moduleResolution": "bundler",

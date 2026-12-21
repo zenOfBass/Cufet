@@ -16,7 +16,7 @@ public sealed partial class Interpreter
     /// ★ A function that left blanks in its signature is checked and emitted once PER FILLING, under
     /// a name naming that filling (`first-two of number`). The name written at the call site is the
     /// template's, and no body answers to it — the template is dropped before either backend runs.
-    /// The checker records which filling this call reached; this is where that is honoured.
+    /// The checker records which filling this call reached; this is where that is honored.
     /// </remarks>
     private static IExpression CalledFunction(IExpression written, string? resolved, int line, int column) =>
         resolved is null                   ? written

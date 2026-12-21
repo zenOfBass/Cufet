@@ -71,7 +71,7 @@ public class StackExhaustionTests : PipelineTestBase
         // `__attribute__((musttail))` on the number-returning form is REFUSED — "cannot tail-call:
         // return value used after call" — because CufetDec comes back through a hidden pointer and
         // the callee's result is copied into the caller's slot. The generated C never asked for a
-        // tail call at all; a new enough optimiser was quietly rescuing it.
+        // tail call at all; a new enough optimizer was quietly rescuing it.
         //
         // The compiler now emits the loop itself, so this holds at every -O level and on mingw too —
         // which is why the gate is gone. What it pins is OURS: reintroduce a per-call guard, or lose

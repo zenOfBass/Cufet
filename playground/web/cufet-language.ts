@@ -1,7 +1,7 @@
 // The Cufet language, as Monaco sees it: registration, editing rules, and highlighting.
 //
 // Shared by the playground (app.ts) and the tutorial (tutorial.ts), so the two pages cannot drift
-// apart in how they colour or indent the same language. Moved here verbatim from app.ts; the only
+// apart in how they color or indent the same language. Moved here verbatim from app.ts; the only
 // change is that startHighlighting is TOLD which editor and how to ask the runtime, where it used
 // to reach for app.ts's own.
 
@@ -12,7 +12,7 @@ import { loadWASM, OnigScanner, OnigString } from 'vscode-oniguruma';
 import { Registry, INITIAL, parseRawGrammar } from 'vscode-textmate';
 import type { IRawTheme, StateStack } from 'vscode-textmate';
 import type { RequestKind } from './protocol';
-import { monacoRulesFor, monacoTokens } from './textmate-colours.js';
+import { monacoRulesFor, monacoTokens } from './textmate-colors.js';
 
 // ★ Semantic tokens do not work in standalone Monaco without these next three lines, and NOTHING
 // reports that they are missing. The two facts behind them, both read out of monaco-editor 0.56.0:
@@ -37,7 +37,7 @@ import { IConfigurationService } from 'monaco-editor/platform/configuration/comm
 const configuration = StandaloneServices.get(IConfigurationService);
 configuration.updateValue('editor.semanticHighlighting.enabled', true);
 if (configuration.getValue<{ enabled?: unknown } | undefined>('editor.semanticHighlighting')?.enabled !== true)
-    console.error('semantic highlighting could not be switched on — names will keep the grammar\'s colours');
+    console.error('semantic highlighting could not be switched on — names will keep the grammar\'s colors');
 
 export const LANGUAGE_ID = 'cufet';
 
@@ -152,7 +152,7 @@ export function closeBlocksAsTyped(editor: monaco.editor.IStandaloneCodeEditor):
 // the SAME TextMate grammar file the VS Code extension uses, run through the same engine VS Code
 // runs it through — vscode-textmate over an Oniguruma regex engine compiled to WebAssembly.
 //
-// It also buys the theme. VS Code colour themes are scope→colour rules, so they only mean
+// It also buys the theme. VS Code color themes are scope→color rules, so they only mean
 // anything if the tokenizer produces real TextMate scopes. Monarch could not have consumed one.
 //
 // All of it is async (a wasm fetch, two JSON fetches), so it deliberately does NOT block the
@@ -166,7 +166,7 @@ export function closeBlocksAsTyped(editor: monaco.editor.IStandaloneCodeEditor):
  * Monaco repaints synchronously only the line ranges an attached view has already reported, and
  * hands everything else to a background pass that runs inside `requestIdleCallback`. Measured on
  * Opera for Android: on a cold load that idle slot never came, and the program sat in the default
- * foreground — keywords, numbers and marks alike — with only the semantic layer's names coloured
+ * foreground — keywords, numbers and marks alike — with only the semantic layer's names colored
  * on top of nothing. Waiting did not help. Scrolling did, because scrolling reports a range.
  *
  * ★ **Building the editor AFTER the grammar instead does not fix this**, and that was measured too
@@ -194,7 +194,7 @@ export function tokenizeEverythingNow(model: monaco.editor.ITextModel): void {
 }
 
 /**
- * Colour `editor`, and keep colouring it. `ask` is how this reaches the runtime for the semantic
+ * Color `editor`, and keep coloring it. `ask` is how this reaches the runtime for the semantic
  * layer; it answers null whenever the runtime cannot answer, which means "keep what you had".
  */
 export async function startHighlighting(
@@ -223,7 +223,7 @@ export async function startHighlighting(
                 ? parseRawGrammar(grammarSource, 'cufet.tmLanguage.json')
                 : null),
         // The registry matches the theme itself, against each token's whole scope stack, as VS
-        // Code does. See web/textmate-colours.js for why Monaco no longer does the matching.
+        // Code does. See web/textmate-colors.js for why Monaco no longer does the matching.
         theme: textmateTheme,
     });
 
@@ -235,8 +235,8 @@ export async function startHighlighting(
     // switched on at the top of this file, NOT here: a standalone theme drops the flag on the
     // floor. See the note there.
     //
-    // Two sets of rules in one theme: the converted ones still colour the semantic layer, whose
-    // token types are scope names; the generated ones paint the grammar's tokens in the colours
+    // Two sets of rules in one theme: the converted ones still color the semantic layer, whose
+    // token types are scope names; the generated ones paint the grammar's tokens in the colors
     // the registry chose. Their names (`tm5-0`) cannot collide with a scope.
     monaco.editor.defineTheme('arctic-candy-darker', {
         ...theme,
@@ -251,9 +251,9 @@ export async function startHighlighting(
         // asserted at exactly these two points and nowhere else.
         getInitialState: () => INITIAL as unknown as monaco.languages.IState,
         tokenize(line: string, state: monaco.languages.IState): monaco.languages.ILineTokens {
-            // ⚠ NOT the innermost scope, as this used to hand Monaco: that lost every colour VS Code
+            // ⚠ NOT the innermost scope, as this used to hand Monaco: that lost every color VS Code
             // takes from an OUTER scope (code inside a string's `{…}` showed as plain text). Each
-            // token comes back already matched, and is named for the colour it was given.
+            // token comes back already matched, and is named for the color it was given.
             const result = grammar.tokenizeLine2(line, state as unknown as StateStack);
             return {
                 tokens: monacoTokens(result.tokens),
@@ -270,18 +270,18 @@ export async function startHighlighting(
     // The layer the grammar cannot reach. A regex cannot tell a variable from a function from a
     // type in an English-like syntax, so this asks the real front end, in the worker, what each
     // name IS. It sits on top of the TextMate pass rather than replacing it: keywords, strings and
-    // comments keep the colours they already had.
+    // comments keep the colors they already had.
     //
     // The legend is spelled as SCOPES rather than as the LSP names the producer uses, because a
     // standalone Monaco theme has no semantic-token defaults — it resolves a token by matching the
-    // type against its ordinary rules. Naming them this way means the theme already in hand colours
-    // every kind, with no second colour table to keep in step with the first.
+    // type against its ordinary rules. Naming them this way means the theme already in hand colors
+    // every kind, with no second color table to keep in step with the first.
     // ★ onDidChange is not optional here, whatever the interface says. Monaco asks for semantic
     // tokens ONCE per model revision, and the first ask lands the instant this provider is
     // registered — which is the moment three small fetches finish, seconds before the .NET runtime
     // in the worker has booted. askRuntime answers null to everything until then, so that first ask
     // resolves to nothing and, with no revision to invalidate it, Monaco never asks again. The page
-    // then sits on raw TextMate colours forever, and looks for all the world like a provider that
+    // then sits on raw TextMate colors forever, and looks for all the world like a provider that
     // was never registered. Firing this when the runtime becomes able to answer is what makes the
     // whole semantic layer arrive.
     monaco.languages.registerDocumentSemanticTokensProvider(LANGUAGE_ID, {
@@ -291,7 +291,7 @@ export async function startHighlighting(
         async provideDocumentSemanticTokens(model) {
             // While a program is running the worker is inside a synchronous call and cannot answer,
             // and after a Stop it no longer exists. Handing back the previous answer keeps the
-            // colours steady instead of dropping them for the length of a run.
+            // colors steady instead of dropping them for the length of a run.
             const reply = await ask('tokens', model.getValue());
             if (reply === null) return lastSemanticTokens;
             lastSemanticTokens = { data: encodeSemanticTokens(reply) };
@@ -311,7 +311,7 @@ const SEMANTIC_LEGEND: monaco.languages.SemanticTokensLegend = {
         'entity.name.function',     // function
         // keyword — `output` and `seed`, which open a statement but lex as identifiers. The
         // grammar cannot tell those from a variable of the same name; the producer can, because
-        // it has the parse. Spelled as the scope the theme already colours every other keyword.
+        // it has the parse. Spelled as the scope the theme already colors every other keyword.
         'keyword.control',
     ],
     tokenModifiers: [],

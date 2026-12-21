@@ -83,14 +83,14 @@ Pull a rabbit.
                 State "packing {order but void is "nothing"}".
             Done.
             Have dispatcher start a task for a ticket in cancels:
-                State "cancelling ticket {ticket but void is 0}".
+                State "canceling ticket {ticket but void is 0}".
             Done.
         Done.
     Done.
 Done.
 ```
 ```output
-cancelling ticket 17
+canceling ticket 17
 packing kale
 ```
 

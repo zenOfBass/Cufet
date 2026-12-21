@@ -102,13 +102,13 @@ def skip_reason(text):
         return "tree"
     if "──" in t or "│" in t:
         return "diagram"
-    # A diagnostic quoted so a reader recognises it when they hit it.
+    # A diagnostic quoted so a reader recognizes it when they hit it.
     if re.search(r"That doesn't work:|Here on line \d+|^\s*Line \d+, column|"
                  r"^'[^']+' was modified during|CHECK ERROR|PARSE ERROR", t, re.M):
         return "diagnostic"
     # `...` stands for code the sample deliberately is not showing. The single-character
     # ellipsis means the same thing and is what the prose actually uses in places
-    # (`a catalogue of (hopper or thunderbird) with (…)`), so both spellings count.
+    # (`a catalog of (hopper or thunderbird) with (…)`), so both spellings count.
     if re.search(r"(^|\s)\.\.\.(\s|$)", t) or "…" in t:
         return "elided"
     if re.search(r"<[a-z][a-z -]*>", t) or re.search(r"\bitem N\b|\bN of\b", t):
@@ -122,7 +122,7 @@ def skip_reason(text):
 
 
 def error_shape(err):
-    """Normalise names and numbers out of an error so like failures group together."""
+    """Normalize names and numbers out of an error so like failures group together."""
     e = re.sub(r"'[^']*'", "'X'", err)
     e = re.sub(r'"[^"]*"', '"X"', e)
     return re.sub(r"\b\d+\b", "N", e)[:110]

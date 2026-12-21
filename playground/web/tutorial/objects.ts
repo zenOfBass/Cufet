@@ -16,7 +16,7 @@ const whisper = (line: Line): Line => ({ ...line, whisper: true });
 const refusedSaying = (a: Attempt, fragment: string) =>
     a.outcome === 'refused' && a.output.includes(fragment);
 
-const FLOWER = 'Define object flower with (the text colour, the number petals).\nDefine daisy as a new flower { the colour "white", the petals 12 }.';
+const FLOWER = 'Define object flower with (the text color, the number petals).\nDefine daisy as a new flower { the color "white", the petals 12 }.';
 const LUNCH = ['It is 9 long, and crunchy.'];
 
 /** A carrot is described, and one is made: not two loose variables that print the right words. */
@@ -50,10 +50,10 @@ export const objects: Lesson = {
             reactions: [
                 [hopper('Twelve petals! I counted them myself.')],
                 [grace("There are no quote marks, so Cufet doesn't say the words. It looks at the daisy, and finds its petals.")],
-                [hopper("That's its colour! We asked for its petals.")],
+                [hopper("That's its color! We asked for its petals.")],
             ],
             after: [
-                grace('An **object** is a kind of thing you describe yourself. Every flower has a colour, which is text, and petals, which is a number. Those are its **fields**.'),
+                grace('An **object** is a kind of thing you describe yourself. Every flower has a color, which is text, and petals, which is a number. Those are its **fields**.'),
                 grace("`a new flower` makes one, with its fields filled in between the curly brackets. And `'s` means just what it does when we say it: the daisy's petals."),
             ],
         },
@@ -63,7 +63,7 @@ export const objects: Lesson = {
         // ── Beat 2: more than one ───────────────────────────────────────────────────────────
         {
             kind: 'write', who: 'hopper',
-            code: `${FLOWER}\nDefine rose as a new flower { the colour "red", the petals 30 }.\nState "The daisy is {daisy's colour}.".\nState "The rose is {rose's colour}.".`,
+            code: `${FLOWER}\nDefine rose as a new flower { the color "red", the petals 30 }.\nState "The daisy is {daisy's color}.".\nState "The rose is {rose's color}.".`,
         },
         { kind: 'say', lines: [hopper('Two flowers now! What will it say?')] },
         {
@@ -71,7 +71,7 @@ export const objects: Lesson = {
             options: [
                 '`The daisy is white.`, then `The rose is red.`',
                 '`The daisy is red.`, then `The rose is red.`',
-                '`The daisy is colour.`, then `The rose is colour.`',
+                '`The daisy is color.`, then `The rose is color.`',
             ],
             correct: 0,
             reactions: [
@@ -106,8 +106,8 @@ export const objects: Lesson = {
         },
 
         // ── Beat 4: fill in everything ──────────────────────────────────────────────────────
-        { kind: 'write', who: 'hopper', code: `${FLOWER}\nDefine tulip as a new flower { the colour "yellow" }.\nState tulip's colour.` },
-        { kind: 'say', lines: [hopper("I didn't count the tulip's petals. It only has to say the colour, so it's fine, right?")] },
+        { kind: 'write', who: 'hopper', code: `${FLOWER}\nDefine tulip as a new flower { the color "yellow" }.\nState tulip's color.` },
+        { kind: 'say', lines: [hopper("I didn't count the tulip's petals. It only has to say the color, so it's fine, right?")] },
         {
             kind: 'predict',
             asks: 'runs',

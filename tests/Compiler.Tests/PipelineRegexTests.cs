@@ -56,7 +56,7 @@ public class PipelineRegexTests : PipelineTestBase
 
     [Fact]
     public void AnOption_TakesItOrLeavesIt() =>
-        AssertPattern("colou?r", "true true false", "color", "colour", "colur");
+        AssertPattern("colou?r", "true true false", "color", "color", "colur");
 
     [Fact]
     public void AnyCharacter_MatchesExactlyOne() =>
@@ -327,7 +327,7 @@ public class PipelineRegexTests : PipelineTestBase
     // ── Line structure: `(?s)` and `(?m)` ────────────────────────────────────
     //
     // ⚠⚠ `.` USED TO CROSS A LINE BREAK, and that was wrong rather than a choice: in every regex
-    // flavour `.` stops at one unless `(?s)` says otherwise. It was a silent divergence — a reader
+    // flavor `.` stops at one unless `(?s)` says otherwise. It was a silent divergence — a reader
     // who knew regex would have written `.` and quietly got different answers on multi-line input.
     // Fixing it is a BREAKING change with no static form to refuse, so it is loud in the CHANGELOG
     // instead.

@@ -6,8 +6,8 @@
    inside, an expression subject, and returns that live only in arms. */
 
 Define object heading with (the text title, the number level).
-Define object paragraph with (the catalogue of (text or emphasis or link) body).
-Define object quote with (the catalogue of (text or emphasis or link) body, the text source).
+Define object paragraph with (the catalog of (text or emphasis or link) body).
+Define object quote with (the catalog of (text or emphasis or link) body, the text source).
 Define object code-block with (the text content).
 Define object emphasis with (the text span).
 Define object link with (the text label, the text target).
@@ -20,7 +20,7 @@ Bind text to render-inline, given (the (text or emphasis or link) piece):
     Done.
 Done.
 
-Bind text to render-body, given (the catalogue of (text or emphasis or link) body):
+Bind text to render-body, given (the catalog of (text or emphasis or link) body):
     Define out as "".
     For each piece in body, out becomes "{out}{cast render-inline on (piece)}".
     Return out.
@@ -46,18 +46,18 @@ Bind text to render-block, given (the (heading or paragraph or quote or code-blo
 Done.
 
 Bind void to play:
-    Define doc as a catalogue of (heading or paragraph or quote or code-block) with (
+    Define doc as a catalog of (heading or paragraph or quote or code-block) with (
         A new heading { the title "How Rabbit Brought Fire", the level 1 },
-        A new paragraph { the body a catalogue of (text or emphasis or link) with (
+        A new paragraph { the body a catalog of (text or emphasis or link) with (
             "In the beginning the people had no fire, and the ",
             A new emphasis { the span "Weasels" },
             " kept it for themselves.") },
-        A new quote { the body a catalogue of (text or emphasis or link) with (
+        A new quote { the body a catalog of (text or emphasis or link) with (
             "I can run and swim faster than the Weasels, and I am also a ",
             A new emphasis { the span "good dancer" },
             ".") , the source "Rabbit, to the council" },
         A new code-block { the content "Seed the chance with 42." },
-        A new paragraph { the body a catalogue of (text or emphasis or link) with (
+        A new paragraph { the body a catalog of (text or emphasis or link) with (
             "So he danced close to the fire until the pine tar in his hair caught, and ran ",
             A new link { the label "home", the target "the hollow tree" },
             " with his head ablaze.") }).

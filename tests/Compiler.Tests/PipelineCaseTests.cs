@@ -11,7 +11,7 @@ namespace Cufet.Compiler.Tests;
 /// interpreted and HéLLO compiled, because the interpreter called .NET's ToUpperInvariant and the
 /// generated C called toupper() once per byte — so everything outside A–Z passed straight through.
 /// It was filed as a documented exception for a while, next to pow's last ULP and filesystem
-/// enumeration order; but that clause ends "two well-defined behaviours differing is never in that
+/// enumeration order; but that clause ends "two well-defined behaviors differing is never in that
 /// category", and Unicode says exactly what uppercase é is. The exception was covering a missing
 /// implementation.
 ///

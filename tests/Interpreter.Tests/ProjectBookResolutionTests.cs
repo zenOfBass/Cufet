@@ -356,7 +356,7 @@ public class ProjectBookResolutionTests : IDisposable
     /// <remarks>
     /// ⚠ A PLAIN object of the same name SHADOWS a pullable file, and the pull is refused.
     /// MEASURED 2026-09-20 both with and without the "declared here" fix, and identical either
-    /// way — so this is long-standing behaviour that the fix neither introduced nor changed.
+    /// way — so this is long-standing behavior that the fix neither introduced nor changed.
     /// Pinned because the fix is deliberately narrow: it admits only MODULE-conforming
     /// declarations, and this is the case that narrowness is about.
     /// </remarks>

@@ -1,5 +1,5 @@
 /*  The rarer primaries — the cases of ParseCorePrimary that a handful of programs use each:
-    matrices, chance, maps, sets, catalogues and atlases, channels and tasks, lambdas, running
+    matrices, chance, maps, sets, catalogs and atlases, channels and tasks, lambdas, running
     programs, reading, the file system and the environment.
 
     Reached from `core-primary` once its common cases have not matched, with the token already
@@ -145,7 +145,7 @@ Pull a book on collections.
             Return cast placed on ("RandomlyShuffled", a series with (pool), tok).
         Done.
 
-        If kind is "CatalogueKw":
+        If kind is "CatalogKw":
             Cast one's advance.
             Cast one's skip-noise.
             Define annotation as cast open-union.

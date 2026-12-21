@@ -24,11 +24,11 @@ public class SemanticTokenTests
 
     // ★ The whole reason a `keyword` kind exists. `output` and `seed` open statements but lex as
     // identifiers, so a program may also name a variable either one. A TextMate grammar was tried
-    // twice and cannot win: colouring the word always paints a variable as a keyword, and
-    // colouring only the CAPITALISED spelling gives one statement two colours depending on whether
-    // its line has been capitalised yet. These pin the answer the parse makes available.
+    // twice and cannot win: coloring the word always paints a variable as a keyword, and
+    // coloring only the CAPITALIZED spelling gives one statement two colors depending on whether
+    // its line has been capitalized yet. These pin the answer the parse makes available.
     [Fact]
-    public void OutputStatement_IsAKeyword_WhicheverWayItIsCapitalised()
+    public void OutputStatement_IsAKeyword_WhicheverWayItIsCapitalized()
     {
         var lower = Classify("Bind void to emit:\n    output 1.\nDone.");
         var upper = Classify("Bind void to emit:\n    Output 1.\nDone.");
@@ -36,12 +36,12 @@ public class SemanticTokenTests
         Assert.Contains((2, 5, 6, "keyword", false), lower.Select(Shape));
         Assert.Contains((2, 5, 6, "keyword", false), upper.Select(Shape));
 
-        // Not merely both present — identical, so capitalising a line cannot change a colour.
+        // Not merely both present — identical, so capitalizing a line cannot change a color.
         Assert.Equal(lower.Select(Shape), upper.Select(Shape));
     }
 
     [Fact]
-    public void BindToTheFunction_ColoursTheNameNotTheWordFunction()
+    public void BindToTheFunction_ColorsTheNameNotTheWordFunction()
     {
         // `the function` may stand before a function's name (2026-12-20). The name is still what is declared.
         var shapes = Classify("Bind void to the function cheer:\n    State 1.\nDone.\nCast cheer.").Select(Shape).ToList();
@@ -65,7 +65,7 @@ public class SemanticTokenTests
     }
 
     [Fact]
-    public void SeedStatement_IsAKeyword_WhicheverWayItIsCapitalised()
+    public void SeedStatement_IsAKeyword_WhicheverWayItIsCapitalized()
     {
         var lower = Classify("Pull a book on chance.\n    seed the chance with 42.\nDone.");
         var upper = Classify("Pull a book on chance.\n    Seed the chance with 42.\nDone.");
@@ -78,7 +78,7 @@ public class SemanticTokenTests
     public void Legend_IndexesMatchTheKindEnum()
     {
         // B2's editor providers register this array and then send indices into it, so the ORDER
-        // is the wire format — a reordering here silently recolours every file.
+        // is the wire format — a reordering here silently recolors every file.
         Assert.Equal(
             ["namespace", "type", "parameter", "variable", "property", "function", "keyword"],
             SemanticTokenLegend.Kinds);
@@ -171,7 +171,7 @@ public class SemanticTokenTests
 
     // ★ The grammar scopes `rex's` as ONE word on purpose — see the `possessive` rule's comment in
     // cufet.tmLanguage.json. A semantic token that stopped at `rex` would repaint the name and
-    // leave the marker in the grammar's colour, so the word would visibly change colour halfway
+    // leave the marker in the grammar's color, so the word would visibly change color halfway
     // through. The producer is what has to match the grammar's span, so it widens the owner.
     [Fact]
     public void APossessiveOwner_IsWidenedToCoverItsMarker()
@@ -202,7 +202,7 @@ public class SemanticTokenTests
     }
 
     [Fact]
-    public void SortedBy_ColoursAFieldAsAPropertyAndAFunctionAsAFunction()
+    public void SortedBy_ColorsAFieldAsAPropertyAndAFunctionAsAFunction()
     {
         var shapes = Classify("""
             Define object person with (the text name, the number age).
@@ -305,7 +305,7 @@ public class SemanticTokenTests
         Assert.Contains((14, 66, 5, "property", false), tokens);
 
         // Built-in scalars stay the grammar's job: the 'text' on line 1 (column 30) and the one on
-        // line 14 (column 46) are keyword tokens a TextMate grammar already colours.
+        // line 14 (column 46) are keyword tokens a TextMate grammar already colors.
         Assert.DoesNotContain(tokens, t => t.Item1 == 1  && t.Item2 == 30);
         Assert.DoesNotContain(tokens, t => t.Item1 == 14 && t.Item2 == 46);
     }
@@ -313,7 +313,7 @@ public class SemanticTokenTests
     [Fact]
     public void JudgeArmCases_AreClassifiedAsTypes()
     {
-        // A judgement's arms are the one place a bare type name opens a statement, so the grammar
+        // A judgment's arms are the one place a bare type name opens a statement, so the grammar
         // reads them as ordinary references. Each arm's cases are spelled in its own header, and a
         // grouped arm spells two.
         var source = """
@@ -331,7 +331,7 @@ public class SemanticTokenTests
         Assert.Contains((5,  7, 6, "type", false), tokens);   // A circle,
         Assert.Contains((6,  7, 6, "type", false), tokens);   // A square,
 
-        // A grouped arm, and bodies that are their own scopes rather than the judgement's.
+        // A grouped arm, and bodies that are their own scopes rather than the judgment's.
         var grouped = Classify("""
             Define object circle with (the number radius).
             Define object square with (the number side).
@@ -354,7 +354,7 @@ public class SemanticTokenTests
             Define ace as a new card { the rank "A" }.
 
             Define lookup as a map from text to card with ("a" : ace).
-            Define mixed as a catalogue of (card or deck) with (ace).
+            Define mixed as a catalog of (card or deck) with (ace).
             Define index as an atlas from text to card with ("a" : ace).
             Define wire as a channel of card.
 
@@ -369,8 +369,8 @@ public class SemanticTokenTests
             .ToList();
 
         Assert.Contains((5, 37, 4), types);   // map from text to card
-        Assert.Contains((6, 33, 4), types);   // catalogue of (card or deck)
-        Assert.Contains((6, 41, 4), types);   // ... the second case
+        Assert.Contains((6, 31, 4), types);   // catalog of (card or deck)
+        Assert.Contains((6, 39, 4), types);   // ... the second case
         Assert.Contains((7, 39, 4), types);   // atlas from text to card
         Assert.Contains((8, 29, 4), types);   // a channel of card
         Assert.Contains((10, 13, 4), types);  // ace is a card
@@ -380,7 +380,7 @@ public class SemanticTokenTests
     }
 
     [Fact]
-    public void AVariableSharingATypesName_IsNotRecolouredAsAType()
+    public void AVariableSharingATypesName_IsNotRecoloredAsAType()
     {
         // The annotation path only ever emits words the annotation itself names, so a value that
         // happens to be spelled like a type keeps its own kind.
@@ -403,7 +403,7 @@ public class SemanticTokenTests
     [Fact]
     public void KeywordBoundNames_AreLeftToTheGrammar()
     {
-        // 'one' and 'it' are spelled with keyword tokens, so a TextMate grammar already colours
+        // 'one' and 'it' are spelled with keyword tokens, so a TextMate grammar already colors
         // them. Emitting over them would only fight the theme.
         var source = """
             Define xs as a series of number with (1, 2, 3).
@@ -564,7 +564,7 @@ public class SemanticTokenTests
     public void ADocumentedFunction_CarriesItsDocAtEveryUse()
     {
         // ★ The point of the whole slice. An editor asking "what is under my cursor" gets an answer
-        // without resolving the name itself, so hover can never disagree with the colours.
+        // without resolving the name itself, so hover can never disagree with the colors.
         var call = Assert.Single(Classify("""
             /// Adds two numbers together.
             Bind number to summed, given (the number left, the number right):
@@ -686,7 +686,7 @@ public class SemanticTokenTests
     {
         // `Pull takings.` and `takings's total` — the two places the book's own name appears, and
         // the first thing a reader meets. Selected by KIND rather than by line: a line number here
-        // pins the shape of the test fixture, not the behaviour being tested.
+        // pins the shape of the test fixture, not the behavior being tested.
         var books = Classify(DocumentedBook)
             .Where(t => t.Kind == SemanticTokenKind.Namespace).ToList();
 
@@ -860,7 +860,7 @@ public class SemanticTokenTests
     {
         // ★ `rabbit` names a module the prelude declares, and the word is on the page — but it used
         // to produce no token at all, so it was the one pulled book a reader could neither see
-        // coloured nor ask about.
+        // colored nor ask about.
         var book = Classify("""
             Pull a rabbit as hopper.
                 State "inside".

@@ -5,7 +5,7 @@
 // wants something different writes its own, and its own wins.
 //
 // The trick worth noticing: a default is written ONCE against the contract, but each conformer gets
-// its own specialised copy. `one` inside a default is the conforming object — a shelter, a bird —
+// its own specialized copy. `one` inside a default is the conforming object — a shelter, a bird —
 // never the interface, because no value is ever of interface type. That is what lets a default read
 // fields the interface never mentioned.
 
@@ -52,7 +52,7 @@ Bind number to legs unto beetle, 6.
 Bind text to describe unto beetle, "{one's called} is {one's shell} and keeps its own counsel".
 
 // The parameter is typed by the interface, so every call site passes a concrete conformer and each
-// one compiles to its own specialisation. No vtable, no type tag.
+// one compiles to its own specialization. No vtable, no type tag.
 Bind void to introduce, given (the creature who):
     State cast describe on who.
     State "  it says: {cast greeting on who}".

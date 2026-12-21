@@ -1,7 +1,7 @@
 // The tutorial page: plays a lesson (web/tutorial/lesson-N.ts) step by step.
 //
 // Shares the runtime (worker.js) and the language (cufet-language.ts) with the playground, so the
-// tutorial cannot run a different Cufet, or colour it differently, from the page beside it.
+// tutorial cannot run a different Cufet, or color it differently, from the page beside it.
 //
 // The design it follows is tutorial/DESIGN.md. Where that file says nothing, this page does the
 // least it can, and says so where it does it: see FALLBACK below.
@@ -324,8 +324,8 @@ function busy(who: Who, on: boolean): void {
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-/** Colour `element`'s text as Cufet, the way the editor colours it. Plain if that fails. */
-function colourAsCode(element: HTMLElement): void {
+/** Color `element`'s text as Cufet, the way the editor colors it. Plain if that fails. */
+function colorAsCode(element: HTMLElement): void {
     monaco.editor.colorize(element.textContent ?? '', LANGUAGE_ID, {})
         // Monaco's spaces are non-breaking, so a long line would break in the middle of a word.
         .then(html => { element.innerHTML = html.replace(/&#160;|&nbsp;|\u00a0/g, ' '); })
@@ -335,7 +335,7 @@ function colourAsCode(element: HTMLElement): void {
 // ── The Field Guide ──────────────────────────────────────────────────────────────────────────
 
 const guide = new FieldGuide({
-    button: element<HTMLButtonElement>('guide-button'), panel: element('guide'), inline, colourAsCode,
+    button: element<HTMLButtonElement>('guide-button'), panel: element('guide'), inline, colorAsCode,
 });
 
 // ── The map ──────────────────────────────────────────────────────────────────────────────────
@@ -605,7 +605,7 @@ async function predict(step: Extract<Step, { kind: 'predict' }>): Promise<void> 
         button.type = 'button';
         // ★ Plain, every one, even an option that is code. The question is what will appear in
         // the OUTPUT BOX, which shows plain text, so every choice is shown the way it would land
-        // there. Colouring only the code one would mark it as code, which is the very thing Beat 3's
+        // there. Coloring only the code one would mark it as code, which is the very thing Beat 3's
         // third option asks the player to notice ("Close. That's the code.").
         button.innerHTML = inline(option);
         choices.append(button);
@@ -887,7 +887,7 @@ async function parsons(step: Extract<Step, { kind: 'parsons' }>): Promise<void> 
             tile.draggable = true;
             const code = document.createElement('code');
             code.textContent = text;
-            colourAsCode(code);
+            colorAsCode(code);
             const up = document.createElement('button');
             up.type = 'button'; up.textContent = '▲'; up.disabled = i === 0;
             up.setAttribute('aria-label', 'Move up');
@@ -928,9 +928,9 @@ async function parsons(step: Extract<Step, { kind: 'parsons' }>): Promise<void> 
     tilesList.hidden = true;
     editorHost.hidden = false;
     document.body.classList.remove('sorting');
-    // ⚠ Shown FIRST, then filled, then coloured all at once. Filled while hidden, Monaco coloured
+    // ⚠ Shown FIRST, then filled, then colored all at once. Filled while hidden, Monaco colored
     // only the lines it had been shown and left the rest to an idle pass that never came: the
-    // joke came back with two lines coloured and three plain. The playground's own trap, met again.
+    // joke came back with two lines colored and three plain. The playground's own trap, met again.
     setCode(order.join('\n'));
     const model = editor.getModel();
     if (model) tokenizeEverythingNow(model);

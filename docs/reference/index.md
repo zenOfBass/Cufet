@@ -9,7 +9,7 @@ One page for each statement, type, operator and book, each with the same parts: 
 ## Types
 
 - **Simple:** [number](number.md) · [text](text.md) · [fact](fact.md) · [bits](bits.md) · [range](range.md)
-- **Collections:** [series](series.md) · [map](map.md) · [set](set.md) · [chase](chase.md) · [matrix](matrix.md) · [record](record.md) · [catalogue and atlas](catalogue-and-atlas.md)
+- **Collections:** [series](series.md) · [map](map.md) · [set](set.md) · [chase](chase.md) · [matrix](matrix.md) · [record](record.md) · [catalog and atlas](catalog-and-atlas.md)
 - **Objects and functions:** [object](object.md) · [interface](interface.md) · [function](function.md)
 - **Absence, choice and failure:** [Voidable values](voidable.md) · [Unions](unions.md) · [Failure](failure.md)
 - **Concurrency and C:** [channel](channel.md) · [stash](stash.md) · [axiom](axiom.md) · [address](address.md)

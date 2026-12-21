@@ -47,7 +47,7 @@ function exampleFiles(dir = join(repoRoot, 'examples')) {
 // an empty filesystem is no obstacle and including them would assert nothing while looking as
 // though it did. ⚠ The first draft of this regex covered only the whole-file reads and silently
 // missed wordfreq.cufe, which uses the stream form — a derivation can be wrong in exactly the way
-// a hard-coded list can, and the only defence is checking what it actually matched.
+// a hard-coded list can, and the only defense is checking what it actually matched.
 const READS_A_FILE = /read all (lines )?from the file|open for reading/;
 
 let runtime;
@@ -131,7 +131,7 @@ const pullers = exampleFiles().filter(file => {
     // ONE of "a " or "book on ", never "a book on " — which is the spelling most of the corpus
     // uses. `basket.cufe` pulls `pennies` exactly that way and matched nothing of its own; it was
     // in this list solely by the comment accident above. Two derivations, both inert, and they
-    // cancelled out into a test that ran against the wrong book.
+    // canceled out into a test that ran against the wrong book.
     return seededBooks.some(book =>
         new RegExp(`Pull (?:an? )?(?:books? on )?${book}\\b`).test(source));
 });

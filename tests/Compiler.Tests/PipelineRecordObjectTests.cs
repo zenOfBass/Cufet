@@ -656,8 +656,8 @@ public class PipelineRecordObjectTests : PipelineTestBase
     // a loop inside a loop
     [InlineData("Define s as a series of series of records like (the number n) with (a series of records like (the number n) with (a record with (the n 1))).\nFor each row in s, repeat:\n    For each r in row, repeat:\n        The n of r becomes 9.\n    Done.\nDone.\nState the n of item 1 of item 1 of s.",
         "1")]
-    // a catalogue, narrowed
-    [InlineData("Define object box with (the number n).\nBind void to poke unto box:\n    One's n becomes 9.\nDone.\nDefine s as a catalogue with (a new box { the n 1 }).\nFor each r in s, repeat:\n    If r is a box:\n        The n of r becomes 9.\n    Done.\nDone.\nDefine got as item 1 of s.\nIf got is a box, state the n of got.",
+    // a catalog, narrowed
+    [InlineData("Define object box with (the number n).\nBind void to poke unto box:\n    One's n becomes 9.\nDone.\nDefine s as a catalog with (a new box { the n 1 }).\nFor each r in s, repeat:\n    If r is a box:\n        The n of r becomes 9.\n    Done.\nDone.\nDefine got as item 1 of s.\nIf got is a box, state the n of got.",
         "1")]
     // a map's value
     [InlineData("Define m as a map from text to record like (the number n).\nIn m, the entry for \"k\" becomes a record with (the n 1).\nFor each pair in m, repeat:\n    The n of the value of pair becomes 9.\n    State the n of the value of pair.\nDone.\nDefine got as the entry for \"k\" in m.\nIf got is not void, state the n of got.",
@@ -1749,7 +1749,7 @@ public class PipelineRecordObjectTests : PipelineTestBase
     /// Dispatch on TWO arguments' types, on both backends.
     /// </summary>
     /// <remarks>
-    /// ★ Neither argument's type is known at the call — both are catalogue elements — so the
+    /// ★ Neither argument's type is known at the call — both are catalog elements — so the
     /// version comes from two tags read in turn, which the front end lowers to nested `Judge`s.
     /// ⚠ Each nested `Judge` rebinds `it`, so the outer argument's narrowed value is bound to a
     /// local before descending. This test is what would catch that binding being dropped: the
@@ -1780,9 +1780,9 @@ public class PipelineRecordObjectTests : PipelineTestBase
                 Return "text/text {node's value}".
             Done.
 
-            Define nodes as a catalogue of (num-lit or text-lit) with (
+            Define nodes as a catalog of (num-lit or text-lit) with (
                 a new num-lit { the value 7 }, a new text-lit { the value "x" }).
-            Define wants as a catalogue of (int-type or text-type) with (
+            Define wants as a catalog of (int-type or text-type) with (
                 a new int-type, a new text-type).
 
             For each n in nodes, repeat:
@@ -1827,7 +1827,7 @@ public class PipelineRecordObjectTests : PipelineTestBase
                 Return "sum".
             Done.
 
-            Define nodes as a catalogue of (num-node or add-node) with (
+            Define nodes as a catalog of (num-node or add-node) with (
                 a new num-node { the value 0 },
                 a new num-node { the value 7 },
                 a new add-node { the left 0, the right 3 },
@@ -1873,7 +1873,7 @@ public class PipelineRecordObjectTests : PipelineTestBase
 
             State cast eval on (a new add-node { the left 3, the right 4 }).
 
-            Define nodes as a catalogue of (num-node or add-node or neg-node) with (
+            Define nodes as a catalog of (num-node or add-node or neg-node) with (
                 a new num-node { the value 1 },
                 a new add-node { the left 2, the right 3 },
                 a new neg-node { the operand 4 }).

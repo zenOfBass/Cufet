@@ -28,7 +28,7 @@ public static class DispatchConditions
 {
     /// <summary>One indivisible test: a target compared against a literal, or against a type.</summary>
     /// <param name="Target">
-    /// The thing being tested, canonicalised — `node`, `node's left`. Two atoms can only
+    /// The thing being tested, canonicalized — `node`, `node's left`. Two atoms can only
     /// contradict when they name the same one, and comparing the spelling is how that is decided.
     /// </param>
     public readonly record struct Atom(string Target, object? Literal, CufetType? Type, bool Negated);
@@ -93,7 +93,7 @@ public static class DispatchConditions
 
     // ── Reading the fragment ──────────────────────────────────────────────────────────────────
 
-    /// <summary>Normalises to an OR of ANDs, or null when something outside the fragment appears.</summary>
+    /// <summary>Normalizes to an OR of ANDs, or null when something outside the fragment appears.</summary>
     private static List<IReadOnlyList<Atom>>? Dnf(IExpression e)
     {
         switch (e)

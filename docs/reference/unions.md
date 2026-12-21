@@ -13,11 +13,11 @@ the (<type> or <type>) <name>
 
 ## Semantics
 
-**A closed union** lists its types. An **open union** takes any type: an open catalogue or atlas holds one.
+**A closed union** lists its types. An **open union** takes any type: an open catalog or atlas holds one.
 
-**Where one comes from**: a declared type, `Define the (number or text) x as 42.`; two sides of a `when` of different types; a catalogue's or an atlas's items; a `Judge` or `If` that narrows only part of one.
+**Where one comes from**: a declared type, `Define the (number or text) x as 42.`; two sides of a `when` of different types; a catalog's or an atlas's items; a `Judge` or `If` that narrows only part of one.
 
-**Without narrowing**, a union can be stored, passed, compared with `is` and `is not`, and put in a catalogue or an atlas. Anything that needs one type, such as arithmetic or `the length of`, needs it narrowed first.
+**Without narrowing**, a union can be stored, passed, compared with `is` and `is not`, and put in a catalog or an atlas. Anything that needs one type, such as arithmetic or `the length of`, needs it narrowed first.
 
 **Narrowing**:
 
@@ -58,4 +58,4 @@ State x + 1.
 
 ## See also
 
-[`is a`](is-a.md) · [`Judge`](judge.md) · [`If`](if.md) · [Voidable values](voidable.md) · [catalogue and atlas](catalogue-and-atlas.md) · [Define shorthand](define-shorthand.md)
+[`is a`](is-a.md) · [`Judge`](judge.md) · [`If`](if.md) · [Voidable values](voidable.md) · [catalog and atlas](catalog-and-atlas.md) · [Define shorthand](define-shorthand.md)

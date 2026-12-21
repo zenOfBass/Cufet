@@ -156,7 +156,7 @@ public class PipelineStreamTests : PipelineTestBase
             Write " two" to the output.
             State " three".
             """;
-        // ⚠ RAW. This is a test about which bytes come out, so normalising them first would
+        // ⚠ RAW. This is a test about which bytes come out, so normalizing them first would
         // remove the thing being measured — one line, not three.
         Assert.Equal(InterpretRaw(src), CompileRaw(src));
         Assert.StartsWith("one two three", InterpretRaw(src));

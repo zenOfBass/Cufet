@@ -4,7 +4,7 @@ The first topic in the garden: **Objects**, set at a flower bed. What's new, one
 
 1. `Define object` describes a new kind of thing, and says what each one has. Those are its **fields**.
 2. `a new flower { … }` makes one. `daisy's petals` reads one of its fields.
-3. One description, as many flowers as you like, each with its own colour and petals.
+3. One description, as many flowers as you like, each with its own color and petals.
 4. A field can become something else, like a variable can.
 5. Making one means filling in every field.
 6. A blank page: describe a carrot, make one, and say a sentence about it.
@@ -28,8 +28,8 @@ Every program here has been run, and its output is what Cufet really says.
 *Hopper writes:*
 
 ```cufet
-Define object flower with (the text colour, the number petals).
-Define daisy as a new flower { the colour "white", the petals 12 }.
+Define object flower with (the text color, the number petals).
+Define daisy as a new flower { the color "white", the petals 12 }.
 State daisy's petals.
 ```
 
@@ -57,11 +57,11 @@ State daisy's petals.
 
 **If they chose C:**
 
-> **Hopper:** That's its colour! We asked for its petals.
+> **Hopper:** That's its color! We asked for its petals.
 
 *Whichever they chose, Grace takes it a line at a time:*
 
-> **Grace:** An **object** is a kind of thing you describe yourself. Every flower has a colour, which is text, and petals, which is a number. Those are its **fields**.
+> **Grace:** An **object** is a kind of thing you describe yourself. Every flower has a color, which is text, and petals, which is a number. Those are its **fields**.
 >
 > **Grace:** `a new flower` makes one, with its fields filled in between the curly brackets. And `'s` means just what it does when we say it: the daisy's petals.
 
@@ -70,11 +70,11 @@ State daisy's petals.
 *Hopper changes the last line, and adds two:*
 
 ```cufet
-Define object flower with (the text colour, the number petals).
-Define daisy as a new flower { the colour "white", the petals 12 }.
-Define rose as a new flower { the colour "red", the petals 30 }.
-State "The daisy is {daisy's colour}.".
-State "The rose is {rose's colour}.".
+Define object flower with (the text color, the number petals).
+Define daisy as a new flower { the color "white", the petals 12 }.
+Define rose as a new flower { the color "red", the petals 30 }.
+State "The daisy is {daisy's color}.".
+State "The rose is {rose's color}.".
 ```
 
 > **Hopper:** Two flowers now! What will it say?
@@ -83,7 +83,7 @@ State "The rose is {rose's colour}.".
 
 - **A.** `The daisy is white.`, then `The rose is red.`
 - **B.** `The daisy is red.`, then `The rose is red.`
-- **C.** `The daisy is colour.`, then `The rose is colour.`
+- **C.** `The daisy is color.`, then `The rose is color.`
 
 *The player picks one and presses Run.*
 
@@ -119,8 +119,8 @@ The rose is red.
 *Grace writes:*
 
 ```cufet
-Define object flower with (the text colour, the number petals).
-Define daisy as a new flower { the colour "white", the petals 12 }.
+Define object flower with (the text color, the number petals).
+Define daisy as a new flower { the color "white", the petals 12 }.
 The daisy's petals becomes daisy's petals - 1.
 State daisy's petals.
 ```
@@ -146,13 +146,13 @@ State daisy's petals.
 *Hopper writes:*
 
 ```cufet
-Define object flower with (the text colour, the number petals).
-Define daisy as a new flower { the colour "white", the petals 12 }.
-Define tulip as a new flower { the colour "yellow" }.
-State tulip's colour.
+Define object flower with (the text color, the number petals).
+Define daisy as a new flower { the color "white", the petals 12 }.
+Define tulip as a new flower { the color "yellow" }.
+State tulip's color.
 ```
 
-> **Hopper:** I didn't count the tulip's petals. It only has to say the colour, so it's fine, right?
+> **Hopper:** I didn't count the tulip's petals. It only has to say the color, so it's fine, right?
 
 *The output box asks: **Will it run?** Two buttons: **Runs** and **Refused**. The player picks one and presses Run.*
 
@@ -247,20 +247,20 @@ It is 9 long, and crunchy.
 A kind of thing described in a program, and everything each one has. `Define object` describes it, and `a new` makes one.
 
 ```cufet
-Define object leaf with (the text colour).
-Define oak as a new leaf { the colour "green" }.
+Define object leaf with (the text color).
+Define oak as a new leaf { the color "green" }.
 State oak.
 ```
-Says: `leaf(colour: green)`
+Says: `leaf(color: green)`
 
 **029 Field** (value)
 One of the things an object has. `'s` reads it, and it can become something new. Every field is filled in when an object is made.
 
 ```cufet
-Define object leaf with (the text colour).
-Define oak as a new leaf { the colour "green" }.
-The oak's colour becomes "brown".
-State oak's colour.
+Define object leaf with (the text color).
+Define oak as a new leaf { the color "green" }.
+The oak's color becomes "brown".
+State oak's color.
 ```
 Says: `brown`
 

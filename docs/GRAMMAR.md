@@ -148,12 +148,12 @@ Done.
 - The subject is any expression. It is evaluated once, and is `it` inside the arms.
 - An arm names types (`A num-node`, `A number or a text`) or values (`"cd"`, `"fg" or "bg"`), then takes a comma and a statement, or a colon and a block.
 - A value is a literal: a number (`-1` included), text without holes, bits, `true` or `false`.
-- Every arm of one judgement names types, or every arm names values. Mixing them is refused.
-- Over a closed union with type arms, `Otherwise` is optional and a case no arm covers is refused. Every other judgement must end with `Otherwise`.
+- Every arm of one judgment names types, or every arm names values. Mixing them is refused.
+- Over a closed union with type arms, `Otherwise` is optional and a case no arm covers is refused. Every other judgment must end with `Otherwise`.
 - Nothing may follow `Otherwise`.
 - A type arm narrows `it` to the types it names. A value arm narrows nothing.
 - An arm an earlier arm already covers is legal and never runs: the first match wins. `cufet check` warns about it.
-- A judgement whose arms all return counts as returning.
+- A judgment whose arms all return counts as returning.
 
 ### Functions and objects
 
@@ -273,7 +273,7 @@ Done.
 | `path` | PathKw |
 | `arguments` | Arguments |
 | `acknowledge` | AcknowledgeKw |
-| `catalogue` | CatalogueKw |
+| `catalog` | CatalogKw |
 | `atlas` | AtlasKw |
 
 ### Concurrency
@@ -338,7 +338,7 @@ These are reserved and meaningful in both condition position (`If`, `While`, `un
 
 Each of these words has a meaning only in the place shown. Anywhere else it is an ordinary name, so it may be a variable, a parameter, a field or a loop's variable.
 
-| Word | Recognised in |
+| Word | Recognized in |
 |---|---|
 | `line`, `lines`, `all` | `read a line from …`, `read all from …`, `read all lines from …` |
 | `reading`, `writing` | `… open for reading as …`, `… open for writing as …` |
@@ -372,10 +372,10 @@ Each of these words has a meaning only in the place shown. Anywhere else it is a
 - `input` and `output` mean a stream in a pipe stage (§7). Each may be a parameter, a field or a loop's variable, but not a variable: both are already defined everywhere.
 - `the length of`, `the size of`, `the rows of`, `the columns of`, `the width of` and `the key of` are decided by the type of what follows `of`. On any other type the word is that value's field.
 - `the <ordinal> of x` is always a position. A field named `first` is reached as `x's first`.
-- A statement's first word may be capitalised even when it is not reserved: `Output 7.`, `Seed the chance with 42.`, `Make the directory "out".`
+- A statement's first word may be capitalized even when it is not reserved: `Output 7.`, `Seed the chance with 42.`, `Make the directory "out".`
 - `Remove` is decided by what follows it: `Remove <x> from <series>.`, `Remove the file <path>.`, `Remove the directory <path>.`
 - An object may say `and module and region`. `and book and region` is refused.
-- These stay **reserved**: `arguments`, `position`, `number`, `path`, `catalogue`, `atlas`, `alphabetic`, `numeric`, `whitespace`.
+- These stay **reserved**: `arguments`, `position`, `number`, `path`, `catalog`, `atlas`, `alphabetic`, `numeric`, `whitespace`.
 - `<text> is alphabetic` (or `numeric`, `whitespace`) is true when every character is in the class. Empty text is in none.
 
 ### Bit patterns — `0x` / `0b` / `0o`
@@ -557,7 +557,7 @@ Storing a value copies it or shares it, and its type decides which.
 |---|---|
 | `number`, `text`, `fact`, `bits` | copied |
 | record, object (with what it embeds) | copied |
-| series, catalogue, map, atlas | shared |
+| series, catalog, map, atlas | shared |
 | `matrix`, `set`, `chase` | shared |
 | stash, channel | shared |
 | a voidable, a union | as the value it holds |
@@ -739,7 +739,7 @@ Pull a rabbit as hopper.
 - A book is pulled `a book on <name>` or `books on <a>, … and <z>`; anything else is pulled by its name. A book pulled plainly, or anything else pulled as a book, is refused, and so is `Pull books on` naming one that is not a book. To pull both kinds, nest the pulls.
 - The article before a module's name is noise: `Pull a greeting-kit.` is `Pull greeting-kit.`
 - Pulls nest. A `Bind` inside a `Pull` body is a top-level `Bind`.
-- A type a book introduces (`matrix`, `chase` and `set` from `collections`, `step` and `pin` from `blueprints`) is a type only inside that book's pull, wherever it is written: a declared type, a parameter's, a field's, an element's, a type test's (`is a matrix`, a judgement's `A matrix` arm). Outside, the word is an ordinary name, and writing it as a type is refused. A `step` or `pin` the program declares itself is its own; `matrix`, `chase` and `set` written as a type always mean the book's.
+- A type a book introduces (`matrix`, `chase` and `set` from `collections`, `step` and `pin` from `blueprints`) is a type only inside that book's pull, wherever it is written: a declared type, a parameter's, a field's, an element's, a type test's (`is a matrix`, a judgment's `A matrix` arm). Outside, the word is an ordinary name, and writing it as a type is refused. A `step` or `pin` the program declares itself is its own; `matrix`, `chase` and `set` written as a type always mean the book's.
 
 **Modules and books.**
 
@@ -829,7 +829,7 @@ State "after".
 ### Inside an object's body
 
 - An object's body holds methods (`Bind`), getters (`Get`) and setters (`Set`). Its fields are in the `with (…)` header. A `Define` in the body is refused, except that a module's body may declare object types (§5).
-- A field that holds the object's own type is refused: directly, or through a `voidable`, a failable, a record, a catalogue case, another object or an embedding. Through a series, a map, a set, a channel or a function it is allowed (`the series of node children`).
+- A field that holds the object's own type is refused: directly, or through a `voidable`, a failable, a record, a catalog case, another object or an embedding. Through a series, a map, a set, a channel or a function it is allowed (`the series of node children`).
 - `a new <type> { … }` must give every field that has no default. A maker hides that:
 
 ```cufet-fragment
@@ -913,7 +913,7 @@ Refused when the program is checked:
 |---|---|
 | `Return` anywhere | a burying function ends by reaching its end |
 | a `Judge` inside a `Judge` whose `it` has another type | one name holds one type |
-| `Have … bury` in the `Otherwise` of a judgement with type arms over a subject that is not a closed union | |
+| `Have … bury` in the `Otherwise` of a judgment with type arms over a subject that is not a closed union | |
 | `Have … bury` inside `Try to`, a rabbit's `Pull`, a task, or a file block | |
 | `Have … bury` inside `For each` over a map | |
 | `Define a shadow` | |
@@ -979,7 +979,7 @@ producer | consumer.
 
 - A stage is a function with no parameters, or a function value. Any number of stages may be joined: `producer | doubler | consumer.`
 - A task pipe is a statement. In expression position it is refused.
-- `Output <value>.` sends a value to the next stage. It may be capitalised. Outside a pipe stage it stops the program when it runs.
+- `Output <value>.` sends a value to the next stage. It may be capitalized. Outside a pipe stage it stops the program when it runs.
 - `For each <name> from the input:` (or `from input`) takes one value per turn and ends when the stage before has finished. `Stop` and `Skip` work as in any loop. The name may be `item`.
 - `input` and `output` are not reserved, and neither can be defined as a variable (§1).
 - What a stage reads is the type the stage before it outputs, and its body is checked with that type, at the pipe. A stage used in no pipe has an unchecked consumer loop. One stage may be used with only one input type in a program.
@@ -1203,10 +1203,10 @@ Define counts as a new stack of number { the items a series of number }.
 - A function that takes an interface is only called. Its name read as a value (kept, passed on, put in a series) is refused, and so is a function with no name that takes one.
 - A default method, `Bind <type> to <name> unto <interface>`, is given to every conforming type. Inside it, `one` is the conforming object. A type's own method of that name wins. Two interfaces giving one type the same default is refused.
 - A module that declares an interface hands out only what its interfaces declare (§5). A plain object hands out every method, whatever it declares.
-- To hold different conformers together, use a closed union and `Judge` it back. A catalogue whose type is inferred from mixed values is an open union, and passing one where an interface is wanted is refused. Name the element type.
+- To hold different conformers together, use a closed union and `Judge` it back. A catalog whose type is inferred from mixed values is an open union, and passing one where an interface is wanted is refused. Name the element type.
 
 ```
-Define crew as a catalogue of (hopper or thunderbird or beaver) with (…).
+Define crew as a catalog of (hopper or thunderbird or beaver) with (…).
 For each who in crew, repeat:
     Judge who, where it is:
         A hopper,      State cast report-crossing on (it, distance).
@@ -1237,7 +1237,7 @@ Done.
 
 - In a project, each directory is a namespace named after itself. Its files share one top level. Another directory's member is reached by qualifying it, `terminals's read-key`, with nothing pulled.
 - A directory offers what its files declare, and their `permanently` constants. A plain `Define` at a file's top level stays in that file.
-- Only the file you run runs; its neighbours give declarations only.
+- Only the file you run runs; its neighbors give declarations only.
 - `blueprint.cufe` is in no namespace.
 - When the blueprint draws a tree (`Bind text to tree` returning a written-out text), the drawing decides the namespaces: a folder at the left edge is a namespace, and one indented under another belongs to it. A file sees its own folder's names and those of each folder above it; a name declared in a folder and in one above it is refused. A sibling or lower folder is reached by qualifying it. Siblings may repeat a name. From outside, a namespace offers its own folder's names.
 - Refused: tabs mixed with spaces in the drawing, an indent matching no level above, a missing folder, a folder drawn twice, a source folder not drawn, a tree body that is not a written-out text; a top-level name repeated within one directory; qualifying a member the directory does not declare; a declaration or `Define` taking a directory's name; two directories of one name.

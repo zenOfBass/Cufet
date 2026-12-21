@@ -50,7 +50,7 @@ public sealed partial class TypeChecker
         // ⚠⚠ `T or failure` is REFUSED, and not for the wrapper reason — a failure is what an
         // operation hands back when it cannot answer, not a value anyone looks something up by.
         // Admitting it would mean a map with an entry filed under "this went wrong", which is a
-        // sentence with no meaning behind it. This is a judgement about what a failure IS, and it
+        // sentence with no meaning behind it. This is a judgment about what a failure IS, and it
         // is the one wrapper that stays out.
         FailureType => false,
 

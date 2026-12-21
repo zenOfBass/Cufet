@@ -8,7 +8,7 @@ namespace Cufet.Interpreter;
 /// </summary>
 /// <remarks>
 /// <para>
-/// ★★ **A folder is two things without one of these** — how files are organised, and a namespace
+/// ★★ **A folder is two things without one of these** — how files are organized, and a namespace
 /// wall — and at the size of a real program they pull apart. The drawing says, for each folder
 /// with Cufet source in it, which one it is:
 /// </para>

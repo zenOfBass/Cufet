@@ -72,4 +72,4 @@ treasure
 
 ## See also
 
-[`For each`](for-each.md) · [`Remove`](remove.md) · [`becomes`](becomes.md) · [Voidable values](voidable.md) · [catalogue and atlas](catalogue-and-atlas.md) · [set](set.md)
+[`For each`](for-each.md) · [`Remove`](remove.md) · [`becomes`](becomes.md) · [Voidable values](voidable.md) · [catalog and atlas](catalog-and-atlas.md) · [set](set.md)

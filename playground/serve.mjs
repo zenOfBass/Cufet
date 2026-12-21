@@ -30,7 +30,7 @@ const TYPES = {
 };
 
 createServer(async (req, res) => {
-    // Strip the query string, then normalise before joining — otherwise "../" in a request path
+    // Strip the query string, then normalize before joining — otherwise "../" in a request path
     // escapes the site directory and serves the rest of the disk.
     const requested = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     const safe = normalize(requested).replace(/^(\.\.[/\\])+/, '');

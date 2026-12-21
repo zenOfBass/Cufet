@@ -50,7 +50,7 @@ public class ArmThatCannotRunTests
             If got is a text:
                 State "text".
             Done.
-            Define items as a catalogue of (number or text) with (1, "two").
+            Define items as a catalog of (number or text) with (1, "two").
             For each v in items, repeat:
                 If v is a fact:
                     State "fact".
@@ -78,7 +78,7 @@ public class ArmThatCannotRunTests
                 Return "other".
             Done.
             State cast which on (a new cat { the name "tom" }).
-            Define items as a catalogue of (number or text) with (1, "two").
+            Define items as a catalog of (number or text) with (1, "two").
             For each v in items, repeat:
                 If v is a text, state v.
             Done.

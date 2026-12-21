@@ -1,13 +1,13 @@
 // Builds the language reference — docs/reference/*.md — into static pages under site/reference/.
 //
 // The pages are the source; this only presents them. Each Markdown file becomes one HTML page,
-// with the index's sections down the side, and the code coloured at BUILD time by the same TextMate
+// with the index's sections down the side, and the code colored at BUILD time by the same TextMate
 // grammar and VS Code theme the playground's editor uses. A reader's browser runs no script to see
 // a highlighted example, and an example looks on the page exactly as it does in the editor.
 //
-// ★ Colouring goes through vscode-textmate's own theme support: the registry matches the theme
-// against the full scope stack, as VS Code does, and hands back a colour per token. The playground's
-// editor colours the same way (web/textmate-colours.js), so an example looks the same in both.
+// ★ Coloring goes through vscode-textmate's own theme support: the registry matches the theme
+// against the full scope stack, as VS Code does, and hands back a color per token. The playground's
+// editor colors the same way (web/textmate-colors.js), so an example looks the same in both.
 //
 // ⚠ A broken link stops the build. A page linking to one that does not exist is a reference that
 // lies, and it is cheaper to refuse it here than to find it on the site.
@@ -21,11 +21,11 @@ import { convertTheme } from './build-theme.mjs';
 
 const { Registry, INITIAL, parseRawGrammar } = textmate;
 
-// ── Colouring ───────────────────────────────────────────────────────────────────────────────────
+// ── Coloring ───────────────────────────────────────────────────────────────────────────────────
 
 let onigLoaded = false;
 
-/** A function colouring Cufet source as HTML, and the stylesheet for its classes. */
+/** A function coloring Cufet source as HTML, and the stylesheet for its classes. */
 async function makeHighlighter({ grammarPath, onigWasmPath, themePath }) {
     if (!onigLoaded) {
         const wasm = await readFile(onigWasmPath);

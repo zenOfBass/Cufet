@@ -219,8 +219,8 @@ public sealed record IfStatement(
 ) : IStatement;
 
 // One arm of a Judge. An arm matches EITHER types or values, never both: `Cases` non-empty is a
-// type arm, `Values` non-empty is a value arm. Mixing the two in one judgement is refused — see
-// the checker — because a judgement that dispatches on a tag and on a value at once has to answer
+// type arm, `Values` non-empty is a value arm. Mixing the two in one judgment is refused — see
+// the checker — because a judgment that dispatches on a tag and on a value at once has to answer
 // what happens when both could match, and nothing has needed to ask.
 //
 // Each holds every alternative the arm matches, because grouping is how the common use of C-style
@@ -360,7 +360,7 @@ public sealed record BindStatement(
 }
 
 // Bind overloading <Op>, given (the <LeftName> is a <OperandTypeName>, the <RightName> is a <OperandTypeName>): ... Done.
-// Declares the behaviour of <Op> for two same-type <OperandTypeName> operands.
+// Declares the behavior of <Op> for two same-type <OperandTypeName> operands.
 // No name — invoked by writing the operator. Same-type binary only.
 // Fallible when the body contains 'return a failure'; the type checker infers this and
 // makes `a <op> b` a fallible expression (FailureType(T)) subject to the strict-fallible rule.
@@ -528,7 +528,7 @@ public sealed record AxiomLiteral(string Source, int Line, int Column) : IExpres
     /// works because `the path` is never valid C or SQL: it is English sitting in code that is not
     /// English, so nothing has to be escaped.
     ///
-    /// ★ The list is also what marshalling needs. Nothing else says what C types the arguments
+    /// ★ The list is also what marshaling needs. Nothing else says what C types the arguments
     /// have, and the writer never names a C type anywhere.
     ///
     /// ⚠ Only VALUES cross, never text — the precedent is `Run "grep" with arguments (…)`, which
@@ -567,7 +567,7 @@ public sealed record AxiomLiteral(string Source, int Line, int Column) : IExpres
 /// <para>
 /// ★ It ALWAYS COPIES, into the arena on one backend and into a managed string on the other, and
 /// never yields a view into foreign memory. That is what keeps an address inert: holding one is
-/// harmless, and reading through it is a thing visible in a diff rather than marshalling hidden in
+/// harmless, and reading through it is a thing visible in a diff rather than marshaling hidden in
 /// a declaration.
 /// </para>
 /// </remarks>
@@ -580,7 +580,7 @@ public sealed record ForeignTextAt(IExpression Address, int Line, int Column) : 
 // ★★ The SAME SURFACE as a foreign axiom, with a different mechanism behind it — which is the
 // design as settled, not an accident of reuse. `[ … ]` says "the text inside is not the program
 // around it", and that is true of a cufet block too: it is parsed, but it is not PLACED until a
-// `Cite` says where. What differs is everything past parsing — nothing is marshalled, no boundary
+// `Cite` says where. What differs is everything past parsing — nothing is marshaled, no boundary
 // is crossed, and no compiler but this one ever reads it.
 //
 // ★ A statement of its own rather than a `DefineStatement` holding an `AxiomLiteral`, and that is
@@ -627,9 +627,9 @@ public sealed record CiteStatement(string Name, int Line, int Column) : IStateme
     /// <summary>What fills the block's holes. Read by CiteExpansion and by nothing after it.</summary>
     public IReadOnlyList<IExpression> Arguments { get; init; } = [];
 
-    /// <summary>Whether this `Cite` came in from a neighbouring file.</summary>
+    /// <summary>Whether this `Cite` came in from a neighboring file.</summary>
     /// <remarks>
-    /// ⚠ What it places is held to the loader's own line: a neighbour's declarations arrive and its
+    /// ⚠ What it places is held to the loader's own line: a neighbor's declarations arrive and its
     /// working lines do not, because a plain `Define` carried in would RUN.
     /// </remarks>
     public bool Carried { get; set; }
@@ -751,7 +751,7 @@ public sealed record ObjectDefinition(
 ) : IStatement;
 
 // a new <TypeName> [of <type> ...] {<fields>}
-// TypeArguments fill the blanks of a parameterised definition — `a new stack of number { … }`.
+// TypeArguments fill the blanks of a parameterized definition — `a new stack of number { … }`.
 // Empty for an ordinary object. The checker resolves the pair to one concrete definition; the
 // parser does not name it, because naming a type is the checker's job and it owns the rendering.
 public sealed record ObjectLiteral(
@@ -828,7 +828,7 @@ public sealed record TextContains(IExpression Text, IExpression Substring, int L
 // <text> starts with <affix>   — AtEnd false
 // <text> ends with <affix>     — AtEnd true
 // A fact, and a sibling of `contains`: the same question asked of one end. ★ Neither word is
-// reserved — `starts` and `ends` are recognised only right after a text and right before `with`,
+// reserved — `starts` and `ends` are recognized only right after a text and right before `with`,
 // a place nothing else can stand, so no program loses either as a name.
 public sealed record TextAffixTest(IExpression Text, IExpression Affix, bool AtEnd, int Line, int Column) : IExpression;
 
@@ -916,7 +916,7 @@ public sealed record VoidLiteral(int Line, int Column) : IExpression;
 //
 // The only way to make a value depend on a condition in expression position. Without it a
 // conditional value must be declared and then mutated, which forces a MUTABLE binding — so a
-// `permanently` binding could not be conditionally initialised at all. That is the hole this
+// `permanently` binding could not be conditionally initialized at all. That is the hole this
 // closes, and it is why this is not a second spelling of `If`.
 //
 // ★ Exactly one arm evaluates. The condition is evaluated first and only the chosen side after
@@ -1360,12 +1360,12 @@ public sealed record IsTypeCheck(IExpression Target, CufetType Type, bool Negate
 // Low > High → RuntimeException (bug, not a recoverable failure).
 public sealed record RandomNumber(IExpression Low, IExpression High, int Line, int Column) : IExpression;
 
-// a random item from <Series> — uniformly random element; voidable on empty series/catalogue.
-// Generic in element type (series of T → voidable T); works on catalogues.
+// a random item from <Series> — uniformly random element; voidable on empty series/catalog.
+// Generic in element type (series of T → voidable T); works on catalogs.
 public sealed record RandomItem(IExpression Series, int Line, int Column) : IExpression;
 
 // randomly shuffled <Series> — returns a new series in random order; source unchanged.
-// Generic in element type (series of T → series of T); works on catalogues.
+// Generic in element type (series of T → series of T); works on catalogs.
 public sealed record RandomlyShuffled(IExpression Series, int Line, int Column) : IExpression;
 
 // a random guess — fact (true or false, 50/50); requires chance pulled.
@@ -1495,7 +1495,7 @@ internal sealed class ByReference : IEqualityComparer<IStatement>
 // types is a list that goes stale silently, and the failure is invisible — the search returns
 // false, the caller concludes the program does not do the thing, and everything still compiles.
 // `Judge` proved it: the compiler's hand-written interrupt search was written before Judge existed
-// and never grew an arm for it, so a poll inside a judgement was simply not seen.
+// and never grew an arm for it, so a poll inside a judgment was simply not seen.
 //
 // Both backends ask the same question of the same code here, which is what keeps their answers
 // from drifting apart — a divergence the no-divergence rule would otherwise have to catch after
@@ -1569,7 +1569,7 @@ public static class AstSearch
                 // Keyed on the namespace, not on IExpression/IStatement: not every AST record
                 // implements either. ConditionArm and JudgeArm are plain records that HOLD
                 // statements, so matching the interfaces walks straight past the body of every
-                // `If` and every judgement.
+                // `If` and every judgment.
                 if (node.GetType().Namespace != typeof(Program).Namespace) return false;
                 foreach (var prop in node.GetType().GetProperties())
                     if (Contains(prop.GetValue(node), predicate)) return true;

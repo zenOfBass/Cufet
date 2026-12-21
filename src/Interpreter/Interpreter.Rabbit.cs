@@ -39,7 +39,7 @@ public sealed partial class Interpreter
         /// awaiter's business, so the rabbit's `Done.` reports only faults nobody claimed — without
         /// this, catching a fault at the await and suppressing it still ended the program, because
         /// the join announced the same fault a second time. A fire-and-forget task has no handle to
-        /// read, so yesterday's behaviour falls out of the same rule rather than being a second one.
+        /// read, so yesterday's behavior falls out of the same rule rather than being a second one.
         /// </remarks>
         public bool WasRead;
     }

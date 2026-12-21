@@ -604,7 +604,7 @@ public class PipelineLanguageTests : PipelineTestBase
     }
 
     // Was Refusal_AwaitInsideTask_ExplainsTheRestriction, asserting a clean refusal. Awaiting
-    // inside a task now works, so the test asserts the behaviour instead of the apology — the
+    // inside a task now works, so the test asserts the behavior instead of the apology — the
     // same conversion every shipped deferral in this suite has had.
     [LinuxFact]
     public void Concurrency_AwaitInsideTask_MatchesInterpreter()

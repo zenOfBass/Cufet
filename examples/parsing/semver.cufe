@@ -9,7 +9,7 @@
 
        cufet examples/parsing/semver.cufe
 
-   That is the only defence this corpus has against being confidently,
+   That is the only defense this corpus has against being confidently,
    consistently wrong. Two backends agreeing proves they agree; an answer key
    nobody here wrote is what makes agreement mean correct.
 

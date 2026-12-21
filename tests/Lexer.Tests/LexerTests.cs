@@ -93,15 +93,15 @@ public class LexerTests
         Assert.Equal("myvar", tokens[1].Lexeme);
     }
 
-    // ── Capitalised contextual statement words ────────────────────────────
+    // ── Capitalized contextual statement words ────────────────────────────
     //
     // `output` opens a statement but is not reserved, so a program may still use the name. That
     // left it as the one statement in the language that could not begin with a capital. Allowing
-    // the capitalised spelling costs nothing, because an uppercase-initial identifier was already
+    // the capitalized spelling costs nothing, because an uppercase-initial identifier was already
     // illegal — so `Output` was never available to anyone as a name.
 
     [Fact]
-    public void CapitalisedOutput_Lexes()
+    public void CapitalizedOutput_Lexes()
     {
         var tokens = LexTokens("Output");
         Assert.Single(tokens);
@@ -118,7 +118,7 @@ public class LexerTests
     }
 
     [Fact]
-    public void OtherCapitalisedIdentifiers_AreStillRejected()
+    public void OtherCapitalizedIdentifiers_AreStillRejected()
     {
         // The exemption is one word, not a relaxation of the rule.
         var ex = Assert.Throws<LexerException>(() => Lex("Total"));
@@ -919,7 +919,7 @@ public class LexerTests
     // ── I/O keywords ──────────────────────────────────────────────────────────
 
     // ★ Given back on 2026-09-23 — each has a MANDATORY token after it, so `Parser.EffectiveType`
-    // can recognise the shape without the lexer taking the word from every program. Four of these
+    // can recognize the shape without the lexer taking the word from every program. Four of these
     // had already cost a rename in this repository's own code.
     //
     // ⚠ This is the LEXER half of the guarantee: the word must arrive as an `Identifier`. What a
@@ -1023,7 +1023,7 @@ public class LexerTests
         Assert.Equal(@"a\\", tokens[0].Lexeme);
     }
 
-    // ★ Unchanged behaviour, asserted so the change cannot quietly take it away: bracket PAIRS
+    // ★ Unchanged behavior, asserted so the change cannot quietly take it away: bracket PAIRS
     // still nest, which is what makes a C subscript survive.
     [Fact]
     public void UnescapedBracketsStillNest()

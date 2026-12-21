@@ -11,7 +11,7 @@ namespace Cufet.Interpreter.Tests;
 /// ★★ The same surface as a foreign axiom, with a different mechanism behind it. `[ … ]` says the
 /// text inside is not the program around it, and that is true of a cufet block too — it is parsed,
 /// but it is not PLACED until a `Cite` says where. Everything past parsing differs: nothing is
-/// marshalled, no boundary is crossed, and no compiler but this one ever reads it.
+/// marshaled, no boundary is crossed, and no compiler but this one ever reads it.
 ///
 /// ⭐⭐ Which of the two a cufet axiom is comes from the rule the c-language tag already follows:
 /// **says what it gives back ⇒ something you run; says nothing ⇒ source, placed by `Cite`.** One
@@ -663,7 +663,7 @@ public class CufetAxiomTests
     //
     // ⭐⭐ RequireNoCapture descends by reflection, and `ConditionArm` and `JudgeArm` implement
     // NEITHER IExpression nor IStatement — so a walk that gates on those interfaces goes straight
-    // past the condition and body of every `If` arm and every judgement. These two are the proof it
+    // past the condition and body of every `If` arm and every judgment. These two are the proof it
     // does not, and they are registered as such in Compiler.Tests/ExhaustivenessTests.
     //
     // ⚠ In both, the captured name appears ONLY inside an arm's BODY. Putting it in a `Judge`

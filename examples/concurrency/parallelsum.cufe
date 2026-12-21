@@ -16,9 +16,9 @@ State "Grand total (1..15): {grand-total converted to text}".
 Bind void to run-report, given (the series of number sums):
     Bind void to emit-sums, for each s in sums, output s.
     Bind void to keep-large, for each s from input, if s is greater than 20, output s.
-    Bind void to print-labelled, for each s from input, state "Large batch sum: {s converted to text}".
+    Bind void to print-labeled, for each s from input, state "Large batch sum: {s converted to text}".
 
-    emit-sums | keep-large | print-labelled.
+    emit-sums | keep-large | print-labeled.
 Done.
 
 Cast run-report on (batch-results).

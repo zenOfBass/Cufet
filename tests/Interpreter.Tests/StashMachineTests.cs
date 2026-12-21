@@ -5,7 +5,7 @@ using CufetLexer = Cufet.Lexer.Lexer;
 namespace Cufet.Interpreter.Tests;
 
 /// <summary>
-/// The state machine a burying function becomes — one test per shape it has to linearise.
+/// The state machine a burying function becomes — one test per shape it has to linearize.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -48,7 +48,7 @@ public class StashMachineTests
         Done.
         """;
 
-    // ── The shapes that have to linearise ──────────────────────────────────
+    // ── The shapes that have to linearize ──────────────────────────────────
 
     [Fact]
     public void AWhileLoop_KeepsItsCounterAcrossBurys()
@@ -241,7 +241,7 @@ public class StashMachineTests
     //
     // ★ These pass through StashTypeSubstitution, and each one would have been a "the compiler
     // cannot represent a stash of number yet" before it existed. They are asserted here on the
-    // interpreter because that is where behaviour is pinned; that the COMPILER agrees is the
+    // interpreter because that is where behavior is pinned; that the COMPILER agrees is the
     // oracle test's job, on examples/language/stashes.cufe.
 
     private const string CountingUp = """
@@ -426,7 +426,7 @@ public class StashMachineTests
     }
 
     /// <summary>
-    /// A judgement arm carries a BINDING as well as a narrowing, and both survive the split.
+    /// A judgment arm carries a BINDING as well as a narrowing, and both survive the split.
     /// </summary>
     /// <remarks>
     /// ★ The binding is what made this harder than `If`. `it` is not restated as a condition — it
@@ -438,7 +438,7 @@ public class StashMachineTests
     /// a text, so a resumption that restored the binding without the narrowing would not compile.
     /// </remarks>
     [Fact]
-    public void ABuryInsideAJudgementArm_KeepsTheBindingAndTheNarrowing()
+    public void ABuryInsideAJudgmentArm_KeepsTheBindingAndTheNarrowing()
     {
         Assert.Equal("101\n5", Run("""
             Bind number to sorter, given (the rabbit helper, the series of (number or text) things):
@@ -509,7 +509,7 @@ public class StashMachineTests
     /// grouped arm's guard left the OTHER arm's narrowing intact rather than widening everything.
     /// </remarks>
     [Fact]
-    public void ABuryInsideAGroupedJudgementArm_KeepsTheNarrowing()
+    public void ABuryInsideAGroupedJudgmentArm_KeepsTheNarrowing()
     {
         Assert.Equal("1\n5\n1", Run("""
             Bind number to sorter, given (the rabbit helper, the series of (number or text or fact) things):
@@ -612,7 +612,7 @@ public class StashMachineTests
     }
 
     [Fact]
-    public void ABuryInsideAJudgementsOtherwise_NeedsAClosedUnion()
+    public void ABuryInsideAJudgmentsOtherwise_NeedsAClosedUnion()
     {
         // The leftover cases have to be NAMED to resume into them, and only a closed union says
         // what they are.
@@ -669,7 +669,7 @@ public class StashMachineTests
     [Fact]
     public void AShadowedNameInsideABuryingFunction_IsRefused()
     {
-        // Linearising flattens every scope in the body into one, so the shadow would land on top of
+        // Linearizing flattens every scope in the body into one, so the shadow would land on top of
         // the very name it was written to protect.
         Assert.Contains("can't shadow", Assert.Throws<TypeException>(() => Run("""
             Bind number to shadowy, given (the rabbit helper):
@@ -1115,7 +1115,7 @@ public class StashMachineTests
     }
 
     /// <summary>
-    /// A bury inside a VALUE arm, and inside the `Otherwise` of a value judgement.
+    /// A bury inside a VALUE arm, and inside the `Otherwise` of a value judgment.
     /// </summary>
     /// <remarks>
     /// ★ A value arm splits more cheaply than a type arm, not less. The BINDING still has to be
@@ -1123,13 +1123,13 @@ public class StashMachineTests
     /// is no NARROWING to restore, because matching a value told the arm nothing about the type
     /// that its declaration had not already said.
     ///
-    /// ⚠ That is also why this reaches the `Otherwise` at all. A type judgement's `Otherwise` may
+    /// ⚠ That is also why this reaches the `Otherwise` at all. A type judgment's `Otherwise` may
     /// only hold a bury when the subject is a closed union, because the leftover cases have to be
-    /// nameable to resume into them. A value judgement has no leftover cases to name, so the
+    /// nameable to resume into them. A value judgment has no leftover cases to name, so the
     /// demand does not apply — and applying it anyway refused this program.
     /// </remarks>
     [Fact]
-    public void ABuryInsideAValueJudgement_KeepsTheBinding()
+    public void ABuryInsideAValueJudgment_KeepsTheBinding()
     {
         Assert.Equal("builtin\njob control\nlaunch ls", Run("""
             Bind number to router, given (the rabbit helper, the series of text commands):

@@ -1,5 +1,5 @@
 """The whole of Cufet as a net. Rule: a topic OPENS when every HARD prerequisite is done AND
-(it is a door OR any RELATED neighbour is done). A hard prerequisite is not itself an opener
+(it is a door OR any RELATED neighbor is done). A hard prerequisite is not itself an opener
 unless there is also a related edge to it — that is what lets the search keep hubs from
 opening six topics at once.
 
@@ -21,7 +21,7 @@ TOPICS = {
     "embedding":     (set(), "embedding"),
     "overloading":   (set(), "operator overloading"),
     "kinds":         (set(), "unions, is a, Judge"),
-    "catalogues":    ({"kinds"}, "catalogue and atlas"),
+    "catalogs":    ({"kinds"}, "catalog and atlas"),
     "shorthands":    ({"kinds"}, "shorthands"),
     "failure":       (set(), "or failure, Try, In case of"),
     "files":         ({"failure"}, "reading and writing files"),
@@ -90,8 +90,8 @@ CAND = {
     ("interfaces", "kinds"): "E: interfaces.cufe (two ways to say 'one of several')",
     ("interfaces", "embedding"): "L",
     ("overloading", "matrices"): "E geometry",
-    ("kinds", "catalogues"): "R", ("kinds", "shorthands"): "R",
-    ("catalogues", "maps"): "R",
+    ("kinds", "catalogs"): "R", ("kinds", "shorthands"): "R",
+    ("catalogs", "maps"): "R",
     ("failure", "files"): "R", ("failure", "processes"): "R", ("failure", "directories"): "R",
     ("failure", "tasks"): "R: when a task goes wrong",
     ("files", "directories"): "L", ("files", "args"): "E 100%", ("files", "input"): "L",
@@ -132,7 +132,7 @@ def playthroughs(edges, runs, rng, optional=()):
     return sizes, stuck_runs
 
 MUST = {("things", "kinds"), ("failure", "files"), ("rabbits", "tasks"),
-        ("tasks", "channels"), ("channels", "modes"), ("kinds", "catalogues"), ("books", "patterns"),
+        ("tasks", "channels"), ("channels", "modes"), ("kinds", "catalogs"), ("books", "patterns"),
         ("text", "patterns"), ("modules", "projects"), ("things", "modules"),
         ("maps", "records")}
 STEPS = len(TOPICS)

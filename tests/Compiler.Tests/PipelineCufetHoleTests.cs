@@ -214,7 +214,7 @@ public class PipelineCufetHoleTests : PipelineTestBase
     [InlineData("(the number n, the text n), as [Define the tally as n.]",        "'s' has two holes called 'n'")]
     [InlineData("(the number n), as [Bind number to f: Define n as 1. Return n. Done.]", "'s' declares 'n' again")]
     [InlineData("(), as [Define the tally as 0.]",                                "'s' has a 'given' that names nothing")]
-    public void AHoleTheBlockDoesNotHonour_IsRefusedAtTheBlock(string rest, string message)
+    public void AHoleTheBlockDoesNotHonor_IsRefusedAtTheBlock(string rest, string message)
     {
         var e = Refused($"Pull a book on cufet.\n    Define cufet s, given {rest}.\nDone.\nState 1.\n");
         Assert.Contains(message, e.Message);

@@ -4,12 +4,12 @@ namespace Cufet.Interpreter;
 
 // Semantic tokens: the name-kind information a TextMate grammar cannot know.
 //
-// A TextMate grammar colours what is lexically visible — keywords, strings, numbers, comments.
+// A TextMate grammar colors what is lexically visible — keywords, strings, numbers, comments.
 // It cannot tell whether a bare word is a variable, a function, a type, a parameter or a field,
 // because Cufet's English-like surface does not make that visible at the character level. This
 // producer supplies exactly that missing layer, and NOTHING else: it emits a token only for a
 // name occurrence whose kind is semantic. Keywords, literals, punctuation and comments are left
-// alone — an editor keeps colouring those from the grammar it already has.
+// alone — an editor keeps coloring those from the grammar it already has.
 
 // The legend. ORDER IS THE WIRE FORMAT: an LSP semantic-tokens provider registers this array and
 // then sends indices into it, so an editor integration must use the same order, not the same set.
@@ -27,9 +27,9 @@ public enum SemanticTokenKind
     // ★ The one kind that is not a name. `output` and `seed` OPEN statements but are deliberately
     // unreserved, so a program may also use either as a variable — which makes the spelling alone
     // ambiguous and puts the answer out of a TextMate grammar's reach. It was tried there twice:
-    // colouring the word always made a variable named `output` look like a keyword, and colouring
-    // only the capitalised spelling made one statement two different colours depending on whether
-    // its line had been capitalised yet. This pass has the parse, so it simply knows, and says so.
+    // coloring the word always made a variable named `output` look like a keyword, and coloring
+    // only the capitalized spelling made one statement two different colors depending on whether
+    // its line had been capitalized yet. This pass has the parse, so it simply knows, and says so.
     Keyword   = 6,
 }
 
@@ -89,11 +89,11 @@ public sealed record SemanticToken(
 // DefineStatement is positioned on `Define`). Rather than re-lex, the producer walks the token
 // list the pipeline already produced, from the node's position forward to the end of the
 // construct's header, and takes the position of the matching word. A name it cannot place is not
-// emitted — a missing token costs a word its colour, a misplaced one paints the wrong word.
+// emitted — a missing token costs a word its color, a misplaced one paints the wrong word.
 public sealed class SemanticTokenizer
 {
-    // Names the parser synthesises from a keyword rather than from an identifier the user wrote.
-    // `one`, `it` and `item` are keyword tokens the grammar already colours; `the failure` and
+    // Names the parser synthesizes from a keyword rather than from an identifier the user wrote.
+    // `one`, `it` and `item` are keyword tokens the grammar already colors; `the failure` and
     // `the exception` are two-word bindings with no single identifier behind them.
     private static readonly HashSet<string> KeywordBound =
         new(StringComparer.Ordinal) { "one", "it", "item", "the failure", "the exception" };
@@ -147,8 +147,8 @@ public sealed class SemanticTokenizer
 
     // An owner's token is widened to swallow its `'s`. The TextMate grammar deliberately scopes
     // `math's` as one word — see the `possessive` rule's comment — so a semantic token that stopped
-    // at `math` would repaint the name and leave the marker behind in the grammar's colour, which
-    // is exactly the half-coloured word that rule exists to prevent.
+    // at `math` would repaint the name and leave the marker behind in the grammar's color, which
+    // is exactly the half-colored word that rule exists to prevent.
     private void Emit(int line, int column, int length, SemanticTokenKind kind,
                     SemanticTokenModifier modifiers = SemanticTokenModifier.None)
     {
@@ -214,7 +214,7 @@ public sealed class SemanticTokenizer
 
     // The token that starts exactly here. A name occurrence always does — the producer places every
     // span from the token list in the first place — so an exact match is the right test, and a
-    // near-miss should stay unanswered rather than pick up a neighbour's documentation.
+    // near-miss should stay unanswered rather than pick up a neighbor's documentation.
     private static Token? TokenIn(IReadOnlyList<Token> tokens, int line, int column)
     {
         int at = IndexIn(tokens, line, column);
@@ -281,7 +281,7 @@ public sealed class SemanticTokenizer
             }
             catch
             {
-                // ⚠ SILENT, and deliberately. This is a colouring pass: a prelude that will not
+                // ⚠ SILENT, and deliberately. This is a coloring pass: a prelude that will not
                 // parse is a real fault, but it is one `check` reports on every program — failing
                 // here would take the editor's syntax highlighting down with it and explain nothing.
             }
@@ -408,10 +408,10 @@ public sealed class SemanticTokenizer
     // an annotation spells are read off the type and then found in the annotation's own token span
     // by the same cursor that places every other name. Only a word the annotation genuinely names
     // can be emitted this way, which is what keeps a variable that happens to share a type's name
-    // from being recoloured: it is never inside an annotation.
+    // from being recolored: it is never inside an annotation.
     //
     // Built-in scalars (number, text, fact, bits) produce no names on purpose — they are keyword
-    // tokens the TextMate grammar already colours, and re-colouring them would only be redundant.
+    // tokens the TextMate grammar already colors, and re-coloring them would only be redundant.
     private void EmitAnnotationNames(Cursor cursor, CufetType? annotation)
     {
         if (annotation is null) return;
@@ -433,7 +433,7 @@ public sealed class SemanticTokenizer
         {
             case ObjectType o:         into.Add((o.Name, SemanticTokenKind.Type)); break;
             case InterfaceType i:      into.Add((i.Name, SemanticTokenKind.Type)); break;
-            case SeriesType s:         CollectAnnotationNames(s.ElementType, into); break;  // series of card, catalogue of card
+            case SeriesType s:         CollectAnnotationNames(s.ElementType, into); break;  // series of card, catalog of card
             case VoidableType v:       CollectAnnotationNames(v.Inner, into); break;        // voidable card
             case FailureType f:        CollectAnnotationNames(f.Inner, into); break;        // card or failure
             case ChannelType c:        CollectAnnotationNames(c.ElementType, into); break;  // channel of card
@@ -512,7 +512,7 @@ public sealed class SemanticTokenizer
             // separately and are not in `_tokens` at all. There is nothing to anchor to, so
             // descending would emit tokens at whatever happened to sit at those coordinates.
             //
-            // Colouring cited source needs the inner token stream spliced into the outer one,
+            // Coloring cited source needs the inner token stream spliced into the outer one,
             // which is a piece of work of its own. The block's NAME is still bound below, so a
             // `Cite` of it resolves.
             case CufetAxiomDefinition cufetBlock:
@@ -718,7 +718,7 @@ public sealed class SemanticTokenizer
                 // ★ `rabbit` IS A BOOK NAME and is emitted as one, the same as `math` in
                 // `Pull a book on math.` — it names a module the prelude declares, and the word is
                 // right there on the page. Without this it was the one pulled book a reader could
-                // neither see coloured nor ask about.
+                // neither see colored nor ask about.
                 var cursor = Cursor.At(_tokens, pr.Line, pr.Column);
                 EmitFound(cursor, "rabbit", SemanticTokenKind.Namespace);
                 EmitFound(cursor, pr.Name,
@@ -763,9 +763,9 @@ public sealed class SemanticTokenizer
                 break;
 
             // Both of these OPEN a statement while lexing as ordinary identifiers, so the grammar
-            // cannot colour them without also colouring a variable that happens to share the
+            // cannot color them without also coloring a variable that happens to share the
             // spelling. Here the node's own existence is the proof: reaching this arm means the
-            // parser decided this occurrence is the statement, whatever its capitalisation. The
+            // parser decided this occurrence is the statement, whatever its capitalization. The
             // position is the keyword's own, recorded when the statement was parsed.
             // The subject is an ordinary expression; the arm CASES are type names, which get the
             // same kind an annotation would. `it` is not emitted — it is a keyword, not a name the
@@ -780,8 +780,8 @@ public sealed class SemanticTokenizer
                     var arms = Cursor.At(_tokens, arm.Line, arm.Column);
                     foreach (var oneCase in arm.Cases) EmitAnnotationNames(arms, oneCase);
                     // A value arm names constants rather than types, so there is no annotation to
-                    // colour — but they are walked anyway, so the day an arm may hold something
-                    // with a name in it, that name is not silently left uncoloured.
+                    // color — but they are walked anyway, so the day an arm may hold something
+                    // with a name in it, that name is not silently left uncolored.
                     foreach (var value in arm.Values ?? []) Walk(value);
                     WalkNested(arm.Body);
                 }
@@ -876,7 +876,7 @@ public sealed class SemanticTokenizer
         // it was never even uniform within one axiom: a `Define` inside the block emits through the
         // token stream, where the whole block is a single `Axiom` token and nothing is found, while
         // a `becomes` on the next line emits from its AST position and painted. Half a block lit.
-        // ⚠ Any lowered axiom, not just cufet. A pattern's body was SYNTHESISED by the parser and
+        // ⚠ Any lowered axiom, not just cufet. A pattern's body was SYNTHESIZED by the parser and
         // carries the declaration's position, so painting it would light up characters nobody wrote.
         if (bind.FromAxiomLanguage is not null) return;
 
@@ -992,7 +992,7 @@ public sealed class SemanticTokenizer
             case BitsShift bs:       Walk(bs.Target); Walk(bs.Amount); break;
             case BitsConvert bc:     Walk(bc.Target); break;
 
-            // 'a series of card', 'a catalogue of (card or deck)' — the element type is written
+            // 'a series of card', 'a catalog of (card or deck)' — the element type is written
             // right after the keyword this node is positioned on.
             case SeriesLiteral sl:
                 EmitAnnotationNames(Cursor.At(_tokens, sl.Line, sl.Column), sl.Annotation);

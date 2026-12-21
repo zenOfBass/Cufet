@@ -105,7 +105,7 @@ public sealed class GccInvoker
         // miscompilation) needs that source anyway. A flag would be the weaker version of a
         // capability that already ships.
         //
-        // ⚠ This makes latent undefined behaviour dangerous where -O0 forgave it, which is why it
+        // ⚠ This makes latent undefined behavior dangerous where -O0 forgave it, which is why it
         // ships together with the sanitizer sweep rather than on its own.
         if (!extraFlags.Any(f => f.StartsWith("-O", StringComparison.Ordinal)))
             psi.ArgumentList.Add("-O2");

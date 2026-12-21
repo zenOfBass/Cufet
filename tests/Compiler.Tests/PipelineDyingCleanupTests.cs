@@ -104,7 +104,7 @@ public class PipelineDyingCleanupTests : PipelineTestBase
     [Fact]
     public void FunctionFrame_TopLevelDefine_StillDoesNotFire()
     {
-        // The rule the task change must NOT have generalised: a call frame is still not a block.
+        // The rule the task change must NOT have generalized: a call frame is still not a block.
         const string src = UnmakerHdr + """
             Bind void to work:
                 Define h as a new handle { the id "FRAME" }.
@@ -122,7 +122,7 @@ public class PipelineDyingCleanupTests : PipelineTestBase
     public void CaughtFault_StillRunsUnmakers_Unchanged()
     {
         // The path that always worked, kept beside the one that did not — the no-handler fix must
-        // not have disturbed it, and it is what the fix was modelled on.
+        // not have disturbed it, and it is what the fix was modeled on.
         const string src = UnmakerHdr + """
             Try to:
                 If 1 is 1:

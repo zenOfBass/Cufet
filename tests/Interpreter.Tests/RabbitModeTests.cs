@@ -130,7 +130,7 @@ public class RabbitModeTests
     [Fact]
     public void Automatic_TheChosenTask_ChangesNamesAroundIt()
     {
-        Assert.Equal("packing kale\ncancelling ticket 17\nhandled 2", Run("""
+        Assert.Equal("packing kale\ncanceling ticket 17\nhandled 2", Run("""
             Pull a rabbit.
                 Define orders as a channel of text.
                 Define cancels as a channel of number.
@@ -153,7 +153,7 @@ public class RabbitModeTests
                             Done.
                         Done.
                         Have dispatcher start a task for a ticket in cancels:
-                            State "cancelling ticket {ticket but void is 0}".
+                            State "canceling ticket {ticket but void is 0}".
                             Increment handled by 1.
                         Done.
                     Done.

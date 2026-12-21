@@ -69,7 +69,7 @@ public class AxiomTextTests
     }
 
     [Fact]
-    public void Axiom_NormalisesCrLfToOneNewline()
+    public void Axiom_NormalizesCrLfToOneNewline()
     {
         // The same language rule verbatim text follows: a break is ONE '\n' in the value however
         // the file stores it, so a program does not mean different things per checkout.

@@ -271,7 +271,7 @@ public class UnclosedBlockTests
     //
     // ★★ THE LANGUAGE INVITES THIS ONE, which is why it earns its own message rather than a
     // generic one. The INLINE form takes no `Done.` at all — fizzbuzz.cufe is written that way —
-    // while the block form requires one before every arm. Two neighbouring spellings disagree, so
+    // while the block form requires one before every arm. Two neighboring spellings disagree, so
     // the message names both.
 
     private static Cufet.Interpreter.Program Parses(string source) =>

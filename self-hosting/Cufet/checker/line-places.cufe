@@ -4,7 +4,7 @@
 
     ★ What lets a parsed file be cached once and placed at any line offset: a copy moves exactly
     these fields, and the parity tests, which compare every line against C#'s, show any it missed.
-    A map rather than a judgement: a copy asks once per node, and a namespace has a great many.
+    A map rather than a judgment: a copy asks once per node, and a namespace has a great many.
 */
 
 Pull a book on collections.

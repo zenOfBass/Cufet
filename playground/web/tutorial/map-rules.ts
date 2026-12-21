@@ -18,7 +18,7 @@ export interface Place {
 export type State = 'done' | 'open' | 'hidden';
 
 /** The places beside each place. */
-export function neighbours(lines: [string, string][]): Map<string, string[]> {
+export function neighbors(lines: [string, string][]): Map<string, string[]> {
     const near = new Map<string, string[]>();
     for (const [a, b] of lines) {
         near.set(a, [...near.get(a) ?? [], b]);

@@ -15,7 +15,7 @@ namespace Cufet.Interpreter.Tests;
 /// <c>ModuleCarriedTypeTests</c> landed on 2026-08-31, and the flake begins there. Any new class
 /// that assigns <c>SourceMap.Current</c> belongs in this collection.
 ///
-/// ⚠⚠ THAT IS NOT THE WHOLE RULE, and this remark said it was until 2026-09-12. Serialising the
+/// ⚠⚠ THAT IS NOT THE WHOLE RULE, and this remark said it was until 2026-09-12. Serializing the
 /// WRITERS leaves every other class in the assembly a concurrent READER: a checker error goes
 /// through <c>TypeChecker.TypeError</c> to <c>SourceMap.Rewrite</c>, so any class that provokes one
 /// is reading this static while these two write it. <c>Rewrite</c> tested <c>Current</c> for null

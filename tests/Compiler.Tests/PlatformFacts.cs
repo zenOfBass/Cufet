@@ -14,7 +14,7 @@ namespace Cufet.Compiler.Tests;
 /// <para>
 /// ★ Setting <see cref="FactAttribute.Skip"/> from the constructor is read at DISCOVERY, so the body
 /// never runs and the reason travels with the result. No dependency and no conditional compilation:
-/// measured against xUnit 2.4.2, which does NOT honour the dynamic-skip token on a plain
+/// measured against xUnit 2.4.2, which does NOT honor the dynamic-skip token on a plain
 /// <c>[Fact]</c> — that route needs a custom runner, and this does not.
 /// </para>
 /// <para>
@@ -40,6 +40,6 @@ public sealed class WindowsFactAttribute : FactAttribute
     public WindowsFactAttribute()
     {
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            Skip = "Windows-only: behaviour that exists only on Windows.";
+            Skip = "Windows-only: behavior that exists only on Windows.";
     }
 }

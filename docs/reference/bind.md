@@ -46,7 +46,7 @@ Done.
 
 **`when <condition>`** after `given (…)` tells versions with one signature apart. Exactly one has no condition, and runs when none holds. A condition is equality or inequality with a literal (`n is 0`), a type test (`n is a leaf`), and `and`, `or` or `xor` over those. Two conditions that could both hold are refused.
 
-**A blank.** A type name that names nothing, used at least twice in the signature, is a blank filled in from each call: `given (the series of element xs)` with a return type of `element`. A blank must appear in a parameter, and means one type throughout a call. Used once, it is a misspelt type, refused.
+**A blank.** A type name that names nothing, used at least twice in the signature, is a blank filled in from each call: `given (the series of element xs)` with a return type of `element`. A blank must appear in a parameter, and means one type throughout a call. Used once, it is a misspelled type, refused.
 
 **`Bind making a <type>`** is a named maker: a function that gives back a new object of that type, called like any function. It may be fallible (`making a point or failure`), and a type may have several.
 
@@ -85,7 +85,7 @@ Define object pair with (the number left, the number right).
 Bind number to total, given (the leaf node), node's value.
 Bind number to total, given (the pair node), node's left + node's right.
 
-Define nodes as a catalogue of (leaf or pair) with (a new leaf { the value 1 }, a new pair { the left 2, the right 3 }).
+Define nodes as a catalog of (leaf or pair) with (a new leaf { the value 1 }, a new pair { the left 2, the right 3 }).
 For each n in nodes, state cast total on (n).
 ```
 ```output

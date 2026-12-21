@@ -562,7 +562,7 @@ internal static class RegexPattern
             }
 
             // ⚠⚠ `.` STOPS AT A LINE BREAK unless `(?s)` says otherwise, which is what it means in
-            // every regex flavour — and which this book had wrong until it was measured. It used
+            // every regex flavor — and which this book had wrong until it was measured. It used
             // to match a newline like anything else, so a pattern read across lines that a reader
             // who knows regex would have expected to stop at one.
             //
@@ -720,7 +720,7 @@ internal static class RegexPattern
             return built!;
         }
 
-        /// <summary>One character inside a class, with escapes honoured.</summary>
+        /// <summary>One character inside a class, with escapes honored.</summary>
         /// <remarks>
         /// ⚠ The escapable set differs INSIDE a class: `-` and `]` matter here and nowhere else,
         /// and `*` or `+` are already ordinary characters in here. Refusing an unknown escape is

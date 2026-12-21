@@ -8,9 +8,9 @@ interface Parts {
     /** Opens and closes the panel; carries the count of entries found since it was last open. */
     button: HTMLButtonElement;
     panel: HTMLElement;
-    /** The page's own little markdown, and its colouring of code. */
+    /** The page's own little markdown, and its coloring of code. */
     inline: (text: string) => string;
-    colourAsCode: (element: HTMLElement) => void;
+    colorAsCode: (element: HTMLElement) => void;
 }
 
 export class FieldGuide {
@@ -158,7 +158,7 @@ export class FieldGuide {
         const code = document.createElement('pre');
         code.className = 'guide-code';
         code.textContent = entry.example.code;
-        this.parts.colourAsCode(code);
+        this.parts.colorAsCode(code);
         const label = document.createElement('p');
         label.className = 'faint';
         label.textContent = 'Says:';

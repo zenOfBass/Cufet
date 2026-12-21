@@ -253,7 +253,7 @@ typedef struct { unsigned long long bits; int is_unsigned; } CufetForeignWhole;
 
     /// <summary>The refusal a C compiler prints when a `voidable number` axiom is not floating.</summary>
     /// <remarks>
-    /// ⚠ ASCII ONLY, like its two neighbours, and that is not a style preference. A guard message
+    /// ⚠ ASCII ONLY, like its two neighbors, and that is not a style preference. A guard message
     /// is a C string literal inside a `_Static_assert`, and gcc echoes it back byte by byte with
     /// anything non-ASCII escaped: an em-dash here printed as `\37777777742\37777777600\37777777624`
     /// in the middle of the sentence a reader is meant to act on.

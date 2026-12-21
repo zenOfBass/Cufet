@@ -30,12 +30,12 @@ public class PipelineEscapeTests : PipelineTestBase
     }
 
     [LinuxFact]
-    public void TaskCapture_ObjectAndCatalogue_MatchInterpreter()
+    public void TaskCapture_ObjectAndCatalog_MatchInterpreter()
     {
         const string src = """
             Define object point with (the number x, the number y).
             Define p as a new point { the x 3, the y 4 }.
-            Define items as a catalogue of (number or text) with (1, "two", 3).
+            Define items as a catalog of (number or text) with (1, "two", 3).
             Pull a rabbit.
                 Have rabbit start a task as s:
                     Define n as 0.

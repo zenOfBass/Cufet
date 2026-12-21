@@ -75,7 +75,7 @@ public static class InterfaceDefaults
 
                 foreach (var def in defaults)
                 {
-                    // Specialisation: anything the type can already answer to wins outright.
+                    // Specialization: anything the type can already answer to wins outright.
                     if (HasMethod(od, def.Name, byName, statements)) continue;
 
                     if (takenFrom.TryGetValue(def.Name, out var already))
@@ -97,7 +97,7 @@ public static class InterfaceDefaults
     }
 
     // Own body, own `unto`, or promoted through an embedded type — the same three places
-    // conformance already looks, so specialisation and conformance agree about what a type "has".
+    // conformance already looks, so specialization and conformance agree about what a type "has".
     private static bool HasMethod(
         ObjectDefinition od,
         string methodName,

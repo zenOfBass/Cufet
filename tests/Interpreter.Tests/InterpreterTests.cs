@@ -1315,7 +1315,7 @@ public class InterpreterTests
     // was inferred from operand order. That inference made the commonest index loop there is,
     // `range 1 to the number of xs`, run backwards over an empty collection instead of not running.
     // A range counts up or is empty now, and where both ends are written out the mistake is refused
-    // rather than silently doing nothing. The test says so rather than being deleted: a behaviour
+    // rather than silently doing nothing. The test says so rather than being deleted: a behavior
     // that changed is worth a line in the record.
     [Fact]
     public void RangeDescending_IsRefused()
@@ -5061,7 +5061,7 @@ public class InterpreterTests
         Assert.Contains(expected, Assert.Throws<TypeException>(() => Run(program)).Message);
     }
 
-    // ★ Neither word is reserved: it is recognised only between a text and `with`.
+    // ★ Neither word is reserved: it is recognized only between a text and `with`.
     [Fact]
     public void TextAffixTest_LeavesStartsAndEndsFreeAsNames()
     {
@@ -5821,7 +5821,7 @@ public class InterpreterTests
 
     // ── Empty-map sugar: 'with ()' is optional once the types are given ──────
     // Map was the only container missing this. `a series of number.`,
-    // `a catalogue of (…).` and `an atlas from … to (…).` all already worked.
+    // `a catalog of (…).` and `an atlas from … to (…).` all already worked.
 
     [Fact]
     public void Map_LeadingFromLookup_MatchesTrailingForm()
@@ -6996,8 +6996,8 @@ public class InterpreterTests
     [InlineData("Define the voidable set of text s as void.", "set")]
     [InlineData("Define object holder with (the series of step plan).\nPull a book on blueprints.\n    State 1.\nDone.", "step")]
     // 2026-12-04: a type test needs the pull too (the user ruled out exempting it).
-    [InlineData("Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    Judge v, where it is:\n        A matrix, state \"never\".\n        Otherwise, state \"plain\".\n    Done.\nDone.", "matrix")]
-    [InlineData("Define others as a catalogue with (\"x\").\nFor each v in others, repeat:\n    If v is a chase, state \"c\".\nDone.", "chase")]
+    [InlineData("Define others as a catalog with (\"x\").\nFor each v in others, repeat:\n    Judge v, where it is:\n        A matrix, state \"never\".\n        Otherwise, state \"plain\".\n    Done.\nDone.", "matrix")]
+    [InlineData("Define others as a catalog with (\"x\").\nFor each v in others, repeat:\n    If v is a chase, state \"c\".\nDone.", "chase")]
     public void BookType_WrittenOutsideItsPull_IsRefused(string source, string name)
     {
         var ex = Assert.Throws<TypeException>(() => Run(source));
@@ -8286,7 +8286,7 @@ public class InterpreterTests
     // shell branched on `n is 1 / 2 / 3` for exactly this reason and could go no further.
     //
     // ★ One token tells the forms apart: a `(` after `arguments` opens the literal list, anything
-    // else is the whole list. Never the TYPE — see ParenthesisedSeries_IsRefusedByName below.
+    // else is the whole list. Never the TYPE — see ParenthesizedSeries_IsRefusedByName below.
 
     [Fact]
     public void IO_Run_ArgumentsFromASeries()
@@ -8354,7 +8354,7 @@ public class InterpreterTests
     }
 
     [Fact]
-    public void IO_Run_ParenthesisedSeries_IsRefusedByName()
+    public void IO_Run_ParenthesizedSeries_IsRefusedByName()
     {
         // ⚠ `with arguments (argv)` is a one-element LIST holding a series. The parser decides on
         // the `(` alone, so the checker has to say what happened rather than let the types pick —
@@ -9641,7 +9641,7 @@ public class InterpreterTests
         // ★ Regression for a whole CLASS of bug. Both backends decide "does this program handle its
         // own interrupts" by searching the AST, and the compiler's search used to be a switch with
         // an arm per statement type — written before `Judge` existed and never given an arm for it.
-        // A poll inside a judgement was therefore invisible to it. Both now use one reflection walk,
+        // A poll inside a judgment was therefore invisible to it. Both now use one reflection walk,
         // so a new node type is searched without anyone remembering to add it.
         Assert.Equal("interrupted", RunInterrupted(
             "Define the (number or text) thing as 42.\n" +
@@ -11456,9 +11456,9 @@ public class InterpreterTests
     [Fact]
     public void Union_TypeAnnotation_UnionType_OnSeriesElement()
     {
-        // Catalogue element type is the union; narrowing needed before type-specific op
+        // Catalog element type is the union; narrowing needed before type-specific op
         Assert.Equal("42", Run(
-            "Define items as a catalogue of (number or text) with (42, \"hello\").\n" +
+            "Define items as a catalog of (number or text) with (42, \"hello\").\n" +
             "Define elem as item 1 of items.\n" +
             "If elem is a number:\n" +
             "    State elem converted to text.\n" +
@@ -11470,7 +11470,7 @@ public class InterpreterTests
     {
         // Arithmetic on un-narrowed union value → static error
         Assert.Throws<TypeException>(() => Run(
-            "Define items as a catalogue of (number or text) with (42, \"hi\").\n" +
+            "Define items as a catalog of (number or text) with (42, \"hi\").\n" +
             "Define v as item 1 of items.\n" +
             "State v + 1."));
     }
@@ -11480,7 +11480,7 @@ public class InterpreterTests
     {
         // Equality on un-narrowed union value is legal
         Assert.Equal("yes", Run(
-            "Define items as a catalogue of (number or text) with (42, \"hi\").\n" +
+            "Define items as a catalog of (number or text) with (42, \"hi\").\n" +
             "Define v as item 1 of items.\n" +
             "If v is 42:\n" +
             "    State \"yes\".\n" +
@@ -11495,7 +11495,7 @@ public class InterpreterTests
     {
         // Assigning a value not in the closed union → type error
         Assert.Throws<TypeException>(() => Run(
-            "Define items as a catalogue of (number or text) with (42, \"hi\").\n" +
+            "Define items as a catalog of (number or text) with (42, \"hi\").\n" +
             "Insert (1 = 1) into items."));
     }
 
@@ -11506,7 +11506,7 @@ public class InterpreterTests
     {
         // After narrowing, arithmetic is valid
         Assert.Equal("43", Run(
-            "Define items as a catalogue of (number or text) with (42, \"hi\").\n" +
+            "Define items as a catalog of (number or text) with (42, \"hi\").\n" +
             "Define v as item 1 of items.\n" +
             "If v is a number:\n" +
             "    State (v + 1) converted to text.\n" +
@@ -11517,7 +11517,7 @@ public class InterpreterTests
     public void Narrowing_IsAText_LengthInBranch()
     {
         Assert.Equal("5", Run(
-            "Define items as a catalogue of (number or text) with (42, \"hello\").\n" +
+            "Define items as a catalog of (number or text) with (42, \"hello\").\n" +
             "Define v as item 2 of items.\n" +
             "If v is a text:\n" +
             "    State the length of v converted to text.\n" +
@@ -11529,7 +11529,7 @@ public class InterpreterTests
     {
         // Otherwise branch of (number or text) after 'is a number' → narrows to text
         Assert.Equal("3", Run(
-            "Define items as a catalogue of (number or text) with (42, \"hi!\").\n" +
+            "Define items as a catalog of (number or text) with (42, \"hi!\").\n" +
             "Define v as item 2 of items.\n" +
             "If v is a number:\n" +
             "    State (v + 1) converted to text.\n" +
@@ -11544,7 +11544,7 @@ public class InterpreterTests
     {
         // (number or text or fact): check number then text → Otherwise narrows to fact
         Assert.Equal("true", Run(
-            "Define items as a catalogue of (number or text or fact) with ((1 = 1), 1, \"x\").\n" +
+            "Define items as a catalog of (number or text or fact) with ((1 = 1), 1, \"x\").\n" +
             "Define v as item 1 of items.\n" +
             "If v is a number:\n" +
             "    State \"number\".\n" +
@@ -11562,7 +11562,7 @@ public class InterpreterTests
     {
         // is not a number on (number or text) → true branch is text
         Assert.Equal("5", Run(
-            "Define items as a catalogue of (number or text) with (42, \"hello\").\n" +
+            "Define items as a catalog of (number or text) with (42, \"hello\").\n" +
             "Define v as item 2 of items.\n" +
             "If v is not a number:\n" +
             "    State the length of v converted to text.\n" +
@@ -11570,11 +11570,11 @@ public class InterpreterTests
     }
 
     [Fact]
-    public void Narrowing_OpenCatalogue_IsANumber_Works()
+    public void Narrowing_OpenCatalog_IsANumber_Works()
     {
-        // Open catalogue: is a number still narrows in the true branch
+        // Open catalog: is a number still narrows in the true branch
         Assert.Equal("43", Run(
-            "Define items as a catalogue with (42, \"hello\", (1 = 1)).\n" +
+            "Define items as a catalog with (42, \"hello\", (1 = 1)).\n" +
             "Define v as item 1 of items.\n" +
             "If v is a number:\n" +
             "    State (v + 1) converted to text.\n" +
@@ -11594,57 +11594,57 @@ public class InterpreterTests
             "Done."));
     }
 
-    // ── Layer 3: catalogue ──────────────────────────────────────────────────────
+    // ── Layer 3: catalog ──────────────────────────────────────────────────────
 
     [Fact]
-    public void Catalogue_DeclaredUnion_LengthAndAccess()
+    public void Catalog_DeclaredUnion_LengthAndAccess()
     {
         Assert.Equal("2", Run(
-            "Define items as a catalogue of (number or text) with (42, \"hello\").\n" +
+            "Define items as a catalog of (number or text) with (42, \"hello\").\n" +
             "State the number of items converted to text."));
     }
 
     [Fact]
-    public void Catalogue_DeclaredUnion_AddNumber()
+    public void Catalog_DeclaredUnion_AddNumber()
     {
         Assert.Equal("3", Run(
-            "Define items as a catalogue of (number or text) with (42, \"hello\").\n" +
+            "Define items as a catalog of (number or text) with (42, \"hello\").\n" +
             "Insert 99 into items.\n" +
             "State the number of items converted to text."));
     }
 
     [Fact]
-    public void Catalogue_DeclaredUnion_AddText()
+    public void Catalog_DeclaredUnion_AddText()
     {
         Assert.Equal("3", Run(
-            "Define items as a catalogue of (number or text) with (42, \"hello\").\n" +
+            "Define items as a catalog of (number or text) with (42, \"hello\").\n" +
             "Insert \"world\" into items.\n" +
             "State the number of items converted to text."));
     }
 
     [Fact]
-    public void Catalogue_DeclaredUnion_AddIncompatible_TypeError()
+    public void Catalog_DeclaredUnion_AddIncompatible_TypeError()
     {
         Assert.Throws<TypeException>(() => Run(
-            "Define items as a catalogue of (number or text) with (42, \"hello\").\n" +
+            "Define items as a catalog of (number or text) with (42, \"hello\").\n" +
             "Insert (1 = 1) into items."));
     }
 
     [Fact]
-    public void Catalogue_Open_AddAny()
+    public void Catalog_Open_AddAny()
     {
-        // Open catalogue accepts any type
+        // Open catalog accepts any type
         Assert.Equal("3", Run(
-            "Define items as a catalogue with (42, \"hello\").\n" +
+            "Define items as a catalog with (42, \"hello\").\n" +
             "Insert (1 = 1) into items.\n" +
             "State the number of items converted to text."));
     }
 
     [Fact]
-    public void Catalogue_ForEach_Narrow()
+    public void Catalog_ForEach_Narrow()
     {
         Assert.Equal("1", Run(
-            "Define items as a catalogue of (number or text) with (10, \"hi\", 20).\n" +
+            "Define items as a catalog of (number or text) with (10, \"hi\", 20).\n" +
             "Define count as 0.\n" +
             "For each v in items, repeat:\n" +
             "    If v is a text:\n" +
@@ -13134,7 +13134,7 @@ public class InterpreterTests
         // * What the article branch is FOR, unchanged. `a`/`an` introduce a type test; that is the
         // form GRAMMAR documents and the only one anything used.
         Assert.Equal("a number\na text\nnot a number", Run("""
-            Define items as a catalogue with (1, "two").
+            Define items as a catalog with (1, "two").
             For each item in items, repeat:
                 If item is a number, state "a number".
                 If item is a text, state "a text".

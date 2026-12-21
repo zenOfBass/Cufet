@@ -28,7 +28,7 @@ Pull a book on the c-language.
     // foreign text BY THE ARTICLE: `the text subject` here, `the subject` in the source. That
     // works because `the subject` is never valid C — it is English sitting in code that is not.
     //
-    // Only VALUES cross, never text. The C side is handed a marshalled `const char*`; the axiom
+    // Only VALUES cross, never text. The C side is handed a marshaled `const char*`; the axiom
     // itself is fixed at this line and cannot be assembled from strings.
     Define c-language number text-length, given (the text subject), as [strlen(the subject)].
     Define c-language number compare, given (the text left, the text right),

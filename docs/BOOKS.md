@@ -489,7 +489,7 @@ Done.
 
 `the subject` works as a marker because it is never valid C — English sitting in code that is not English — so nothing has to be escaped. It reads as the line above it: `the text subject` in the declaration, `the subject` in the source.
 
-**Only values cross, never text.** C receives a marshalled number or string; the axiom itself is fixed where you wrote it and cannot be built up from pieces at run time. That is the same guarantee `Run "grep" with arguments (…)` gives, and the same reason nothing can be injected into it.
+**Only values cross, never text.** C receives a marshaled number or string; the axiom itself is fixed where you wrote it and cannot be built up from pieces at run time. That is the same guarantee `Run "grep" with arguments (…)` gives, and the same reason nothing can be injected into it.
 
 | You pass | C receives |
 | --- | --- |
@@ -661,7 +661,7 @@ The set is **platform-guarded**, because the interesting headers are not portabl
 
 **A library of your own is not reachable yet.** The reason is linking rather than headers: a header gives you declarations, and something still has to put `-lsqlite3` on the command line. Both halves have to arrive together, so neither has.
 
-⚠ **Foreign state is per-process, and the two backends are not the same process.** A compiled program is its own process; the interpreter calls into C inside the process running the interpreter. Anything C remembers globally — winsock initialisation, `errno`, a library's one-time setup, the current locale — can therefore differ between running a program and building it. Cufet values cross the boundary identically; what the C side remembers is the C side's business.
+⚠ **Foreign state is per-process, and the two backends are not the same process.** A compiled program is its own process; the interpreter calls into C inside the process running the interpreter. Anything C remembers globally — winsock initialization, `errno`, a library's one-time setup, the current locale — can therefore differ between running a program and building it. Cufet values cross the boundary identically; what the C side remembers is the C side's business.
 
 #### What it costs
 
@@ -942,7 +942,7 @@ State tally's place.
 - What fills a hole is written out at the `Cite`; a variable is refused where a literal goes.
 - There is no hole for code.
 - A term must be declared by the block, with a `Bind` or a `Define`. A hole nothing uses is refused. A value hole is refused if the block declares that name again.
-- A folder carries its blocks and `Cite`s: a file may cite a block from its own folder or a folder above. A neighbour's `Cite` places declarations only. A name a `Cite` makes is its folder's, reached from outside as `lib's stamped`. A pulled book carries neither.
+- A folder carries its blocks and `Cite`s: a file may cite a block from its own folder or a folder above. A neighbor's `Cite` places declarations only. A name a `Cite` makes is its folder's, reached from outside as `lib's stamped`. A pulled book carries neither.
 - An interface default written outside a block does not find a cited interface: `Bind <type> to <name> unto <cited-interface>` is not found. A conformer's own method works.
 
 ### Patterns (`regex`)
@@ -1048,7 +1048,7 @@ Reading up to a delimiter is what it is for, and it composes with everything els
 
 #### Case, and whitespace
 
-**Matching is exact, and that includes case** — which is regex's own default, not a shortcoming. `[WARN]` does not match `warn`. **Ask for the other behaviour with `(?i)`**, which folds everything after it to the end of its group, or `(?i:…)` to fold just part:
+**Matching is exact, and that includes case** — which is regex's own default, not a shortcoming. `[WARN]` does not match `warn`. **Ask for the other behavior with `(?i)`**, which folds everything after it to the end of its group, or `(?i:…)` to fold just part:
 
 ```cufet
 Pull a book on regex.
@@ -1113,7 +1113,7 @@ Done.
 
 > `'\1' is not an escape this pattern understands`
 
-**Backreferences and lookaround are precisely the features that make a "regular expression" not regular.** They need a machine that can backtrack, and backtracking is what this book refused at the start — because it can hang forever on a pattern that looks fine, and because the usual defence is a timeout, which is nondeterministic where two backends must agree byte for byte. So the book does the regular parts of regex, completely, and says plainly which parts it does not do and why.
+**Backreferences and lookaround are precisely the features that make a "regular expression" not regular.** They need a machine that can backtrack, and backtracking is what this book refused at the start — because it can hang forever on a pattern that looks fine, and because the usual defense is a timeout, which is nondeterministic where two backends must agree byte for byte. So the book does the regular parts of regex, completely, and says plainly which parts it does not do and why.
 
 A `-` just before the `]` is an ordinary dash, not half a range. Both empty forms are refused, in opposite directions: `[]` admits nothing so the pattern could never match, and `[^]` excludes nothing and so means `.`, which says it more clearly.
 
@@ -1150,7 +1150,7 @@ The price is **backreferences**, which an automaton cannot express and this lang
 
 **One meaning, not two.** A pattern is read by the front end and lowered to an ordinary function before either backend meets the program, so there is nothing for an interpreter and a compiler to disagree about. Reaching for a ready-made engine on each side — .NET's on one, POSIX's on the other — would have given two dialects that differ on greediness, character classes and empty matches, and differ silently, on inputs nobody thought to test.
 
-Like `cufet` and unlike `the c-language`, this is a language book Cufet **reads itself**. Nothing is marshalled, no toolchain is reached for, and no boundary is crossed. The brackets mean *this text is not the program around it* in both cases; what differs is who reads what is inside.
+Like `cufet` and unlike `the c-language`, this is a language book Cufet **reads itself**. Nothing is marshaled, no toolchain is reached for, and no boundary is crossed. The brackets mean *this text is not the program around it* in both cases; what differs is who reads what is inside.
 
 ---
 

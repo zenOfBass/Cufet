@@ -481,10 +481,10 @@ setBusy(false);
 spawnWorker();
 
 // Highlighting is a nicety; running Cufet is the point. If the grammar, the theme or the regex
-// engine fails to load, say so in the console and leave a working uncoloured editor rather than
+// engine fails to load, say so in the console and leave a working uncolored editor rather than
 // taking the page down with it.
 startHighlighting(editor, askRuntime).catch(e => console.error('syntax highlighting failed to start:', e));
 
 // Neither of these blocks the runtime, and neither can take the page down: the editor and Run
-// are what the page is for, and both work with no examples and no colour.
+// are what the page is for, and both work with no examples and no color.
 loadExampleList().catch(e => console.error('the example list failed to load:', e));

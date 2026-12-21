@@ -24,7 +24,7 @@ public static class Linter
         Program program)
     {
         var bag = new DiagnosticBag();
-        CapitaliseTheStartOfALine(bag, tokens, statementStarts);
+        CapitalizeTheStartOfALine(bag, tokens, statementStarts);
         NestedBareItLoops(bag, program);
         ChangeDirectoryBeforeStartingTasks(bag, program);
         SupersededTypeDefinitions(bag, program);
@@ -38,15 +38,15 @@ public static class Linter
     // case-insensitive, so `for each x in xs, repeat:` and `For each …` are the same program —
     // which is exactly why this is the linter's business and not the parser's.
     //
-    // ★ Only the half that needs no judgement, and that is now settled rather than pending. A line
-    // opening with a KEYWORD can always be capitalised, and the fix is to capitalise that word —
+    // ★ Only the half that needs no judgment, and that is now settled rather than pending. A line
+    // opening with a KEYWORD can always be capitalized, and the fix is to capitalize that word —
     // nothing else changes and no reading is at stake. A line opening with a variable's own name is
-    // left alone forever: capitalising it would rename it, so the only way to satisfy the rule there
+    // left alone forever: capitalizing it would rename it, so the only way to satisfy the rule there
     // is to insert an article, and whether `The total becomes 5.` reads better than `total becomes
     // 5.` depends on whether the name is a noun. `The got becomes 5.` is not English, and the fix is
     // to rename the variable — which no pass over the source is entitled to suggest. That half is
     // advice for a human and is never flagged.
-    private static void CapitaliseTheStartOfALine(
+    private static void CapitalizeTheStartOfALine(
         DiagnosticBag bag, IReadOnlyList<Token> tokens,
         IReadOnlyList<(int Line, int Column, bool KeywordLed)> statementStarts)
     {
@@ -76,7 +76,7 @@ public static class Linter
         //     If name is "world",
         //         cast greet on (name).
         //
-        // Capitalising `cast` there would put a capital in the middle of a sentence, which is the
+        // Capitalizing `cast` there would put a capital in the middle of a sentence, which is the
         // opposite of what the rule is for. What actually starts a sentence is the token BEFORE it:
         // a '.' ended the previous statement, a ':' opened a block, or there is nothing before it
         // at all. A ',' means the sentence is already under way.
@@ -92,8 +92,8 @@ public static class Linter
         var reported = new HashSet<(int, int)>();
         foreach (var (line, column, keywordLed) in statementStarts)
         {
-            // A name is not capitalisable — an identifier must start lowercase, so the capital
-            // could only come from an article, and that is the judgement half of the rule. The
+            // A name is not capitalizable — an identifier must start lowercase, so the capital
+            // could only come from an article, and that is the judgment half of the rule. The
             // parser decides this, because it is contextual: `output 7.` opens with a keyword and
             // `output becomes 10.` opens with a variable that happens to share the spelling.
             // Suggesting a capital on the second would not improve it, it would break it.
@@ -104,9 +104,9 @@ public static class Linter
             if (!reported.Add((line, column))) continue;
             if (tok.Lexeme.Length == 0 || !char.IsLower(tok.Lexeme[0])) continue;
 
-            string capitalised = char.ToUpperInvariant(tok.Lexeme[0]) + tok.Lexeme[1..];
+            string capitalized = char.ToUpperInvariant(tok.Lexeme[0]) + tok.Lexeme[1..];
             bag.Warn(
-                $"this line opens with '{tok.Lexeme}' — write '{capitalised}'. A statement reads as a " +
+                $"this line opens with '{tok.Lexeme}' — write '{capitalized}'. A statement reads as a " +
                 $"sentence, and a sentence starts with a capital. Keywords are case-insensitive, so " +
                 $"this changes nothing but how the line reads.",
                 line, column);
@@ -361,7 +361,7 @@ public static class Linter
         }
     }
 
-    // ── An arm a judgement can never reach ────────────────────────────────────
+    // ── An arm a judgment can never reach ────────────────────────────────────
     //
     // Arms are tried in order, so an arm naming something an earlier arm already named is dead:
     // the first one wins and the second body is never entered. That is well defined and it is the
@@ -384,7 +384,7 @@ public static class Linter
         {
             if (statement is not JudgeStatement judge) continue;
 
-            // Kept per judgement, not per arm: a grouped arm makes every case it names handled, so
+            // Kept per judgment, not per arm: a grouped arm makes every case it names handled, so
             // `A number or a text` followed by `A text` has the same dead second arm.
             var seenTypes  = new List<(CufetType Type, int Line)>();
             var seenValues = new List<(IExpression Value, int Line)>();

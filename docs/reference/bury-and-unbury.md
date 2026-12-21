@@ -26,7 +26,7 @@ Done.
 
 **A burying body has no `Return`**: it ends by reaching its end. Every local survives a resumption, and `If`, `While`, `Repeat … Until`, `For each` over a series or a stash, `Stop`, `Skip` and narrowing all work inside it.
 
-**Refused in a burying body**: `Return`; `bury` inside `Try`, a rabbit's `Pull`, a task or a file block; `bury` inside `For each` over a map; `Define a shadow`; one variable used at two types; a `Judge` inside a `Judge` whose `it` has another type; and `bury` in the `Otherwise` of a judgement with type arms over a subject that is not a closed union.
+**Refused in a burying body**: `Return`; `bury` inside `Try`, a rabbit's `Pull`, a task or a file block; `bury` inside `For each` over a map; `Define a shadow`; one variable used at two types; a `Judge` inside a `Judge` whose `it` has another type; and `bury` in the `Otherwise` of a judgment with type arms over a subject that is not a closed union.
 
 **A stash is a value**: it may be held in a variable, a parameter, an item of a series or a field. It is not a collection: it cannot be counted, indexed or read twice.
 

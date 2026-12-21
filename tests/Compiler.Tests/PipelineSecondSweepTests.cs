@@ -311,14 +311,14 @@ public class PipelineSecondSweepTests : PipelineTestBase
             Done.
             """, "nt\nnt\nfact true\nagain");
         Same("""
-            Define items as a catalogue of (number or text or void).
+            Define items as a catalog of (number or text or void).
             Define ages as a map from text to (number or text) with ("x" : 1, "y" : "why").
             Insert (the entry for "x" in ages) into items.
             Insert (the entry for "y" in ages) into items.
             Insert (the entry for "z" in ages) into items.
             State items.
             Define counts as a map from text to number with ("a" : 3).
-            Define slots as a catalogue of (number or fact or void).
+            Define slots as a catalog of (number or fact or void).
             Insert (the entry for "q" in counts) into slots.
             Insert (the entry for "a" in counts) into slots.
             State slots.

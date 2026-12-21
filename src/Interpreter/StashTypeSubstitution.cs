@@ -16,8 +16,8 @@ namespace Cufet.Interpreter;
 /// and the back end then meets one concept wearing two names.
 /// </para>
 /// <para>
-/// ⚠ The alternative was normalising inside the compiler, and it was measured before being
-/// rejected. Declared types are RECORDED in 56 places there and read in far fewer, so "normalise on
+/// ⚠ The alternative was normalizing inside the compiler, and it was measured before being
+/// rejected. Declared types are RECORDED in 56 places there and read in far fewer, so "normalize on
 /// read" looked cheap — but each missed read is silent until somebody writes the program that trips
 /// it, and fixing the first one immediately surfaced two more (equality, then printing). That is the
 /// one-rule-N-copies shape this codebase has been bitten by seven times over; see the reflection-walk

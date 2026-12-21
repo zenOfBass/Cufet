@@ -12,7 +12,7 @@ public static class CheckerAnswer
 {
     /// <summary>`ok`, `error` and the message on one line, or `parse` when there was nothing to check.</summary>
     /// <remarks>
-    /// ⚠ Checked as a lone file — no source directory, so no neighbours and no book loaded from
+    /// ⚠ Checked as a lone file — no source directory, so no neighbors and no book loaded from
     /// disk. The Cufet checker is given each file on its own the same way, and a pull of a book
     /// that is not bundled is then a refusal on both sides.
     /// </remarks>

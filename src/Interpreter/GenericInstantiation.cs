@@ -1,7 +1,7 @@
 namespace Cufet.Interpreter;
 
 /// <summary>
-/// Fills a parameterised definition's blanks, producing an ORDINARY object definition.
+/// Fills a parameterized definition's blanks, producing an ORDINARY object definition.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -10,7 +10,7 @@ namespace Cufet.Interpreter;
 /// is: the interpreter sees an object, the compiler emits a struct, and the topological sort, the
 /// deep-copy family and the escape analysis all keep working untouched. This is the same move the
 /// language already makes twice — stashes lower to closures before either backend runs, and an
-/// interface-taking function is specialised per conformer.
+/// interface-taking function is specialized per conformer.
 /// </para>
 /// <para>
 /// ★ The instantiated NAME contains spaces (`stack of number`). That is deliberate: it can never

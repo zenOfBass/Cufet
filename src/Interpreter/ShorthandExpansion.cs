@@ -24,7 +24,7 @@ namespace Cufet.Interpreter;
 /// </remarks>
 public static class ShorthandExpansion
 {
-    /// <param name="names">Every shorthand declared, for the editor's colouring — the program
+    /// <param name="names">Every shorthand declared, for the editor's coloring — the program
     /// handed back holds none of them.</param>
     public static Program Expand(Program program, out IReadOnlySet<string> names)
     {

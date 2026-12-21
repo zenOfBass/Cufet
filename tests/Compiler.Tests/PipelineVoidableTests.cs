@@ -315,7 +315,7 @@ public class PipelineVoidableTests : PipelineTestBase
     public void HoldingItselfThroughAnotherObjectOrARecord_IsRefusedToo()
     {
         // The walk goes through every shape that stores inline — another object, a record, a
-        // catalogue case — and stops at a container, which is a reference.
+        // catalog case — and stops at a container, which is a reference.
         foreach (var src in new[]
         {
             "Define object node with (the number value, the voidable box inside).\nDefine object box with (the node held).\nState 1.\n",

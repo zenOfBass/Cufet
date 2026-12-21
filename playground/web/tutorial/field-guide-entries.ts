@@ -198,13 +198,13 @@ export const ENTRIES = [
     {
         id: 'object', name: 'Object', kind: 'value',
         means: 'A kind of thing described in a program, and everything each one has. `Define object` describes it, and `a new` makes one.',
-        example: { code: 'Define object leaf with (the text colour).\nDefine oak as a new leaf { the colour "green" }.\nState oak.', says: ['leaf(colour: green)'] },
+        example: { code: 'Define object leaf with (the text color).\nDefine oak as a new leaf { the color "green" }.\nState oak.', says: ['leaf(color: green)'] },
         page: 'object',
     },
     {
         id: 'field', name: 'Field', kind: 'value',
         means: "One of the things an object has. `'s` reads it, and it can become something new. Every field is filled in when an object is made.",
-        example: { code: 'Define object leaf with (the text colour).\nDefine oak as a new leaf { the colour "green" }.\nThe oak\'s colour becomes "brown".\nState oak\'s colour.', says: ['brown'] },
+        example: { code: 'Define object leaf with (the text color).\nDefine oak as a new leaf { the color "green" }.\nThe oak\'s color becomes "brown".\nState oak\'s color.', says: ['brown'] },
         page: 'define-object',
     },
     // ── Methods (the garden) ────────────────────────────────────────────────────────────

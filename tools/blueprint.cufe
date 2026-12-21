@@ -16,7 +16,7 @@
     loader actually resolved, and that is where the lists below came from — the tool exists so a
     blueprint need not track dependencies by hand, and it reports what a build really loads rather
     than a re-reading of the source, so it cannot drift from the truth. Re-run it after adding a
-    file to a directory: a neighbour is a dependency now, with nothing written down to say so.
+    file to a directory: a neighbor is a dependency now, with nothing written down to say so.
 
     ★ `snake` needing `terminals/terminals.cufe` is a QUALIFICATION showing up in the build graph.
     Nothing in `snake.cufe` names that path — it writes `terminals's read-key` — and the list still

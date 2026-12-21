@@ -154,7 +154,7 @@ public sealed class GccForeignRunner : IForeignRunner
 
     /// <summary>Calls whichever entry this shim exports and reads what it hands back.</summary>
     /// <remarks>
-    /// ⚠⚠ Both branches run INSIDE the marshalling scope, for the use-after-free reason below.
+    /// ⚠⚠ Both branches run INSIDE the marshaling scope, for the use-after-free reason below.
     /// </remarks>
     private static object? Read(LoadedShim entry, IntPtr arguments, int count, CufetType result) =>
         entry.Real is { } real
@@ -187,7 +187,7 @@ public sealed class GccForeignRunner : IForeignRunner
     /// ★ The wrapper already made every choice that could be argued about — it is the same
     /// wrapper the compiled backend calls, after the same guard. What is left is which 64 bits.
     ///
-    /// ⚠⚠ Called INSIDE the marshalling scope, before the arguments are released, and that is
+    /// ⚠⚠ Called INSIDE the marshaling scope, before the arguments are released, and that is
     /// load-bearing rather than tidy. An axiom may hand back a pointer it was GIVEN —
     /// `[the subject]` is the smallest example, `[strchr(the s, 'x')]` the realistic one — so
     /// reading the text after freeing the argument buffers is a use-after-free. It read as an
@@ -386,9 +386,9 @@ public sealed class GccForeignRunner : IForeignRunner
         // ⚠⚠ MEASURED 2026-09-22, the first thing the oracle saw once it could see an axiom's
         // output at all: one program, `1 from State\n2 from axiom\n...`, came out 70 bytes
         // interpreted and 68 compiled. The rule was written down in CodeGenerator.Runtime and
-        // this path simply never honoured it.
+        // this path simply never honored it.
         //
-        // ★ In the ENTRY rather than at load time, because a shim has no initialiser to hang it
+        // ★ In the ENTRY rather than at load time, because a shim has no initializer to hang it
         // on; `_setmode` is idempotent and costs a handful of nanoseconds against a gcc-compiled
         // call. stderr is left alone, matching the runtime.
         sb.AppendLine("#if defined(_WIN32)");

@@ -107,7 +107,7 @@ Pull a book on collections.
         If source's kind is "SeriesType", return cast wrapped on ("VoidableType", cast field-of on (source, 1)).
         If cast beyond-types on (source), return a failure (cast not-judged on ("a random item from a {source's kind}")).
         Return a failure (cast refusal-of on ("'a random item from' requires a series, but found a {cast type-words on (source)}", "",
-            at-row, "pick a random item from a {cast type-words on (source)}", "'a random item from' works on any series or catalogue.")).
+            at-row, "pick a random item from a {cast type-words on (source)}", "'a random item from' works on any series or catalog.")).
     Done.
 
     Bind node or failure to infer-random-shuffled unto checker, given (the node said):
@@ -118,7 +118,7 @@ Pull a book on collections.
         If source's kind is "SeriesType", return source.
         If cast beyond-types on (source), return a failure (cast not-judged on ("shuffling a {source's kind}")).
         Return a failure (cast refusal-of on ("'randomly shuffled' requires a series, but found a {cast type-words on (source)}", "",
-            at-row, "shuffle a {cast type-words on (source)}", "'randomly shuffled' works on any series or catalogue.")).
+            at-row, "shuffle a {cast type-words on (source)}", "'randomly shuffled' works on any series or catalog.")).
     Done.
 
     Bind node or failure to infer-random-guess unto checker, given (the node said):

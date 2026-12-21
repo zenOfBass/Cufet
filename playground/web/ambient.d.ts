@@ -22,7 +22,7 @@ interface MonacoServiceId<T> {
  *
  * ⚠ Only the two members actually called are declared. A fuller transcription would be a second
  * copy of someone else's API, drifting silently against the real one; a narrow declaration fails
- * loudly if Monaco moves these, which is the behaviour worth having.
+ * loudly if Monaco moves these, which is the behavior worth having.
  */
 declare module 'monaco-editor/platform/configuration/common/configuration' {
     export interface IConfigurationService {

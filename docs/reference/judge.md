@@ -27,15 +27,15 @@ Done.
 
 **A voidable** is its type or `void`, so `A number` and `A void` cover a `voidable number`.
 
-**A value arm** names literals: a number (`-1` included), a text without holes, bits, `true` or `false`. A judgement on values always needs `Otherwise`, narrows nothing, and so works on a subject that is not a union.
+**A value arm** names literals: a number (`-1` included), a text without holes, bits, `true` or `false`. A judgment on values always needs `Otherwise`, narrows nothing, and so works on a subject that is not a union.
 
-**Every arm** of one judgement names types, or every arm names values. Mixing them is refused.
+**Every arm** of one judgment names types, or every arm names values. Mixing them is refused.
 
 **`Otherwise`** comes last; nothing may follow it.
 
 **The first arm that matches runs.** An arm an earlier one already covers never runs, and `cufet check` warns about it.
 
-**A judgement whose arms all return** counts as returning.
+**A judgment whose arms all return** counts as returning.
 
 **`it`** is a copy of a record or an object, so changing it leaves the value judged alone.
 

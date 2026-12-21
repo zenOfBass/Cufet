@@ -46,7 +46,7 @@ Define object <name> with (…) and <interface> and as a <type>.
 
 **Embedding.** `and as a <type>` embeds another object: its fields and methods are reached through the embedding one, and it is made in the same `{ … }`. A name in both is refused. It is not subtyping: the embedding type is not accepted where the embedded one is.
 
-**A field of the object's own type** is refused, directly or through a voidable, a failable, a record, a catalogue case or an embedding, since the object would have no end. Through a series, a map, a set, a channel or a function it is allowed.
+**A field of the object's own type** is refused, directly or through a voidable, a failable, a record, a catalog case or an embedding, since the object would have no end. Through a series, a map, a set, a channel or a function it is allowed.
 
 **A function field** is written as a function parameter is: `the number function twice given (a number)`.
 
@@ -57,9 +57,9 @@ Define object <name> with (…) and <interface> and as a <type>.
 ## Examples
 
 ```cufet
-Define object vehicle with (the text make, the number year, the text colour with default "grey"):
+Define object vehicle with (the text make, the number year, the text color with default "gray"):
     Bind text to describe:
-        Return "{one's year} {one's make}, {one's colour}".
+        Return "{one's year} {one's make}, {one's color}".
     Done.
 Done.
 
@@ -69,8 +69,8 @@ State cast car's describe.
 State car.
 ```
 ```output
-2022 Honda, grey
-vehicle(colour: grey, make: Honda, year: 2022)
+2022 Honda, gray
+vehicle(color: gray, make: Honda, year: 2022)
 ```
 
 Copied when assigned:

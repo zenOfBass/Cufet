@@ -63,7 +63,7 @@ public class CurrentDirectoryTests : IDisposable
     }
 
     // ── 'current' is still an ordinary name ──────────────────────────────
-    // The whole reason it is recognised contextually rather than reserved. `current` is a far
+    // The whole reason it is recognized contextually rather than reserved. `current` is a far
     // more tempting variable name than `working` would have been.
 
     [Fact]
@@ -95,7 +95,7 @@ public class CurrentDirectoryTests : IDisposable
     [Fact]
     public void CurrentDirectory_ChangeThenReadReflectsIt()
     {
-        // The OS canonicalises the path it hands back, so compare against what .NET reports for
+        // The OS canonicalizes the path it hands back, so compare against what .NET reports for
         // the same target rather than against the string that was written.
         var target = SomeDirectory;
         var expected = new DirectoryInfo(target).FullName.TrimEnd(Path.DirectorySeparatorChar);

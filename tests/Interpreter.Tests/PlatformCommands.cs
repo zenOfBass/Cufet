@@ -5,7 +5,7 @@ namespace Cufet.Interpreter.Tests;
 ///
 /// Cufet's <c>run</c> is fork/exec with no shell — deliberately, since that is what makes the
 /// "no <c>system()</c>" guarantee true by construction. The cost is that any test wanting shell
-/// behaviour (a redirection, or <c>exit &lt;code&gt;</c>) must name a shell itself, and the shell
+/// behavior (a redirection, or <c>exit &lt;code&gt;</c>) must name a shell itself, and the shell
 /// is not the same on every OS.
 ///
 /// These tests used to hard-code <c>cmd</c> and <c>/C</c>, so the entire subprocess surface only

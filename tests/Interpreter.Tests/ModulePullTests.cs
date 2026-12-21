@@ -156,7 +156,7 @@ public class ModulePullTests
     /// <remarks>
     /// ★★ The rule is not new — the bundled books enforced it from the start, and
     /// ABundledBook_IsRefusedByThePlainForm above is the same assertion about `math`. What was
-    /// missing was any way for a WRITER to say which kind theirs was, so it could not generalise.
+    /// missing was any way for a WRITER to say which kind theirs was, so it could not generalize.
     /// `book` is that claim, and the bundled books stop being a privileged category.
     /// </remarks>
     [Fact]
@@ -302,7 +302,7 @@ public class ModulePullTests
     [Fact]
     public void ABookStillIntroducesItsTypes()
     {
-        // `collections` brings the `matrix` type name into the block — book-specific behaviour,
+        // `collections` brings the `matrix` type name into the block — book-specific behavior,
         // unaffected by which spelling is required to pull it.
         Assert.Equal("matrix((1, 3), (2, 4))", Run("""
             Pull a book on collections.
@@ -475,7 +475,7 @@ public class ModulePullTests
     /// <para>
     /// ⚠⚠ THIS WAS BROKEN, and silently. The conformance check asked whether the object's declared
     /// interfaces literally contained `module`, which an object saying `and book` does not — so the
-    /// one interface relationship the language has was honoured at a PULL and not at a PARAMETER.
+    /// one interface relationship the language has was honored at a PULL and not at a PARAMETER.
     /// The hint made it worse by advising *"Add 'and module' to its definition"* about something
     /// that already is one.
     /// </para>
@@ -527,7 +527,7 @@ public class ModulePullTests
     /// ★ They appear in exactly ONE spelling, `Pull a book on <name>.`, and a word spent on a
     /// single construct is a name every writer loses forever. The `on` is what makes the word
     /// decidable without reserving it: `Pull a book on math.` and `Pull book.` differ in their
-    /// second token. Same move as `rabbit` — recognise a word where it does a job rather than
+    /// second token. Same move as `rabbit` — recognize a word where it does a job rather than
     /// take it away everywhere.
     /// </remarks>
     [Fact]
@@ -657,7 +657,7 @@ public class ModulePullTests
     public void ABundledBookNameCannotBeRedefined_EvenWhenThePreludeDefinesIt()
     {
         // `collections` IS defined by the prelude — that definition is the book's Cufet layer, and
-        // it is recognised by reference, so a writer's definition of the same name is still refused.
+        // it is recognized by reference, so a writer's definition of the same name is still refused.
         var ex = Assert.Throws<TypeException>(() => Run("""
             Define object collections with () and module:
             Done.
@@ -986,7 +986,7 @@ public class ModulePullTests
     //
     // ★ A module that DECLARES an interface hands out what that interface declares, and nothing
     // else. Declaring none hands out everything — a module IS an object and an object exposes its
-    // methods, so exposing everything is the consistent behaviour rather than an accidental
+    // methods, so exposing everything is the consistent behavior rather than an accidental
     // default. The interface is a positive declaration of what you offer, not a marker on what you
     // keep, which is why no module written before this changed meaning.
 

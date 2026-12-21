@@ -52,7 +52,7 @@
     --bubble-edge: #d9cfb6;
     --bubble-code: #eadfc6;
     --bubble-code-text: #7a3d12;
-    /* Each speaker's own colour, on their name tag: characters.ts has their fur. */
+    /* Each speaker's own color, on their name tag: characters.ts has their fur. */
     --hopper:      #d9a877;
     --grace:       #b4c0d8;
     --maria:       #8fc46f;
@@ -65,7 +65,7 @@
 
 html, body { height: 100%; margin: 0; }
 
-/* The browser's own scrollbars are light; these take the theme's colours. The editor draws its own. */
+/* The browser's own scrollbars are light; these take the theme's colors. The editor draws its own. */
 html { scrollbar-color: var(--faint) var(--bg-sunken); }
 
 body {
@@ -373,7 +373,7 @@ body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
 }
 #grace .bubble::before { left: auto; right: -15px; clip-path: polygon(100% 70%, 0 0, 0 100%); }
 
-/* The name, on a tag in its owner's colour. */
+/* The name, on a tag in its owner's color. */
 .bubble .speaker {
     position: absolute;
     top: -13px;

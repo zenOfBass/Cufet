@@ -1,7 +1,7 @@
 /*  The model: what a playing field is made of.
 
     ★★ No wrapper, no marker, no pull. This file is in `tools/snake/`, so what it declares belongs
-    to the namespace `snake` along with everything its neighbours declare — the directory says
+    to the namespace `snake` along with everything its neighbors declare — the directory says
     what an `and book` used to have to say a second time. A book or a module inside a project is
     still perfectly legal; there is just nothing left for one to do here.
 

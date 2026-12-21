@@ -203,7 +203,7 @@ public class BlueprintBuildTests
         """;
 
     /// <summary>
-    /// Staleness travels along the chain — and stops travelling when the content stops changing.
+    /// Staleness travels along the chain — and stops traveling when the content stops changing.
     /// </summary>
     /// <remarks>
     /// <para>

@@ -74,7 +74,7 @@ public sealed partial class TypeChecker
             // declares — `For each value in <series>` quietly shadows an outer `value` and always
             // has — so the drain's `Define` must be spelled as the shadow it is, or the stash form
             // would refuse what the series form allows. Inside a burying body the shadow is refused,
-            // and correctly: linearisation flattens the scopes, so the two would land on one slot.
+            // and correctly: linearization flattens the scopes, so the two would land on one slot.
             var drain = StashDrainLoop(forEach, TryLookup(forEach.IteratorName ?? "it", out _));
             _stashDrains[forEach] = drain;
             EnterScope();
@@ -139,7 +139,7 @@ public sealed partial class TypeChecker
     /// <para>
     /// ⚠ Built here rather than after checking, because it is what gets CHECKED: narrowing past the
     /// void test is what gives the body a plain `T`, and a burying function's hoisting learns the
-    /// iterator's slot type from this Define like any other local. A drain synthesised after the
+    /// iterator's slot type from this Define like any other local. A drain synthesized after the
     /// checker had gone home would have to be trusted instead.
     /// </para>
     /// </remarks>

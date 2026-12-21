@@ -1,7 +1,7 @@
 """The tutorial's MAP (a mock-up so far): the net laid out again with the nine lessons in it: lesson 9 is where the garden starts.
 
 Starts from networkx's planar layout, which has no crossings, and only ever accepts a move that
-keeps it that way. What it minimises: names overlapping names or dots, lines passing close to dots
+keeps it that way. What it minimizes: names overlapping names or dots, lines passing close to dots
 or through names, lines much longer or shorter than the rest, and a trail that doesn't run upward.
 Then it places every name as the page does, with everything revealed, and counts what is still wrong.
 
@@ -131,7 +131,7 @@ def energy_of(t):
             L = math.hypot(pos[a][0] - pos[b][0], pos[a][1] - pos[b][1])
             want = 62 if istrail[a] and istrail[b] else 115
             e += (L - want) ** 2 * (0.6 if istrail[a] and istrail[b] else 0.08)
-            # ★ neighbours are near: a line much longer than the rest costs a great deal (the user: no lines jumping across)
+            # ★ neighbors are near: a line much longer than the rest costs a great deal (the user: no lines jumping across)
             if L > 150: e += (L - 150) ** 2 * 1.2
             for u in nodes:
                 if u in (a, b): continue

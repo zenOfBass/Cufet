@@ -51,10 +51,10 @@ test('every link between pages reaches a page, and none still points at Markdown
     assert.deepEqual(missing, []);
 });
 
-test('an example is coloured by the grammar, and its output is not', () => {
+test('an example is colored by the grammar, and its output is not', () => {
     const html = readFileSync(join(outDir, 'becomes.html'), 'utf8');
     const program = /<figure class="code program">([\s\S]*?)<\/figure>/.exec(html)?.[1] ?? '';
-    assert.match(program, /<span class="c\d+[^"]*">Define<\/span>/, 'the first example\'s `Define` was not coloured');
+    assert.match(program, /<span class="c\d+[^"]*">Define<\/span>/, 'the first example\'s `Define` was not colored');
     const output = /<figure class="code output">([\s\S]*?)<\/figure>/.exec(html)?.[1] ?? '';
     assert.ok(output.includes('10') && !output.includes('<span'), 'the output block should be plain text');
     const css = readFileSync(join(outDir, 'code.css'), 'utf8');

@@ -11,7 +11,7 @@ namespace Cufet.Compiler.Tests;
 ///
 /// The feature exists because a value that depends on a condition previously had to be declared
 /// and then mutated, which forces a mutable binding — so a `permanently` binding could not be
-/// conditionally initialised at all. That is the hole, and PermanentlyBinding_CanBeConditional
+/// conditionally initialized at all. That is the hole, and PermanentlyBinding_CanBeConditional
 /// below is the test that names it.
 public class PipelineConditionalTests : PipelineTestBase
 {
@@ -84,7 +84,7 @@ public class PipelineConditionalTests : PipelineTestBase
     [Fact]
     public void Conditional_MixedArms_FormAUnion()
     {
-        // Arms of different types union, matching `a catalogue with (1, "two")` — the language
+        // Arms of different types union, matching `a catalog with (1, "two")` — the language
         // already infers a union nobody declared, so refusing here would make the conditional
         // narrower than the collection literal beside it.
         const string src = """

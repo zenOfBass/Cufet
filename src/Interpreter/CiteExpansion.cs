@@ -215,7 +215,7 @@ public static class CiteExpansion
         });
     }
 
-    /// <summary>What a neighbour's `Cite` may place: not a plain `Define`, which would run.</summary>
+    /// <summary>What a neighbor's `Cite` may place: not a plain `Define`, which would run.</summary>
     private static IReadOnlyList<IStatement> Declarations(IReadOnlyList<IStatement> filled) =>
         filled.Where(held => held is not DefineStatement { Permanent: false }).ToList();
 
@@ -230,7 +230,7 @@ public static class CiteExpansion
     /// template survive: what a backend cannot meet, it cannot get wrong.
     /// </remarks>
     /// <remarks>
-    /// ⚠⚠ The GUARD is not an optimisation. Without it this walked the whole tree of every program
+    /// ⚠⚠ The GUARD is not an optimization. Without it this walked the whole tree of every program
     /// ever compiled, for nothing — and AstRebuilder's reflective rebuild asks each node's
     /// constructor for its parameter NAMES, which the trimmed wasm build does not have. So the
     /// playground answered every program, including a nine-line average, with "ObjectDefinition.
@@ -584,7 +584,7 @@ public static class CiteExpansion
         }
     }
 
-    /// <summary>Refuses a hole nothing can fill, or one its block does not honour.</summary>
+    /// <summary>Refuses a hole nothing can fill, or one its block does not honor.</summary>
     /// <remarks>
     /// ★ A hole takes a name or a plain value, which is what keeps a fill from changing the shape
     /// of what it lands in.
