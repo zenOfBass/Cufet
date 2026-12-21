@@ -5216,6 +5216,10 @@ public sealed class Parser
 
         Consume(TokenType.To);
         SkipNoise();
+        // `Bind void to the function cheer`: `the function` before the name may be said, as
+        // `the number` may in `Define the number hops as 3.` A function is a value with a type, and
+        // this names its kind. It changes nothing (the user, 2026-12-20).
+        if (Peek().Type == TokenType.FunctionKw) { Advance(); SkipNoise(); }
         var name = Consume(TokenType.Identifier).Lexeme;
         SkipNoise();
 
@@ -5862,6 +5866,7 @@ public sealed class Parser
         SkipNoise();
         Consume(TokenType.To);
         SkipNoise();
+        if (Peek().Type == TokenType.FunctionKw) { Advance(); SkipNoise(); }   // `to the function release`, as any Bind
         var name = Consume(TokenType.Identifier).Lexeme;
         SkipNoise();
 

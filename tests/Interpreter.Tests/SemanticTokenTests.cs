@@ -41,6 +41,15 @@ public class SemanticTokenTests
     }
 
     [Fact]
+    public void BindToTheFunction_ColoursTheNameNotTheWordFunction()
+    {
+        // `the function` may stand before a function's name (2026-12-20). The name is still what is declared.
+        var shapes = Classify("Bind void to the function cheer:\n    State 1.\nDone.\nCast cheer.").Select(Shape).ToList();
+        Assert.Contains((1, 27, 5, "function", true), shapes);
+        Assert.Contains((4, 6, 5, "function", false), shapes);
+    }
+
+    [Fact]
     public void OutputOutsideAPipeStage_IsAVariableNotAKeyword()
     {
         // The other half. If this ever comes back "keyword", the producer has started doing what

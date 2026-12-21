@@ -10,6 +10,9 @@
 Bind <type> to <name>, given (the <type> <parameter>, …):
     <statements>
 Done.
+Bind <type> to the function <name>, given (…):
+    <statements>
+Done.
 Bind <type> to <name>:
     <statements>
 Done.
@@ -26,6 +29,8 @@ Done.
 ## Semantics
 
 **`<type>`** is what the function gives back: any type, `void` for nothing, or `<type> or failure` for a function that may fail.
+
+**`the function`** may stand before the name, as `the number` may in `Define the number hops as 3.`: `Bind void to the function cheer`. It changes nothing, and every `Bind` with `to <name>` takes it.
 
 **`given (…)`** lists the parameters, each `the <type> <name>`, and is left out when there are none.
 

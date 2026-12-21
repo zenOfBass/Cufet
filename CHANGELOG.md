@@ -4,6 +4,14 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **`Bind void to the function cheer`.** `the function` may stand before a function's name, as `the number` may in `Define the number hops as 3.`: a function is a value with a type, and this names its kind. It changes nothing. Every `Bind` with `to <name>` takes it, a method, a maker and an unmaker too. Both parsers, and the editor's colours.
+
+---
+
 ## [0.32.0] — 2026-12-18
 
 ### Added

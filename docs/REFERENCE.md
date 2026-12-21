@@ -1551,7 +1551,7 @@ Bind number to get-ten:
 Done.
 ```
 
-`Bind` names a function: the type it gives back first, then its parameters after `given` (left out when there are none). Functions may be written in any order and may call themselves.
+`Bind` names a function: the type it gives back first, then its parameters after `given` (left out when there are none). Functions may be written in any order and may call themselves. `the function` may stand before the name, as `the number` may in a `Define`: `Bind void to the function greet, given (the text name):` is the same function.
 
 ```cufet-fragment
 State cast plus on (3, 4).         ← as a value

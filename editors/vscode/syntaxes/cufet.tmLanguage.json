@@ -143,12 +143,13 @@
     "declaration": {
       "patterns": [
         {
-          "comment": "Bind <return type> to <name>. The return type may itself contain 'to' — 'Bind map from text to number to dijkstra' — so the middle is greedy and backtracks to the LAST 'to', which is the one that introduces the name. 'unto' is not caught by it, because the left fence rejects a preceding word character.",
-          "match": "((?i:bind))(?![\\w-])([^,:\\n]*)(?<![\\w-])(?i:to)(?![\\w-])\\s+([a-z][A-Za-z0-9-]*)",
+          "comment": "Bind <return type> to <name>. The return type may itself contain 'to' — 'Bind map from text to number to dijkstra' — so the middle is greedy and backtracks to the LAST 'to', which is the one that introduces the name. 'unto' is not caught by it, because the left fence rejects a preceding word character. 'the function' may stand before the name, as 'the number' may in a Define: 'Bind void to the function cheer'.",
+          "match": "((?i:bind))(?![\\w-])([^,:\\n]*)(?<![\\w-])(?i:to)(?![\\w-])\\s+(?:(?i:the)\\s+)?(?:((?i:function))(?![\\w-])\\s+)?([a-z][A-Za-z0-9-]*)",
           "captures": {
             "1": { "name": "storage.type.declaration.cufet" },
             "2": { "patterns": [ { "include": "$self" } ] },
-            "3": { "name": "entity.name.function.cufet" }
+            "3": { "patterns": [ { "include": "$self" } ] },
+            "4": { "name": "entity.name.function.cufet" }
           }
         },
         {

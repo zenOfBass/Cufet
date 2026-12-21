@@ -1130,6 +1130,7 @@ Define the (number or text) x as 42.      ← x may later hold text
 ```
 
 - `Define the <type> <name> as <value>.` declares the name's type. A type counts there only when a name follows it.
+- `Bind <type> to the function <name>` names a function's kind the same way, and changes nothing. Every `Bind` with `to <name>` takes it: a method, a maker and an unmaker too.
 - Without a type, a name's type is its first value's, for life. This is the only way to give a variable a union type.
 - The value must fit the declared type; it widens into it.
 

@@ -38,7 +38,7 @@ Bind number to apply-all, given (the series of number function given (the number
     Return running.
 Done.
 
-Bind number to apply-to, given (the number amount, the number function step given (the number)):
+Bind number to the function apply-to, given (the number amount, the number function step given (the number)):
     Return cast step on (amount).
 Done.
 

@@ -259,7 +259,7 @@ Hop 2!
 >
 > **Maria:** You'll find your way out through the garden.
 >
-> **Hopper:** The garden? That's where the people are!
+> **Hopper:** The garden? That's where the farmer is!
 >
 > **Grace:** Good little rabbits never go in the garden, Maria.
 >

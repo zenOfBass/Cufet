@@ -28,7 +28,7 @@ Define object tank with (the number litres, the number capacity):
     Done.
 Done.
 
-Bind unmaking a tank to drain-tank:
+Bind unmaking a tank to the function drain-tank:
     State "drained a tank holding {one's litres}".
 Done.
 

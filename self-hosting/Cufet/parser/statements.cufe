@@ -1186,6 +1186,12 @@ Pull a book on collections.
         Done.
         Cast one's consume on ("To") or pass the failure off.
         Cast one's skip-noise.
+        // `Bind void to the function cheer`: `the function` before the name may be said, as `the number`
+        // may in `Define the number hops as 3.` It changes nothing (the user, 2026-12-20).
+        If cast one's peek-kind is "FunctionKw":
+            Cast one's advance.
+            Cast one's skip-noise.
+        Done.
         Define name-tok as cast one's consume on ("Identifier") or pass the failure off.
         Cast one's skip-noise.
         Define unto-name as cast nothing.
