@@ -81,15 +81,15 @@ State "The rose is {rose's colour}.".
 
 *The output box asks: **What will appear here?** Three buttons:*
 
-- **A.** `The rose is red.`, then `The daisy is white.`
-- **B.** `The rose is red.`, then `The daisy is red.`
-- **C.** `The rose is colour.`, then `The daisy is colour.`
+- **A.** `The daisy is white.`, then `The rose is red.`
+- **B.** `The daisy is red.`, then `The rose is red.`
+- **C.** `The daisy is colour.`, then `The rose is colour.`
 
 *The player picks one and presses Run.*
 
 ```output
-The rose is red.
 The daisy is white.
+The rose is red.
 ```
 
 **If they chose A:**

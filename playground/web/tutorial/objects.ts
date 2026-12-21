@@ -63,15 +63,15 @@ export const objects: Lesson = {
         // ── Beat 2: more than one ───────────────────────────────────────────────────────────
         {
             kind: 'write', who: 'hopper',
-            code: `${FLOWER}\nDefine rose as a new flower { the colour "red", the petals 30 }.\nState "The rose is {rose's colour}.".\nState "The daisy is {daisy's colour}.".`,
+            code: `${FLOWER}\nDefine rose as a new flower { the colour "red", the petals 30 }.\nState "The daisy is {daisy's colour}.".\nState "The rose is {rose's colour}.".`,
         },
         { kind: 'say', lines: [hopper('Two flowers now! What will it say?')] },
         {
             kind: 'predict',
             options: [
-                '`The rose is red.`, then `The daisy is white.`',
-                '`The rose is red.`, then `The daisy is red.`',
-                '`The rose is colour.`, then `The daisy is colour.`',
+                '`The daisy is white.`, then `The rose is red.`',
+                '`The daisy is red.`, then `The rose is red.`',
+                '`The daisy is colour.`, then `The rose is colour.`',
             ],
             correct: 0,
             reactions: [
