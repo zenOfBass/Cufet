@@ -990,6 +990,12 @@ async function play(lesson: Lesson): Promise<void> {
             case 'to-gate': await characters.toGate(step.who); break;
             case 'open-gate': await characters.openGate(); break;
             case 'through': await characters.through(); break;
+            case 'nibble': await characters.nibble(); break;
+            case 'rustle':
+                speaker.key('sweep', 'rabbit');
+                setTimeout(() => speaker.key('sweep', 'rabbit'), 260);
+                await characters.rustle();
+                break;
             case 'map':
                 markDone(storage, placeOf(lesson));
                 await gardenMap.open();

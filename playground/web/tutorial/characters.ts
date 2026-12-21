@@ -58,7 +58,7 @@ const PAPER: Colour = [251, 246, 233];
 
 // ── How they move ───────────────────────────────────────────────────────────────────────────
 
-type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work' | 'trip' | 'throw';
+type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work' | 'trip' | 'throw' | 'nibble' | 'flat';
 
 /**
  * Where a rabbit's eye is on its head, and how many letters its nose is below it. Hopper's eyes are
@@ -255,6 +255,22 @@ export class Rabbit extends Character {
                 ear = low ? 0.8 : 0.15;
                 eye = low ? 'o' : '^';
                 if (t > THROW_AFTER + 0.9) this.start('happy', clock);
+                break;
+            }
+            case 'nibble': {        // head down to a flower, chewing
+                headPitch = 0.38; headY = -0.12 + 0.03 * Math.sin(t * 18); reach = 0.5; lean = -0.1;
+                if (t > 1.6) this.act = 'idle';
+                break;
+            }
+            case 'flat': {          // pressed to the ground, ears back, still; then up again, slowly
+                const rise = t < 2.6 ? 0 : Math.min(1, (t - 2.6) / 2.2), flatEar = -1.05;
+                squash = 0.62 + 0.38 * rise;
+                ear = flatEar + (ear - flatEar) * rise;
+                bend = -0.5 + 0.68 * rise;
+                headY = -0.18 * (1 - rise);
+                headPitch = 0.08 * (1 - rise);
+                splay = 0.15 * (1 - rise);
+                if (rise >= 1) this.act = 'idle';
                 break;
             }
             case 'happy': {
@@ -602,6 +618,9 @@ const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms
 /** Where the strip is: the meadow of lessons 1 to 8, the garden wall, or the garden. */
 export type Scene = 'meadow' | 'wall' | 'garden';
 
+/** Whether a garden flower grows in this column of letters. */
+const isFlower = (column: number) => column % 2 === 0 && scatter(column * 1.7 + 0.3) >= 0.72;
+
 const BLOSSOM = ['rgb(236, 140, 170)', 'rgb(245, 214, 110)', 'rgb(240, 240, 235)', 'rgb(190, 150, 235)', 'rgb(240, 170, 110)'];
 
 /** The strip along the bottom of the page: the ground, and whoever is on it. */
@@ -624,6 +643,11 @@ export class Characters {
     /** The garden gate, from shut (0) to wide open (1). */
     private gate = 0;
     private gateOpening = false;
+    /** Garden flowers with a bite out of them, by column. */
+    private readonly nibbled = new Set<number>();
+    /** When the grass far off shook, and where. */
+    private rustled = -9;
+    private rustleX = 0;
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly narrow: MediaQueryList) {
         new ResizeObserver(() => this.measure()).observe(canvas);
@@ -713,6 +737,7 @@ export class Characters {
         this.scene = scene;
         this.blend = this.still.matches ? 1 : 0;
         if (scene !== 'wall') { this.gate = 0; this.gateOpening = false; }
+        this.nibbled.clear();
         this.stale = true;
         if (!this.still.matches) await wait(1200);
     }
@@ -740,6 +765,38 @@ export class Characters {
             rabbit.start('away', this.clock);
             this.stale = true;
         }
+    }
+
+    /**
+     * Hopper hops to a flower in the garden (a white one, a daisy, if there is one near), bites it,
+     * and hops home again looking as if nothing happened. The flower keeps the bite.
+     */
+    async nibble(): Promise<void> {
+        const rabbit = this.hopper, inwards = -Math.sign(rabbit.home);
+        const { cellWidth, middle, unit } = this.grid, columns = Math.floor(2 * middle / cellWidth);
+        const wxOf = (column: number) => (column * cellWidth + cellWidth / 2 - middle) / unit;
+        const near = [...Array(columns).keys()]
+            .filter(column => isFlower(column) && (wxOf(column) - rabbit.home) * inwards > 1.2 && (wxOf(column) - rabbit.home) * inwards < 6.5)
+            .sort((a, b) => Number(b % BLOSSOM.length === 2) - Number(a % BLOSSOM.length === 2) || Math.abs(wxOf(a) - rabbit.home) - Math.abs(wxOf(b) - rabbit.home));
+        const daisy = near[0];
+        if (this.still.matches || daisy === undefined) { if (daisy !== undefined) this.nibbled.add(daisy); this.stale = true; return; }
+        await Promise.race([rabbit.hopTo(wxOf(daisy) - inwards * 0.85, this.clock), wait(3000)]);
+        rabbit.faceTowards(inwards);
+        rabbit.start('nibble', this.clock);
+        await wait(700);
+        this.nibbled.add(daisy);
+        await wait(1000);
+        await Promise.race([rabbit.hopTo(rabbit.home, this.clock), wait(3000)]);
+    }
+
+    /** Something rustles, a long way off: the grass at the far edge shakes, and both rabbits go flat. */
+    async rustle(): Promise<void> {
+        if (this.still.matches) return;
+        this.rustleX = this.grid.middle / this.grid.unit - 0.8;
+        this.rustled = this.clock;
+        await wait(350);
+        for (const rabbit of this.rabbits) if (rabbit.act !== 'away') rabbit.start('flat', this.clock);
+        await wait(1500);
     }
 
     /** Pile `slips` of paper on a rabbit's back. */
@@ -832,7 +889,7 @@ export class Characters {
         g.textBaseline = 'middle';
         g.textAlign = 'center';
 
-        const pond = this.maria.shown;
+        const pond = this.maria.shown, nibbled = this.nibbled, rustle = { at: this.rustleX, since: clock - this.rustled };
         const rabbits = this.rabbits.filter(rabbit => rabbit.act !== 'away');
         const there = pond > 0 ? [this.maria, ...rabbits] : rabbits;
         const figures = there.map(figureOf);
@@ -895,6 +952,8 @@ export class Characters {
                 for (const rabbit of rabbits)
                     parted += 4 * Math.sign(wx - rabbit.x) * Math.max(0, 1 - Math.abs(wx - rabbit.x) / 1.5)
                         * Math.max(0, 1 - (clock - rabbit.landed) * 1.6);
+                // ...and shakes, far off, when something goes through it.
+                if (rustle.since < 1.3) parted += 3 * Math.sin(rustle.since * 40) * (1 - rustle.since / 1.3) * Math.max(0, 1 - Math.abs(wx - rustle.at));
                 const sway = Math.sin(clock * 1.5 + wx * 1.6) + 0.5 * Math.sin(clock * 2.3 + column) + parted;
                 const k = 0.45 + 0.5 * scatter(column * 5 + row);
                 put(sway > 0.55 ? '/' : sway < -0.55 ? '\\' : scatter(column + row * 9) > 0.85 ? ',' : '|', rgb(70 * k * dusk, 165 * k * dusk, 90 * k * dusk));
@@ -921,10 +980,14 @@ export class Characters {
             // The garden at dusk: flowers on tall stems, swaying a little, among the grass.
             function flower(): void {
                 const at = scatter(column * 1.7 + 0.3);
-                if (at < 0.72 || column % 2) return;
+                if (!isFlower(column)) return;
                 const height = 0.45 + 0.9 * scatter(column * 2.9), sway = Math.sin(clock * 1.2 + column * 0.7) * 0.06;
-                if (wy > height + 0.12 || Math.abs(wx - (worldX(column * cellWidth + cellWidth / 2) + sway * wy)) > 0.3) return;
-                if (wy > height - 0.05) put(at > 0.9 ? '@' : at > 0.8 ? '*' : 'o', BLOSSOM[column % BLOSSOM.length]!);
+                // ★ The head is the row the stem ends in, half a row either side. A band thinner than a
+                // row missed some rows altogether, and those flowers were stems with no head.
+                const half = font / unit / 2;
+                if (wy > height + half || Math.abs(wx - (worldX(column * cellWidth + cellWidth / 2) + sway * wy)) > 0.3) return;
+                // A bitten one is a `c`: an `o` with a bite out of it.
+                if (wy > height - half) put(nibbled.has(column) ? 'c' : at > 0.9 ? '@' : at > 0.8 ? '*' : 'o', BLOSSOM[column % BLOSSOM.length]!);
                 else put(sway * wy > 0.02 ? '/' : sway * wy < -0.02 ? '\\' : '|', rgb(60, 120, 70));
             }
         }

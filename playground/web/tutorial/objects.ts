@@ -84,6 +84,7 @@ export const objects: Lesson = {
 
         // ── Beat 3: he loves me, he loves me not ────────────────────────────────────────────
         // Hopper leans over and nibbles the daisy. He looks very innocent.
+        { kind: 'nibble' },
         {
             kind: 'say', lines: [
                 grace('Hopper.'),
@@ -227,6 +228,7 @@ export const objects: Lesson = {
         // ── Before it ends ──────────────────────────────────────────────────────────────────
         // Something rustles, a long way off. Both rabbits go flat. Nothing comes. ★ Nobody says what
         // it was (lesson 9: the garden is where the farmer is).
+        { kind: 'rustle' },
         {
             kind: 'say', lines: [
                 whisper(hopper('What was that?')),

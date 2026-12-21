@@ -159,6 +159,10 @@ export type Step =
     | { kind: 'open-gate' }
     /** Both rabbits go through the gate, out of sight. */
     | { kind: 'through' }
+    /** Hopper hops to a flower in the garden, takes a bite, and hops home as if nothing happened. */
+    | { kind: 'nibble' }
+    /** Something rustles far off in the garden, and both rabbits go flat; they come up slowly. */
+    | { kind: 'rustle' }
     /** The map opens (tutorial/DESIGN.md, "The map"): the end of the way here. */
     | { kind: 'map' }
     /** The lesson's last step. The page offers the next lesson, when there is one. */
