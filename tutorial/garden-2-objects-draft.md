@@ -73,8 +73,8 @@ State daisy's petals.
 Define object flower with (the text colour, the number petals).
 Define daisy as a new flower { the colour "white", the petals 12 }.
 Define rose as a new flower { the colour "red", the petals 30 }.
-State "The rose is {rose's colour}.".
 State "The daisy is {daisy's colour}.".
+State "The rose is {rose's colour}.".
 ```
 
 > **Hopper:** Two flowers now! What will it say?
