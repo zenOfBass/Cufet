@@ -121,7 +121,7 @@ The daisy is white.
 ```cufet
 Define object flower with (the text colour, the number petals).
 Define daisy as a new flower { the colour "white", the petals 12 }.
-The petals of daisy becomes daisy's petals - 1.
+The daisy's petals becomes daisy's petals - 1.
 State daisy's petals.
 ```
 
@@ -135,7 +135,7 @@ State daisy's petals.
 
 *Whatever they guessed:*
 
-> **Grace:** A field can become something new, the same way a variable can. `the petals of daisy` and `daisy's petals` are the same thing, said two ways.
+> **Grace:** A field can become something new, the same way a variable can. `The daisy's petals becomes`, just like `The hops becomes`.
 >
 > **Hopper:** It tasted like a daisy.
 
@@ -259,15 +259,15 @@ One of the things an object has. `'s` reads it, and it can become something new.
 ```cufet
 Define object leaf with (the text colour).
 Define oak as a new leaf { the colour "green" }.
-The colour of oak becomes "brown".
+The oak's colour becomes "brown".
 State oak's colour.
 ```
 Says: `brown`
 
 Object would be found after Beat 1, and Field after Beat 4, since it answers Beat 4's question.
 
-## Things to decide
+## Decided (2026-12-20)
 
-- **Is `'s` a good first way to read a field?** `the petals of daisy` is the other. I used `'s` for reading and `the … of` for changing, because a line can't start with `daisy's` and look like a sentence.
-- **The rustle** is there to keep them a little afraid. I haven't decided what it is, and nobody has to know yet.
-- **Eating a petal and smelling carrots** keep it light while they're nervous. If the garden should feel more serious, those can go.
+- **One way to reach a field: `'s`.** `daisy's petals` reads it, and `The daisy's petals becomes …` changes it, the way `The hops becomes …` does. `the petals of daisy` is not taught here.
+- **The rustle stays, unexplained.** Lesson 9 says the garden is where the farmer is; nobody has to say it was him.
+- **The petal and the carrots stay.** They keep it light while the rabbits are nervous.
