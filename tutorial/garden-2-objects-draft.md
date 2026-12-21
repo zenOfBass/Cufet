@@ -173,7 +173,7 @@ Add 'the petals <value>' where the flower is made, or give the field a default w
 
 *Whichever they chose:*
 
-> **Grace:** Good little rabbits always count the petals, Hopper.
+> **Grace:** Good little rabbits always fill in all their fields, Hopper.
 
 ## Beat 5: a blank page (Make)
 

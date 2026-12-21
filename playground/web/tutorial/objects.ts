@@ -116,7 +116,7 @@ export const objects: Lesson = {
                 [hopper('I thought so too! But we *said* every flower has petals. Cufet took us at our word.')],
                 [grace('Well spotted. We said every flower has petals, so every flower has to say how many.')],
             ],
-            after: [grace('Good little rabbits always count the petals, Hopper.')],
+            after: [grace('Good little rabbits always fill in all their fields, Hopper.')],
         },
 
         { kind: 'find', entries: ['field'] },
