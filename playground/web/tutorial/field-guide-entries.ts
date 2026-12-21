@@ -194,6 +194,19 @@ export const ENTRIES = [
         example: { code: 'Bind voidable text to find-snack, given (the number carrots):\n    If carrots is greater than 0, return "A carrot!".\n    Return void.\nDone.\nState cast find-snack on (0) but void is "Grass, then.".', says: ['Grass, then.'] },
         page: 'but-void-is',
     },
+    // ── Objects (the garden) ────────────────────────────────────────────────────────────
+    {
+        id: 'object', name: 'Object', kind: 'value',
+        means: 'A kind of thing described in a program, and everything each one has. `Define object` describes it, and `a new` makes one.',
+        example: { code: 'Define object leaf with (the text colour).\nDefine oak as a new leaf { the colour "green" }.\nState oak.', says: ['leaf(colour: green)'] },
+        page: 'object',
+    },
+    {
+        id: 'field', name: 'Field', kind: 'value',
+        means: "One of the things an object has. `'s` reads it, and it can become something new. Every field is filled in when an object is made.",
+        example: { code: 'Define object leaf with (the text colour).\nDefine oak as a new leaf { the colour "green" }.\nThe oak\'s colour becomes "brown".\nState oak\'s colour.', says: ['brown'] },
+        page: 'define-object',
+    },
 ] as const satisfies readonly Entry[];
 
 /** An entry's name in a lesson's `find` step: a misspelled one does not compile. */

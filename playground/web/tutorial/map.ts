@@ -29,10 +29,11 @@ export class GardenMap {
     private whenClosed: (() => void) | null = null;
 
     /**
-     * `done` says what the player has done. `go` takes them to a place that has a lesson; a place
-     * without one yet says so instead.
+     * `done` says what the player has done, and `written` whether a place has its lesson yet. `go`
+     * takes them to a place that has one; a place without one says so instead.
      */
     constructor(private readonly parts: MapParts, private readonly done: () => ReadonlySet<string>,
+                private readonly written: (place: Place) => boolean,
                 private readonly go: (place: Place) => void) {
         const { panel, button } = parts;
         panel.innerHTML = `
@@ -144,7 +145,7 @@ export class GardenMap {
         says.textContent = place.says;
         const row = document.createElement('div');
         row.className = 'row';
-        if (place.lesson) {
+        if (this.written(place)) {
             const go = document.createElement('button');
             go.type = 'button';
             go.className = 'go';

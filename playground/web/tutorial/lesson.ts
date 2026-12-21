@@ -164,8 +164,20 @@ export type Step =
     /** The lesson's last step. The page offers the next lesson, when there is one. */
     | { kind: 'end'; text: string };
 
-export interface Lesson {
-    number: number;
-    title: string;
-    steps: Step[];
+/**
+ * A lesson of the way here has a `number`. A garden lesson has none: it is known by its `place` on
+ * the map (tutorial/map-places.ts), since the garden can be walked in any order.
+ */
+export type Lesson =
+    | { number: number; place?: undefined; title: string; steps: Step[] }
+    | { number?: undefined; place: string; title: string; steps: Step[] };
+
+/** What the map records when a lesson is done: its place, which for the way here is `lesson<N>`. */
+export function placeOf(lesson: Lesson): string {
+    return lesson.place ?? `lesson${lesson.number}`;
+}
+
+/** What the page calls it: "Lesson 3: Variables", or a garden place by its name alone. */
+export function headingOf(lesson: Lesson): string {
+    return lesson.number === undefined ? lesson.title : `Lesson ${lesson.number}: ${lesson.title}`;
 }

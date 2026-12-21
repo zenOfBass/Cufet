@@ -18,6 +18,7 @@ import { lesson6 } from './tutorial/lesson-6';
 import { lesson7 } from './tutorial/lesson-7';
 import { lesson8 } from './tutorial/lesson-8';
 import { lesson9 } from './tutorial/lesson-9';
+import { objects } from './tutorial/objects';
 import { FieldGuide } from './tutorial/field-guide';
 import { Characters } from './tutorial/characters';
 import { GardenMap } from './tutorial/map';
@@ -26,6 +27,7 @@ import { Speaker, speak } from './tutorial/voice';
 import type { Key } from './tutorial/voice';
 import { guessIsRight, outputLines, respond } from './tutorial/judge';
 import type { Attempt } from './tutorial/judge';
+import { headingOf, placeOf } from './tutorial/lesson';
 import type { Lesson, Line, Reaction, Step, Who } from './tutorial/lesson';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -343,10 +345,15 @@ const storage = (() => { try { return localStorage; } catch { return null; } })(
 const gardenMap = new GardenMap(
     { button: element<HTMLButtonElement>('map-button'), panel: element('map') },
     () => doneSoFar(storage),
+    place => place.lesson !== undefined || GARDEN.some(lesson => lesson.place === place.id),
     place => {
-        // A lesson of the way here starts over on its own page, as `?lesson=` always has.
+        // A lesson starts over on its own page: one of the way here at `?lesson=`, as it always has,
+        // and a garden place at `?at=`.
         const address = new URL(location.href);
-        address.searchParams.set('lesson', String(place.lesson));
+        address.searchParams.delete('lesson');
+        address.searchParams.delete('at');
+        if (place.lesson !== undefined) address.searchParams.set('lesson', String(place.lesson));
+        else address.searchParams.set('at', place.id);
         location.href = address.href;
     },
 );
@@ -949,7 +956,7 @@ async function leave(who: Who): Promise<void> {
 }
 
 async function play(lesson: Lesson): Promise<void> {
-    element('lesson-title').textContent = `Lesson ${lesson.number}: ${lesson.title}`;
+    element('lesson-title').textContent = headingOf(lesson);
     // A new lesson starts on a clean page, not on the last lesson's program (play-tested).
     setCode('');
     outputBox.replaceChildren();
@@ -984,11 +991,11 @@ async function play(lesson: Lesson): Promise<void> {
             case 'open-gate': await characters.openGate(); break;
             case 'through': await characters.through(); break;
             case 'map':
-                markDone(storage, `lesson${lesson.number}`);
+                markDone(storage, placeOf(lesson));
                 await gardenMap.open();
                 break;
             case 'end':
-                markDone(storage, `lesson${lesson.number}`);
+                markDone(storage, placeOf(lesson));
                 await ending(step.text, LESSONS[LESSONS.indexOf(lesson) + 1]);
                 break;
         }
@@ -996,6 +1003,8 @@ async function play(lesson: Lesson): Promise<void> {
 }
 
 const LESSONS: Lesson[] = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9];
+/** The garden's lessons, in no order: each is reached from the map. A place with none says it isn't written. */
+const GARDEN: Lesson[] = [objects];
 
 /**
  * The end of a lesson. With a lesson after it, a button goes on to it, and this resolves when it is
@@ -1010,7 +1019,7 @@ function ending(text: string, next: Lesson | undefined): Promise<void> {
     if (!next) return new Promise(() => { });
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = `On to lesson ${next.number}`;
+    button.textContent = `On to ${next.number === undefined ? next.title : `lesson ${next.number}`}`;
     box.append(button);
     button.focus();
     return new Promise(resolve => button.addEventListener('click', () => { box.hidden = true; resolve(); }, { once: true }));
@@ -1025,7 +1034,7 @@ async function begin(lesson: Lesson): Promise<void> {
     if (!await speaker.heldBack()) return;
     const box = element('ending');
     const line = document.createElement('p');
-    line.textContent = `Lesson ${lesson.number}: ${lesson.title}`;
+    line.textContent = headingOf(lesson);
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = 'Start';
@@ -1042,7 +1051,7 @@ async function playFrom(number: number): Promise<void> {
     // Whoever starts further on has met what the lessons before it teach, and been where they go.
     for (const lesson of LESSONS.slice(0, first)) {
         for (const step of lesson.steps) if (step.kind === 'find') guide.find(step.entries, true);
-        markDone(storage, `lesson${lesson.number}`);
+        markDone(storage, placeOf(lesson));
     }
     await begin(LESSONS[first]!);
     for (const lesson of LESSONS.slice(first)) {
@@ -1054,5 +1063,20 @@ async function playFrom(number: number): Promise<void> {
     }
 }
 
-playFrom(Number(new URLSearchParams(location.search).get('lesson') ?? 1))
+/**
+ * Plays a garden place (`?at=things`) on its own: the map comes up at its end, and the player picks
+ * where next. To be in the garden is to have come the whole way here.
+ */
+async function playAt(lesson: Lesson): Promise<void> {
+    for (const before of LESSONS) {
+        for (const step of before.steps) if (step.kind === 'find') guide.find(step.entries, true);
+        markDone(storage, placeOf(before));
+    }
+    await begin(lesson);
+    await play(lesson);
+}
+
+const asked = new URLSearchParams(location.search);
+const garden = GARDEN.find(lesson => lesson.place === asked.get('at'));
+(garden ? playAt(garden) : playFrom(Number(asked.get('lesson') ?? 1)))
     .catch(e => console.error('the lesson stopped:', e));

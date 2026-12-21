@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { respond, guessIsRight, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { respond, guessIsRight, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -197,6 +197,22 @@ const SAMPLES = {
     'asks whether hops is five': 'Define hops as 5.\nIf hops is 5, state "Rest!".\nOtherwise, state "Keep going!".',
     'no period on the end': 'Define hops as 5.\nIf hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!"',
     'the joke in the wrong order':'State "Lettuce!".\nState "Knock, knock!".\nState "Who\'s there?".\nState "Lettuce who?".\nState "Lettuce in, it\'s cold out here!".',
+    // Objects (the garden)
+    'Define carrot, no object': 'Define carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'a field without the': 'Define object carrot with (number size, text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'fields without kinds': 'Define object carrot with (the size, the taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'a colon after the object': 'Define object carrot with (the number size, the text taste):\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'a carrot, not a new carrot': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'round brackets to make one': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot (the size 9, the taste "sweet").\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'filling in without the': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { size 9, taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'sweet without quote marks': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste sweet }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'the size as text': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size "9", the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'the taste left out': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9 }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'whose size?': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {size} long, and {taste}.".',
+    'the carrot\'s size': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {carrot\'s size} long, and {carrot\'s taste}.".',
+    'the whole carrot': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState lunch.',
+    'a carrot nobody described': 'Define lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+    'two loose variables': 'Define size as 9.\nDefine taste as "sweet".\nState "It is {size} long, and {taste}.".',
 };
 
 // What finishes each exercise and Parsons problem, in the order they come in the lesson.
@@ -261,9 +277,27 @@ const DONE = {
             'Bind void to the function hop, given (the number times):\n    If times is greater than 1, cast hop on (times - 1).\n    State "Hop {times}!".\nDone.\nCast hop on (3).\nCast hop on (2).',
         ],
     ],
+    objects: [
+        [
+            'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "sweet" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+            'Define object carrot with (the number size, the text taste).\nDefine the carrot lunch as a new carrot { the taste "sweet", the size 9 }.\nState "It is {the lunch\'s size} long, and {the lunch\'s taste}.".',
+            'define object carrot with (the number size, the text taste).\ndefine lunch as a new carrot { the size 9, the taste "sweet" }.\nstate "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+        ],
+    ],
 };
 
 const backticked = text => [...text.matchAll(/`([^`]+)`/g)].map(m => m[1]);
+
+test('a garden lesson is a place on the map, and none is a lesson of the way here', () => {
+    const garden = Object.values(lessons).filter(lesson => lesson?.steps && lesson.number === undefined);
+    assert.ok(garden.length > 0, 'no garden lessons were found');
+    for (const lesson of garden) {
+        const place = lessons.PLACES.find(p => p.id === lesson.place);
+        assert.ok(place, `${lesson.title}: no place on the map is called "${lesson.place}"`);
+        assert.equal(place.lesson, undefined, `${lesson.title} is at a place of the way here`);
+        assert.equal(lesson.steps.at(-1).kind, 'map', `${lesson.title} does not end at the map`);
+    }
+});
 
 test('a typed guess: the whole line, or its one number alone', () => {
     const { guessIsRight } = lessons;
@@ -322,7 +356,8 @@ test('the Field Guide: every example says what its entry claims, and every page 
 });
 
 test('the Field Guide: each entry is found once, in the order it is numbered', () => {
-    const steps = Object.values(lessons).filter(lesson => lesson?.steps).sort((a, b) => a.number - b.number).map(lesson => lesson.steps);
+    // The way here in order, then the garden: a garden lesson has no number.
+    const steps = Object.values(lessons).filter(lesson => lesson?.steps).sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity)).map(lesson => lesson.steps);
     assert.deepEqual(steps.flat().filter(step => step.kind === 'find').flatMap(step => step.entries), lessons.ENTRIES.map(entry => entry.id));
     // The page opens the editor early when an exercise comes straight after the bubbles that set it.
     for (const of of steps)
@@ -332,7 +367,7 @@ test('the Field Guide: each entry is found once, in the order it is numbered', (
         });
 });
 
-for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9']) {
+for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects']) {
     test(`${name}: every reaction is what its sample gets`, () => {
         for (const step of lessons[name].steps) {
             if (step.kind !== 'exercise' && step.kind !== 'parsons') continue;
