@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { respond, guessIsRight, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { respond, guessIsRight, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -213,6 +213,19 @@ const SAMPLES = {
     'the whole carrot': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState lunch.',
     'a carrot nobody described': 'Define lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
     'two loose variables': 'Define size as 9.\nDefine taste as "crunchy".\nState "It is {size} long, and {taste}.".',
+    // Methods (the garden)
+    'the method under a period': 'Define object carrot with (the number size, the text taste).\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+    'no Done for the carrot': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+    'a bite with no Cast': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nlunch\'s bite.\nlunch\'s bite.\nState "It is {lunch\'s size} long.".',
+    'whose bite?': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast bite.\nCast bite.\nState "It is {lunch\'s size} long.".',
+    'size without one': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        The size becomes size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+    'lunch inside the method': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        The lunch\'s size becomes lunch\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+    'a bite that gives back a number': 'Define object carrot with (the number size, the text taste):\n    Bind number to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+    'State in front of the bite': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState cast lunch\'s bite.\nState cast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+    'the carrot\'s bite': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast carrot\'s bite.\nCast carrot\'s bite.\nState "It is {lunch\'s size} long.".',
+    'one bite': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+    'a bite that grows it': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size + 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+    'bitten by hand': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nThe lunch\'s size becomes lunch\'s size - 2.\nState "It is {lunch\'s size} long.".',
 };
 
 // What finishes each exercise and Parsons problem, in the order they come in the lesson.
@@ -282,6 +295,15 @@ const DONE = {
             'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".',
             'Define object carrot with (the number size, the text taste).\nDefine the carrot lunch as a new carrot { the taste "crunchy", the size 9 }.\nState "It is {the lunch\'s size} long, and {the lunch\'s taste}.".',
             'define object carrot with (the number size, the text taste).\ndefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nstate "It is {lunch\'s size} long, and {lunch\'s taste}.".',
+        ],
+    ],
+    methods: [
+        [
+            'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+            'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        The one\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+            'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast bite on (lunch).\nCast bite on (lunch).\nState "It is {lunch\'s size} long.".',
+            'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        Decrement one\'s size by 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+            'Define object carrot with (the number size, the text taste).\nBind void to the function bite unto carrot:\n    One\'s size becomes one\'s size - 1.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
         ],
     ],
 };
@@ -356,8 +378,17 @@ test('the Field Guide: every example says what its entry claims, and every page 
 });
 
 test('the Field Guide: each entry is found once, in the order it is numbered', () => {
-    // The way here in order, then the garden: a garden lesson has no number.
-    const steps = Object.values(lessons).filter(lesson => lesson?.steps).sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity)).map(lesson => lesson.steps);
+    // The way here in order, then the garden: a garden lesson has no number, so it goes by how many
+    // places it is from Void on the map, which is the soonest a player can reach it.
+    const far = new Map([['lesson9', 0]]);
+    for (let changed = true; changed;) {
+        changed = false;
+        for (const [a, b] of lessons.LINES)
+            for (const [from, to] of [[a, b], [b, a]])
+                if (far.has(from) && !far.has(to) && !to.startsWith('lesson')) { far.set(to, far.get(from) + 1); changed = true; }
+    }
+    const order = lesson => lesson.number ?? 100 + (far.get(lesson.place) ?? 99);
+    const steps = Object.values(lessons).filter(lesson => lesson?.steps).sort((a, b) => order(a) - order(b) || a.title.localeCompare(b.title)).map(lesson => lesson.steps);
     assert.deepEqual(steps.flat().filter(step => step.kind === 'find').flatMap(step => step.entries), lessons.ENTRIES.map(entry => entry.id));
     // The page opens the editor early when an exercise comes straight after the bubbles that set it.
     for (const of of steps)
@@ -367,7 +398,7 @@ test('the Field Guide: each entry is found once, in the order it is numbered', (
         });
 });
 
-for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects']) {
+for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods']) {
     test(`${name}: every reaction is what its sample gets`, () => {
         for (const step of lessons[name].steps) {
             if (step.kind !== 'exercise' && step.kind !== 'parsons') continue;

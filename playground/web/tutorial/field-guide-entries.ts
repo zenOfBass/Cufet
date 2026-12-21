@@ -207,6 +207,19 @@ export const ENTRIES = [
         example: { code: 'Define object leaf with (the text colour).\nDefine oak as a new leaf { the colour "green" }.\nThe oak\'s colour becomes "brown".\nState oak\'s colour.', says: ['brown'] },
         page: 'define-object',
     },
+    // ── Methods (the garden) ────────────────────────────────────────────────────────────
+    {
+        id: 'method', name: 'Method', kind: 'instruction',
+        means: "A function written inside an object, and cast on one of them. `cast maria's croak` casts the `croak` of `maria`.",
+        example: { code: 'Define object frog with (the text name):\n    Bind text to croak:\n        Return "{one\'s name} says ribbit.".\n    Done.\nDone.\nDefine maria as a new frog { the name "Maria" }.\nState cast maria\'s croak.', says: ['Maria says ribbit.'] },
+        page: 'methods',
+    },
+    {
+        id: 'one', name: 'One', kind: 'value',
+        means: "Inside a method, the object it was cast on. A change to `one's` field changes that object.",
+        example: { code: 'Define object pond with (the number lilies):\n    Bind void to grow:\n        One\'s lilies becomes one\'s lilies + 1.\n    Done.\nDone.\nDefine home as a new pond { the lilies 3 }.\nCast home\'s grow.\nState home\'s lilies.', says: ['4'] },
+        page: 'methods',
+    },
 ] as const satisfies readonly Entry[];
 
 /** An entry's name in a lesson's `find` step: a misspelled one does not compile. */
