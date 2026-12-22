@@ -17,11 +17,11 @@ const refusedSaying = (a: Attempt, fragment: string) =>
     a.outcome === 'refused' && a.output.includes(fragment);
 
 const FLOWER = 'Define object flower with (the text color, the number petals).\nDefine daisy as a new flower { the color "white", the petals 12 }.';
-const LUNCH = ['It is 9 long, and crunchy.'];
+const CARROTS = ['Lunch is 9 long, and crunchy.', 'Dinner is 4 long, and soft.'];
 
-/** A carrot is described, and one is made: not two loose variables that print the right words. */
+/** A carrot is described, and two are made: not four loose variables that print the right words. */
 const describesACarrot = (code: string) => /\bDefine\s+object\s+carrot\b/i.test(code);
-const makesACarrot = (code: string) => /\bnew\s+carrot\b/i.test(code);
+const makesTwoCarrots = (code: string) => (code.match(/\bnew\s+carrot\b/gi) ?? []).length >= 2;
 
 export const objects: Lesson = {
     place: 'things',
@@ -122,25 +122,30 @@ export const objects: Lesson = {
 
         { kind: 'find', entries: ['field'] },
 
-        // ── Beat 5: a blank page ────────────────────────────────────────────────────────────
+        // ── Beat 5: two carrots ─────────────────────────────────────────────────────────────
+        // ★ The rabbits need this one: Hopper mixes the carrots up, and an object keeps each one's
+        // fields together. What the program prints tells Hopper which carrot to pull.
         { kind: 'write', who: 'grace', code: '' },
+        { kind: 'carrots' },
         {
             kind: 'say', lines: [
-                hopper('Wait. I smell something. *Carrots!*'),
-                grace('Then tell Cufet what a carrot is, friend. Every carrot has a size, which is a number, and a taste, which is text.'),
-                hopper("Make one called `lunch`! It's nine long, and it's crunchy. I just know."),
+                hopper('Wait. I smell something. *Carrots!* Two of them!'),
+                hopper('One is nine long, and crunchy. The other one is four long, and soft. I just know.'),
+                hopper('...Or was the crunchy one four long? They keep swapping in my head!'),
+                grace("Then don't keep them in your head. Tell Cufet what a carrot is, friend. Every carrot has a size, which is a number, and a taste, which is text. Each one keeps its own."),
+                hopper('The crunchy one is `lunch`! The soft one is `dinner`.'),
             ],
         },
         {
             kind: 'exercise',
-            task: 'Describe a `carrot`, with a number `size` and a text `taste`. Make one called `lunch`, and say its size and taste.',
-            goal: LUNCH,
-            done: a => sameWords(a, LUNCH) && describesACarrot(a.code) && makesACarrot(a.code),
+            task: 'Describe a `carrot`, with a number `size` and a text `taste`. Make `lunch`, nine long and crunchy, and `dinner`, four long and soft. Say each one\'s size and taste.',
+            goal: CARROTS,
+            done: a => sameWords(a, CARROTS) && describesACarrot(a.code) && makesTwoCarrots(a.code),
             hints: [
-                [grace('Three lines: what a carrot is, then making `lunch`, then a sentence with two holes.')],
+                [grace('Five lines: what a carrot is, then making `lunch`, then making `dinner`, then a sentence for each.')],
                 [hopper("It starts just like the flower! `Define object carrot with`, and then its two fields in round brackets.")],
                 [grace('Here it is. Type it yourself:',
-                    'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size} long, and {lunch\'s taste}.".')],
+                    'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nDefine dinner as a new carrot { the size 4, the taste "soft" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".')],
             ],
             reactions: [
                 {
@@ -179,9 +184,9 @@ export const objects: Lesson = {
                     lines: [grace('Each one starts with `the` here too: `the size 9`.')],
                 },
                 {
-                    case: 'crunchy without quote marks',
-                    when: a => refusedSaying(a, "'crunchy' isn't defined"),
-                    lines: [hopper('`"crunchy"` is text. Quote marks!')],
+                    case: 'a taste without quote marks',
+                    when: a => a.outcome === 'refused' && /'(crunchy|soft)' isn't defined/.test(a.output),
+                    lines: [hopper('A taste is text. Quote marks!')],
                 },
                 {
                     case: 'the size as text',
@@ -201,7 +206,7 @@ export const objects: Lesson = {
                 {
                     case: "the carrot's size",
                     when: a => refusedSaying(a, "'carrot' isn't defined"),
-                    lines: [grace('`carrot` is the kind of thing. This one is called `lunch`.')],
+                    lines: [grace('`carrot` is the kind of thing. Each one has its own name: `lunch`, or `dinner`.')],
                 },
                 {
                     case: 'the whole carrot',
@@ -214,26 +219,35 @@ export const objects: Lesson = {
                     lines: [hopper('Cufet has never heard of a carrot! Tell it what one is first, on the line above.')],
                 },
                 {
-                    case: 'two loose variables',
-                    when: a => sameWords(a, LUNCH) && !describesACarrot(a.code),
-                    lines: [grace("Right sentence! But they're two separate things there. Put them together in one carrot.")],
+                    case: 'only lunch',
+                    when: a => a.outcome === 'ran' && outputLines(a.output).length === 1 && /^lunch\b/i.test(outputLines(a.output)[0]!),
+                    lines: [hopper("That's lunch! But what about dinner?")],
+                },
+                {
+                    case: 'mixed up',
+                    when: a => a.outcome === 'ran' && outputLines(a.output).some(line => /^lunch\b.*\b(4|soft)\b|^dinner\b.*\b(9|crunchy)\b/i.test(line)),
+                    lines: [hopper('No, no, lunch is the *crunchy* one! See, they swapped in your head too.')],
+                },
+                {
+                    case: 'four loose variables',
+                    when: a => sameWords(a, CARROTS) && !describesACarrot(a.code),
+                    lines: [grace("Right sentences! But that's four loose things, the way they were in Hopper's head. Put each carrot's together.")],
                 },
             ],
-            success: [
-                hopper('Nine long, and crunchy! I *knew* it.'),
-                grace('You told Cufet about something it had never heard of, and then you made one. Well done, friend.'),
-            ],
+            success: [hopper('Lunch is the big one! I *knew* it.')],
         },
+        { kind: 'pull' },
+        { kind: 'say', lines: [grace("You told Cufet about something it had never heard of, and then you made two. And they didn't get mixed up. Well done, friend.")] },
 
         // ── Before it ends ──────────────────────────────────────────────────────────────────
-        // Something rustles, a long way off. Both rabbits go flat. Nothing comes. ★ Nobody says what
-        // it was (lesson 9: the garden is where the farmer is).
+        // Something rustles, a long way off: the pull was loud. Both rabbits go flat. Nothing comes.
+        // ★ Nobody says what it was (lesson 9: the garden is where the farmer is).
         { kind: 'rustle' },
         {
             kind: 'say', lines: [
                 whisper(hopper('What was that?')),
                 grace('The wind. I think.'),
-                hopper('...Can a flower *do* things, Grace? Or does it only have things?'),
+                hopper('...Can a carrot *do* things, Grace? Or does it only have things?'),
                 grace('Ours only has them. So far.'),
             ],
         },

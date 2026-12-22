@@ -175,35 +175,44 @@ Add 'the petals <value>' where the flower is made, or give the field a default w
 
 > **Grace:** Good little rabbits always fill in all their fields, Hopper.
 
-## Beat 5: a blank page (Make)
+## Beat 5: two carrots (Make)
 
-*Grace clears the editor.*
+*Grace clears the editor. Two carrot tops come up through the ground between the rabbits: a big one on Hopper's side, a small one on Grace's.*
 
-> **Hopper:** Wait. I smell something. *Carrots!*
+> **Hopper:** Wait. I smell something. *Carrots!* Two of them!
 >
-> **Grace:** Then tell Cufet what a carrot is, friend. Every carrot has a size, which is a number, and a taste, which is text.
+> **Hopper:** One is nine long, and crunchy. The other one is four long, and soft. I just know.
 >
-> **Hopper:** Make one called `lunch`! It's nine long, and it's crunchy. I just know.
+> **Hopper:** ...Or was the crunchy one four long? They keep swapping in my head!
+>
+> **Grace:** Then don't keep them in your head. Tell Cufet what a carrot is, friend. Every carrot has a size, which is a number, and a taste, which is text. Each one keeps its own.
+>
+> **Hopper:** The crunchy one is `lunch`! The soft one is `dinner`.
 
-*The editor is empty. The output box keeps the task under **Your task:**, "Describe a `carrot`, with a number `size` and a text `taste`. Make one called `lunch`, and say its size and taste." Done when the output is this, judged on the words and numbers only, and the program has a `Define object carrot` and a `new carrot`:*
+*The editor is empty. The output box keeps the task under **Your task:**, "Describe a `carrot`, with a number `size` and a text `taste`. Make `lunch`, nine long and crunchy, and `dinner`, four long and soft. Say each one's size and taste." Done when the output is this, judged on the words and numbers only, and the program has a `Define object carrot` and two `new carrot`s:*
 
 ```output
-It is 9 long, and crunchy.
+Lunch is 9 long, and crunchy.
+Dinner is 4 long, and soft.
 ```
 
-> **Hopper:** Nine long, and crunchy! I *knew* it.
->
-> **Grace:** You told Cufet about something it had never heard of, and then you made one. Well done, friend.
+> **Hopper:** Lunch is the big one! I *knew* it.
+
+*Hopper hops to the big carrot, tugs, and up it comes. He hops home, very pleased. The carrot stays where it is, standing on the ground.*
+
+> **Grace:** You told Cufet about something it had never heard of, and then you made two. And they didn't get mixed up. Well done, friend.
 
 ### The hint ladder
 
-1. > **Grace:** Three lines: what a carrot is, then making `lunch`, then a sentence with two holes.
+1. > **Grace:** Five lines: what a carrot is, then making `lunch`, then making `dinner`, then a sentence for each.
 2. > **Hopper:** It starts just like the flower! `Define object carrot with`, and then its two fields in round brackets.
 3. > **Grace:** Here it is. Type it yourself:
    >
    > `Define object carrot with (the number size, the text taste).`
    > `Define lunch as a new carrot { the size 9, the taste "crunchy" }.`
-   > `State "It is {lunch's size} long, and {lunch's taste}.".`
+   > `Define dinner as a new carrot { the size 4, the taste "soft" }.`
+   > `State "Lunch is {lunch's size} long, and {lunch's taste}.".`
+   > `State "Dinner is {dinner's size} long, and {dinner's taste}.".`
 
 ### Reactions
 
@@ -216,14 +225,16 @@ It is 9 long, and crunchy.
 | `Define lunch as a carrot { … }`, no `new` | `Line 2, column 26: expected '.', but found the mark '{'.` | **Hopper:** It has to be a *new* carrot! `a new carrot`. |
 | Round brackets to make it: `a new carrot (…)` | `Line 2, column 30: 'carrot(' looks like a call …` | **Hopper:** Curly brackets for making one! Round ones are for saying what it is. |
 | `{ size 9, taste "crunchy" }`, no `the` | `Line 2, column 37: expected '}', but found the number 9.` | **Grace:** Each one starts with `the` here too: `the size 9`. |
-| `the taste crunchy`, no quote marks | `That doesn't work: 'crunchy' isn't defined.` and more | **Hopper:** `"crunchy"` is text. Quote marks! |
+| `the taste crunchy` or `the taste soft`, no quote marks | `That doesn't work: 'crunchy' isn't defined.` and more | **Hopper:** A taste is text. Quote marks! |
 | `the size "9"` | `That doesn't work: field 'size' of 'carrot' must be a number.` and more | **Grace:** You said a size is a number, and `"9"` is text. Take off the quote marks. |
-| Leaves out the taste | `That doesn't work: field 'taste' of 'carrot' is missing.` and more | **Hopper:** What does it *taste* like? Every carrot has to say! |
+| Leaves out a taste | `That doesn't work: field 'taste' of 'carrot' is missing.` and more | **Hopper:** What does it *taste* like? Every carrot has to say! |
 | `{size}` and `{taste}` in the holes | `That doesn't work: 'size' isn't defined.` and more | **Grace:** Whose size? Say whose it is: `{lunch's size}`. |
-| `{carrot's size}` | `That doesn't work: 'carrot' isn't defined.` and more | **Grace:** `carrot` is the kind of thing. This one is called `lunch`. |
+| `{carrot's size}` | `That doesn't work: 'carrot' isn't defined.` and more | **Grace:** `carrot` is the kind of thing. Each one has its own name: `lunch`, or `dinner`. |
 | `State lunch.` | Runs, prints `carrot(size: 9, taste: crunchy)` | **Hopper:** That's the whole carrot! Now say it in a sentence, with two holes. |
 | Makes `lunch` without saying what a carrot is | `That doesn't work: 'carrot' is not a defined object type.` and more | **Hopper:** Cufet has never heard of a carrot! Tell it what one is first, on the line above. |
-| Two variables, `size` and `taste`, and no object | Prints the right sentence, but isn't done | **Grace:** Right sentence! But they're two separate things there. Put them together in one carrot. |
+| Says only lunch | Runs, prints the lunch line alone | **Hopper:** That's lunch! But what about dinner? |
+| Mixes them up: lunch four long, or soft | Runs, prints `Lunch is 4 long, and soft.` or the like | **Hopper:** No, no, lunch is the *crunchy* one! See, they swapped in your head too. |
+| Four variables, and no object | Prints the right sentences, but isn't done | **Grace:** Right sentences! But that's four loose things, the way they were in Hopper's head. Put each carrot's together. |
 
 ## Before it ends
 
@@ -233,7 +244,7 @@ It is 9 long, and crunchy.
 >
 > **Grace:** The wind. I think.
 >
-> **Hopper:** ...Can a flower *do* things, Grace? Or does it only have things?
+> **Hopper:** ...Can a carrot *do* things, Grace? Or does it only have things?
 >
 > **Grace:** Ours only has them. So far.
 
@@ -271,3 +282,4 @@ Object would be found after Beat 1, and Field after Beat 4, since it answers Bea
 - **One way to reach a field: `'s`.** `daisy's petals` reads it, and `The daisy's petals becomes …` changes it, the way `The hops becomes …` does. `the petals of daisy` is not taught here.
 - **The rustle stays, unexplained.** Lesson 9 says the garden is where the farmer is; nobody has to say it was him.
 - **The petal and the carrots stay.** They keep it light while the rabbits are nervous.
+- **The rabbits need it (2026-12-21).** The last exercise is a problem the rabbits have: Hopper mixes up which carrot is which, and objects keep each one's fields together. The program is the puzzle; the story gives the reason, and the rabbits act on what it prints (Hopper pulls up the crunchy one, and that is the noise that brings the rustle).

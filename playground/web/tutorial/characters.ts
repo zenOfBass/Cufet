@@ -648,6 +648,8 @@ export class Characters {
     /** When the grass far off shook, and where. */
     private rustled = -9;
     private rustleX = 0;
+    /** Carrots in the ground: where, how many rows of carrot, and when one was pulled up (Infinity: not yet). */
+    private readonly carrots: { x: number; rows: number; pulled: number }[] = [];
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly narrow: MediaQueryList) {
         new ResizeObserver(() => this.measure()).observe(canvas);
@@ -738,6 +740,7 @@ export class Characters {
         this.blend = this.still.matches ? 1 : 0;
         if (scene !== 'wall') { this.gate = 0; this.gateOpening = false; }
         this.nibbled.clear();
+        this.carrots.length = 0;
         this.stale = true;
         if (!this.still.matches) await wait(1200);
     }
@@ -786,6 +789,31 @@ export class Characters {
         await wait(700);
         this.nibbled.add(daisy);
         await wait(1000);
+        await Promise.race([rabbit.hopTo(rabbit.home, this.clock), wait(3000)]);
+    }
+
+    /**
+     * Two carrot tops in the ground between the rabbits: a big one on Hopper's side, with a tall top,
+     * and a small one on Grace's.
+     */
+    plant(): void {
+        this.carrots.length = 0;
+        this.carrots.push({ x: this.hopper.home / 2, rows: 3, pulled: Infinity }, { x: this.grace.home / 2, rows: 2, pulled: Infinity });
+        this.stale = true;
+    }
+
+    /** Hopper hops to the big carrot, tugs, and up it comes. He hops home; it stays up. */
+    async pull(): Promise<void> {
+        const rabbit = this.hopper, inwards = -Math.sign(rabbit.home), big = this.carrots[0];
+        if (big === undefined) return;
+        if (this.still.matches) { big.pulled = this.clock - 9; this.stale = true; return; }
+        await Promise.race([rabbit.hopTo(big.x - inwards * 0.8, this.clock), wait(3000)]);
+        rabbit.faceTowards(inwards);
+        rabbit.start('nibble', this.clock);
+        await wait(900);
+        big.pulled = this.clock;
+        rabbit.start('happy', this.clock);
+        await wait(1300);
         await Promise.race([rabbit.hopTo(rabbit.home, this.clock), wait(3000)]);
     }
 
@@ -889,7 +917,7 @@ export class Characters {
         g.textBaseline = 'middle';
         g.textAlign = 'center';
 
-        const pond = this.maria.shown, nibbled = this.nibbled, rustle = { at: this.rustleX, since: clock - this.rustled };
+        const pond = this.maria.shown, nibbled = this.nibbled, carrots = this.carrots, rustle = { at: this.rustleX, since: clock - this.rustled };
         const rabbits = this.rabbits.filter(rabbit => rabbit.act !== 'away');
         const there = pond > 0 ? [this.maria, ...rabbits] : rabbits;
         const figures = there.map(figureOf);
@@ -937,6 +965,7 @@ export class Characters {
                 const k = 0.5 + 0.22 * wave;
                 if (wave > -0.35) put(wave > 1.1 ? '~' : wave > 0.3 ? '-' : '.', rgb(70 * k, 130 * k, 190 * k));
             } else {
+                if (carrot()) continue;
                 // The ground: this letter is the new one's, or still the old one's.
                 const scene = scatter(column * 5.3 + row * 2.9 + 0.5) < this.blend ? this.scene : this.before;
                 const tall = scene === 'garden' ? 0.32 : 0.2;
@@ -946,6 +975,26 @@ export class Characters {
                 else if (scene === 'garden') flower();
             }
             continue;
+            // A carrot: its green top, three letters wide, and under it the orange of the carrot, of
+            // which only the shoulder shows until it is pulled. Pulled, it stands on the ground, tip down.
+            function carrot(): boolean {
+                const rowHeight = font / unit, columnWidth = cellWidth / unit, row = Math.floor(wy / rowHeight);
+                for (const { x: at, rows, pulled } of carrots) {
+                    const across = Math.round((wx - at) / columnWidth);
+                    if (Math.abs(across) > 1 || row < 0) continue;
+                    const top = 1 + Math.round(Math.min(1, Math.max(0, (clock - pulled) / 0.35)) * (rows - 1));
+                    const leaves = rows > 2 ? 2 : 1;
+                    if (row >= top && row < top + leaves) {
+                        put(across < 0 ? '\\' : across > 0 ? '/' : '|', rgb(90, 175, 80));
+                        return true;
+                    }
+                    if (across === 0 && row < top && row >= top - rows) {
+                        put(row === top - rows ? 'V' : '#', rgb(235, 130, 45));
+                        return true;
+                    }
+                }
+                return false;
+            }
             function grass(dusk: number): void {
                 // Grass in a light wind. It parts where a rabbit has just landed.
                 let parted = 0;

@@ -163,6 +163,10 @@ export type Step =
     | { kind: 'nibble' }
     /** Something rustles far off in the garden, and both rabbits go flat; they come up slowly. */
     | { kind: 'rustle' }
+    /** Two carrot tops come up through the garden ground, a big one and a small one. */
+    | { kind: 'carrots' }
+    /** Hopper pulls up the big carrot. */
+    | { kind: 'pull' }
     /** The map opens (tutorial/DESIGN.md, "The map"): the end of the way here. */
     | { kind: 'map' }
     /** The lesson's last step. The page offers the next lesson, when there is one. */
