@@ -11,7 +11,6 @@ import type { Lesson, Line } from './lesson';
 
 const grace = (text: string, answer?: string): Line => ({ who: 'grace', text, ...(answer ? { answer } : {}) });
 const hopper = (text: string, answer?: string): Line => ({ who: 'hopper', text, ...(answer ? { answer } : {}) });
-const whisper = (line: Line): Line => ({ ...line, whisper: true });
 
 const refusedSaying = (a: Attempt, fragment: string) =>
     a.outcome === 'refused' && a.output.includes(fragment);
@@ -240,13 +239,8 @@ export const objects: Lesson = {
         { kind: 'say', lines: [grace("You told Cufet about something it had never heard of, and then you made two. And they didn't get mixed up. Well done, friend.")] },
 
         // ── Before it ends ──────────────────────────────────────────────────────────────────
-        // Something rustles, a long way off: the pull was loud. Both rabbits go flat. Nothing comes.
-        // ★ Nobody says what it was (lesson 9: the garden is where the farmer is).
-        { kind: 'rustle' },
         {
             kind: 'say', lines: [
-                whisper(hopper('What was that?')),
-                grace('The wind. I think.'),
                 hopper('...Can a carrot *do* things, Grace? Or does it only have things?'),
                 grace('Ours only has them. So far.'),
             ],

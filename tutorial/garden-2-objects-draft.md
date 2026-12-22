@@ -238,12 +238,6 @@ Dinner is 4 long, and soft.
 
 ## Before it ends
 
-*Something rustles, a long way off. Both rabbits go flat. Nothing comes.*
-
-> **Hopper:** *(very small letters)* What was that?
->
-> **Grace:** The wind. I think.
->
 > **Hopper:** ...Can a carrot *do* things, Grace? Or does it only have things?
 >
 > **Grace:** Ours only has them. So far.
@@ -280,6 +274,6 @@ Object would be found after Beat 1, and Field after Beat 4, since it answers Bea
 ## Decided (2026-12-20)
 
 - **One way to reach a field: `'s`.** `daisy's petals` reads it, and `The daisy's petals becomes …` changes it, the way `The hops becomes …` does. `the petals of daisy` is not taught here.
-- **The rustle stays, unexplained.** Lesson 9 says the garden is where the farmer is; nobody has to say it was him.
+- **No rustle (2026-12-21).** It was here as mood (lesson 9: the garden is where the farmer is) and did no job; it read as unexplained. The farmer comes back when he is a problem the rabbits program their way around. The art for it stays in the code.
 - **The petal and the carrots stay.** They keep it light while the rabbits are nervous.
-- **The rabbits need it (2026-12-21).** The last exercise is a problem the rabbits have: Hopper mixes up which carrot is which, and objects keep each one's fields together. The program is the puzzle; the story gives the reason, and the rabbits act on what it prints (Hopper pulls up the crunchy one, and that is the noise that brings the rustle).
+- **The rabbits need it (2026-12-21).** The last exercise is a problem the rabbits have: Hopper mixes up which carrot is which, and objects keep each one's fields together. The program is the puzzle; the story gives the reason, and the rabbits act on what it prints (Hopper pulls up the crunchy one).

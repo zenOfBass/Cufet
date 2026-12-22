@@ -797,8 +797,17 @@ export class Characters {
      * and a small one on Grace's.
      */
     plant(): void {
+        // ★ On a column with no flower near it: a carrot top in a flower's stem was hard to read.
+        const { cellWidth, middle, unit } = this.grid;
+        const clear = (want: number) => {
+            const start = Math.round((middle + want * unit) / cellWidth - 0.5);
+            for (let step = 0; step < 40; step++)
+                for (const column of [start + step, start - step])
+                    if (![-3, -2, -1, 0, 1, 2, 3].some(d => isFlower(column + d))) return (column * cellWidth + cellWidth / 2 - middle) / unit;
+            return want;
+        };
         this.carrots.length = 0;
-        this.carrots.push({ x: this.hopper.home / 2, rows: 3, pulled: Infinity }, { x: this.grace.home / 2, rows: 2, pulled: Infinity });
+        this.carrots.push({ x: clear(this.hopper.home / 2), rows: 3, pulled: Infinity }, { x: clear(this.grace.home / 2), rows: 2, pulled: Infinity });
         this.stale = true;
     }
 
