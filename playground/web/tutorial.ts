@@ -513,8 +513,9 @@ function changedStretch(old: string, code: string): { from: number; to: number; 
 
 /** How long a rabbit takes over one key: unhurried, a little uneven, slower after a word. */
 function keystroke(typed: string): number {
-    const pause = typed === '\n' ? 350 : /[ ,.!?]/.test(typed) ? 120 : 0;
-    return 70 + Math.random() * 70 + pause;
+    // ★ A fifth quicker than it was (play-tested 2026-12-23: "just a smidge faster").
+    const pause = typed === '\n' ? 280 : /[ ,.!?]/.test(typed) ? 95 : 0;
+    return 56 + Math.random() * 56 + pause;
 }
 
 /** A rabbit types `code` into the editor, retyping only the part that differs. */
