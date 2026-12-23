@@ -114,6 +114,11 @@ startHighlighting(editor, (kind, source) => runtime.ask(kind, source))
  */
 let typing = false;
 let copiedHere = '';
+/**
+ * `?paste` in the address lets every paste in, for play-testing: nothing on the page links to it.
+ * Moving between lessons keeps it, since that only changes `lesson` and `at`.
+ */
+const pasteForTesting = new URLSearchParams(location.search).has('paste');
 
 /** What a copy or cut takes from the editor: the selections, or with none, the whole lines. */
 function selectedText(): string {
@@ -130,7 +135,7 @@ for (const event of ['copy', 'cut'] as const)
     element('editor').addEventListener(event, () => { copiedHere = selectedText(); }, true);
 
 editor.onDidPaste(({ range }) => {
-    if (!typing) return;
+    if (!typing || pasteForTesting) return;
     const pasted = editor.getModel()?.getValueInRange(range, monaco.editor.EndOfLinePreference.LF) ?? '';
     if (copiedHere !== '' && pasted.trimEnd() === copiedHere.trimEnd()) return;
     editor.trigger('tutorial', 'undo', null);

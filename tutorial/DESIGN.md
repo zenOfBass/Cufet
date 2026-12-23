@@ -57,7 +57,8 @@ possibly a child.
     it goes wrong, I'll help." (A dark button looked broken in play-testing.)
   - The last rung is the answer.
   - The answer must be typed in by hand; no pasting. A player's own lines, copied or cut from the
-    editor, may be pasted back: the rule is about the answer, not about repeating yourself.
+    editor, may be pasted back: the rule is about the answer, not about repeating yourself. For
+    play-testing, `?paste` in the address lets every paste in; nothing on the page links to it.
   - A close variation may follow, with no answer offered, but only where it adds something.
 - **Common slips:** one shared set of reactions to the slips any exercise can meet, said when the
   exercise has no reaction of its own for the attempt. Each is matched on Cufet's own message
