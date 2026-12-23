@@ -54,7 +54,7 @@ A white flower, with 12 petals.
 >
 > **Grace:** It's the same `'s` as always: `cast daisy's describe` casts the daisy's own `describe`.
 
-*Found: 030 Method.*
+*Found: Method.*
 
 ## Beat 2: growing back (Predict, typed)
 
@@ -158,7 +158,7 @@ Here on line 3, you're trying to change 'petals' here.
 
 > **Grace:** `one` is whichever flower it's cast on. `Cast rose's bloom`, and `one` is the rose.
 
-*Found: 031 One.*
+*Found: One.*
 
 ## Beat 5: lunch (Make)
 
@@ -224,7 +224,7 @@ Define lunch as a new carrot { the size 9, the taste "crunchy" }.
 
 ## For the Field Guide
 
-**030 Method** (instruction): A function written inside an object, and cast on one of them. `cast maria's croak` casts the `croak` of `maria`.
+**Method** (instruction): A function written inside an object, and cast on one of them. `cast maria's croak` casts the `croak` of `maria`.
 
 ```cufet
 Define object frog with (the text name):
@@ -237,7 +237,7 @@ State cast maria's croak.
 ```
 Says: `Maria says ribbit.`
 
-**031 One** (value): Inside a method, the object it was cast on. A change to `one's` field changes that object.
+**One** (value): Inside a method, the object it was cast on. A change to `one's` field changes that object.
 
 ```cufet
 Define object pond with (the number lilies):
