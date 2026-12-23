@@ -203,7 +203,7 @@ export const ENTRIES = [
     },
     {
         id: 'field', name: 'Field', kind: 'value',
-        means: "One of the things an object has. `'s` reads it, and it can become something new. Every field is filled in when an object is made.",
+        means: "One of the things an object has. You read it with `'s`, and it can become something new. Every field is filled in when an object is made.",
         example: { code: 'Define object leaf with (the text color).\nDefine oak as a new leaf { the color "green" }.\nThe oak\'s color becomes "brown".\nState oak\'s color.', says: ['brown'] },
         page: 'define-object',
     },

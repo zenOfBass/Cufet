@@ -259,7 +259,7 @@ State oak.
 Says: `leaf(color: green)`
 
 **029 Field** (value)
-One of the things an object has. `'s` reads it, and it can become something new. Every field is filled in when an object is made.
+One of the things an object has. You read it with `'s`, and it can become something new. Every field is filled in when an object is made.
 
 ```cufet
 Define object leaf with (the text color).
