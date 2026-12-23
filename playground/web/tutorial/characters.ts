@@ -58,7 +58,7 @@ const PAPER: Color = [251, 246, 233];
 
 // ── How they move ───────────────────────────────────────────────────────────────────────────
 
-type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work' | 'trip' | 'throw' | 'nibble' | 'flat';
+type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work' | 'trip' | 'throw' | 'nibble' | 'flat' | 'tug';
 
 /**
  * Where a rabbit's eye is on its head, and how many letters its nose is below it. Hopper's eyes are
@@ -260,6 +260,15 @@ export class Rabbit extends Character {
             case 'nibble': {        // head down to a flower, chewing
                 headPitch = 0.38; headY = -0.12 + 0.03 * Math.sin(t * 18); reach = 0.5; lean = -0.1;
                 if (t > 1.6) this.act = 'idle';
+                break;
+            }
+            case 'tug': {           // teeth on a carrot top, leaning back: three pulls, the last one hard; then sat back, pleased
+                const pull = t < 1.2 ? Math.sin((t % 0.4) / 0.4 * Math.PI) : 0, hard = t < 0.8 ? 0.2 : 0.45;
+                headPitch = 0.3 - 0.15 * pull; headY = -0.08; reach = 0.3;
+                lean = t < 1.2 ? 0.04 + hard * pull : 0.3;
+                squash = 0.93 - 0.05 * pull;
+                ear = 0.3 - 0.5 * pull;
+                if (t > 1.6) this.start('happy', clock);
                 break;
             }
             case 'flat': {          // pressed to the ground, ears back, still; then up again, slowly
@@ -811,18 +820,19 @@ export class Characters {
         this.stale = true;
     }
 
-    /** Hopper hops to the big carrot, tugs, and up it comes. He hops home; it stays up. */
+    /**
+     * Hopper hops to the big carrot and tugs: the first pull brings it up a little, the second does
+     * nothing, and the third, hard, brings it out. He hops home; it stays up.
+     */
     async pull(): Promise<void> {
         const rabbit = this.hopper, inwards = -Math.sign(rabbit.home), big = this.carrots[0];
         if (big === undefined) return;
         if (this.still.matches) { big.pulled = this.clock - 9; this.stale = true; return; }
         await Promise.race([rabbit.hopTo(big.x - inwards * 0.8, this.clock), wait(3000)]);
         rabbit.faceTowards(inwards);
-        rabbit.start('nibble', this.clock);
-        await wait(900);
+        rabbit.start('tug', this.clock);
         big.pulled = this.clock;
-        rabbit.start('happy', this.clock);
-        await wait(1300);
+        await wait(3200);
         await Promise.race([rabbit.hopTo(rabbit.home, this.clock), wait(3000)]);
     }
 
@@ -991,7 +1001,8 @@ export class Characters {
                 for (const { x: at, rows, pulled } of carrots) {
                     const across = Math.round((wx - at) / columnWidth);
                     if (Math.abs(across) > 1 || row < 0) continue;
-                    const top = 1 + Math.round(Math.min(1, Math.max(0, (clock - pulled) / 0.35)) * (rows - 1));
+                    // In step with the tug: up a row at the first pull, stuck at the second, out at the third.
+                    const since = clock - pulled, top = 1 + (since < 0.3 ? 0 : since < 1.05 ? 1 : rows - 1);
                     const leaves = rows > 2 ? 2 : 1;
                     if (row >= top && row < top + leaves) {
                         put(across < 0 ? '\\' : across > 0 ? '/' : '|', rgb(90, 175, 80));
