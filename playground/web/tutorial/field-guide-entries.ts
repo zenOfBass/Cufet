@@ -207,6 +207,21 @@ export const ENTRIES = [
         example: { code: 'Define object leaf with (the text color).\nDefine oak as a new leaf { the color "green" }.\nThe oak\'s color becomes "brown".\nState oak\'s color.', says: ['brown'] },
         page: 'define-object',
     },
+    // ── Records (the garden) ────────────────────────────────────────────────────────────
+    // ★ Numbered after Objects and before Methods: Records is as near Void on the map as Objects is,
+    // and Methods is a step further. The test puts them in that order.
+    {
+        id: 'record', name: 'Record', kind: 'value',
+        means: 'A few things kept together, each with its own label. `a record with (…)` makes one, and `the … of` reads a part of it.',
+        example: { code: 'Define spot as a record with (the row 2, the hops 7).\nState the hops of spot.', says: ['7'] },
+        page: 'record',
+    },
+    {
+        id: 'copy', name: 'Copy', kind: 'rule',
+        means: 'Storing a record makes a copy. Each copy is its own: changing one leaves the other alone.',
+        example: { code: 'Define spot as a record with (the row 2, the hops 7).\nDefine other as spot.\nThe hops of other becomes 1.\nState the hops of spot.', says: ['7'] },
+        page: 'record',
+    },
     // ── Methods (the garden) ────────────────────────────────────────────────────────────
     {
         id: 'method', name: 'Method', kind: 'instruction',

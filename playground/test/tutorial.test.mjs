@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { respond, guessIsRight, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { respond, guessIsRight, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -215,6 +215,20 @@ const SAMPLES = {
     'only lunch': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".',
     'mixed up': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 4, the taste "soft" }.\nDefine dinner as a new carrot { the size 9, the taste "crunchy" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".',
     'four loose variables': 'Define lunch-size as 9.\nDefine lunch-taste as "crunchy".\nDefine dinner-size as 4.\nDefine dinner-taste as "soft".\nState "Lunch is {lunch-size} long, and {lunch-taste}.".\nState "Dinner is {dinner-size} long, and {dinner-taste}.".',
+    // Records (the garden)
+    'a part without the': 'Define plan as a record with (row 3, hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'a record without with': 'Define plan as a record (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'curly brackets': 'Define plan as a record with { the row 3, the hops 12 }.\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    '\'s on a record': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {plan\'s row}, {plan\'s hops} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'of without the': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState row of plan.',
+    'a hole without the': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {row of plan}, {hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'whose row?': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {row}, {hops} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'a part it does not have': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the clover of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'the row as text': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes "4".\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'the whole plan': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState plan.\nState mine.',
+    'Grace\'s row changed': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of plan becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'Hopper\'s row not changed': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'typed out again': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as a record with (the row 4, the hops 12).\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
     // Methods (the garden)
     'the method under a period': 'Define object carrot with (the number size, the text taste).\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
     'no Done for the carrot': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
@@ -299,6 +313,13 @@ const DONE = {
             'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nDefine dinner as a new carrot { the size 4, the taste "soft" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".',
             'Define object carrot with (the number size, the text taste).\nDefine the carrot lunch as a new carrot { the taste "crunchy", the size 9 }.\nDefine the carrot dinner as a new carrot { the taste "soft", the size 4 }.\nState "Lunch is {the lunch\'s size} long, and {the lunch\'s taste}.".\nState "Dinner is {the dinner\'s size} long, and {the dinner\'s taste}.".',
             'define object carrot with (the number size, the text taste).\ndefine lunch as a new carrot { the size 9, the taste "crunchy" }.\ndefine dinner as a new carrot { the size 4, the taste "soft" }.\nstate "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nstate "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".',
+        ],
+    ],
+    records: [
+        [
+            'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+            'Define plan as a record with (the hops 12, the row 3).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+            'Define plan as record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
         ],
     ],
     methods: [
@@ -404,7 +425,7 @@ test('the Field Guide: each entry is found once, in the order it is numbered', (
         });
 });
 
-for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods']) {
+for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records']) {
     test(`${name}: every reaction is what its sample gets`, () => {
         for (const step of lessons[name].steps) {
             if (step.kind !== 'exercise' && step.kind !== 'parsons') continue;
