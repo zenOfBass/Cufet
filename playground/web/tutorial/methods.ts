@@ -214,12 +214,9 @@ export const methods: Lesson = {
         // ── Before it ends ──────────────────────────────────────────────────────────────────
         {
             kind: 'say', lines: [
-                hopper('Grace... a flower has things, and does things.'),
-                grace('It does.'),
-                hopper('So do we.'),
-                grace('We do.'),
-                hopper('Is that what Real is?'),
-                grace("I don't know. But it's a start."),
+                hopper('Do you think Real rabbits save some for later?'),
+                grace('You just did.'),
+                hopper('...I want the rest now.'),
             ],
         },
         { kind: 'map' },

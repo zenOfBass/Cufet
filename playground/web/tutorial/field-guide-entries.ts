@@ -222,6 +222,25 @@ export const ENTRIES = [
         example: { code: 'Define spot as a record with (the row 2, the hops 7).\nDefine other as spot.\nThe hops of other becomes 1.\nState the hops of spot.', says: ['7'] },
         page: 'record',
     },
+    // ── Text (the garden) ───────────────────────────────────────────────────────────────
+    {
+        id: 'joined-to', name: 'Joined to', kind: 'instruction',
+        means: 'Puts two texts together, end to end. It adds nothing between them, not even a space.',
+        example: { code: 'State "clover" joined to "leaf".', says: ['cloverleaf'] },
+        page: 'text-operations',
+    },
+    {
+        id: 'split-by', name: 'Split by', kind: 'instruction',
+        means: 'Cuts a text everywhere another text appears in it, and gives the pieces as a series.',
+        example: { code: 'For each crop in "beans,peas" split by ",", repeat:\n    State crop.\nDone.', says: ['beans', 'peas'] },
+        page: 'text-operations',
+    },
+    {
+        id: 'converted-to-number', name: 'Converted to number', kind: 'instruction',
+        means: 'Reads the number written in a text. When there is no number there, it gives void.',
+        example: { code: 'State ("12" converted to number but void is 0) + 1.\nState "a dozen" converted to number.', says: ['13', 'void'] },
+        page: 'converted-to',
+    },
     // ── Methods (the garden) ────────────────────────────────────────────────────────────
     {
         id: 'method', name: 'Method', kind: 'instruction',

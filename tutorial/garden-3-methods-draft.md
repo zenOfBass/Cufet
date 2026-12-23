@@ -212,17 +212,11 @@ Define lunch as a new carrot { the size 9, the taste "crunchy" }.
 
 ## Before it ends
 
-> **Hopper:** Grace... a flower has things, and does things.
+> **Hopper:** Do you think Real rabbits save some for later?
 >
-> **Grace:** It does.
+> **Grace:** You just did.
 >
-> **Hopper:** So do we.
->
-> **Grace:** We do.
->
-> **Hopper:** Is that what Real is?
->
-> **Grace:** I don't know. But it's a start.
+> **Hopper:** ...I want the rest now.
 
 *The map opens.*
 

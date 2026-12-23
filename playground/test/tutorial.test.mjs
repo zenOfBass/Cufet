@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { respond, guessIsRight, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { respond, guessIsRight, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -229,6 +229,18 @@ const SAMPLES = {
     'Grace\'s row changed': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of plan becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
     'Hopper\'s row not changed': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
     'typed out again': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as a record with (the row 4, the hops 12).\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    // Text (the garden)
+    'still text': 'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words.\nState "We have {hour - 6} hours.".',
+    'no but void is': 'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number.\nState "We have {hour - 6} hours.".',
+    'split in front': 'Define note as "Back at 8".\nDefine words as split note by " ".\nDefine hour as the third of words converted to number but void is 6.\nState "We have {hour - 6} hours.".',
+    'a space by name': 'Define note as "Back at 8".\nDefine words as note split by space.\nDefine hour as the third of words converted to number but void is 6.\nState "We have {hour - 6} hours.".',
+    'into number': 'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words into number but void is 6.\nState "We have {hour - 6} hours.".',
+    'convert in front': 'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as convert the third of words to number.\nState "We have {hour - 6} hours.".',
+    'joining a number': 'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number but void is 6.\nState "We have " joined to (hour - 6) joined to " hours.".',
+    'the wrong piece': 'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the second of words converted to number but void is 6.\nState "We have {hour - 6} hours.".',
+    'backwards': 'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number but void is 6.\nState "We have {6 - hour} hours.".',
+    'when, not how long': 'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number but void is 6.\nState "We have {hour} hours.".',
+    'the hours by hand': 'Define note as "Back at 8".\nDefine hour as 8.\nState "We have {hour - 6} hours.".',
     // Methods (the garden)
     'the method under a period': 'Define object carrot with (the number size, the text taste).\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
     'no Done for the carrot': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
@@ -320,6 +332,16 @@ const DONE = {
             'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
             'Define plan as a record with (the hops 12, the row 3).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
             'Define plan as record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+        ],
+    ],
+    text: [
+        [
+            'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number but void is 6.\nState "We have {hour - 6} hours.".',
+            'Define note as "Back at 8".\nDefine hour as the last 1 characters of note converted to number but void is 6.\nState "We have {hour - 6} hours.".',
+            'Define note as "Back at 8".\nDefine hour as (replace "Back at " with "" in note) converted to number but void is 6.\nState "We have {hour - 6} hours.".',
+            'Define note as "Back at 8".\nState "We have {(the last of (note split by " ") converted to number but void is 0) - 6} hours.".',
+            'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number but void is 6.\nState "We have " joined to (hour - 6) converted to text joined to " hours.".',
+            'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number.\nIf hour is not void, state "We have {hour - 6} hours.".',
         ],
     ],
     methods: [
@@ -425,7 +447,7 @@ test('the Field Guide: each entry is found once, in the order it is numbered', (
         });
 });
 
-for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records']) {
+for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text']) {
     test(`${name}: every reaction is what its sample gets`, () => {
         for (const step of lessons[name].steps) {
             if (step.kind !== 'exercise' && step.kind !== 'parsons') continue;
