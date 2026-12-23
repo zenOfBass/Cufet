@@ -151,14 +151,16 @@ export const records: Lesson = {
                     lines: [grace("A record's parts are read with `the … of`: `the row of mine`.")],
                 },
                 {
+                    // ★ Before the next one: Cufet gives both the same words (since 2026-12-23), and the
+                    // hole is told apart by the code.
+                    case: 'a hole without the',
+                    when: a => refusedSaying(a, "reading a field needs 'the' in front") && /\{\s*(row|hops)\s+of\b/i.test(a.code),
+                    lines: [hopper("It needs its `the`, in the holes too! `{the row of plan}`.")],
+                },
+                {
                     case: 'of without the',
                     when: a => refusedSaying(a, "reading a field needs 'the' in front"),
                     lines: [hopper("It needs its `the`! `the row of plan`.")],
-                },
-                {
-                    case: 'a hole without the',
-                    when: a => refusedSaying(a, "but found the word 'of'") && /\{\s*(row|hops)\s+of\b/i.test(a.code),
-                    lines: [hopper("It needs its `the`, in the holes too! `{the row of plan}`.")],
                 },
                 {
                     case: 'whose row?',

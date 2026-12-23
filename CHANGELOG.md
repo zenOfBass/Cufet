@@ -15,6 +15,10 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 - **`catalogue` is now `catalog`.** The keyword is spelled the American way, and `catalogue` is no longer a word Cufet knows: a program that says `a catalogue of …` is refused, and says `a catalog of …` now. No alias is kept; before 1.0, one way to say a thing. Both lexers, both parsers, the reserved-word list, the editor's grammar, the docs (`docs/reference/catalog-and-atlas.md`, renamed) and every example and test.
 - **American spelling throughout**: color, behavior, neighbor, judgment, recognize, labeled, and the rest, in the docs, the messages Cufet prints, the code and the tutorial. A message that said "judgement" or "recognised" says "judgment" or "recognized" now.
 
+### Fixed
+
+- **A slip inside a text's hole no longer names the parser's own token.** `State "Row {row of plan}.".` was refused with "expected 'interpolholeclose', but found the word 'of'". A hole now gets the same words as a statement does: "reading a field needs 'the' in front: 'the row of …'", and `{area(4, 5)}` is told how to call a function with `cast`. Anything else missing its `}` says "expected '}'". Both parsers.
+
 ---
 
 ## [0.32.0] — 2026-12-18

@@ -145,7 +145,7 @@ Hopper: row 4, 12 hops.
 | Curly brackets | `expected '(', but found the mark '{'.` | **Grace:** A record takes round brackets: `a record with (the row 3, the hops 12)`. |
 | `plan's row` | `possessive access ('s) requires an object, but got a record …` | **Grace:** A record's parts are read with `the … of`: `the row of mine`. |
 | `row of plan`, no `the` | `reading a field needs 'the' in front: 'the row of …'.` | **Hopper:** It needs its `the`! `the row of plan`. |
-| `{row of plan}` in a hole | `expected 'interpolholeclose', but found the word 'of'.` (a garbled message: see below) | **Hopper:** It needs its `the`, in the holes too! `{the row of plan}`. |
+| `{row of plan}` in a hole | `reading a field needs 'the' in front: 'the row of …'.` | **Hopper:** It needs its `the`, in the holes too! `{the row of plan}`. |
 | `{row}` in a hole | `'row' isn't defined.` | **Grace:** Whose row? Say whose it is: `the row of plan`, or `the row of mine`. |
 | `the clover of plan` | `this record has no field named 'clover'.` | **Hopper:** A plan doesn't have that! It only has a `row` and `hops`. |
 | `The row of mine becomes "4".` | `field 'row' holds a number, not a text.` | **Grace:** A row is a number, and `"4"` is text. Take off the quote marks. |
@@ -202,5 +202,5 @@ Says: `7`
 
 ## Found while writing it
 
-- `{row of plan}` in a text hole is refused with `expected 'interpolholeclose', but found the word 'of'`: an internal token name in a message. Outside a hole, `row of plan` gets the good message (`reading a field needs 'the' in front`). The reaction is keyed on `but found the word 'of'`, so it survives the message being fixed.
+- `{row of plan}` in a text hole was refused with `expected 'interpolholeclose', but found the word 'of'`: an internal token name in a message. FIXED 2026-12-23, in both parsers: a hole now gets the same words as a statement (`reading a field needs 'the' in front`), and a hole's `}` is called `'}'`. The reaction is keyed on the new words, with the hole told apart by the code.
 - `State plan.` prints the parts in alphabetical order, `record(hops: 12, row: 3)`, not in the order written. The lesson never shows a whole record.

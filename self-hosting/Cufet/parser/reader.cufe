@@ -193,6 +193,8 @@ Pull a book on collections.
         If kind is "String", return "a text in quote marks".
         If kind is "Eof", return "the end of the file".
         If kind is "Done", return "'Done.'".
+        If kind is "InterpolHoleClose", return "'\}'".
+        If kind is "InterpolClose", return "'\"'".
         Define word as kind.
         If word ends with "Kw", the word becomes the characters from 1 to (the length of word - 2) of word.
         Return "'{word in lowercase}'".
@@ -295,7 +297,7 @@ Pull a book on collections.
             If kind is "Identifier" and cast one's looks-like-a-word on (current):
                 Return a failure (cast one's reserved-as-name on (current)).
             Done.
-            If kind is "Dot":
+            If kind is "Dot" or kind is "InterpolHoleClose":
                 Define shape as cast one's call-or-field-shape on (current).
                 If shape is not "", return a failure (cast one's refused on (current, shape)).
             Done.

@@ -49,6 +49,34 @@ public class CallShapeErrorTests
         Assert.Contains("reading a field needs 'the' in front: 'the carrots of …'", ex.Message);
     }
 
+    // ⚠ In a hole, the same slips were refused with "expected 'interpolholeclose'": the token's own
+    // name. Found writing the tutorial's records lesson (2026-12-23). A hole ends where a statement
+    // would, so they get the same words.
+    [Fact]
+    public void OfWithAName_InAHole_SaysAFieldNeedsThe()
+    {
+        var ex = ParseFails(
+            "Define plan as a record with (the row 3, the hops 12).\n"
+          + "State \"Row {row of plan}.\".");
+        Assert.Contains("reading a field needs 'the' in front: 'the row of …'", ex.Message);
+        Assert.DoesNotContain("interpol", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void BracketsAfterAName_InAHole_SayHowToCall()
+    {
+        var ex = ParseFails(Area + "State \"It is {area(4, 5)}.\".");
+        Assert.Contains("'area(' looks like a call", ex.Message);
+    }
+
+    [Fact]
+    public void AnythingElseInAHole_NamesTheClosingBrace()
+    {
+        var ex = ParseFails("State \"{1 2}\".");
+        Assert.Contains("expected '}'", ex.Message);
+        Assert.DoesNotContain("interpol", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void AnUnrelatedMissingDot_KeepsItsOwnWords()
     {

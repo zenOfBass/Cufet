@@ -6132,7 +6132,9 @@ public sealed class Parser
             if (expected == TokenType.Identifier && LooksLikeAWord(tok))
                 throw ReservedWordAsName(tok);
 
-            if (expected == TokenType.Dot && CallOrFieldShape(tok) is { } shape)
+            // ★ A hole in a text ends where a statement would: `{row of plan}` is the same slip as
+            // `State row of plan.`, and gets the same words.
+            if (expected is TokenType.Dot or TokenType.InterpolHoleClose && CallOrFieldShape(tok) is { } shape)
                 throw new ParseException(tok.Line, tok.Column, shape);
 
             if (expected is TokenType.Dot or TokenType.Becomes or TokenType.As && TwoNamesSideBySide(tok, expected) is { } spaced)
@@ -6377,6 +6379,10 @@ public sealed class Parser
         TokenType.String     => "a text in quote marks",
         TokenType.Eof        => "the end of the file",
         TokenType.Done       => "'Done.'",
+        // ⚠ These two printed as 'interpolholeclose' and 'interpolclose': `{row of plan}` in a text
+        // was refused with "expected 'interpolholeclose'". Found writing the tutorial's records lesson.
+        TokenType.InterpolHoleClose => "'}'",
+        TokenType.InterpolClose     => "'\"'",
         _                    => $"'{KeywordWord(expected)}'",
     };
 

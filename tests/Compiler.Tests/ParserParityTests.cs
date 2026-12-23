@@ -339,6 +339,11 @@ public class ParserParityTests(ITestOutputHelper output, CompiledCufetParser com
         // A loop around where a function with no name is written is not around where it runs (2026-12-10).
         "Define c as 0.\nWhile c is less than 2, repeat:\n    c becomes c + 1.\n    Define g as a function given (the series of number q):\n        Stop.\n    Done.\nDone.\n",
         "Define c as 0.\nWhile c is less than 2, repeat:\n    c becomes c + 1.\n    Define g as a function given (the series of number q):\n        Skip.\n    Done.\nDone.\n",
+        // In a hole: a field read missing its `the`, a call with brackets, and the closing brace
+        // named rather than 'interpolholeclose' (2026-12-23).
+        "Define plan as a record with (the row 3, the hops 12).\nState \"Row {row of plan}.\".",
+        "Define x as 1.\nState \"It is {area(4, 5)}.\".",
+        "State \"{1 2}\".",
     ];
 
     [Fact]
