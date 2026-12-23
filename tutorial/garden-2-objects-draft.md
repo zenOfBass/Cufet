@@ -238,7 +238,7 @@ Dinner is 4 long, and soft.
 
 ## Before it ends
 
-> **Hopper:** ...Can a carrot *do* things, Grace? Or does it only have things?
+> **Hopper:** ...Can a flower *do* things, Grace? Or does it only have things?
 >
 > **Grace:** Ours only has them. So far.
 

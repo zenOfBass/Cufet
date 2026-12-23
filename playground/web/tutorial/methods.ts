@@ -50,7 +50,7 @@ export const methods: Lesson = {
             ],
             after: [
                 grace("A function inside an object is a **method**. `one` is whichever flower it's cast on, so `one's petals` are that flower's own."),
-                grace("And `cast daisy's describe` casts the daisy's `describe`. `'s` again!"),
+                grace("It's the same `'s` as always: `cast daisy's describe` casts the daisy's own `describe`."),
             ],
         },
 
@@ -60,7 +60,7 @@ export const methods: Lesson = {
         {
             kind: 'say', lines: [
                 hopper('Can it grow back a petal? Asking for a friend.'),
-                grace('You.'),
+                grace('Did this friend happen to eat one?'),
             ],
         },
         {

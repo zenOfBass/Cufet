@@ -52,7 +52,7 @@ A white flower, with 12 petals.
 
 > **Grace:** A function inside an object is a **method**. `one` is whichever flower it's cast on, so `one's petals` are that flower's own.
 >
-> **Grace:** And `cast daisy's describe` casts the daisy's `describe`. `'s` again!
+> **Grace:** It's the same `'s` as always: `cast daisy's describe` casts the daisy's own `describe`.
 
 *Found: 030 Method.*
 
@@ -60,7 +60,7 @@ A white flower, with 12 petals.
 
 > **Hopper:** Can it grow back a petal? Asking for a friend.
 >
-> **Grace:** You.
+> **Grace:** Did this friend happen to eat one?
 
 *Hopper writes:*
 

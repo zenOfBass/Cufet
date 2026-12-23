@@ -241,7 +241,7 @@ export const objects: Lesson = {
         // ── Before it ends ──────────────────────────────────────────────────────────────────
         {
             kind: 'say', lines: [
-                hopper('...Can a carrot *do* things, Grace? Or does it only have things?'),
+                hopper('...Can a flower *do* things, Grace? Or does it only have things?'),
                 grace('Ours only has them. So far.'),
             ],
         },
