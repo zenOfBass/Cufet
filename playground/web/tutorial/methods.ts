@@ -19,7 +19,7 @@ const LUNCH = 'Define object carrot with (the number size, the text taste).\nDef
 const SEVEN = ['It is 7 long.'];
 
 /** `bite` is a method that gives nothing back, and it is cast. */
-const bindsBite = (code: string) => /\bBind\s+void\s+to\s+(?:the\s+function\s+)?bite\b/i.test(code);
+const bindsBite = (code: string) => /\bBind\s+void\s+to\s+(?:the\s+)?(?:function\s+)?bite\b/i.test(code);
 const castsBite = (code: string) => /\bcast\s+(?:lunch's\s+bite\b|bite\s+on\b)/i.test(code);
 
 export const methods: Lesson = {

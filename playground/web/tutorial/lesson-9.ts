@@ -23,7 +23,7 @@ const FIVE_HOPS = ['Hop 1!', 'Hop 2!', 'Hop 3!', 'Hop 1!', 'Hop 2!'];
 
 /** `cheer` is as Hopper wrote it: it still gives back nothing when hops is not over three. */
 const cheerUntouched = (code: string) => /^\s*Return\s+void\s*\./im.test(code);
-const hopIsAVoidFunction = (code: string) => /\bBind\s+void\s+to\s+(?:the\s+function\s+)?hop\b/i.test(code);
+const hopIsAVoidFunction = (code: string) => /\bBind\s+void\s+to\s+(?:the\s+)?(?:function\s+)?hop\b/i.test(code);
 /** It repeats, with a loop or by casting itself: a third `cast hop`, past the two already there. */
 const loops = (code: string) => /^\s*(While|Repeat|For\s+each)\b/im.test(code) || (code.match(/\bcast\s+hop\b/gi) ?? []).length > 2;
 

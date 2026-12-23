@@ -281,6 +281,7 @@ const DONE = {
             'Bind text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Otherwise, return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
             'Bind text to cheer, given (the number hops):\n    If hops > 3:\n        Return "Rest!".\n    Done.\n    Return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
             'Bind text to the function cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Otherwise, return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
+            'Bind text to function cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Otherwise, return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
         ],
     ],
     lesson9: [
@@ -290,6 +291,7 @@ const DONE = {
             'Bind void to hop, given (the number times):\n    Define hops as 0.\n    Repeat:\n        The hops becomes hops + 1.\n        State "Hop {hops}!".\n    until hops is times.\nDone.\nCast hop on (3).\nCast hop on (2).',
             'Bind void to hop, given (the number times):\n    If times is greater than 1, cast hop on (times - 1).\n    State "Hop {times}!".\nDone.\nCast hop on (3).\nCast hop on (2).',
             'Bind void to the function hop, given (the number times):\n    If times is greater than 1, cast hop on (times - 1).\n    State "Hop {times}!".\nDone.\nCast hop on (3).\nCast hop on (2).',
+            'Bind void to function hop, given (the number times):\n    If times is greater than 1, cast hop on (times - 1).\n    State "Hop {times}!".\nDone.\nCast hop on (3).\nCast hop on (2).',
         ],
     ],
     objects: [
@@ -306,6 +308,8 @@ const DONE = {
             'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast bite on (lunch).\nCast bite on (lunch).\nState "It is {lunch\'s size} long.".',
             'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        Decrement one\'s size by 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
             'Define object carrot with (the number size, the text taste).\nBind void to the function bite unto carrot:\n    One\'s size becomes one\'s size - 1.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+            'Define object carrot with (the number size, the text taste).\nBind void to function bite unto carrot:\n    One\'s size becomes one\'s size - 1.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+            'Define object carrot with (the number size, the text taste):\n    Bind void to function bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
         ],
     ],
 };

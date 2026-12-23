@@ -25,7 +25,7 @@ const CHEERS = ['Rest!', 'Keep going!'];
 
 /** How many times `add-up` is run: Lettuce's week must be a third. */
 const castsOfAddUp = (code: string) => (code.match(/\bcast\s+add-up\b/gi) ?? []).length;
-const bindsCheer = (code: string) => /\bBind\s+\w+\s+to\s+(?:the\s+function\s+)?cheer\b/i.test(code);
+const bindsCheer = (code: string) => /\bBind\s+\w+\s+to\s+(?:the\s+)?(?:function\s+)?cheer\b/i.test(code);
 /** It asks whether hops IS five: right for 5 and 2, and wrong for 6. Lesson 5 has the same slip. */
 const asksForFive = (code: string) => /(If|when)\s+hops\s+is\s+5\b/i.test(plainly(code));
 const NO_RETURN = 'can reach its end without returning one';
