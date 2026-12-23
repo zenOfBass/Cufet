@@ -472,7 +472,7 @@ public sealed class GccForeignRunner : IForeignRunner
     /// at LINK time, and on glibc `sqrt` and `pow` still live in libm for the linker even though
     /// the runtime merged it into libc — measured on glibc 2.44, where the `double` axioms failed
     /// to link the moment `--no-undefined` went on. Windows needs neither: mingw's runtime carries
-    /// the maths functions, and a DLL already had to resolve everything.
+    /// the math functions, and a DLL already had to resolve everything.
     ///
     /// ⚠ These flags are part of the cache key (see Key), so adding one rebuilds every cached
     /// shim rather than reusing a library built under the old, permissive rules.

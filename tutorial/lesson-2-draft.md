@@ -214,5 +214,5 @@ What is 12 * 12?
 ## Still open
 
 **Left out on purpose:** which sign goes first (`2 + 3 * 4` is 14), brackets, and answers with a
-fraction (`7 / 2` is `3.5`). Each needs maths a young child may not have. Say if you want any of
+fraction (`7 / 2` is `3.5`). Each needs math a young child may not have. Say if you want any of
 them in this lesson.

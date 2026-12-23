@@ -657,8 +657,8 @@ export class Characters {
     /** When the grass far off shook, and where. */
     private rustled = -9;
     private rustleX = 0;
-    /** Carrots in the ground: where, how many rows of carrot, and when one was pulled up (Infinity: not yet). */
-    private readonly carrots: { x: number; rows: number; pulled: number }[] = [];
+    /** Carrots: where, how many rows of carrot, when one was pulled up (Infinity: not yet), and how many bites it has lost. */
+    private readonly carrots: { x: number; rows: number; pulled: number; bites: number }[] = [];
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly narrow: MediaQueryList) {
         new ResizeObserver(() => this.measure()).observe(canvas);
@@ -803,9 +803,9 @@ export class Characters {
 
     /**
      * Two carrot tops in the ground between the rabbits: a big one on Hopper's side, with a tall top,
-     * and a small one on Grace's.
+     * and a small one on Grace's. With `pulled`, the big one is already up, standing on the ground.
      */
-    plant(): void {
+    plant(pulled = false): void {
         // ★ On a column with no flower near it: a carrot top in a flower's stem was hard to read.
         const { cellWidth, middle, unit } = this.grid;
         const clear = (want: number) => {
@@ -816,7 +816,9 @@ export class Characters {
             return want;
         };
         this.carrots.length = 0;
-        this.carrots.push({ x: clear(this.hopper.home / 2), rows: 3, pulled: Infinity }, { x: clear(this.grace.home / 2), rows: 2, pulled: Infinity });
+        this.carrots.push(
+            { x: clear(this.hopper.home / 2), rows: 4, pulled: pulled ? -Infinity : Infinity, bites: 0 },
+            { x: clear(this.grace.home / 2), rows: 2, pulled: Infinity, bites: 0 });
         this.stale = true;
     }
 
@@ -833,6 +835,26 @@ export class Characters {
         rabbit.start('tug', this.clock);
         big.pulled = this.clock;
         await wait(3200);
+        await Promise.race([rabbit.hopTo(rabbit.home, this.clock), wait(3000)]);
+    }
+
+    /**
+     * Hopper hops to the big carrot, pulled up, and bites it `times` times: each bite takes a row off
+     * it, and `crunch` is called as it does. He hops home.
+     */
+    async bite(times: number, crunch: () => void): Promise<void> {
+        const rabbit = this.hopper, inwards = -Math.sign(rabbit.home), big = this.carrots[0];
+        if (big === undefined) return;
+        if (this.still.matches) { big.bites += times; this.stale = true; return; }
+        await Promise.race([rabbit.hopTo(big.x - inwards * 0.8, this.clock), wait(3000)]);
+        rabbit.faceTowards(inwards);
+        for (let i = 0; i < times; i++) {
+            rabbit.start('nibble', this.clock);
+            await wait(450);
+            crunch();
+            big.bites++;
+            await wait(750);
+        }
         await Promise.race([rabbit.hopTo(rabbit.home, this.clock), wait(3000)]);
     }
 
@@ -998,7 +1020,8 @@ export class Characters {
             // which only the shoulder shows until it is pulled. Pulled, it stands on the ground, tip down.
             function carrot(): boolean {
                 const rowHeight = font / unit, columnWidth = cellWidth / unit, row = Math.floor(wy / rowHeight);
-                for (const { x: at, rows, pulled } of carrots) {
+                for (const { x: at, rows: whole, pulled, bites } of carrots) {
+                    const rows = Math.max(1, whole - bites);
                     const across = Math.round((wx - at) / columnWidth);
                     if (Math.abs(across) > 1 || row < 0) continue;
                     // In step with the tug: up a row at the first pull, stuck at the second, out at the third.

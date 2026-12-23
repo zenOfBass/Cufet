@@ -163,8 +163,10 @@ export type Step =
     | { kind: 'nibble' }
     /** Something rustles far off in the garden, and both rabbits go flat; they come up slowly. */
     | { kind: 'rustle' }
-    /** Two carrot tops come up through the garden ground, a big one and a small one. */
-    | { kind: 'carrots' }
+    /** Two carrot tops come up through the garden ground, a big one and a small one; or with `pulled`, the big one already up. */
+    | { kind: 'carrots'; pulled?: boolean }
+    /** Hopper bites the big carrot, `times` times, and it gets shorter. */
+    | { kind: 'bite'; times: number }
     /** Hopper pulls up the big carrot. */
     | { kind: 'pull' }
     /** The map opens (tutorial/DESIGN.md, "The map"): the end of the way here. */

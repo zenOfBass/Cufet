@@ -162,7 +162,7 @@ Here on line 3, you're trying to change 'petals' here.
 
 ## Beat 5: lunch (Make)
 
-*Grace clears the editor, and writes lunch from before:*
+*Grace clears the editor, and writes lunch from before. Lunch is on the ground beside Hopper, pulled up, and dinner is still in the ground.*
 
 ```cufet
 Define object carrot with (the number size, the text taste).
@@ -171,7 +171,11 @@ Define lunch as a new carrot { the size 9, the taste "crunchy" }.
 
 > **Grace:** Here's lunch, from before.
 >
-> **Hopper:** And now I'm hungry. Teach it to be bitten, friend! `bite` makes it one shorter. Two bites, then tell me how long it is.
+> **Hopper:** And now I'm hungry. I'll just have a bite. Or two. ...How many was that? I lose count when I'm chewing!
+>
+> **Grace:** Then let the carrot keep count. Teach it to be bitten, friend: `bite` makes it one shorter.
+>
+> **Hopper:** Two bites! Then tell me how long it is, so I know how much is left for later.
 
 *Task: "Give `carrot` a method called `bite` that makes it one shorter. Bite `lunch` twice, then make it say how long it is." Goal: `It is 7 long.` Done when it says that, a `bite` is bound as `void`, and it is cast.*
 
@@ -200,9 +204,11 @@ Define lunch as a new carrot { the size 9, the taste "crunchy" }.
 
 *Done:*
 
-> **Hopper:** Seven long! Two bites. That's how I like my maths.
->
-> **Grace:** You taught a carrot to be bitten. Well done, friend.
+> **Hopper:** Seven long! Two bites, and the rest is for later.
+
+*Hopper hops to lunch and takes two bites, and it gets shorter by two. He hops home.*
+
+> **Grace:** You taught a carrot to be bitten, and to keep count. Well done, friend.
 
 ## Before it ends
 
@@ -250,3 +256,7 @@ Cast home's grow.
 State home's lilies.
 ```
 Says: `4`
+
+## Decided (2026-12-23)
+
+- **The rabbits need it.** As in Objects, Hopper cannot hold it in his head: he loses count of his bites while chewing, so the carrot keeps count. The exercise is unchanged; what changed is the reason, and that Hopper takes the two bites on screen once the program has said how much is left.

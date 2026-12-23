@@ -998,7 +998,8 @@ async function play(lesson: Lesson): Promise<void> {
             case 'open-gate': await characters.openGate(); break;
             case 'through': await characters.through(); break;
             case 'nibble': await characters.nibble(); break;
-            case 'carrots': characters.plant(); break;
+            case 'carrots': characters.plant(step.pulled); break;
+            case 'bite': await characters.bite(step.times, () => speaker.key('delete', 'rabbit')); break;
             case 'pull': speaker.key('sweep', 'rabbit'); await characters.pull(); break;
             case 'rustle':
                 speaker.key('sweep', 'rabbit');

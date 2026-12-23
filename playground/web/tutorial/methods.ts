@@ -120,12 +120,17 @@ export const methods: Lesson = {
         { kind: 'find', entries: ['one'] },
 
         // ── Beat 5: lunch ───────────────────────────────────────────────────────────────────
-        // Grace clears the editor, and writes lunch from before.
+        // Grace clears the editor, and writes lunch from before. Lunch is up, beside Hopper; dinner is
+        // still in the ground. ★ The rabbits need it: Hopper loses count while he chews, so the carrot
+        // keeps count, and he takes the bites once the program has said how much is left.
+        { kind: 'carrots', pulled: true },
         { kind: 'write', who: 'grace', code: LUNCH },
         {
             kind: 'say', lines: [
                 grace("Here's lunch, from before."),
-                hopper("And now I'm hungry. Teach it to be bitten, friend! `bite` makes it one shorter. Two bites, then tell me how long it is."),
+                hopper("And now I'm hungry. I'll just have a bite. Or two. ...How many was that? I lose count when I'm chewing!"),
+                grace('Then let the carrot keep count. Teach it to be bitten, friend: `bite` makes it one shorter.'),
+                hopper('Two bites! Then tell me how long it is, so I know how much is left for later.'),
             ],
         },
         {
@@ -201,11 +206,10 @@ export const methods: Lesson = {
                     lines: [grace('Right answer! But teach the carrot to be bitten: give it a `bite` method.')],
                 },
             ],
-            success: [
-                hopper("Seven long! Two bites. That's how I like my maths."),
-                grace('You taught a carrot to be bitten. Well done, friend.'),
-            ],
+            success: [hopper('Seven long! Two bites, and the rest is for later.')],
         },
+        { kind: 'bite', times: 2 },
+        { kind: 'say', lines: [grace('You taught a carrot to be bitten, and to keep count. Well done, friend.')] },
 
         // ── Before it ends ──────────────────────────────────────────────────────────────────
         {
