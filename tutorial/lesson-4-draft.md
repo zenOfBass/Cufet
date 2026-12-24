@@ -119,7 +119,7 @@ Go!
 
 *Hopper dashes off the edge of the screen.*
 
-> **Grace:** He'll be back. Well done, friend.
+> **Grace:** He'll be back.
 
 ### The hint ladder
 
@@ -160,7 +160,7 @@ Hop 3!
 
 > **Hopper:** Three hops! I counted every one. Well, Cufet did.
 >
-> **Grace:** You started at nothing, and became something new three times over. Well done, friend.
+> **Grace:** You started at nothing, and became something new three times over.
 
 ### The hint ladder
 
@@ -183,6 +183,7 @@ Hop 3!
 | `Increment hops by 1.` for `becomes` | Runs, prints the right hops | **Done.** **Hopper:** Ooo, `Increment`! That's a shortcut for `becomes`. You're ahead of us, friend! |
 | A loop | Runs, prints the right hops | **Done.** **Hopper:** You got a loop to do it! We're coming to those. You're ahead of us, friend! |
 | No variable: three `State "Hop 1!".` lines | Runs, prints the right hops, but isn't done | **Grace:** Those are the right hops, but you counted them yourself. Make a variable, and let `becomes` do the counting. |
+| A variable that changes, beside three `State "Hop 1!".` lines | Runs, prints the right hops, but isn't done | **Hopper:** Right hops! But your variable isn't in them. Leave a hole for it: `Hop {hops}!` |
 | `State` before `becomes` each time | Runs, prints `Hop 0!` first | **Hopper:** Hop zero? I haven't hopped yet! Make it one bigger *before* you say it. |
 | Starts at `Define hops as 1.` | Runs, the first line is `Hop 2!` | **Grace:** It's made one bigger before the first hop, so start one lower, at zero. |
 | `State "Hop hops!".` | Runs, prints `Hop hops!` | **Hopper:** "Hop hops"! The variable needs a hole, in curly brackets. |

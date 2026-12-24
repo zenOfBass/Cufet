@@ -111,12 +111,12 @@ export const lesson7: Lesson = {
             kind: 'say', lines: [
                 hopper('Wait, we forgot someone. Lettuce!'),
                 grace('Lettuce is lunch, Hopper.'),
-                hopper("Lettuce is a friend *and* lunch. Add her to the end of the series, friend. Don't touch the loop."),
+                hopper("Lettuce is a friend *and* lunch. Put her at the end of the series, friend. Don't touch the loop."),
             ],
         },
         {
             kind: 'exercise',
-            task: 'Add `"Lettuce"` to the end of the series. Don\'t touch the loop.',
+            task: 'Put `"Lettuce"` at the end of the series. Don\'t touch the loop.',
             goal: FOUR_HELLOS,
             done: a => sameWords(a, FOUR_HELLOS) && lettuceInTheSeries(a.code) && usesForEach(a.code),
             hints: [
@@ -135,6 +135,16 @@ export const lesson7: Lesson = {
                     case: 'Lettuce without quote marks',
                     when: a => refusedSaying(a, "'Lettuce' starts with a capital letter, so it can't be a name"),
                     lines: [grace('Without quote marks, Cufet thinks `Lettuce` is a variable. Each friend in the series is text, in quote marks.')],
+                },
+                {
+                    case: 'Add for Lettuce',
+                    when: a => refusedSaying(a, "'Add' is not a statement"),
+                    lines: [grace('You can do it without a new line. Put `"Lettuce"` in the first one, inside the round brackets, after `"friend"`.')],
+                },
+                {
+                    case: 'and before Lettuce',
+                    when: a => refusedSaying(a, "'and' needs both sides to be the same kind of thing"),
+                    lines: [hopper('No `and` in a series! Just a comma between each friend.')],
                 },
                 {
                     case: 'no comma before Lettuce',
@@ -169,7 +179,7 @@ export const lesson7: Lesson = {
                 },
                 {
                     case: 'somebody left out',
-                    when: a => lines(a).length < 4 && lettuceInTheSeries(a.code),
+                    when: a => a.outcome === 'ran' && lines(a).length < 4 && lettuceInTheSeries(a.code),
                     lines: [hopper('We lost somebody! Keep all three friends, and put Lettuce after them.')],
                 },
             ],
@@ -272,6 +282,16 @@ export const lesson7: Lesson = {
                     case: 'For each without repeat',
                     when: a => refusedSaying(a, "expected ',', but found the mark ':'"),
                     lines: [grace('A `For each` line ends with `, repeat:`.')],
+                },
+                {
+                    case: 'the total without a hole',
+                    when: a => words(lines(a).at(-1) ?? '') === 'i hopped total times',
+                    lines: [hopper('It said the *word* total! The variable needs a hole, in curly brackets: `{total}`.')],
+                },
+                {
+                    case: 'a comma after repeat',
+                    when: a => refusedSaying(a, "expected ':', but found the mark ','"),
+                    lines: [grace('After `repeat` comes a colon. The adding goes on a line of its own under it, and `Done.` closes the loop.')],
                 },
                 {
                     case: 'the total not kept',

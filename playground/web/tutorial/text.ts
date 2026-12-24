@@ -22,8 +22,17 @@ const LEFT = ['We have 2 hours.'];
 /** ⚠ The words-only judging drops a minus sign, and `6 - hour` says "We have -2 hours.". */
 const saysTwoHours = (a: Attempt) => sameWords(a, LEFT) && !/-\s*\d/.test(a.output);
 /** The hour comes out of the note: `note` is used after the line that defines it, and something is converted. */
+const converts = (code: string) => /\bconverted\s+to\s+(?:(?:a|the)\s+)?number\b/i.test(code);
 const readsTheNote = (code: string) =>
-    /\bconverted\s+to\s+number\b/i.test(code) && /\bnote\b/i.test(code.replace(/\bDefine\s+(?:the\s+)?(?:text\s+)?note\s+as\b/i, ''));
+    converts(code) && /\bnote\b/i.test(code.replace(/\bDefine\s+(?:the\s+)?(?:text\s+)?note\s+as\b/i, ''));
+
+/**
+ * Another number than six after `but void is`. This note has an hour in it, so any number prints the
+ * right line, and eight would mean two whole hours for a note they can't read. (With an `If` in its
+ * place, such a note promises nothing, and that counts.)
+ */
+const anotherDefault = (code: string) =>
+    [...code.matchAll(/\bbut\s+void\s+is\s+(\d+(?:\.\d+)?)\b(?!\s*[-+*\/])/gi)].some(([, number]) => Number(number) !== 6);
 
 export const text: Lesson = {
     place: 'text',
@@ -133,9 +142,9 @@ export const text: Lesson = {
         },
         {
             kind: 'exercise',
-            task: "It's six o'clock. Get the hour out of `note`, turn it into a number, and say how many hours are left.",
+            task: "It's six o'clock. Get the hour out of `note`, turn it into a number, and say how many hours are left. If there's no number in it, use six.",
             goal: LEFT,
-            done: a => saysTwoHours(a) && readsTheNote(a.code),
+            done: a => saysTwoHours(a) && readsTheNote(a.code) && !anotherDefault(a.code),
             hints: [
                 [grace('Three more lines: split the note into words, get the hour from the third one, then say how many hours are left.')],
                 [hopper('The hour is `the third of words converted to number`, and then `but void is 6`, just in case!')],
@@ -152,6 +161,11 @@ export const text: Lesson = {
                     case: 'no but void is',
                     when: a => refusedSaying(a, 'might be void'),
                     lines: [grace("There might not be a number in there. Say what to use then: `but void is 6`.")],
+                },
+                {
+                    case: 'a word from the whole note',
+                    when: a => refusedSaying(a, 'is a text, not a series'),
+                    lines: [grace('The note is one long text. Cut it into words first: `note split by " "`.')],
                 },
                 {
                     case: 'split in front',
@@ -180,7 +194,7 @@ export const text: Lesson = {
                 },
                 {
                     case: 'the wrong piece',
-                    when: a => /\b-?[06] hours\b/i.test(said(a)) && /\bconverted\s+to\s+number\b/i.test(a.code),
+                    when: a => /\b-?[06] hours\b/i.test(said(a)) && converts(a.code),
                     lines: [grace("There's no number in that piece, so it came out void. Which word of the note is the hour?")],
                 },
                 {
@@ -189,9 +203,19 @@ export const text: Lesson = {
                     lines: [hopper("*Minus* two? We'd have to hop backwards! Start with the note's hour, and take six away from it.")],
                 },
                 {
+                    case: 'six swallowed by but void is',
+                    when: a => /\b8 hours\b/i.test(said(a)) && /\bbut\s+void\s+is\s+\d+\s*-/i.test(a.code),
+                    lines: [grace('Everything after `but void is` is what to use instead, and that took the `- 6` with it. Put round brackets around the rest: `(hour but void is 6) - 6`.')],
+                },
+                {
                     case: "when, not how long",
                     when: a => /\b8 hours\b/i.test(said(a)),
                     lines: [grace("Eight is when the farmer comes back. It's six already, so take that away.")],
+                },
+                {
+                    case: 'another number than six',
+                    when: a => saysTwoHours(a) && readsTheNote(a.code) && anotherDefault(a.code),
+                    lines: [grace("That works for this note. But if we couldn't read it, we'd have to act as if the farmer is back *now*. Use six.")],
                 },
                 {
                     case: 'the hours by hand',
@@ -207,7 +231,7 @@ export const text: Lesson = {
         {
             kind: 'say', lines: [
                 grace('One hour. Good little rabbits always leave early.'),
-                grace('You put a note back together, took it apart, and found the number inside. Well done, friend.'),
+                grace('You put a note back together, took it apart, and found the number inside.'),
             ],
         },
 

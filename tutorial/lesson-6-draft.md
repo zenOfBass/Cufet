@@ -202,7 +202,7 @@ Hop 6!
 
 > **Hopper:** Halfway, and then all the way! Phew.
 >
-> **Grace:** A loop to repeat, and an `If` to decide, each time round. Well done, friend.
+> **Grace:** A loop to repeat, and an `If` to decide, each time round.
 
 ### The hint ladder
 

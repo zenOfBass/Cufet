@@ -616,9 +616,19 @@ async function predict(step: Extract<Step, { kind: 'predict' }>): Promise<void> 
         // there. Coloring only the code one would mark it as code, which is the very thing Beat 3's
         // third option asks the player to notice ("Close. That's the code.").
         button.innerHTML = inline(option);
-        choices.append(button);
         return button;
     });
+    // ★ Shown in a new order each time. The lessons are written with the right answer first, and it
+    // was first in 25 of 32 (audit, 2026-12-23), so the first button was nearly always right.
+    // "Runs" and "Refused" keep their places.
+    const shown = [...buttons];
+    if (step.asks !== 'runs') {
+        for (let i = shown.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shown[i], shown[j]] = [shown[j]!, shown[i]!];
+        }
+    }
+    choices.append(...shown);
     outputBox.append(question, choices);
 
     // ★ A choice can be changed until Run is pressed. Locked on the first click, a slip of the
@@ -1063,8 +1073,21 @@ async function begin(lesson: Lesson): Promise<void> {
     box.hidden = true;
 }
 
+/**
+ * The Field Guide's entries from every lesson already done, the garden's included: the map's record
+ * says which. A page load starts the guide empty, and the garden's entries used to stay lost.
+ */
+function rememberFound(): void {
+    const done = doneSoFar(storage);
+    for (const lesson of [...LESSONS, ...GARDEN]) {
+        if (!done.has(placeOf(lesson))) continue;
+        for (const step of lesson.steps) if (step.kind === 'find') guide.find(step.entries, true);
+    }
+}
+
 /** Plays from the lesson the address names (`?lesson=2`), or the first, to the end. */
 async function playFrom(number: number): Promise<void> {
+    rememberFound();
     const first = Math.max(0, LESSONS.findIndex(lesson => lesson.number === number));
     // Whoever starts further on has met what the lessons before it teach, and been where they go.
     for (const lesson of LESSONS.slice(0, first)) {
@@ -1086,6 +1109,7 @@ async function playFrom(number: number): Promise<void> {
  * where next. To be in the garden is to have come the whole way here.
  */
 async function playAt(lesson: Lesson): Promise<void> {
+    rememberFound();
     for (const before of LESSONS) {
         for (const step of before.steps) if (step.kind === 'find') guide.find(step.entries, true);
         markDone(storage, placeOf(before));

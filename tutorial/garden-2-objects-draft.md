@@ -189,7 +189,7 @@ Add 'the petals <value>' where the flower is made, or give the field a default w
 >
 > **Hopper:** The crunchy one is `lunch`! The soft one is `dinner`.
 
-*The editor is empty. The output box keeps the task under **Your task:**, "Describe a `carrot`, with a number `size` and a text `taste`. Make `lunch`, nine long and crunchy, and `dinner`, four long and soft. Say each one's size and taste." Done when the output is this, judged on the words and numbers only, and the program has a `Define object carrot` and two `new carrot`s:*
+*The editor is empty. The output box keeps the task under **Your task:**, "Describe a `carrot`, with a number `size` and a text `taste`. Make `lunch`, nine long and crunchy, and `dinner`, four long and soft. Say each one's size and taste." Done when the output is this, judged on the words and numbers only, the program has a `Define object carrot` and two `new carrot`s, and neither sentence is typed out whole:*
 
 ```output
 Lunch is 9 long, and crunchy.
@@ -222,8 +222,11 @@ Dinner is 4 long, and soft.
 | `(number size, text taste)`, no `the` | `Line 1, column 35: expected ')', but found the name 'size'.` | **Grace:** Each field starts with `the`: `the number size`. |
 | `(the size, the taste)`, no kinds | `Line 1, column 36: expected a name, but found the mark ','.` | **Grace:** Say what kind of thing each field is: `the number size`, `the text taste`. |
 | A colon at the end of the first line | `Line 2, column 1: an object's body holds only 'Bind …', 'Get …' and 'Set …' definitions …` | **Grace:** That line ends with a period. There's nothing more to say about a carrot yet. |
+| `Define object Carrot` | `Line 1, column 15: 'Carrot' starts with a capital letter, so it can't be a name. …` | **Hopper:** Names start with a small letter! `carrot`, not `Carrot`. |
 | `Define lunch as a carrot { … }`, no `new` | `Line 2, column 26: expected '.', but found the mark '{'.` | **Hopper:** It has to be a *new* carrot! `a new carrot`. |
 | Round brackets to make it: `a new carrot (…)` | `Line 2, column 30: 'carrot(' looks like a call …` | **Hopper:** Curly brackets for making one! Round ones are for saying what it is. |
+| `{lunch.size}` | `expected '}', but found the mark '.'.` | **Grace:** No dot. Write it the way you'd say it: `lunch's size`. |
+| `{ the size is 9, … }`, or `as`, `=` or a colon | `That doesn't work: 'carrot' takes 0 fields by position …` and more | **Grace:** Nothing goes in between: `the size 9`, and `the taste "crunchy"`. |
 | `{ size 9, taste "crunchy" }`, no `the` | `Line 2, column 37: expected '}', but found the number 9.` | **Grace:** Each one starts with `the` here too: `the size 9`. |
 | `the taste crunchy` or `the taste soft`, no quote marks | `That doesn't work: 'crunchy' isn't defined.` and more | **Hopper:** A taste is text. Quote marks! |
 | `the size "9"` | `That doesn't work: field 'size' of 'carrot' must be a number.` and more | **Grace:** You said a size is a number, and `"9"` is text. Take off the quote marks. |
@@ -234,6 +237,7 @@ Dinner is 4 long, and soft.
 | Makes `lunch` without saying what a carrot is | `That doesn't work: 'carrot' is not a defined object type.` and more | **Hopper:** Cufet has never heard of a carrot! Tell it what one is first, on the line above. |
 | Says only lunch | Runs, prints the lunch line alone | **Hopper:** That's lunch! But what about dinner? |
 | Mixes them up: lunch four long, or soft | Runs, prints `Lunch is 4 long, and soft.` or the like | **Hopper:** No, no, lunch is the *crunchy* one! See, they swapped in your head too. |
+| The sentences typed out, with no holes | Prints the right sentences, but isn't done | **Grace:** Right sentences! But you filled them in yourself. Leave holes, and let the carrots do it: `{lunch's size}`. |
 | Four variables, and no object | Prints the right sentences, but isn't done | **Grace:** Right sentences! But that's four loose things, the way they were in Hopper's head. Put each carrot's together. |
 
 ## Before it ends

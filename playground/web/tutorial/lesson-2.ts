@@ -138,6 +138,11 @@ export const lesson2: Lesson = {
             ],
             reactions: [
                 {
+                    case: 'the question alone',
+                    when: a => a.outcome === 'ran' && outputLines(a.output).length === 1 && words(lastLine(a)) === 'what is 12 12',
+                    lines: [hopper('There\'s my question! Now a second line, for Cufet\'s answer.')],
+                },
+                {
                     case: 'the sum in quote marks',
                     when: a => words(lastLine(a)) === '12 12',
                     lines: [hopper("That's just the question again! Take the quote marks off, so Cufet works it out.")],

@@ -1,7 +1,7 @@
 // Methods: the second place in the garden, at the same flower bed, straight after Objects. The words
 // are tutorial/garden-3-methods-draft.md's; change them there first, then here.
 
-import { outputLines, sameWords } from './judge';
+import { outputLines, sameWords, typesOut } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -18,9 +18,11 @@ const DESCRIBE = '    Bind text to describe:\n        Return "A {one\'s color} f
 const LUNCH = 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.';
 const SEVEN = ['It is 7 long.'];
 
-/** `bite` is a method that gives nothing back, and it is cast. */
+/** `bite` is a method that gives nothing back. */
 const bindsBite = (code: string) => /\bBind\s+void\s+to\s+(?:the\s+)?(?:function\s+)?bite\b/i.test(code);
-const castsBite = (code: string) => /\bcast\s+(?:lunch's\s+bite\b|bite\s+on\b)/i.test(code);
+const casts = (code: string) => (code.match(/\bcast\s+(?:lunch's\s+bite\b|bite\s+on\b)/gi) ?? []).length;
+/** Twice, or once inside a loop: Hopper wants two bites, not one of two. */
+const bitesTwice = (code: string) => casts(code) >= 2 || (casts(code) === 1 && /^\s*(While|Repeat|For\s+each)\b/im.test(code));
 
 export const methods: Lesson = {
     place: 'methods',
@@ -137,7 +139,7 @@ export const methods: Lesson = {
             kind: 'exercise',
             task: 'Give `carrot` a method called `bite` that makes it one shorter. Bite `lunch` twice, then make it say how long it is.',
             goal: SEVEN,
-            done: a => sameWords(a, SEVEN) && bindsBite(a.code) && castsBite(a.code),
+            done: a => sameWords(a, SEVEN) && bindsBite(a.code) && bitesTwice(a.code) && !typesOut(a.code, SEVEN),
             hints: [
                 [grace("Make the carrot's line end with a colon. The method goes underneath, and a `Done.` closes the carrot.")],
                 [hopper("Inside, it's `Bind void to bite:`, and the carrot's own size is `one's size`!")],
@@ -164,6 +166,16 @@ export const methods: Lesson = {
                     case: 'whose bite?',
                     when: a => refusedSaying(a, "'bite' isn't defined, so there is nothing to cast"),
                     lines: [grace("Whose bite? `Cast lunch's bite.`")],
+                },
+                {
+                    case: 'bite outside the carrot',
+                    when: a => refusedSaying(a, "'one' isn't defined"),
+                    lines: [grace('`one` only means something inside the carrot. End the carrot\'s line with a colon, put `bite` under it, and close the carrot with its own `Done.`')],
+                },
+                {
+                    case: 'a bite not kept',
+                    when: a => refusedSaying(a, "expected 'becomes', but found the mark '-'"),
+                    lines: [grace('That takes one off, but nothing keeps it. The whole line is `One\'s size becomes one\'s size - 1.`')],
                 },
                 {
                     case: 'size without one',
@@ -205,16 +217,26 @@ export const methods: Lesson = {
                     when: a => sameWords(a, SEVEN) && !bindsBite(a.code),
                     lines: [grace('Right answer! But teach the carrot to be bitten: give it a `bite` method.')],
                 },
+                {
+                    case: 'the size typed out',
+                    when: a => sameWords(a, SEVEN) && typesOut(a.code, SEVEN),
+                    lines: [grace("You counted that yourself! Leave a hole, and let the carrot say it: `{lunch's size}`.")],
+                },
+                {
+                    case: 'one big bite',
+                    when: a => sameWords(a, SEVEN) && casts(a.code) === 1 && !bitesTwice(a.code),
+                    lines: [hopper("Seven! But that was one *big* bite, and I want two. One off each time!")],
+                },
             ],
             success: [hopper('Seven long! Two bites, and the rest is for later.')],
         },
         { kind: 'bite', times: 2 },
-        { kind: 'say', lines: [grace('You taught a carrot to be bitten, and to keep count. Well done, friend.')] },
+        { kind: 'say', lines: [grace('You taught a carrot to be bitten, and to keep count.')] },
 
         // ── Before it ends ──────────────────────────────────────────────────────────────────
         {
             kind: 'say', lines: [
-                hopper('Do you think Real rabbits save some for later?'),
+                hopper('Do you think *real* rabbits save some for later?'),
                 grace('You just did.'),
                 hopper('...I want the rest now.'),
             ],

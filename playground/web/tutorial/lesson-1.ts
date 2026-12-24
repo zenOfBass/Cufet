@@ -34,7 +34,7 @@ const brokenLine: Reaction[] = [
     {
         case: 'the first word is not State',
         when: a => refusedSaying(a, "isn't a word Cufet knows to start a line with"),
-        lines: [grace("The first word has to be exactly `State`. One letter off and the computer doesn't know it.")],
+        lines: [grace("The first word has to be `State`. The computer won't guess what you meant.")],
     },
     {
         case: 'everything deleted',
@@ -156,7 +156,14 @@ export const lesson1: Lesson = {
             goal: ['Hello, Hopper!'],
             done: a => sameWords(a, ['Hello, Hopper!']),
             hints: [],
-            reactions: brokenLine,
+            reactions: [
+                {
+                    case: 'Grace again',
+                    when: a => sameWords(a, ['Hello, Grace!']),
+                    lines: [hopper("That's Grace again! It's my turn: `Hello, Hopper!`")],
+                },
+                ...brokenLine,
+            ],
             success: [
                 hopper("That's me! That's me! Hello, friend!"),
                 grace("Very good job. Saying one thing is a fine start, but sometimes you need to stack more than one `State` in a row. Come on, we'll show you."),

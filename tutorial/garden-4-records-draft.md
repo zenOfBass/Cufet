@@ -66,7 +66,7 @@ State the hops of patch.
 *Hopper writes:*
 
 ```cufet
-Define patch as a record with (the row 3, the hops 12).
+Define patch as a record with (the row 3, the hops 10).
 Define shortcut as patch.
 The hops of shortcut becomes 5.
 State the hops of patch.
@@ -75,15 +75,15 @@ State the hops of shortcut.
 
 > **Hopper:** I made my own: a shortcut! The same patch, but fewer hops. What will it say?
 
-Options: `12`, then `5` (right); `5`, then `5`; `12`, then `12`.
+Options: `10`, then `5` (right); `5`, then `5`; `10`, then `10`.
 
-- right: **Grace:** Right. `Define shortcut as patch` made a copy, and changing the copy leaves the patch alone.
-- `5`, `5`: **Hopper:** I thought so too! But storing a record makes a copy. The shortcut is its very own.
-- `12`, `12`: **Grace:** The shortcut did change, to five. Only the patch stayed the same.
+- right: **Grace:** Right. The shortcut changed, and the patch didn't.
+- `5`, `5`: **Hopper:** I thought so too! But only my shortcut changed.
+- `10`, `10`: **Grace:** The shortcut did change, to five. Only the patch stayed the same.
 
 *Whichever they chose:*
 
-> **Grace:** When you store a record, it gets copied. Each copy is its own, and changing one leaves the other alone.
+> **Grace:** `Define shortcut as patch` made a copy. Storing a record always does, and changing one leaves the other alone.
 
 *Found: Copy.*
 
@@ -92,7 +92,7 @@ Options: `12`, then `5` (right); `5`, then `5`; `12`, then `12`.
 *Hopper writes:*
 
 ```cufet
-Define patch as a record with (the row 3, the hops 12).
+Define patch as a record with (the row 3, the hops 10).
 State the clover of patch.
 ```
 
@@ -111,17 +111,17 @@ State the clover of patch.
 
 *Grace clears the editor.*
 
-> **Grace:** Row three is long. Let's split up. You take row four, right beside it, the same twelve hops in.
+> **Grace:** Row three is long. Let's split up. You take row four, right beside it, the same ten hops in.
 >
 > **Hopper:** So my plan is your plan, but one row over. I'm not typing it all again!
 >
 > **Grace:** You don't have to. Copy mine, and change your row.
 
-*Task: "Make `plan`, a record with a `row` of 3 and `hops` of 12. Copy it into `mine`, and make mine's row 4. Then say both plans." Done when it says this, judged on the words and numbers only, the program makes a `record with`, and it has `Define mine as plan.`:*
+*Task: "Make `plan`, a record with a `row` of 3 and `hops` of 10. Copy it into `mine`, and change the row of `mine` to 4. Then say both plans." Done when it says this, judged on the words and numbers only, the program makes a `record with`, it has `Define mine as plan.` (or `the plan`), and neither sentence is typed out whole:*
 
 ```output
-Grace: row 3, 12 hops.
-Hopper: row 4, 12 hops.
+Grace: row 3, 10 hops.
+Hopper: row 4, 10 hops.
 ```
 
 ### The hint ladder
@@ -130,7 +130,7 @@ Hopper: row 4, 12 hops.
 2. > **Hopper:** Copying is just `Define mine as plan.` Then `The row of mine becomes 4.`
 3. > **Grace:** Here it is. Type it yourself:
    >
-   > `Define plan as a record with (the row 3, the hops 12).`
+   > `Define plan as a record with (the row 3, the hops 10).`
    > `Define mine as plan.`
    > `The row of mine becomes 4.`
    > `State "Grace: row {the row of plan}, {the hops of plan} hops.".`
@@ -140,23 +140,27 @@ Hopper: row 4, 12 hops.
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
-| `(row 3, hops 12)`, no `the` | `expected ')', but found the number 3.` | **Grace:** Each part starts with `the`: `the row 3`. |
+| `(row 3, hops 10)`, no `the` | `expected ')', but found the number 3.` | **Grace:** Each part starts with `the`: `the row 3`. |
 | `a record (…)`, no `with` | `expected 'with', but found the mark '('.` | **Grace:** It's `a record with`, and then its parts in round brackets. |
-| Curly brackets | `expected '(', but found the mark '{'.` | **Grace:** A record takes round brackets: `a record with (the row 3, the hops 12)`. |
+| Curly brackets | `expected '(', but found the mark '{'.` | **Grace:** A record takes round brackets: `a record with (the row 3, the hops 10)`. |
 | `plan's row` | `possessive access ('s) requires an object, but got a record …` | **Grace:** A record's parts are read with `the … of`: `the row of mine`. |
+| `Define mine as a copy of plan.` | `reading a field needs 'the' in front: 'the copy of …'.` | **Grace:** Storing it already makes the copy. It's just `Define mine as plan.` |
+| `The mine's row becomes 4.` | `possessive assignment requires an object, but got a record …` | **Grace:** A record's parts are changed with `of`: `The row of mine becomes 4.` |
 | `row of plan`, no `the` | `reading a field needs 'the' in front: 'the row of …'.` | **Hopper:** It needs its `the`! `the row of plan`. |
 | `{row of plan}` in a hole | `reading a field needs 'the' in front: 'the row of …'.` | **Hopper:** It needs its `the`, in the holes too! `{the row of plan}`. |
 | `{row}` in a hole | `'row' isn't defined.` | **Grace:** Whose row? Say whose it is: `the row of plan`, or `the row of mine`. |
 | `the clover of plan` | `this record has no field named 'clover'.` | **Hopper:** A plan doesn't have that! It only has a `row` and `hops`. |
 | `The row of mine becomes "4".` | `field 'row' holds a number, not a text.` | **Grace:** A row is a number, and `"4"` is text. Take off the quote marks. |
-| `State plan.` | Runs, prints `record(hops: 12, row: 3)` | **Hopper:** That's the whole plan! Say it in a sentence, with holes. |
+| Both plans, and something else | Runs, prints more than the two lines | **Grace:** Both plans are there! Now take out whatever says the rest. |
+| `State plan.` | Runs, prints `record(hops: 10, row: 3)` | **Hopper:** That's the whole plan! Say it in a sentence, with holes. |
 | Changes `plan`'s row, not `mine`'s | Runs, Grace's line says row 4 | **Grace:** Hey, that's *my* row you changed! Change `mine`. |
 | Copies, but never changes the row | Runs, Hopper's line says row 3 | **Hopper:** That's Grace's row! Mine is one over: row 4. |
+| The sentences typed out, with no holes | Prints the right lines, but isn't done | **Grace:** Right sentences! But you filled them in yourself. Leave holes, and let the plans do it: `{the row of plan}`. |
 | A second record typed out, no copy | Prints the right lines, but isn't done | **Grace:** Right sentences! But you typed my plan all over again. Copy it: `Define mine as plan.` |
 
 *Done:*
 
-> **Hopper:** Row four, twelve hops. Got it!
+> **Hopper:** Row four, ten hops. Got it!
 
 *Grace hops off down her row, and Hopper down his. Then back.*
 
@@ -166,7 +170,7 @@ Hopper: row 4, 12 hops.
 >
 > **Hopper:** ...I'll be in row three.
 >
-> **Grace:** You kept two numbers together, and made a copy for each of us. Well done, friend.
+> **Grace:** You kept two numbers together, and made a copy for each of us.
 
 ## Before it ends
 
@@ -203,4 +207,4 @@ Says: `7`
 ## Found while writing it
 
 - `{row of plan}` in a text hole was refused with `expected 'interpolholeclose', but found the word 'of'`: an internal token name in a message. FIXED 2026-12-23, in both parsers: a hole now gets the same words as a statement (`reading a field needs 'the' in front`), and a hole's `}` is called `'}'`. The reaction is keyed on the new words, with the hole told apart by the code.
-- `State plan.` prints the parts in alphabetical order, `record(hops: 12, row: 3)`, not in the order written. The lesson never shows a whole record.
+- `State plan.` prints the parts in alphabetical order, `record(hops: 10, row: 3)`, not in the order written. The lesson never shows a whole record.

@@ -1,7 +1,7 @@
 // Lesson 8: functions. The words are tutorial/lesson-8-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, plainly, sameWords } from './judge';
+import { cutoffOf, outputLines, plainly, sameWords, withoutTexts } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -28,6 +28,10 @@ const castsOfAddUp = (code: string) => (code.match(/\bcast\s+add-up\b/gi) ?? [])
 const bindsCheer = (code: string) => /\bBind\s+\w+\s+to\s+(?:the\s+)?(?:function\s+)?cheer\b/i.test(code);
 /** It asks whether hops IS five: right for 5 and 2, and wrong for 6. Lesson 5 has the same slip. */
 const asksForFive = (code: string) => /(If|when)\s+hops\s+is\s+5\b/i.test(plainly(code));
+/** It asks about another number than three, which 5 and 2 can't tell apart either. */
+const wrongNumber = (code: string) => (cutoffOf(code) ?? 4) !== 4;
+/** Both of Grace's lines are still there, so it is `cheer` that says the words. */
+const castsCheerTwice = (code: string) => (code.match(/\bcast\s+cheer\b/gi) ?? []).length >= 2;
 const NO_RETURN = 'can reach its end without returning one';
 
 export const lesson8: Lesson = {
@@ -71,7 +75,7 @@ export const lesson8: Lesson = {
                 [
                     hopper('Grace out-hopped me!'),
                     grace("I've been practicing."),
-                    hopper('Real rabbits can hop all day, you know.'),
+                    hopper('*Real* rabbits can hop all day, you know.'),
                     grace('One day, Hopper.'),
                 ],
                 [grace("The first line is still there, so `add-up` runs twice: my week and Hopper's.")],
@@ -128,6 +132,11 @@ export const lesson8: Lesson = {
                     lines: [grace('`add-up` needs one thing: a series. Put `a series with` in front of the zeros.')],
                 },
                 {
+                    case: 'no cast',
+                    when: a => refusedSaying(a, 'looks like a call') || refusedSaying(a, "a function runs with 'cast'"),
+                    lines: [grace('To run it, write `cast`, its name, and `on`. Then what to give it, in round brackets.')],
+                },
+                {
                     case: 'no State in front',
                     when: a => lines(a).join(' ') === '10 11' && castsOfAddUp(a.code) >= 3,
                     lines: [hopper("It added them up, but nobody said the answer! Put `State` in front.")],
@@ -154,7 +163,7 @@ export const lesson8: Lesson = {
             kind: 'exercise',
             task: 'Write a function called `cheer` above the two lines. Given a number of hops, it gives back "Rest!" when it\'s greater than 3, and "Keep going!" when it isn\'t.',
             goal: CHEERS,
-            done: a => sameWords(a, CHEERS) && bindsCheer(a.code) && !asksForFive(a.code),
+            done: a => sameWords(a, CHEERS) && bindsCheer(a.code) && castsCheerTwice(a.code) && !asksForFive(a.code) && !wrongNumber(a.code),
             hints: [
                 [grace('It gives back text, and it\'s given a number. So it starts `Bind text to cheer, given (the number hops):`')],
                 [hopper('Inside, it\'s the `If` and `Otherwise` from before, but with `return` instead of `state`!')],
@@ -178,6 +187,11 @@ export const lesson8: Lesson = {
                     lines: [grace('"Rest!" is text, so it\'s `Bind text to cheer`.')],
                 },
                 {
+                    case: 'give back for return',
+                    when: a => a.outcome === 'refused' && /\bgive\s+back\b/i.test(withoutTexts(a.code)),
+                    lines: [hopper('The word for giving back is `return`!')],
+                },
+                {
                     case: 'no return before the words',
                     when: a => refusedSaying(a, "on its own doesn't do anything"),
                     lines: [grace('Cufet needs to know what to do with "Rest!". Put `return` in front of it.')],
@@ -191,6 +205,16 @@ export const lesson8: Lesson = {
                     case: 'no function at all',
                     when: a => sameWords(a, CHEERS) && !bindsCheer(a.code),
                     lines: [grace('Right lines, but the task was a function called `cheer`. Put them inside a `Bind`.')],
+                },
+                {
+                    case: 'cheer never asked',
+                    when: a => sameWords(a, CHEERS) && !castsCheerTwice(a.code),
+                    lines: [grace("Right lines, but they didn't come from `cheer`. Leave my two `State cast cheer` lines at the bottom, and let `cheer` give back the words.")],
+                },
+                {
+                    case: 'cheer asks for the wrong number',
+                    when: a => a.outcome === 'ran' && bindsCheer(a.code) && wrongNumber(a.code),
+                    lines: [hopper('Nearly! But I said more than *three* hops. Check the number in your question.')],
                 },
                 {
                     case: 'cheer the wrong way round',
@@ -225,7 +249,7 @@ export const lesson8: Lesson = {
             ],
             success: [
                 hopper("It knows when I'm tired, every time I ask!"),
-                grace('A function that decides. Well done, friend.'),
+                grace('A function that decides.'),
             ],
         },
 

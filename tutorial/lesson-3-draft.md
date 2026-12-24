@@ -165,6 +165,9 @@ run it again." The player changes the first line and presses Run. Done when the 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
 | Changes the hole to `{169}` instead | Runs, prints `The answer is 169.`, but isn't done | **Grace:** That's the right sentence, but now the hole doesn't follow the variable. Put `{answer}` back and change only the first line. |
+| `Define answer as 169.` | Runs, prints the right sentence, but isn't done | **Grace:** That's the right number, but you worked it out yourself. Write `13 * 13`, and let Cufet do the work. |
+| `answer = 13 * 13.` | `'=' is comparison, not assignment. …` | **Grace:** Cufet doesn't use `=` for that. The whole line is `Define answer as 13 * 13.` |
+| `(answer)` in round brackets, or no brackets | Runs, prints `The answer is (answer).` | **Hopper:** It just said the word! Only curly brackets make a hole: `{answer}`. |
 | `Define answer as thirteen * thirteen.` | `That doesn't work: 'thirteen' isn't defined.` and three more lines | **Hopper:** Numbers are written with digits! Thirteen is `13`. |
 | Leaves `12 * 12` as it was | Runs, prints `The answer is 144.` | **Hopper:** Still 144! It's the `Define` line that has to change, to `13 * 13`. |
 | `Define answer as "13 * 13".` | Runs, prints `The answer is 13 * 13.` | **Hopper:** The math is in quote marks, so Cufet just says it! Take them off. |
@@ -183,7 +186,7 @@ The answer is 49.
 
 > **Hopper:** Forty-nine! In a sentence!
 >
-> **Grace:** Worked out, kept, and said. Well done, friend.
+> **Grace:** Worked out, kept, and said.
 
 ### The hint ladder
 
@@ -200,6 +203,8 @@ The answer is 49.
 | --- | --- | --- |
 | No period in the sentence: `State "The answer is {answer}".` | Runs, prints `The answer is 49`, and is done | **Grace:** You've got it! One small thing: my sentence has a period of its own, inside the quote marks. The period at the very end is for Cufet, and it never gets said. |
 | No variable: `State "The answer is 49.".` | Runs, prints the right sentence, but isn't done | **Grace:** Right sentence! But this one needs a variable, so we can use the answer again. Keep `7 * 7` as `answer` first. |
+| `Define answer as 49.` | Runs, prints the right sentence, but isn't done | **Grace:** That's the right number, but you worked it out yourself. Write `7 * 7`, and let Cufet do the work. |
+| `7 times 7`, `7 x 7` or `7 × 7` | `Line 1, column 20: expected '.', but found the name 'times'.` | **Hopper:** Remember the star? That's "times"! `7 * 7`. |
 | Another name: `Define result as 7 * 7.` | Runs, prints the right sentence, but isn't done (Beat 6 needs the name `answer`) | **Grace:** That works! But I asked you to keep it as `answer`. Use that name, so Hopper can find it. |
 | `State "The answer is 7 * 7.".` | Runs, prints `The answer is 7 * 7.` | **Hopper:** The math is inside the quote marks, so Cufet just says it! Keep the answer with `Define`, and put a hole in the sentence. |
 | Only `State answer.` for the second line | Runs, prints `49` | **Grace:** The right number, but Hopper wanted a sentence. Try `"The answer is {answer}."` |

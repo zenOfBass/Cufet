@@ -1,7 +1,7 @@
 // Lesson 4: becomes. The words are tutorial/lesson-4-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, sameWords, withoutTexts, words } from './judge';
+import { outputLines, sameWords, typesOut, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -123,7 +123,7 @@ export const lesson4: Lesson = {
         },
         // And off he goes, so Grace's line is true on screen.
         { kind: 'leave', who: 'hopper' },
-        { kind: 'say', lines: [grace("He'll be back. Well done, friend.")] },
+        { kind: 'say', lines: [grace("He'll be back.")] },
         { kind: 'enter', who: 'hopper' },
 
         // ── Beat 4: a blank page ────────────────────────────────────────────────────────────
@@ -139,7 +139,7 @@ export const lesson4: Lesson = {
             start: '',
             task: 'Start a variable at zero, and make it one bigger before each hop.',
             goal: HOPS,
-            done: a => sameWords(a, HOPS) && /\bbecomes\b/.test(a.code),
+            done: a => sameWords(a, HOPS) && /\bbecomes\b/.test(a.code) && !typesOut(a.code, HOPS),
             hints: [
                 [grace('Start with `Define hops as 0.` Then, for each hop, make it one bigger and say it.')],
                 [hopper('Making it bigger is `The hops becomes hops + 1.` Saying it needs a hole: `{hops}`!')],
@@ -163,6 +163,11 @@ export const lesson4: Lesson = {
                     case: 'counted by hand',
                     when: a => sameWords(a, HOPS) && !/\bbecomes\b/.test(a.code),
                     lines: [grace('Those are the right hops, but you counted them yourself. Make a variable, and let `becomes` do the counting.')],
+                },
+                {
+                    case: 'a variable nobody says',
+                    when: a => sameWords(a, HOPS) && typesOut(a.code, HOPS),
+                    lines: [hopper("Right hops! But your variable isn't in them. Leave a hole for it: `Hop {hops}!`")],
                 },
                 {
                     case: 'said before made bigger',
@@ -232,7 +237,7 @@ export const lesson4: Lesson = {
             ],
             success: [
                 hopper("Three hops! I counted every one. Well, Cufet did."),
-                grace('You started at nothing, and became something new three times over. Well done, friend.'),
+                grace('You started at nothing, and became something new three times over.'),
             ],
         },
 

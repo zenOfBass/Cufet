@@ -124,7 +124,7 @@ Define note as "Back at 8".
 >
 > **Grace:** Then use six. If we don't know, we act as if the farmer is back *now*.
 
-*Task: "It's six o'clock. Get the hour out of `note`, turn it into a number, and say how many hours are left." Goal: `We have 2 hours.` Done when it says that with no minus sign, something is `converted to number`, and `note` is used. Any default counts, and so does any way of cutting the hour out.*
+*Task: "It's six o'clock. Get the hour out of `note`, turn it into a number, and say how many hours are left. If there's no number in it, use six." Goal: `We have 2 hours.` Done when it says that with no minus sign, something is `converted to number`, and `note` is used. Any way of cutting the hour out counts. With `but void is`, the number has to be six; an `If hour is not void` counts too, since a note they can't read then promises them nothing.*
 
 ### The hint ladder
 
@@ -143,6 +143,7 @@ Define note as "Back at 8".
 | --- | --- | --- |
 | Takes six from the text | `arithmetic requires numbers on both sides` | **Grace:** That hour is still text. Turn it into a number first, with `converted to number`. |
 | No `but void is` | `'hour' might be void` | **Grace:** There might not be a number in there. Say what to use then: `but void is 6`. |
+| `the third of note` | `That doesn't work: note is a text, not a series.` and more | **Grace:** The note is one long text. Cut it into words first: `note split by " "`. |
 | `split note by " "` | `expected a value, but found the word 'split'` | **Hopper:** The note goes first! `note split by " "`. |
 | `split by space` | `'space' isn't defined` | **Hopper:** A space is text too! Put a real one between quote marks: `" "`. |
 | `into number` | `expected '.', but found the word 'into'` | **Grace:** The words for it are `converted to number`. |
@@ -150,7 +151,9 @@ Define note as "Back at 8".
 | Joins the number on | `you can only join text to text` | **Grace:** `joined to` wants text on both sides, and that's a number. A hole can hold it: `{hour - 6}`. |
 | Converts another word, or the whole note | Runs, says 0 hours, or -6 | **Grace:** There's no number in that piece, so it came out void. Which word of the note is the hour? |
 | `6 - hour` | Runs, says -2 hours | **Hopper:** *Minus* two? We'd have to hop backwards! Start with the note's hour, and take six away from it. |
+| `{hour but void is 6 - 6}` | Runs, says 8 hours | **Grace:** Everything after `but void is` is what to use instead, and that took the `- 6` with it. Put round brackets around the rest: `(hour but void is 6) - 6`. |
 | Never takes six away | Runs, says 8 hours | **Grace:** Eight is when the farmer comes back. It's six already, so take that away. |
+| `but void is 0`, or any number but six | Says 2 hours, but isn't done | **Grace:** That works for this note. But if we couldn't read it, we'd have to act as if the farmer is back *now*. Use six. |
 | Types the 8 or the 2 in | Prints the right line, but isn't done | **Grace:** Right answer! But that came from us, not from the note. Get the hour out of `note`. |
 
 *Done:*
@@ -161,7 +164,7 @@ Define note as "Back at 8".
 
 > **Grace:** One hour. Good little rabbits always leave early.
 >
-> **Grace:** You put a note back together, took it apart, and found the number inside. Well done, friend.
+> **Grace:** You put a note back together, took it apart, and found the number inside.
 
 ## Before it ends
 

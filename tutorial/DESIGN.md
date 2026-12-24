@@ -68,6 +68,9 @@ possibly a child.
     with a period."
   - More on a line than Cufet expected. **Grace:** "Cufet expected that line to end where it says,
     with a period. Is a word too many, or a mark missing?"
+  - `is more than`. **Grace:** "Cufet's words for that are `is greater than`."
+  - A question with no `is`. **Grace:** "The question needs its `is`: `is greater than`, or `is less than`."
+  - `is at least`, `is at most`, or `greater than or equal to`. **Grace:** "Cufet doesn't know that way of asking. It knows `is greater than`, and `is less than`."
   - A misspelled first word. **Grace:** "Cufet doesn't know that first word. Check its spelling,
     capital letter and all."
   - A name with a capital. **Hopper:** "Names start with a small letter! Cufet shows you how to
@@ -109,7 +112,7 @@ to learn it.
   the Peter Rabbit stories.
 - **Two refrains.** Grace quotes "Good little rabbits always…", rules they were raised on, with
   affection, never as a scold. Most are real habits worth having; "Good little rabbits never go in
-  the garden" is the one the story breaks. Hopper wonders what "Real rabbits…" do; the line keeps
+  the garden" is the one the story breaks. Hopper wonders what "*real* rabbits…" do (in italics, no capital: two play-testers took the capital for a typo); the line keeps
   moving, as "when is Cufet a real language?" did. A few of each, a bubble or two at a time.
 - **Maria only speaks.** The editor stays the rabbits'; she did it all in her head.
 - **She first appears in the Void lesson,** and is in all of it.
@@ -168,7 +171,8 @@ with the evidence for every edge, is in [`tools/curriculum-net/`](../tools/curri
   appear, and the choices are buttons inside it. After Run, the real output appears under the
   player's guess, in the same box.
 - **A typed prediction** is typed into the output box.
-- **"Will it run?"** is two buttons in the output box: *Runs* and *Refused*.
+- **The choices are shown in a new order each time.** A lesson lists them however it likes.
+- **"Will it run?"** is two buttons in the output box: *Runs* and *Refused*, always in that order. The answer isn't always *Refused*.
 - **A Parsons problem** puts the lines in the editor as tiles to drag into order.
 - The editor is for code, the output box is for what you expect and what you get, and the
   rabbits' bubbles carry the talk around them.
@@ -183,7 +187,7 @@ A dictionary of what the player has met, which reveals itself along the way, lik
 - **It never opens by itself.** When something is found, the button glows and counts what's new.
 - **An entry never answers a question a lesson has yet to ask.** So it's found after the lesson teaches the idea, and leaves out what comes later: `Define`'s doesn't say a name can only be defined once, because lesson 3 ends by asking.
 - **Each entry has** a name, what sort of thing it is, what it is, an example with what it says, and a link to its page of the reference, where one covers it.
-- **Starting at a later lesson** finds everything from the lessons before it.
+- **Starting at a later lesson** finds everything from the lessons before it, and everything from the places already done on the map.
 - The entries are in [`field-guide-entries.ts`](../playground/web/tutorial/field-guide-entries.ts). All nine lessons have theirs.
 
 ## The map

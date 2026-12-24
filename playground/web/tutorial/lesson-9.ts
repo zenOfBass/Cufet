@@ -81,14 +81,16 @@ export const lesson9: Lesson = {
             ],
         },
         { kind: 'write', who: 'hopper', code: 'Bind void to rest:\nDone.\nState "Ready?".\nCast rest.\nState "Done resting.".' },
-        { kind: 'say', lines: [maria('What will it say?')] },
+        { kind: 'say', lines: [maria('Will it run?')] },
         {
+            // ★ The only "Will it run?" that runs. Every other one is refused, so a player could
+            // answer them all without reading (audit, 2026-12-23).
             kind: 'predict',
-            options: ['`Ready?`, then `Done resting.`', '`Ready?`, `void`, then `Done resting.`', 'Cufet refuses it: `rest` is empty'],
+            asks: 'runs',
+            options: ['Runs', 'Refused'],
             correct: 0,
             reactions: [
                 [maria('Yes.')],
-                [hopper("There's nothing inside `rest`, so it does nothing. And Cufet's fine with that!")],
                 [hopper("There's nothing inside `rest`, so it does nothing. And Cufet's fine with that!")],
             ],
             after: [
@@ -225,7 +227,7 @@ export const lesson9: Lesson = {
                 {
                     case: 'hop counts from zero',
                     when: a => words(lines(a)[0] ?? '') === 'hop 0',
-                    lines: [hopper('Hop zero again! Count the hop before you say it.')],
+                    lines: [hopper('Hop zero? Count the hop before you say it.')],
                 },
                 {
                     case: 'the hops count down',
@@ -236,6 +238,21 @@ export const lesson9: Lesson = {
                     case: 'a Return in a void function',
                     when: a => refusedSaying(a, 'this function is declared void'),
                     lines: [grace("`hop` gives nothing back, so it doesn't need a `Return`. Take that line out.")],
+                },
+                {
+                    case: 'the count outside hop',
+                    when: a => refusedSaying(a, 'is a top-level value'),
+                    lines: [grace('`hop` can\'t see what\'s outside it. Move that `Define` inside, under the `Bind` line.')],
+                },
+                {
+                    case: 'nothing said about what it gives back',
+                    when: a => refusedSaying(a, "expected 'to', but found the mark"),
+                    lines: [grace('First what it gives back, then its name: `Bind void to hop`.')],
+                },
+                {
+                    case: 'For each in a number',
+                    when: a => refusedSaying(a, 'is a number, not a series'),
+                    lines: [grace('`times` is one number, so there\'s nothing in it to go through. Count up to it with `While`.')],
                 },
                 {
                     case: 'times never given',
@@ -254,7 +271,7 @@ export const lesson9: Lesson = {
             kind: 'say', lines: [
                 hopper('Maria, can I ask you something?'),
                 maria('You just did.'),
-                hopper('Another thing, then. Grace and I want to be Real. How do we get there?'),
+                hopper('Another thing, then. Grace and I want to be *real*. How do we get there?'),
                 maria("You'll find your way out through the garden."),
                 hopper("The garden? That's where the farmer is!"),
                 grace('Good little rabbits never go in the garden, Maria.'),

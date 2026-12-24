@@ -1,7 +1,7 @@
 // Lesson 3: names. The words are tutorial/lesson-3-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, plainly, sameWords, words } from './judge';
+import { outputLines, plainly, sameWords, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -26,6 +26,9 @@ const holeForAnswer = (code: string) => /\{\s*answer\s*\}/.test(plainly(code));
 
 /** The answer is kept under the name `answer`, for the reaction to another name. */
 const keepsAnswer = (code: string) => /^\s*Define\s+answer\s+as\b/im.test(plainly(code));
+
+/** The number itself is written in the code, outside any text: worked out by the player, not by Cufet. */
+const holdsNumber = (code: string, number: number) => new RegExp(`\\b${number}\\b`).test(withoutTexts(code));
 
 const SENTENCE = 'State "The answer is {answer}.".';
 const FOLLOWED = ['The answer is 169.'];
@@ -112,13 +115,28 @@ export const lesson3: Lesson = {
             kind: 'exercise',
             task: 'Change just the first line to `13 * 13`, and run it again.',
             goal: FOLLOWED,
-            done: a => sameWords(a, FOLLOWED) && holeForAnswer(a.code),
+            done: a => sameWords(a, FOLLOWED) && holeForAnswer(a.code) && !holdsNumber(a.code, 169),
             hints: [],
             reactions: [
                 {
                     case: 'the hole filled in by hand',
                     when: a => sameWords(a, FOLLOWED) && !holeForAnswer(a.code),
                     lines: [grace("That's the right sentence, but now the hole doesn't follow the variable. Put `{answer}` back and change only the first line.")],
+                },
+                {
+                    case: 'thirteen thirteens by hand',
+                    when: a => sameWords(a, FOLLOWED) && holdsNumber(a.code, 169),
+                    lines: [grace("That's the right number, but you worked it out yourself. Write `13 * 13`, and let Cufet do the work.")],
+                },
+                {
+                    case: '= for Define',
+                    when: a => refusedSaying(a, "'=' is comparison, not assignment") || refusedSaying(a, "and '=' compares"),
+                    lines: [grace('Cufet doesn\'t use `=` for that. The whole line is `Define answer as 13 * 13.`')],
+                },
+                {
+                    case: 'the hole gone',
+                    when: a => words(lastLine(a)) === 'the answer is answer',
+                    lines: [hopper('It just said the word! Only curly brackets make a hole: `{answer}`.')],
                 },
                 {
                     case: 'thirteen in words',
@@ -146,7 +164,7 @@ export const lesson3: Lesson = {
             kind: 'exercise',
             start: '',
             goal: FORTY_NINE,
-            done: a => sameWords(a, FORTY_NINE) && holeForAnswer(a.code),
+            done: a => sameWords(a, FORTY_NINE) && holeForAnswer(a.code) && !holdsNumber(a.code, 49),
             hints: [
                 [grace('Two lines. The first keeps the answer, with `Define`. The second says the sentence.')],
                 [hopper('The sentence needs a hole with the variable in curly brackets, so Cufet fills in the number!')],
@@ -156,7 +174,7 @@ export const lesson3: Lesson = {
                 {
                     // Play-tested: it counted as done with nothing said, and looked like a missed mistake.
                     case: 'no period in the sentence',
-                    when: a => lastLine(a) === 'The answer is 49' && sameWords(a, FORTY_NINE) && holeForAnswer(a.code),
+                    when: a => lastLine(a) === 'The answer is 49' && sameWords(a, FORTY_NINE) && holeForAnswer(a.code) && !holdsNumber(a.code, 49),
                     lines: [grace("You've got it! One small thing: my sentence has a period of its own, inside the quote marks. The period at the very end is for Cufet, and it never gets said.")],
                     done: true,
                 },
@@ -164,6 +182,16 @@ export const lesson3: Lesson = {
                     case: 'no name at all',
                     when: a => sameWords(a, FORTY_NINE) && !/\bDefine\b/i.test(a.code),
                     lines: [grace('Right sentence! But this one needs a variable, so we can use the answer again. Keep `7 * 7` as `answer` first.')],
+                },
+                {
+                    case: 'seven sevens by hand',
+                    when: a => sameWords(a, FORTY_NINE) && holdsNumber(a.code, 49),
+                    lines: [grace("That's the right number, but you worked it out yourself. Write `7 * 7`, and let Cufet do the work.")],
+                },
+                {
+                    case: 'times without the star',
+                    when: a => refusedSaying(a, "found the name 'times'") || refusedSaying(a, "found the name 'x'") || refusedSaying(a, 'the character "×"'),
+                    lines: [hopper('Remember the star? That\'s "times"! `7 * 7`.')],
                 },
                 {
                     case: 'another name',
@@ -192,7 +220,7 @@ export const lesson3: Lesson = {
                 },
                 {
                     case: '= instead of as',
-                    when: a => refusedSaying(a, "'=' is comparison, not assignment"),
+                    when: a => refusedSaying(a, "'=' is comparison, not assignment") || refusedSaying(a, "and '=' compares"),
                     lines: [grace('Cufet says it well itself: a `Define` uses `as`, not `=`.')],
                 },
                 {
@@ -238,7 +266,7 @@ export const lesson3: Lesson = {
             ],
             success: [
                 hopper('Forty-nine! In a sentence!'),
-                grace('Worked out, kept, and said. Well done, friend.'),
+                grace('Worked out, kept, and said.'),
             ],
         },
 

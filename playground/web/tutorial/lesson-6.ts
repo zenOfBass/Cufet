@@ -228,7 +228,7 @@ export const lesson6: Lesson = {
             ],
             success: [
                 hopper('Halfway, and then all the way! Phew.'),
-                grace('A loop to repeat, and an `If` to decide, each time round. Well done, friend.'),
+                grace('A loop to repeat, and an `If` to decide, each time round.'),
             ],
         },
 

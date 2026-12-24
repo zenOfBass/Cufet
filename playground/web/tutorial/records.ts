@@ -4,7 +4,7 @@
 // ★ Records can be reached straight from lesson 9, before Objects, so nothing here leans on objects
 // or on `'s`. A player who did Objects first may reach for `'s` all the same: there is a reaction.
 
-import { outputLines, sameWords } from './judge';
+import { outputLines, plainly, sameWords, typesOut, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -16,11 +16,13 @@ const refusedSaying = (a: Attempt, fragment: string) =>
 const saidLines = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output) : [];
 
 const PATCH = 'Define patch as a record with (the row 3, the hops 12).';
-const PLANS = ['Grace: row 3, 12 hops.', 'Hopper: row 4, 12 hops.'];
+/** The patch once Hopper has counted: ten hops from Beat 3 on, for the rest of the lesson. */
+const COUNTED = 'Define patch as a record with (the row 3, the hops 10).';
+const PLANS = ['Grace: row 3, 10 hops.', 'Hopper: row 4, 10 hops.'];
 
 /** The plan is a record, and Hopper's is a copy of it: not a second record typed out again. */
 const makesARecord = (code: string) => /\brecord\s+with\b/i.test(code);
-const copiesThePlan = (code: string) => /\bDefine\s+mine\s+as\s+plan\s*\./i.test(code);
+const copiesThePlan = (code: string) => /\bDefine\s+mine\s+as\s+plan\s*\./i.test(plainly(code));
 
 export const records: Lesson = {
     place: 'records',
@@ -75,25 +77,25 @@ export const records: Lesson = {
         // ── Beat 3: a copy ──────────────────────────────────────────────────────────────────
         {
             kind: 'write', who: 'hopper',
-            code: `${PATCH}\nDefine shortcut as patch.\nThe hops of shortcut becomes 5.\nState the hops of patch.\nState the hops of shortcut.`,
+            code: `${COUNTED}\nDefine shortcut as patch.\nThe hops of shortcut becomes 5.\nState the hops of patch.\nState the hops of shortcut.`,
         },
         { kind: 'say', lines: [hopper("I made my own: a shortcut! The same patch, but fewer hops. What will it say?")] },
         {
             kind: 'predict',
-            options: ['`12`, then `5`', '`5`, then `5`', '`12`, then `12`'],
+            options: ['`10`, then `5`', '`5`, then `5`', '`10`, then `10`'],
             correct: 0,
             reactions: [
-                [grace('Right. `Define shortcut as patch` made a copy, and changing the copy leaves the patch alone.')],
-                [hopper('I thought so too! But storing a record makes a copy. The shortcut is its very own.')],
+                [grace("Right. The shortcut changed, and the patch didn't.")],
+                [hopper('I thought so too! But only my shortcut changed.')],
                 [grace('The shortcut did change, to five. Only the patch stayed the same.')],
             ],
-            after: [grace('When you store a record, it gets copied. Each copy is its own, and changing one leaves the other alone.')],
+            after: [grace('`Define shortcut as patch` made a copy. Storing a record always does, and changing one leaves the other alone.')],
         },
 
         { kind: 'find', entries: ['copy'] },
 
         // ── Beat 4: only what it was told ───────────────────────────────────────────────────
-        { kind: 'write', who: 'hopper', code: `${PATCH}\nState the clover of patch.` },
+        { kind: 'write', who: 'hopper', code: `${COUNTED}\nState the clover of patch.` },
         { kind: 'say', lines: [hopper("And how much clover is there? It's the clover patch, so it must know.")] },
         {
             kind: 'predict',
@@ -113,21 +115,21 @@ export const records: Lesson = {
         { kind: 'write', who: 'grace', code: '' },
         {
             kind: 'say', lines: [
-                grace("Row three is long. Let's split up. You take row four, right beside it, the same twelve hops in."),
+                grace("Row three is long. Let's split up. You take row four, right beside it, the same ten hops in."),
                 hopper("So my plan is your plan, but one row over. I'm not typing it all again!"),
                 grace("You don't have to. Copy mine, and change your row."),
             ],
         },
         {
             kind: 'exercise',
-            task: "Make `plan`, a record with a `row` of 3 and `hops` of 12. Copy it into `mine`, and make mine's row 4. Then say both plans.",
+            task: "Make `plan`, a record with a `row` of 3 and `hops` of 10. Copy it into `mine`, and change the row of `mine` to 4. Then say both plans.",
             goal: PLANS,
-            done: a => sameWords(a, PLANS) && makesARecord(a.code) && copiesThePlan(a.code),
+            done: a => sameWords(a, PLANS) && makesARecord(a.code) && copiesThePlan(a.code) && !typesOut(a.code, PLANS),
             hints: [
                 [grace('Five lines: my plan, then your copy, then your row, then a sentence for each of us.')],
                 [hopper('Copying is just `Define mine as plan.` Then `The row of mine becomes 4.`')],
                 [grace('Here it is. Type it yourself:',
-                    'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".')],
+                    'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".')],
             ],
             reactions: [
                 {
@@ -143,12 +145,17 @@ export const records: Lesson = {
                 {
                     case: 'curly brackets',
                     when: a => refusedSaying(a, "expected '(', but found the mark '{'"),
-                    lines: [grace('A record takes round brackets: `a record with (the row 3, the hops 12)`.')],
+                    lines: [grace('A record takes round brackets: `a record with (the row 3, the hops 10)`.')],
                 },
                 {
                     case: "'s on a record",
                     when: a => refusedSaying(a, "possessive access ('s) requires an object, but got a record"),
                     lines: [grace("A record's parts are read with `the … of`: `the row of mine`.")],
+                },
+                {
+                    case: 'a copy of',
+                    when: a => refusedSaying(a, "'the copy of …'"),
+                    lines: [grace('Storing it already makes the copy. It\'s just `Define mine as plan.`')],
                 },
                 {
                     // ★ Before the next one: Cufet gives both the same words (since 2026-12-23), and the
@@ -161,6 +168,11 @@ export const records: Lesson = {
                     case: 'of without the',
                     when: a => refusedSaying(a, "reading a field needs 'the' in front"),
                     lines: [hopper("It needs its `the`! `the row of plan`.")],
+                },
+                {
+                    case: '\'s to change the row',
+                    when: a => refusedSaying(a, 'possessive assignment requires an object'),
+                    lines: [grace('A record\'s parts are changed with `of`: `The row of mine becomes 4.`')],
                 },
                 {
                     case: 'whose row?',
@@ -178,6 +190,11 @@ export const records: Lesson = {
                     lines: [grace('A row is a number, and `"4"` is text. Take off the quote marks.')],
                 },
                 {
+                    case: 'the plans, and more',
+                    when: a => a.outcome === 'ran' && saidLines(a).length > 2 && PLANS.every(plan => saidLines(a).some(line => words(line) === words(plan))),
+                    lines: [grace('Both plans are there! Now take out whatever says the rest.')],
+                },
+                {
                     case: 'the whole plan',
                     when: a => saidLines(a).some(line => line.startsWith('record(')),
                     lines: [hopper("That's the whole plan! Say it in a sentence, with holes.")],
@@ -193,12 +210,17 @@ export const records: Lesson = {
                     lines: [hopper("That's Grace's row! Mine is one over: row 4.")],
                 },
                 {
+                    case: 'the plans typed out',
+                    when: a => sameWords(a, PLANS) && typesOut(a.code, PLANS),
+                    lines: [grace('Right sentences! But you filled them in yourself. Leave holes, and let the plans do it: `{the row of plan}`.')],
+                },
+                {
                     case: 'typed out again',
                     when: a => sameWords(a, PLANS) && !copiesThePlan(a.code),
                     lines: [grace("Right sentences! But you typed my plan all over again. Copy it: `Define mine as plan.`")],
                 },
             ],
-            success: [hopper('Row four, twelve hops. Got it!')],
+            success: [hopper('Row four, ten hops. Got it!')],
         },
 
         // Off they go, each down a row. Then back.
@@ -211,7 +233,7 @@ export const records: Lesson = {
                 hopper('Nothing in row four. Well, a snail.'),
                 grace('Row three is *all* clover.'),
                 hopper("...I'll be in row three."),
-                grace('You kept two numbers together, and made a copy for each of us. Well done, friend.'),
+                grace('You kept two numbers together, and made a copy for each of us.'),
             ],
         },
 

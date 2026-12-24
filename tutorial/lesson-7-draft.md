@@ -157,7 +157,7 @@ Hello, friend!
 >
 > **Grace:** Lettuce is lunch, Hopper.
 >
-> **Hopper:** Lettuce is a friend *and* lunch. Add her to the end of the series, friend. Don't touch the loop.
+> **Hopper:** Lettuce is a friend *and* lunch. Put her at the end of the series, friend. Don't touch the loop.
 
 *The editor holds the program from Beat 3. Done when the output is the three greetings and then
 `Hello, Lettuce!`, and the loop is unchanged.*
@@ -180,6 +180,8 @@ Hello, friend!
 | --- | --- | --- |
 | `Insert "Lettuce" into friends.` | Runs, prints the four greetings | **Done.** **Grace:** `Insert` adds to a series that's already made. That works too, and you never touched the loop. |
 | `Lettuce` without quote marks | `Line 1, column 63: 'Lettuce' starts with a capital letter, so it can't be a name. …` | **Grace:** Without quote marks, Cufet thinks `Lettuce` is a variable. Each friend in the series is text, in quote marks. |
+| `Add "Lettuce" to friends.` | `'Add' is not a statement any more — it became 'Insert … into'. …` | **Grace:** You can do it without a new line. Put `"Lettuce"` in the first one, inside the round brackets, after `"friend"`. |
+| `"friend" and "Lettuce"` | `That doesn't work: 'and' needs both sides to be the same kind of thing.` and more | **Hopper:** No `and` in a series! Just a comma between each friend. |
 | No comma before `"Lettuce"` | `Line 1, column 62: expected ')', but found the text "Lettuce".` | **Hopper:** Every friend needs a comma between them and the next! |
 | A second `Define friends` line | `That doesn't work: 'friends' is already defined in this scope.` and more | **Grace:** One `Define` per variable. Add Lettuce to the line that's already there. |
 | `"lettuce"`, with a small l | Prints `Hello, lettuce!`, but isn't done | **Hopper:** Lettuce has a big L! Cufet says exactly what's in the quote marks. |
@@ -278,6 +280,8 @@ I hopped 10 times!
 | `The total becomes total + 1.` | Runs, prints `I hopped 3 times!` | **Hopper:** That counted the days! Add on that day's hops, not just one. |
 | `State total.` | Runs, prints `10` | **Hopper:** Ten! That's it! Now say it in a sentence: `"I hopped {total} times!"` |
 | `For each count in hops:` | `expected ',', but found the mark ':'.` | **Grace:** A `For each` line ends with `, repeat:`. |
+| `State "I hopped total times!".` | Runs, prints `I hopped total times!` | **Hopper:** It said the *word* total! The variable needs a hole, in curly brackets: `{total}`. |
+| `For each count in hops, repeat, the total becomes …` | `expected ':', but found the mark ','.` | **Grace:** After `repeat` comes a colon. The adding goes on a line of its own under it, and `Done.` closes the loop. |
 | `total + count.` on its own line | `expected 'becomes', but found the mark '+'.` | **Grace:** That adds them, but nothing keeps it. Write `The total becomes`, and then the adding. |
 
 ## Before the lesson ends

@@ -69,7 +69,7 @@ Hello, Maria!
 
 > **Grace:** A `void` function does its job and hands nothing back. No `Return` needed, and you cast it on its own line, like `State`.
 
-## Beat 2: doing nothing (Predict)
+## Beat 2: doing nothing (Will it run?)
 
 > **Maria:** When a rabbit is tired, what does she do?
 >
@@ -87,13 +87,12 @@ Cast rest.
 State "Done resting.".
 ```
 
-> **Maria:** What will it say?
+> **Maria:** Will it run?
 
-*The output box asks: **What will appear here?** Three buttons:*
+*The output box asks: **Will it run?** Two buttons. This is the only one of these questions whose answer is Runs.*
 
-- **A.** `Ready?`, then `Done resting.`
-- **B.** `Ready?`, `void`, then `Done resting.`
-- **C.** Cufet refuses it: `rest` is empty
+- **A.** Runs
+- **B.** Refused
 
 *The player picks one and presses Run.*
 
@@ -106,7 +105,7 @@ Done resting.
 
 > **Maria:** Yes.
 
-**If they chose B or C:**
+**If they chose B:**
 
 > **Hopper:** There's nothing inside `rest`, so it does nothing. And Cufet's fine with that!
 
@@ -244,9 +243,12 @@ Hop 2!
 | Only one `Done.` | `this 'Bind' opens a block, and the file ended before its 'Done.'.` and more | **Hopper:** Two colons, two `Done.`s: one for the loop, one for the function. |
 | No function: the hops written out by hand | Prints the right lines, but isn't done | **Grace:** Right lines, but the task was `hop`. Put it in a `Bind`. |
 | No loop: just `State "Hop {times}!".` | Runs, prints `Hop 3!`, then `Hop 2!` | **Hopper:** That's only one hop each time! Count up from one, with a loop, like my hop counter. |
-| `State` before `becomes` | Runs, prints `Hop 0!` first | **Hopper:** Hop zero again! Count the hop before you say it. |
+| `State` before `becomes` | Runs, prints `Hop 0!` first | **Hopper:** Hop zero? Count the hop before you say it. |
 | Counts down from `times` | Runs, prints the hops backwards | **Hopper:** You're counting down! That's for rockets. Hops go up, from one. |
 | A `Return` inside `hop` | `That doesn't work: this function is declared void — it gives nothing back.` and more | **Grace:** `hop` gives nothing back, so it doesn't need a `Return`. Take that line out. |
+| `Define hops as 0.` above the `Bind` | `That doesn't work: 'hops' is a top-level value, but function and method bodies can't see top-level data.` and more | **Grace:** `hop` can't see what's outside it. Move that `Define` inside, under the `Bind` line. |
+| `Bind hop, given (the number times):` | `expected 'to', but found the mark ','.` | **Grace:** First what it gives back, then its name: `Bind void to hop`. |
+| `For each n in times, repeat:` | `That doesn't work: times is a number, not a series.` and more | **Grace:** `times` is one number, so there's nothing in it to go through. Count up to it with `While`. |
 | No `given` at all | `That doesn't work: 'times' isn't defined.` and more | **Grace:** `hop` has to say what it needs: `given (the number times)`. |
 
 ## Before the lesson ends
@@ -255,7 +257,7 @@ Hop 2!
 >
 > **Maria:** You just did.
 >
-> **Hopper:** Another thing, then. Grace and I want to be Real. How do we get there?
+> **Hopper:** Another thing, then. Grace and I want to be *real*. How do we get there?
 >
 > **Maria:** You'll find your way out through the garden.
 >

@@ -1,7 +1,7 @@
 // Lesson 5: choosing. The words are tutorial/lesson-5-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { plainly, sameWords, withoutTexts } from './judge';
+import { cutoffOf, plainly, sameWords, withoutTexts } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -16,6 +16,12 @@ const decides = (code: string) => /^\s*If\b/im.test(code) && /^\s*Otherwise\b/im
 
 /** The question asks whether hops IS five, which is right for 5 and 2 and wrong for 6. */
 const asksForFive = (code: string) => /(If|when)\s+hops\s+is\s+5\b/i.test(plainly(code));
+
+/** It asks about another number than three: `greater than 4` says the right thing for 5 and 2 too. */
+const wrongNumber = (code: string) => (cutoffOf(code) ?? 4) !== 4;
+
+/** Three hops or fewer to start with, which is the next exercise's: the answer is then the other side's. */
+const startsLow = (code: string) => /^\s*Define\s+hops\s+as\s+[0-3]\s*\./im.test(plainly(code));
 
 const OTHER_WAY = ['Hop 2!', 'Keep going!'];
 const TIRED = ['Rest!'];
@@ -120,6 +126,16 @@ export const lesson5: Lesson = {
                     lines: [grace('`Otherwise` only makes sense after an `If`. Move it below.')],
                 },
                 {
+                    case: 'If hops is not',
+                    when: a => sameWords(a, OTHER_WAY) && /^\s*If\s+hops\s+is\s+not\s+(?:equal\s+to\s+)?3\b/im.test(plainly(a.code)) && !/^\s*Otherwise\b/im.test(a.code),
+                    lines: [grace('That works! But it asks the same question twice. `Otherwise` does it without asking again. Try it.')],
+                },
+                {
+                    case: 'no question at all',
+                    when: a => sameWords(a, OTHER_WAY) && (a.code.match(/^\s*If\b/gim) ?? []).length === 1 && !/^\s*Otherwise\b/im.test(a.code),
+                    lines: [hopper('Right for two hops! But that line runs every time, even when I\'m resting. Start it with `Otherwise`.')],
+                },
+                {
                     case: 'a second If',
                     when: a => sameWords(a, OTHER_WAY) && !/^\s*Otherwise\b/im.test(a.code),
                     lines: [grace('That works for two. But `Otherwise` catches every other number too, not just two. Try it with `Otherwise`.')],
@@ -169,7 +185,7 @@ export const lesson5: Lesson = {
             start: '',
             task: 'Say "Rest!" when hops is greater than 3, and "Keep going!" when it isn\'t. Start with `Define hops as 5.`',
             goal: TIRED,
-            done: a => sameWords(a, TIRED) && decides(a.code) && !asksForFive(a.code),
+            done: a => sameWords(a, TIRED) && decides(a.code) && !asksForFive(a.code) && !wrongNumber(a.code) && !startsLow(a.code),
             hints: [
                 [grace('Three lines: give `hops` a value, then `If`, then `Otherwise`.')],
                 [hopper('The question is `hops is greater than 3`!')],
@@ -179,15 +195,25 @@ export const lesson5: Lesson = {
             reactions: [
                 {
                     case: 'when for If',
-                    when: a => sameWords(a, TIRED) && usesWhen(a.code) && !asksForFive(a.code),
+                    when: a => sameWords(a, TIRED) && usesWhen(a.code) && !asksForFive(a.code) && !wrongNumber(a.code) && !startsLow(a.code),
                     lines: [grace("`when` and `otherwise`, all in one line. That's another way to choose, and it works just as well.")],
                     done: true,
                 },
                 {
                     case: 'the > sign',
-                    when: a => sameWords(a, TIRED) && decides(a.code) && /If\s+hops\s*>\s*3\b/i.test(plainly(a.code)),
+                    when: a => sameWords(a, TIRED) && decides(a.code) && /If\s+hops\s*>\s*3\b/i.test(plainly(a.code)) && !startsLow(a.code),
                     lines: [hopper('`>` means "is greater than". Cufet knows both!')],
                     done: true,
+                },
+                {
+                    case: 'too few hops to start',
+                    when: a => a.outcome === 'ran' && startsLow(a.code),
+                    lines: [hopper("But I've hopped *five* times, friend! Start with `Define hops as 5.`")],
+                },
+                {
+                    case: 'the wrong number of hops',
+                    when: a => a.outcome === 'ran' && (decides(a.code) || usesWhen(a.code)) && wrongNumber(a.code),
+                    lines: [hopper('Nearly! But I said more than *three* hops. Check the number in your question.')],
                 },
                 {
                     case: 'Rest! with no If',
@@ -234,15 +260,36 @@ export const lesson5: Lesson = {
         },
         {
             kind: 'exercise',
-            task: 'Change just the first line to `Define hops as 2.`, and run it again.',
+            task: 'Change just the first line, to `Define hops as 2.` Then run it again.',
             goal: NOT_TIRED,
-            done: a => sameWords(a, NOT_TIRED) && (decides(a.code) || usesWhen(a.code)) && /^\s*Define\s+hops\s+as\s+[0-3]\s*\./im.test(plainly(a.code)),
+            done: a => sameWords(a, NOT_TIRED) && (decides(a.code) || usesWhen(a.code)) && startsLow(a.code),
             hints: [],
-            reactions: [],
+            reactions: [
+                {
+                    case: 'the deciding gone',
+                    when: a => sameWords(a, NOT_TIRED) && !decides(a.code) && !usesWhen(a.code),
+                    lines: [hopper('That always says "Keep going!" Put the `If` and the `Otherwise` back, and change only the first line.')],
+                },
+                {
+                    case: 'the question changed instead',
+                    when: a => sameWords(a, NOT_TIRED) && !startsLow(a.code),
+                    lines: [grace('Right words! But leave the question as it was. Change only the first line, to `Define hops as 2.`')],
+                },
+                {
+                    case: 'nothing said for two hops',
+                    when: a => a.outcome === 'ran' && a.output.trim() === '',
+                    lines: [grace("It didn't say anything! The `Otherwise` line is gone. Put it back under the `If`.")],
+                },
+                {
+                    case: 'still five hops',
+                    when: a => sameWords(a, TIRED) && !startsLow(a.code),
+                    lines: [hopper("That's still five hops! The first line has to say 2 now.")],
+                },
+            ],
             success: [
                 hopper('It knew when I was tired! Both times!'),
-                grace("You didn't touch the `If`, and it still got it right. That's the program deciding. Well done, friend."),
-                hopper('Do you think Real rabbits get tired?'),
+                grace("You didn't touch the `If`, and it still got it right. That's the program deciding."),
+                hopper('Do you think *real* rabbits get tired?'),
                 grace('We get tired.'),
                 hopper('...Huh.'),
             ],

@@ -5,7 +5,7 @@
 // ★ A garden lesson has no number: it is known by its place on the map (`things`), opened from the
 // map at `?at=things`, and ends by opening the map again.
 
-import { outputLines, sameWords } from './judge';
+import { outputLines, sameWords, typesOut, withoutTexts } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -139,7 +139,7 @@ export const objects: Lesson = {
             kind: 'exercise',
             task: 'Describe a `carrot`, with a number `size` and a text `taste`. Make `lunch`, nine long and crunchy, and `dinner`, four long and soft. Say each one\'s size and taste.',
             goal: CARROTS,
-            done: a => sameWords(a, CARROTS) && describesACarrot(a.code) && makesTwoCarrots(a.code),
+            done: a => sameWords(a, CARROTS) && describesACarrot(a.code) && makesTwoCarrots(a.code) && !typesOut(a.code, CARROTS),
             hints: [
                 [grace('Five lines: what a carrot is, then making `lunch`, then making `dinner`, then a sentence for each.')],
                 [hopper("It starts just like the flower! `Define object carrot with`, and then its two fields in round brackets.")],
@@ -168,6 +168,11 @@ export const objects: Lesson = {
                     lines: [grace("That line ends with a period. There's nothing more to say about a carrot yet.")],
                 },
                 {
+                    case: 'Carrot with a capital',
+                    when: a => refusedSaying(a, "'Carrot' starts with a capital letter"),
+                    lines: [hopper('Names start with a small letter! `carrot`, not `Carrot`.')],
+                },
+                {
                     case: 'a carrot, not a new carrot',
                     when: a => refusedSaying(a, "expected '.', but found the mark '{'"),
                     lines: [hopper('It has to be a *new* carrot! `a new carrot`.')],
@@ -176,6 +181,16 @@ export const objects: Lesson = {
                     case: 'round brackets to make one',
                     when: a => refusedSaying(a, 'looks like a call') && /\bnew\s+carrot\s*\(/i.test(a.code),
                     lines: [hopper("Curly brackets for making one! Round ones are for saying what it is.")],
+                },
+                {
+                    case: 'a dot for the size',
+                    when: a => a.outcome === 'refused' && /\b(?:lunch|dinner)\.(?:size|taste)\b/i.test(a.code),
+                    lines: [grace('No dot. Write it the way you\'d say it: `lunch\'s size`.')],
+                },
+                {
+                    case: 'is between the field and its value',
+                    when: a => a.outcome === 'refused' && /\bthe\s+(?:size|taste)(?:\s+is\b|\s+as\b|\s*[=:])/i.test(withoutTexts(a.code)),
+                    lines: [grace('Nothing goes in between: `the size 9`, and `the taste "crunchy"`.')],
                 },
                 {
                     case: 'filling in without the',
@@ -226,6 +241,11 @@ export const objects: Lesson = {
                     case: 'mixed up',
                     when: a => a.outcome === 'ran' && outputLines(a.output).some(line => /^lunch\b.*\b(4|soft)\b|^dinner\b.*\b(9|crunchy)\b/i.test(line)),
                     lines: [hopper('No, no, lunch is the *crunchy* one! See, they swapped in your head too.')],
+                },
+                {
+                    case: 'the carrots typed out',
+                    when: a => sameWords(a, CARROTS) && typesOut(a.code, CARROTS),
+                    lines: [grace("Right sentences! But you filled them in yourself. Leave holes, and let the carrots do it: `{lunch's size}`.")],
                 },
                 {
                     case: 'four loose variables',

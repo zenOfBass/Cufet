@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { respond, guessIsRight, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -95,6 +95,52 @@ const SAMPLES = {
     'the hops count down': 'Bind void to hop, given (the number times):\n    While times is greater than 0, repeat:\n        State "Hop {times}!".\n        The times becomes times - 1.\n    Done.\nDone.\nCast hop on (3).\nCast hop on (2).',
     'a Return in a void function': 'Bind void to hop, given (the number times):\n    Define hops as 0.\n    While hops is less than times, repeat:\n        The hops becomes hops + 1.\n        State "Hop {hops}!".\n    Done.\n    Return void.\nDone.\nCast hop on (3).\nCast hop on (2).',
     'times never given': 'Bind void to hop:\n    Define hops as 0.\n    While hops is less than times, repeat:\n        The hops becomes hops + 1.\n        State "Hop {hops}!".\n    Done.\nDone.\nCast hop on (3).\nCast hop on (2).',
+
+    'another number than six': 'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number but void is 8.\nState "We have {hour - 6} hours.".',
+    // What the play-testers typed that got a wrong or a general reply (2026-12-24).
+    'Grace again': 'State "Hello, Grace!".',
+    'the question alone': 'State "What is 12 * 12?".',
+    '= for Define': 'answer = 13 * 13.\nState "The answer is {answer}.".',
+    'the hole gone': 'Define answer as 13 * 13.\nState "The answer is (answer).".',
+    'If hops is not': 'Define hops as 2.\nState "Hop {hops}!".\nIf hops is 3, state "Rest!".\nIf hops is not 3, state "Keep going!".',
+    'no question at all': 'Define hops as 2.\nState "Hop {hops}!".\nIf hops is 3, state "Rest!".\nState "Keep going!".',
+    'the deciding gone': 'Define hops as 2.\nState "Keep going!".',
+    'the question changed instead': 'Define hops as 5.\nIf hops is greater than 6, state "Rest!".\nOtherwise, state "Keep going!".',
+    'nothing said for two hops': 'Define hops as 2.\nIf hops is greater than 3, state "Rest!".',
+    'still five hops': 'Define hops as 5.\nIf hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".',
+    'Add for Lettuce': 'Define friends as a series with ("Grace", "Hopper", "friend").\nAdd "Lettuce" to friends.\nFor each name in friends, repeat:\n    State "Hello, {name}!".\nDone.',
+    'and before Lettuce': 'Define friends as a series with ("Grace", "Hopper", "friend" and "Lettuce").\nFor each name in friends, repeat:\n    State "Hello, {name}!".\nDone.',
+    'the total without a hole': 'Define hops as a series with (3, 5, 2).\nDefine total as 0.\nFor each count in hops, repeat:\n    The total becomes total + count.\nDone.\nState "I hopped total times!".',
+    'a comma after repeat': 'Define hops as a series with (3, 5, 2).\nDefine total as 0.\nFor each count in hops, repeat, the total becomes total + count.\nState "I hopped {total} times!".',
+    'no cast': 'Bind number to add-up, given (the series of numbers days):\n    Define total as 0.\n    For each count in days, repeat:\n        The total becomes total + count.\n    Done.\n    Return total.\nDone.\nState cast add-up on (a series with (3, 5, 2)).\nState cast add-up on (a series with (4, 1, 6)).\nState add-up on (a series with (0, 0, 0)).',
+    'give back for return': 'Bind text to cheer, given (the number hops):\n    If hops is greater than 3, give back "Rest!".\n    Otherwise, give back "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
+    'the count outside hop': 'Define hops as 0.\nBind void to hop, given (the number times):\n    While hops is less than times, repeat:\n        The hops becomes hops + 1.\n        State "Hop {hops}!".\n    Done.\nDone.\nCast hop on (3).\nCast hop on (2).',
+    'nothing said about what it gives back': 'Bind hop, given (the number times):\n    Define hops as 0.\n    While hops is less than times, repeat:\n        The hops becomes hops + 1.\n        State "Hop {hops}!".\n    Done.\nDone.\nCast hop on (3).\nCast hop on (2).',
+    'For each in a number': 'Bind void to hop, given (the number times):\n    For each n in times, repeat:\n        State "Hop {n}!".\n    Done.\nDone.\nCast hop on (3).\nCast hop on (2).',
+    'a dot for the size': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "Lunch is {lunch.size} long, and {lunch.taste}.".',
+    'is between the field and its value': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size is 9, the taste is "crunchy" }.\nState lunch.',
+    'bite outside the carrot': 'Define object carrot with (the number size, the text taste).\nBind void to bite:\n    One\'s size becomes one\'s size - 1.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.',
+    'a bite not kept': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\n',
+    '\'s to change the row': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe mine\'s row becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'the plans, and more': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".\nState the row of mine.',
+    'six swallowed by but void is': 'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the last of words converted to number.\nState "We have {hour but void is 6 - 6} hours.".',
+    'a word from the whole note': 'Define note as "Back at 8".\nDefine hour as the third of note converted to number but void is 6.\nState "We have {hour - 6} hours.".',
+
+    // The right words, from a program that didn't do the work (audit, 2026-12-23).
+    'thirteen thirteens by hand': 'Define answer as 169.\nState "The answer is {answer}.".',
+    'seven sevens by hand': 'Define answer as 49.\nState "The answer is {answer}.".',
+    'times without the star': 'Define answer as 7 times 7.\nState "The answer is {answer}.".',
+    'a variable nobody says': 'Define hops as 0.\nThe hops becomes 1.\nState "Hop 1!".\nState "Hop 2!".\nState "Hop 3!".',
+    'too few hops to start': 'Define hops as 2.\nIf hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".',
+    'the wrong number of hops': 'Define hops as 5.\nIf hops is greater than 4, state "Rest!".\nOtherwise, state "Keep going!".',
+    'cheer never asked': 'Bind text to cheer, given (the number hops):\n    Return "Rest!".\nDone.\nState "Rest!".\nState "Keep going!".',
+    'cheer asks for the wrong number': 'Bind text to cheer, given (the number hops):\n    If hops is greater than 2, return "Rest!".\n    Otherwise, return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
+    'Carrot with a capital': 'Define object Carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nDefine dinner as a new carrot { the size 4, the taste "soft" }.\nState lunch.',
+    'the carrots typed out': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nDefine dinner as a new carrot { the size 4, the taste "soft" }.\nState "Lunch is 9 long, and crunchy.".\nState "Dinner is 4 long, and soft.".',
+    'the size typed out': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is 7 long.".',
+    'one big bite': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 2.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+    'a copy of': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as a copy of plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'the plans typed out': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nState "Grace: row 3, 10 hops.".\nState "Hopper: row 4, 10 hops.".',
 
     'all in small letters': 'State "hello, grace!".',
     'unchanged': 'State "Hello, rabbits!".',
@@ -216,19 +262,19 @@ const SAMPLES = {
     'mixed up': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 4, the taste "soft" }.\nDefine dinner as a new carrot { the size 9, the taste "crunchy" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".',
     'four loose variables': 'Define lunch-size as 9.\nDefine lunch-taste as "crunchy".\nDefine dinner-size as 4.\nDefine dinner-taste as "soft".\nState "Lunch is {lunch-size} long, and {lunch-taste}.".\nState "Dinner is {dinner-size} long, and {dinner-taste}.".',
     // Records (the garden)
-    'a part without the': 'Define plan as a record with (row 3, hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
-    'a record without with': 'Define plan as a record (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
-    'curly brackets': 'Define plan as a record with { the row 3, the hops 12 }.\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
-    '\'s on a record': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {plan\'s row}, {plan\'s hops} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
-    'of without the': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState row of plan.',
-    'a hole without the': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {row of plan}, {hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
-    'whose row?': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {row}, {hops} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
-    'a part it does not have': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the clover of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
-    'the row as text': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes "4".\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
-    'the whole plan': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState plan.\nState mine.',
-    'Grace\'s row changed': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of plan becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
-    'Hopper\'s row not changed': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
-    'typed out again': 'Define plan as a record with (the row 3, the hops 12).\nDefine mine as a record with (the row 4, the hops 12).\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'a part without the': 'Define plan as a record with (row 3, hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'a record without with': 'Define plan as a record (the row 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'curly brackets': 'Define plan as a record with { the row 3, the hops 10 }.\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    '\'s on a record': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {plan\'s row}, {plan\'s hops} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'of without the': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState row of plan.',
+    'a hole without the': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {row of plan}, {hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'whose row?': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {row}, {hops} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'a part it does not have': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the clover of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'the row as text': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes "4".\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'the whole plan': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState plan.\nState mine.',
+    'Grace\'s row changed': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of plan becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'Hopper\'s row not changed': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'typed out again': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as a record with (the row 4, the hops 10).\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
     // Text (the garden)
     'still text': 'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words.\nState "We have {hour - 6} hours.".',
     'no but void is': 'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number.\nState "We have {hour - 6} hours.".',
@@ -284,6 +330,9 @@ const DONE = {
         [
             'Define hops as 5.\nIf hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".',
             'Define hops as 5.\nIf hops is greater than 3:\n    State "Rest!".\nDone.\nOtherwise:\n    State "Keep going!".\nDone.',
+            'Define hops as 5.\nIf hops is 4 or more, state "Rest!".\nOtherwise, state "Keep going!".',
+            'Define hops as 5.\nIf hops is less than 4, state "Keep going!".\nOtherwise, state "Rest!".',
+            'Define hops as 5.\nIf hops is 3 or less, state "Keep going!".\nOtherwise, state "Rest!".',
         ],
         ['Define hops as 2.\nIf hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".', 'Define the number hops as 2.\nIf the hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".', 'Define hops as 2.\nState "Rest!" when hops is greater than 3, otherwise "Keep going!".', 'define hops as 2.\nif hops is greater than 3, state "Rest!".\notherwise, state "Keep going!".'],
     ],
@@ -329,17 +378,20 @@ const DONE = {
     ],
     records: [
         [
-            'Define plan as a record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
-            'Define plan as a record with (the hops 12, the row 3).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
-            'Define plan as record with (the row 3, the hops 12).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+            'Define plan as a record with (the row 3, the hops 10).\nDefine mine as the plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+            'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+            'Define plan as a record with (the hops 10, the row 3).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+            'Define plan as record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
         ],
     ],
     text: [
         [
+            'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as (the third of words) converted to a number but void is 6.\nState "We have {hour - 6} hours.".',
+            'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number.\nState "We have {(hour but void is 6) - 6} hours.".',
             'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number but void is 6.\nState "We have {hour - 6} hours.".',
             'Define note as "Back at 8".\nDefine hour as the last 1 characters of note converted to number but void is 6.\nState "We have {hour - 6} hours.".',
             'Define note as "Back at 8".\nDefine hour as (replace "Back at " with "" in note) converted to number but void is 6.\nState "We have {hour - 6} hours.".',
-            'Define note as "Back at 8".\nState "We have {(the last of (note split by " ") converted to number but void is 0) - 6} hours.".',
+            'Define note as "Back at 8".\nState "We have {(the last of (note split by " ") converted to number but void is 6) - 6} hours.".',
             'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number but void is 6.\nState "We have " joined to (hour - 6) converted to text joined to " hours.".',
             'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number.\nIf hour is not void, state "We have {hour - 6} hours.".',
         ],
@@ -370,6 +422,21 @@ test('a garden lesson is a place on the map, and none is a lesson of the way her
     }
 });
 
+test('the choices: "Will it run?" is not always Refused', () => {
+    const asked = Object.values(lessons).flatMap(lesson => lesson?.steps ?? []).filter(step => step.asks === 'runs');
+    for (const answer of ['Runs', 'Refused'])
+        assert.ok(asked.some(step => step.options[step.correct] === answer), `no "Will it run?" has the answer ${answer}`);
+});
+
+test('the number a question turns on, or none where it cannot be read', () => {
+    const { cutoffOf } = lessons;
+    for (const question of ['is greater than 3', '> 3', 'is 4 or more', '>= 4', 'is less than 4', 'is not greater than 3', 'is 3 or less'])
+        assert.equal(cutoffOf(`If the hops ${question}, state "Rest!".`), 4, question);
+    assert.equal(cutoffOf('State "Rest!" when hops is greater than 4, otherwise "Keep going!".'), 5);
+    for (const question of ['hops is 5', '3 is less than hops', 'cast tired on (hops)'])
+        assert.equal(cutoffOf(`If ${question}, state "Rest!".`), undefined, question);
+});
+
 test('a typed guess: the whole line, or its one number alone', () => {
     const { guessIsRight } = lessons;
     for (const guess of ['50', 'The answer is 50.', 'the answer is 50'])
@@ -392,6 +459,9 @@ const COMMON_SAMPLES = {
     'a side without its Done': 'Define hops as 5.\nIf hops is 5:\n    State "Rest!".\nOtherwise:\n    State "Go!".\nDone.',
     'a space in a name': 'Define my hops as 2.\nState 2.',
     'the same variable twice': 'Define hops as 2.\nDefine hops as 3.',
+    'more than': 'Define hops as 5.\nIf hops is more than 3, state "Rest!".',
+    'a question with no is': 'Define hops as 5.\nIf hops greater than 3, state "Rest!".',
+    'another way to compare': 'Define hops as 0.\nWhile hops is at most 9, repeat:\n    The hops becomes hops + 1.\nDone.',
     'a variable nobody defined': 'State hops.',
     'no period on the last line': 'State "Hi"',
     'no period at the end of a line': 'Define hops as 2\nState hops.',

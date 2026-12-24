@@ -177,7 +177,7 @@ Define lunch as a new carrot { the size 9, the taste "crunchy" }.
 >
 > **Hopper:** Two bites! Then tell me how long it is, so I know how much is left for later.
 
-*Task: "Give `carrot` a method called `bite` that makes it one shorter. Bite `lunch` twice, then make it say how long it is." Goal: `It is 7 long.` Done when it says that, a `bite` is bound as `void`, and it is cast.*
+*Task: "Give `carrot` a method called `bite` that makes it one shorter. Bite `lunch` twice, then make it say how long it is." Goal: `It is 7 long.` Done when it says that, a `bite` is bound as `void`, it is cast twice (or in a loop), and the sentence isn't typed out whole.*
 
 ### The hint ladder
 
@@ -193,6 +193,8 @@ Define lunch as a new carrot { the size 9, the taste "crunchy" }.
 | No `Done.` for the carrot | `Line 5, column 1: an object's body holds only 'Bind …', 'Get …' and 'Set …' definitions …` | **Grace:** The carrot needs its own `Done.`, after the method's. Two colons, two `Done.`s. |
 | `lunch's bite.` with no `Cast` | `Line 7, column 13: expected 'becomes', but found the mark '.'.` | **Hopper:** To make it do something, `Cast` it! `Cast lunch's bite.` |
 | `Cast bite.` | `That doesn't work: 'bite' isn't defined, so there is nothing to cast.` | **Grace:** Whose bite? `Cast lunch's bite.` |
+| `bite` on its own, not inside the carrot | `That doesn't work: 'one' isn't defined.` and more | **Grace:** `one` only means something inside the carrot. End the carrot's line with a colon, put `bite` under it, and close the carrot with its own `Done.` |
+| `One's size - 1.` | `expected 'becomes', but found the mark '-'.` | **Grace:** That takes one off, but nothing keeps it. The whole line is `One's size becomes one's size - 1.` |
 | `The size becomes size - 1.` | `That doesn't work: 'size' isn't defined.` | **Grace:** Inside a method, the carrot's own size is `one's size`. |
 | `The lunch's size becomes …` in the method | `That doesn't work: 'lunch' isn't defined.` (A function or method uses the names it can see where it is WRITTEN) | **Grace:** The method doesn't know `lunch`. Whichever carrot it's cast on is `one`. |
 | `Bind number to bite` | `… method 'bite' is declared to give back a number, but it can reach its end without returning one.` | **Grace:** `bite` doesn't give anything back. That's `void`. |
@@ -201,6 +203,8 @@ Define lunch as a new carrot { the size 9, the taste "crunchy" }.
 | One bite | `It is 8 long.` | **Hopper:** Only one bite? I want two! |
 | `+ 1` | `It is 11 long.` | **Hopper:** It *grew*! A bite makes it shorter. |
 | Two taken off by hand, no method | `It is 7 long.`, not done | **Grace:** Right answer! But teach the carrot to be bitten: give it a `bite` method. |
+| `State "It is 7 long.".` | Prints the right line, but isn't done | **Grace:** You counted that yourself! Leave a hole, and let the carrot say it: `{lunch's size}`. |
+| A `bite` that takes two, cast once | `It is 7 long.`, not done | **Hopper:** Seven! But that was one *big* bite, and I want two. One off each time! |
 
 *Done:*
 
@@ -208,11 +212,11 @@ Define lunch as a new carrot { the size 9, the taste "crunchy" }.
 
 *Hopper hops to lunch and takes two bites, and it gets shorter by two. He hops home.*
 
-> **Grace:** You taught a carrot to be bitten, and to keep count. Well done, friend.
+> **Grace:** You taught a carrot to be bitten, and to keep count.
 
 ## Before it ends
 
-> **Hopper:** Do you think Real rabbits save some for later?
+> **Hopper:** Do you think *real* rabbits save some for later?
 >
 > **Grace:** You just did.
 >

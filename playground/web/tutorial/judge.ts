@@ -82,6 +82,34 @@ export function plainly(code: string): string {
 export const withoutTexts = (code: string) => code.replace(/"[^"\n]*"/g, '""');
 
 /**
+ * True when a line of `goal` is typed out whole in the code, with no hole in it. The output is then
+ * right and the program did none of the work, so an exercise whose point is that work asks this too.
+ */
+export function typesOut(code: string, goal: readonly string[]): boolean {
+    const texts = (code.match(/"[^"\n]*"/g) ?? []).map(words);
+    return goal.some(line => texts.includes(words(line)));
+}
+
+/**
+ * The first whole number on the high side of the code's question: 4 for `is greater than 3`, for
+ * `is 4 or more`, and for `is less than 4` with the sides the other way round. Undefined for a
+ * question it can't read, which nobody should be told off for.
+ *
+ * Lessons 5 and 8 ask for "more than three" and run it with 5 and 2, so `greater than 4` and
+ * `greater than 2` print the right words too.
+ */
+export function cutoffOf(code: string): number | undefined {
+    const asked = /\b(?:If|when)\s+[a-z][\w-]*\s+(is\s+greater\s+than|is\s+not\s+greater\s+than|is\s+less\s+than|is\s+not\s+less\s+than|is|>=|<=|>|<)\s*(\d+)(?:\s+or\s+(more|less))?\s*[,:]/i.exec(plainly(code));
+    if (!asked) return undefined;
+    const [, how, number, or] = asked, n = Number(number);
+    switch (how!.toLowerCase().replace(/\s+/g, ' ')) {
+        case 'is': return or === undefined ? undefined : or.toLowerCase() === 'more' ? n : n + 1;
+        case 'is greater than': case '>': case 'is not greater than': case '<=': return n + 1;
+        default: return n;
+    }
+}
+
+/**
  * What an attempt means for a step: the reaction to say, if any, and whether the step is done.
  *
  * ★★ THE ORDER IS THE RULE, and it was wrong once. A reaction that FINISHES the step (a remark on a
@@ -185,7 +213,9 @@ export const COMMON_SLIPS: Reaction[] = [
     },
     {
         case: 'a number in words',
-        when: a => a.outcome === 'refused' && /'(zero|one|two|three|four|five|six|seven|eight|nine|ten)' isn't defined/.test(a.output),
+        when: a => a.outcome === 'refused' && /'(zero|one|two|three|four|five|six|seven|eight|nine|ten)' isn't defined/.test(a.output)
+            // `one's` is a method's own object, not the number (play-tested: a method outside its object).
+            && !(/'one' isn't defined/.test(a.output) && /\bone's\b/i.test(a.code)),
         lines: [{ who: 'grace', text: 'Numbers are written in digits: `3`, not `three`.' }],
     },
     {
@@ -202,6 +232,21 @@ export const COMMON_SLIPS: Reaction[] = [
         case: 'the same variable twice',
         when: a => a.outcome === 'refused' && refused(a, 'is already defined in this scope'),
         lines: [{ who: 'grace', text: "There's already a variable with that name here. Give this one a different name, or leave its `Define` out." }],
+    },
+    {
+        case: 'more than',
+        when: a => refused(a, "'is more than' isn't a comparison") || refused(a, "before 'more'"),
+        lines: [{ who: 'grace', text: "Cufet's words for that are `is greater than`." }],
+    },
+    {
+        case: 'a question with no is',
+        when: a => refused(a, "'is' is missing before"),
+        lines: [{ who: 'grace', text: 'The question needs its `is`: `is greater than`, or `is less than`.' }],
+    },
+    {
+        case: 'another way to compare',
+        when: a => a.outcome === 'refused' && /(?:before|found the name) '(?:least|most)'|expected a value, but found the word 'or'/.test(a.output),
+        lines: [{ who: 'grace', text: "Cufet doesn't know that way of asking. It knows `is greater than`, and `is less than`." }],
     },
     {
         case: 'a variable nobody defined',

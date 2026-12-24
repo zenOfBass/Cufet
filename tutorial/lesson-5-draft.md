@@ -145,6 +145,8 @@ Keep going!
 | `Otherwise state "Keep going!".` | `Line 4, column 11: Cufet needs a comma or a colon before 'state': …` | **Grace:** `Otherwise` needs a comma after it, the same as the `If` line. |
 | `Else, state "Keep going!".` | `Line 4, column 1: 'Else' isn't a word Cufet knows to start a line with. Cufet says 'Otherwise'.` | **Hopper:** Some languages say "else". Cufet says `Otherwise`. |
 | The `Otherwise` line above the `If` | `Line 3, column 1: 'Otherwise' has to come straight after an 'If' (after its 'Done.', in the block form), with nothing in between. Is something between them, or is the 'If' missing?` | **Grace:** `Otherwise` only makes sense after an `If`. Move it below. |
+| A second `If`: `If hops is not 3, state "Keep going!".` | Runs, prints the right lines, but isn't done | **Grace:** That works! But it asks the same question twice. `Otherwise` does it without asking again. Try it. |
+| Just `State "Keep going!".` under the `If` | Runs, prints the right lines, but isn't done | **Hopper:** Right for two hops! But that line runs every time, even when I'm resting. Start it with `Otherwise`. |
 | A second `If`: `If hops is 2, state "Keep going!".` | Runs, prints the right lines, but isn't done | **Grace:** That works for two. But `Otherwise` catches every other number too, not just two. Try it with `Otherwise`. |
 
 ## Beat 4: more than one line (Predict)
@@ -217,18 +219,25 @@ Rest!
 
 > **Hopper:** Rest! Now the real test. Say I've only hopped twice. Change just the first line to 2, and run it again.
 
-*The task becomes "Change just the first line to `Define hops as 2.`, and run it again." Done when
+*The task becomes "Change just the first line, to `Define hops as 2.` Then run it again." Done when
 the output is:*
 
 ```output
 Keep going!
 ```
 
+| They type | What Cufet does | The rabbits say |
+| --- | --- | --- |
+| Only `State "Keep going!".` after the first line | Prints the right line, but isn't done | **Hopper:** That always says "Keep going!" Put the `If` and the `Otherwise` back, and change only the first line. |
+| Leaves `hops` at 5 and changes the question | Prints the right line, but isn't done | **Grace:** Right words! But leave the question as it was. Change only the first line, to `Define hops as 2.` |
+| The `Otherwise` line gone | Runs, prints nothing | **Grace:** It didn't say anything! The `Otherwise` line is gone. Put it back under the `If`. |
+| Changes nothing | Prints `Rest!` | **Hopper:** That's still five hops! The first line has to say 2 now. |
+
 > **Hopper:** It knew when I was tired! Both times!
 >
-> **Grace:** You didn't touch the `If`, and it still got it right. That's the program deciding. Well done, friend.
+> **Grace:** You didn't touch the `If`, and it still got it right. That's the program deciding.
 >
-> **Hopper:** Do you think Real rabbits get tired?
+> **Hopper:** Do you think *real* rabbits get tired?
 >
 > **Grace:** We get tired.
 >
@@ -249,6 +258,8 @@ Keep going!
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
 | `State "Rest!" when hops is greater than 3, otherwise "Keep going!".` | Runs, prints the right thing | **Done.** **Grace:** `when` and `otherwise`, all in one line. That's another way to choose, and it works just as well. |
+| Starts with `Define hops as 2.` | Runs, but isn't done | **Hopper:** But I've hopped *five* times, friend! Start with `Define hops as 5.` |
+| Another number: `is greater than 4`, `is greater than 2` | Runs, prints the right thing for 5, but isn't done | **Hopper:** Nearly! But I said more than *three* hops. Check the number in your question. |
 | No `If`: just `State "Rest!".` | Runs, prints `Rest!`, but isn't done | **Hopper:** That says "Rest!", but it always will! Ask Cufet whether I've hopped more than three times, with `If`, and let it decide. |
 | `If hops is greater 3, ...` | `Line 2, column 20: 'greater' needs 'than' after it: 'is greater than 3'.` | **Grace:** It's `is greater than`, with "than" on the end. |
 | `If hops > 3, ...` | Runs, prints the right thing | **Done.** **Hopper:** `>` means "is greater than". Cufet knows both! |
