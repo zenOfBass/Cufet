@@ -85,14 +85,15 @@ Pull books on collections, and the c-language.
         Define c-language series-type-prepend-form, given (the term series-type-prepend, the term series-type, the c-language axiom held, the term series-type-ensure),
             as [static void the series-type-prepend(the series-type* s, the held v) { the series-type-ensure(s); if (s->len > 0) memmove(s->data + 1, s->data, (size_t)s->len * sizeof(the held)); s->data[0] = v; s->len++; }].
         Insert "{series-type-prepend-form on ("{series-type}_prepend", series-type, held, "{series-type}_ensure")}\n" into out.
+        // The place is counted from 1, and checked — so it is also the index the new item goes at.
         Define c-language series-type-insert-after-form, given (the term series-type-insert-after, the term series-type, the c-language axiom held, the term series-type-ensure),
-            as [static void the series-type-insert-after(the series-type* s, int after, the held v) { the series-type-ensure(s); if (s->len > after) memmove(s->data + after + 1, s->data + after, (size_t)(s->len - after) * sizeof(the held)); s->data[after] = v; s->len++; }].
+            as [static void the series-type-insert-after(the series-type* s, long long place, the held v, const char* what, int line) { int after = (int)cufet_idx_check(place, s->len, what, line); the series-type-ensure(s); if (s->len > after) memmove(s->data + after + 1, s->data + after, (size_t)(s->len - after) * sizeof(the held)); s->data[after] = v; s->len++; }].
         Insert "{series-type-insert-after-form on ("{series-type}_insert_after", series-type, held, "{series-type}_ensure")}\n" into out.
         Define c-language series-type-remove-at-form, given (the term series-type-remove-at, the term series-type, the c-language axiom held),
             as [static void the series-type-remove-at(the series-type* s, int index) { if (s->len - index - 1 > 0) memmove(s->data + index, s->data + index + 1, (size_t)(s->len - index - 1) * sizeof(the held)); s->len--; }].
         Insert "{series-type-remove-at-form on ("{series-type}_remove_at", series-type, held)}\n" into out.
         Define c-language series-type-remove-value-form, given (the term series-type-remove-value, the term series-type, the c-language axiom held, the c-language axiom equal, the term series-type-remove-at),
-            as [static void the series-type-remove-value(the series-type* s, the held v) { for (int i = 0; i < s->len; i++) if (the equal) { the series-type-remove-at(s, i); return; } }].
+            as [static void the series-type-remove-value(the series-type* s, the held v, const char* what, int line) { for (int i = 0; i < s->len; i++) if (the equal) { the series-type-remove-at(s, i); return; } cufet_raise(cufet_msgf("Value not found in %s on line %d.", what, line)); }].
         Insert "{series-type-remove-value-form on ("{series-type}_remove_value", series-type, held, equal, "{series-type}_remove_at")}\n" into out.
         Define c-language series-type-eq-form, given (the term series-type-eq, the term series-type, the c-language axiom c-equal),
             as [static int the series-type-eq(the series-type* a, the series-type* b) { if (a->len != b->len) return 0; for (int i = 0; i < a->len; i++) if (!the c-equal) return 0; return 1; }].
@@ -112,7 +113,7 @@ Pull books on collections, and the c-language.
         Insert "static cser_number* cser_number_range(CufetDec from, CufetDec to, CufetDec step, int line) {cast c-open}\n" into out.
         Insert "    if (cufet_cmp(step, cufet_dec_from_ll(0)) <= 0) cufet_raise(cufet_msgf(\"the step in 'counting by' must be positive (line %d).\", line));\n" into out.
         Insert "    cser_number* s = cser_number_new();\n" into out.
-        Insert "    for (CufetDec n = from; cufet_cmp(n, to) <= 0; n = cufet_add(n, step)) cser_number_append(s, n);\n" into out.
+        Insert "    int more = 1;\n    for (CufetDec n = from; more && cufet_cmp(n, to) <= 0; more = cufet_range_next(&n, step)) cser_number_append(s, n);\n" into out.
         Insert "    return s;\n{cast c-close}\n\n" into out.
         Return out converted to text.
     Done.
@@ -147,10 +148,23 @@ size_t the length = strlen(the pieces[the index]); memcpy(the cursor, the pieces
             "cf_ti{depth}", piece, "cf_to{depth}", "cf_tw{depth}", "cf_tk{depth}").
     Done.
 
-    /// What a refusal calls the series it reaches into: its name, when it has one.
+    /// What a refusal calls the series or chase it reaches into: its name, or the field of something
+    /// that has one. Said without quotes, for the messages that put their own round it.
     Bind text to series-label, given (the node target):
         If target's kind is "VariableReference", return cast unquoted on (cast field-of on (target, 1)).
-        Return "series".
+        If target's kind is "PossessiveAccess":
+            Return "{cast series-label on (cast field-of on (target, 1))}'s {cast unquoted on (cast field-of on (target, 2))}".
+        Done.
+        Return "the series".
+    Done.
+
+    /// The same with quotes round the name, for the messages that put none.
+    Bind text to series-quoted, given (the node target):
+        If target's kind is "VariableReference", return "'{cast unquoted on (cast field-of on (target, 1))}'".
+        If target's kind is "PossessiveAccess":
+            Return "{cast series-quoted on (cast field-of on (target, 1))}'s {cast unquoted on (cast field-of on (target, 2))}".
+        Done.
+        Return "the series".
     Done.
 
     // ── Expressions ───────────────────────────────────────────────────────
@@ -407,7 +421,10 @@ size_t the length = strlen(the pieces[the index]); memcpy(the cursor, the pieces
                 Cast one's put on (cast in-order-statement on (prefix, done-with on (call-of-two on ("{series-type}_append", item 1 of sides, item 2 of sides)))).
                 Return.
             Done.
-            Cast one's put on (cast in-order-statement on (prefix, done-with on (call-of-three on ("{series-type}_insert_after", item 1 of sides, call-of-one on ("cufet_to_int", item 3 of sides), item 2 of sides)))).
+            Define c-language inserted-after, given (the term name, the c-language axiom held, the c-language axiom place, the c-language axiom value, the text label, the number at-line),
+                as [the name(the held, cufet_to_int(the place), the value, the label, the at-line)].
+            Cast one's put on (cast in-order-statement on (prefix, done-with on (inserted-after on ("{series-type}_insert_after", item 1 of sides, item 3 of sides, item 2 of sides,
+                cast series-label on (target), cast line-number on (cast field-of on (statement, 5)))))).
             Return.
         Done.
         If kind is "SeriesRemoveValueStatement":
@@ -423,8 +440,12 @@ size_t the length = strlen(the pieces[the index]); memcpy(the cursor, the pieces
                 Return.
             Done.
             Define element as cast one's changed-element on (target) or pass the failure off.
-            Define sides as cast one's c-fields-in-order on (statement, 1, 2) or pass the failure off.
-            Cast one's put on (cast in-order-statement on (item 1 of sides, done-with on (call-of-two on ("{cast series-c-name on (element)}_remove_value", item 2 of sides, item 3 of sides)))).
+            // The value as an item of this series, as `Insert` writes it: in a catalog, the kind it is.
+            Define sides as a series of c-language axiom with (cast one's c-of on (target) or pass the failure off,
+                cast one's c-of-as on (cast field-of on (statement, 2), element) or pass the failure off).
+            Define prefix as cast order-prefix on (a series of node with (target, cast field-of on (statement, 2)), sides).
+            Cast one's put on (cast in-order-statement on (prefix, done-with on (call-naming on ("{cast series-c-name on (element)}_remove_value", item 1 of sides, item 2 of sides,
+                cast series-quoted on (target), cast line-number on (cast field-of on (statement, 3)))))).
             Return.
         Done.
         If kind is "SeriesRemoveAtStatement":
@@ -524,7 +545,9 @@ size_t the length = strlen(the pieces[the index]); memcpy(the cursor, the pieces
         The one's indent becomes outer joined to "        ".
         Define c-language each-len-each-form, given (the text message),
             as [if (cf_each->len != cf_each_n) cufet_raise(cufet_msgf(the message));].
-        Cast one's put on (each-len-each-form on ("'{cast series-label on (over)}' was modified during a for-each loop on line {(cast field-of on (statement, 4))'s word} — collect into a separate series, or use a While loop if you need to change it while looping.")).
+        Define label as "The series".
+        If over's kind is "VariableReference", the label becomes "'{cast series-label on (over)}'".
+        Cast one's put on (each-len-each-form on ("{label} was modified during a for-each loop on line {(cast field-of on (statement, 4))'s word} — collect into a separate series, or use a While loop if you need to change it while looping.")).
         Cast one's put on ([if (cf_i >= cf_each_n) break;]).
         Define c-language type-name-each-form, given (the c-language axiom c-type, the term c-name),
             as [the c-type the c-name = cf_each->data[cf_i];].

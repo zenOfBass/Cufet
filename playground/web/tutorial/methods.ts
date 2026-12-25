@@ -116,7 +116,7 @@ export const methods: Lesson = {
                 [hopper("I thought it would know too! But inside a method, a field is always `one's`.")],
                 [grace("Right. `petals` on its own could be anybody's. `one's petals` are the flower's own.")],
             ],
-            after: [grace("`one` is whichever flower it's cast on. `Cast rose's bloom`, and `one` is the rose.")],
+            after: [grace("`one` is whichever flower it's cast on. `Cast daisy's bloom`, and `one` is the daisy.")],
         },
 
         { kind: 'find', entries: ['one'] },
@@ -203,6 +203,11 @@ export const methods: Lesson = {
                     lines: [grace('`carrot` is the kind of thing. This one is called `lunch`.')],
                 },
                 {
+                    case: 'a bite given back',
+                    when: a => said(a) === 'It is 9 long.' && /\bReturn\b/i.test(a.code),
+                    lines: [grace("`bite` worked out one less, and gave it back. The carrot didn't change. Inside `bite`, use `becomes`: `One's size becomes one's size - 1.`")],
+                },
+                {
                     case: 'one bite',
                     when: a => said(a) === 'It is 8 long.',
                     lines: [hopper('Only one bite? I want two!')],
@@ -211,6 +216,11 @@ export const methods: Lesson = {
                     case: 'a bite that grows it',
                     when: a => said(a) === 'It is 11 long.',
                     lines: [hopper('It *grew*! A bite makes it shorter.')],
+                },
+                {
+                    case: 'seven without its sentence',
+                    when: a => said(a) === '7' && bindsBite(a.code) && bitesTwice(a.code),
+                    lines: [hopper('Seven! That\'s it! Now say it in a sentence: `"It is {lunch\'s size} long."`')],
                 },
                 {
                     case: 'bitten by hand',

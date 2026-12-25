@@ -146,6 +146,8 @@ Each hint needs an attempt since the last one.
 | `State "Hello, Grace!.` | `Line 1, column 7: this text never ends. Is its closing quote mark missing?` | **Hopper:** A quote mark went missing! They come in pairs: one before the words, one after. |
 | `State Hello, Grace!.` | `Line 1, column 7: 'Hello' starts with a capital letter, so it can't be a name. If these are words to say, put them in quote marks. If it's a name, write 'hello'.` | **Hopper:** Both quote marks are gone! Without them the computer doesn't know those are words to say. |
 | `Stat "Hello, Grace!".` | `Line 1, column 1: 'Stat' isn't a word Cufet knows to start a line with. Did you mean 'State'?` | **Grace:** The first word has to be `State`. The computer won't guess what you meant. |
+| `say "Hello, Grace!".`, or `Print` | `Line 1, column 5: expected 'becomes', but found the text "Hello, Grace!".` | **Grace:** The first word has to be `State`. The computer won't guess what you meant. |
+| `State "Hello, ".`, then `State "Grace!".` | Runs, says it on two lines | **Grace:** One `State` is enough. Put the whole greeting between its quote marks. |
 | *(everything deleted)* | A four-line message about libraries | **Hopper:** It's all gone! Nothing to run. Want me to put the last one back? |
 
 ### One more, no answer offered
@@ -157,6 +159,22 @@ Each hint needs an attempt since the last one.
 *If it says hello to Grace instead:*
 
 > **Hopper:** That's Grace again! It's my turn: `Hello, Hopper!`
+
+*If it still says Grace's hello, and his under it:*
+
+> **Hopper:** Grace already got hers! This one's just for me.
+
+*If it says his hello on two lines:*
+
+> **Grace:** One `State` is enough. Put the whole greeting between its quote marks.
+
+*If it says "Hello, me!":*
+
+> **Hopper:** I meant me! *Hopper!*
+
+*If it says only his name:*
+
+> **Hopper:** That's my name! Now say hello to it.
 
 > **Hopper:** That's me! That's me! Hello, friend!
 >

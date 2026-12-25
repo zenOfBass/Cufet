@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -56,6 +56,82 @@ function attempt(code) {
 
 // The programs from the drafts' "Reactions" tables, keyed by each reaction's `case`.
 const SAMPLES = {
+    // Maps (2026-12-25).
+    'the snacks said too': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State "{snack}: {the entry for snack in garden but void is "nowhere"}".\nDone.',
+    'the garden changed another way': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nThe entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'no comma after In garden': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'is for becomes, in a map': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" is "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'the entry for left out': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'a key without quote marks': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for peas becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'a place without quote marks': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes by the gate.\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'looked up another way': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State garden\'s snack.\nDone.',
+    'the garden gone through': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in garden, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'the whole supper looked up': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nState the entry for supper in garden but void is "nowhere".',
+    'but void with no is': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void "nowhere".\nDone.',
+    'another word for but void is': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden or "nowhere".\nDone.',
+    'nowhere without quote marks': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is nowhere.\nDone.',
+    'nothing written yet': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").',
+    'moved, and nothing said': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".',
+    'looked up, and nothing said': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    Define place as the entry for snack in garden but void is "nowhere".\nDone.',
+    'the beetle\'s words changed': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "by the gate",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'the whole garden said': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nState garden.',
+    'only the snacks': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State snack.\nDone.',
+    'the snack in quote marks': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for "snack" in garden but void is "nowhere".\nDone.',
+    'void said for the cake': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden.\nDone.',
+    'only the peas looked up': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nState the entry for "peas" in garden.',
+    'the same one every time': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for "cake" in garden but void is "nowhere".\nDone.',
+    'a capital in the key': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "Peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'a variable called peas': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nDefine peas as "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'moved too late': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.\nIn garden, the entry for "peas" becomes "by the gate".',
+    'the peas not moved': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'the peas taken out': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nRemove "peas" from garden.\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'the map left out': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack but void is "nowhere".\nDone.',
+    'a lookup with no State': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    The entry for snack in garden but void is "nowhere".\nDone.',
+    'but void after the period': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden. but void is "nowhere".\nDone.',
+    'the lookup in quote marks': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State "the entry for snack in garden but void is nowhere".\nDone.',
+    'supper gone through twice': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden.\nDone.\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'a key the map has never heard of': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "pea" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'the right places, and more': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State "They are {the entry for snack in garden but void is "nowhere"}".\nDone.',
+    'a function that can\'t see the garden': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nBind voidable text to look, given (the text thing):\n    Return the entry for thing in garden.\nDone.\nFor each snack in supper, repeat:\n    State cast look on (snack) but void is "nowhere".\nDone.',
+    'another supper': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nDefine dinner as a series with ("peas", "pie", "clover").\nFor each snack in dinner, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'a second map': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nDefine news as a map with ("clover" : "in row three", "peas" : "by the gate").\nFor each snack in supper, repeat:\n    State the entry for snack in news but void is "nowhere".\nDone.',
+    'looked up by hand': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nState "by the gate".\nState "nowhere".\nState "in row three".',
+    'one lookup at a time': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nState the entry for "peas" in garden.\nState the entry for "cake" in garden but void is "nowhere".\nState the entry for "clover" in garden.',
+    'the cake known already': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    If snack is "cake", state "nowhere".\n    Otherwise, state the entry for snack in garden.\nDone.',
+    // The second play-test (2026-12-25).
+    'hello to Grace on two lines': 'State "Hello, ".\nState "Grace!".',
+    'hello to both of them': 'State "Hello, Grace!".\nState "Hello, Hopper!".',
+    'hello to Hopper on two lines': 'State "Hello, ".\nState "Hopper!".',
+    'hello, me': 'State "Hello, me!".',
+    'only his name': 'State "Hopper!".',
+    'the answer first': 'State 12 * 12.\nState "What is 12 * 12?".',
+    'the answer alone': 'State 12 * 12.',
+    'and between the two': 'State "What is 12 * 12?" and 12 * 12.',
+    'plus between the two': 'State "What is " + "12 * 12?".\nState 12 * 12.',
+    'the variable renamed': 'Define result as 13 * 13.\nState "The answer is {result}.".',
+    'thirteen x thirteen': 'Define answer as 13 x 13.\nState "The answer is {answer}.".',
+    'Make for Define': 'Make answer as 7 * 7.\nState "The answer is {answer}.".',
+    'one already counted': 'Define hop as 1.\nState "Hop {hop}!".\nThe hop becomes hop + 1.\nState "Hop {hop}!".\nThe hop becomes hop + 1.\nState "Hop {hop}!".',
+    'the question changed too': 'Define hops as 2.\nIf hops is 5, state "Rest!".\nOtherwise, state "Keep going!".',
+    'the question about three gone': 'Define hops as 2.\nState "Hop {hops}!".\nIf hops is 2, state "Keep going!".',
+    'the rest typed out': 'Define hops as 0.\nWhile hops is less than 3, repeat:\n    The hops becomes hops + 1.\n    State "Hop {hops}!".\nDone.\nState "Hop 4!".\nState "Hop 5!".\nState "Hop 6!".\nState "Hop 7!".\nState "Hop 8!".\nState "Hop 9!".\nState "Hop 10!".',
+    'two loops': 'Define hops as 0.\nWhile hops is less than 3, repeat:\n    The hops becomes hops + 1.\n    State "Hop {hops}!".\nDone.\nState "Halfway!".\nWhile hops is less than 6, repeat:\n    The hops becomes hops + 1.\n    State "Hop {hops}!".\nDone.',
+    'Add to the total': 'Define hops as a series with (3, 5, 2).\nDefine total as 0.\nFor each hop in hops, repeat:\n    Add hop to total.\nDone.\nState "I hopped {total} times!".',
+    'Lettuce\'s week too early': 'State cast add-up on (a series with (0, 0, 0)).\nBind number to add-up, given (the series of numbers days):\n    Define total as 0.\n    For each count in days, repeat:\n        The total becomes total + count.\n    Done.\n    Return total.\nDone.\nState cast add-up on (a series with (3, 5, 2)).\nState cast add-up on (a series with (4, 1, 6)).',
+    'a series without its brackets': 'Bind number to add-up, given (the series of numbers days):\n    Define total as 0.\n    For each count in days, repeat:\n        The total becomes total + count.\n    Done.\n    Return total.\nDone.\nState cast add-up on (a series with (3, 5, 2)).\nState cast add-up on (a series with (4, 1, 6)).\nState cast add-up on (a series with 0, 0, 0).',
+    'Return before the If': 'Bind text to cheer, given (the number hops):\n    Return "Keep going!".\n    If hops is greater than 3, return "Rest!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
+    'but void is on the first cast': 'Bind voidable text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Return void.\nDone.\nState cast cheer on (5) but void is "Keep going!".\nState cast cheer on (2).',
+    'the casts swapped': 'Bind voidable text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Return void.\nDone.\nState cast cheer on (2) but void is "Keep going!".\nState cast cheer on (5).',
+    'hop without a loop': 'Bind void to hop, given (the number times):\n    State "Hop 1!".\n    State "Hop 2!".\n    If times is 3, state "Hop 3!".\nDone.\nCast hop on (3).\nCast hop on (2).',
+    'round brackets, and with': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot with (the size 9, the taste "crunchy").',
+    'carrots as records': 'Define lunch as a record with (the size 9, the taste "crunchy").\nDefine dinner as a record with (the size 4, the taste "soft").\nState "Lunch is {the size of lunch} long, and {the taste of lunch}.".\nState "Dinner is {the size of dinner} long, and {the taste of dinner}.".',
+    'a bite given back': 'Define object carrot with (the number size, the text taste):\n    Bind number to bite:\n        Return one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+    'seven without its sentence': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState lunch\'s size.',
+    'Copy into': 'Define plan as a record with (the row 3, the hops 10).\nCopy plan into mine.',
+    'Define for a part': 'Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nDefine the row of mine as 4.',
+    'half the sign typed again': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState "Do " joined to the second of pieces.',
+    'cut in the middle of the sentence': 'Define sign as "Do not feed the rabbits.".\nState the first of sign split by "not " joined to the second of sign split by "not ".',
+    'joined to in front': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState the first of pieces.\nState joined to the second of pieces.',
     // What beginners type (2026-12-20: a hundred or so tried, and half got only "Not quite!").
     'the first line unchanged': 'Define answer as 12 * 12.\nState "The answer is {answer}.".',
     'the math in quote marks': 'Define answer as "13 * 13".\nState "The answer is {answer}.".',
@@ -146,7 +222,7 @@ const SAMPLES = {
     'back to front': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState the second of pieces joined to the first of pieces.',
     'the sign as it was': 'Define sign as "Do not feed the rabbits.".\nState sign.',
     'only one piece': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState the first of pieces.',
-    'the sign typed again': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState the first of pieces joined to "feed the rabbits.".',
+    'the sign typed again': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState "Do feed the rabbits.".',
 
     // The right words, from a program that didn't do the work (audit, 2026-12-23).
     'thirteen thirteens by hand': 'Define answer as 169.\nState "The answer is {answer}.".',
@@ -334,7 +410,10 @@ const DONE = {
     ],
     lesson4: [
         ['Define count as 3.\nState count.\nThe count becomes count - 1.\nState count.\nThe count becomes count - 1.\nState count.\nState "Go!".'],
-        ['Define hops as 0.\nThe hops becomes hops + 1.\nState "Hop {hops}!".\nThe hops becomes hops + 1.\nState "Hop {hops}!".\nThe hops becomes hops + 1.\nState "Hop {hops}!".'],
+        [
+            'Define hops as 0.\nThe hops becomes hops + 1.\nState "Hop {hops}!".\nThe hops becomes hops + 1.\nState "Hop {hops}!".\nThe hops becomes hops + 1.\nState "Hop {hops}!".',
+            'Define the number hop as 0.\nThe hop becomes hop + 1.\nState "Hop {hop}!".\nThe hop becomes 1 + hop.\nState "Hop {hop}!".\nThe hop becomes hop + 1.\nState "Hop {hop}!".',
+        ],
     ],
     lesson5: [
         ['Define hops as 2.\nState "Hop {hops}!".\nIf hops is 3, state "Rest!".\nOtherwise, state "Keep going!".'],
@@ -345,13 +424,15 @@ const DONE = {
             'Define hops as 5.\nIf hops is less than 4, state "Keep going!".\nOtherwise, state "Rest!".',
             'Define hops as 5.\nIf hops is 3 or less, state "Keep going!".\nOtherwise, state "Rest!".',
         ],
-        ['Define hops as 2.\nIf hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".', 'Define the number hops as 2.\nIf the hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".', 'Define hops as 2.\nState "Rest!" when hops is greater than 3, otherwise "Keep going!".', 'define hops as 2.\nif hops is greater than 3, state "Rest!".\notherwise, state "Keep going!".'],
+        ['Define hops as 2.\nIf hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".', 'Define the number hops as 2.\nIf the hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".', 'Define hops as 2.\nState "Rest!" when hops is greater than 3, otherwise "Keep going!".', 'define hops as 2.\nif hops is greater than 3, state "Rest!".\notherwise, state "Keep going!".',
+            'Define hops as 2.\nIf hops > 3, state "Rest!".\nOtherwise, state "Keep going!".', 'Define hops as 2.\nIf hops is 4 or more, state "Rest!".\nOtherwise, state "Keep going!".', 'Define hops as 2.\nIf hops is less than 4, state "Keep going!".\nOtherwise, state "Rest!".', 'Define hops as 2.\nIf hops is 3 or less, state "Keep going!".\nOtherwise, state "Rest!".'],
     ],
     lesson6: [
         ['Define hops as 0.\nWhile hops is less than 10, repeat:\n    The hops becomes hops + 1.\n    State "Hop {hops}!".\nDone.'],
         [
             'Define hops as 0.\nWhile hops is less than 6, repeat:\n    The hops becomes hops + 1.\n    State "Hop {hops}!".\n    If hops is 3, state "Halfway!".\nDone.',
             'Define hops as 0.\nRepeat:\n    The hops becomes hops + 1.\n    State "Hop {hops}!".\n    If hops is 3, state "Halfway!".\nuntil hops is 6.',
+            'Define hops as 0.\nWhile hops is less than 6, repeat:\n    The hops becomes hops + 1.\n    State "Hop {hops}!".\n    If hops is 3:\n        State "Halfway!".\n    Done.\nDone.',
         ],
     ],
     lesson7: [
@@ -405,6 +486,21 @@ const DONE = {
             'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nThe sign becomes the first of pieces joined to the second of pieces.\nState sign.',
             'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nDefine left as the first of pieces.\nDefine right as the second of pieces.\nState left joined to right.',
             'Define sign as "Do not feed the rabbits.".\nDefine words as sign split by " ".\nDefine line as "".\nFor each word in words, repeat:\n    If word is not "not", the line becomes line joined to word joined to " ".\nDone.\nState line.',
+            'Define sign as "Do not feed the rabbits.".\nDefine words as sign split by " ".\nState "{the first of words} {the third of words} {item 4 of words} {item 5 of words}".',
+        ],
+    ],
+    maps: [
+        [
+            'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+            'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nDefine gate as "by the gate".\nIn garden, the entry for "peas" becomes gate.\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+            'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nDefine left as supper.\nFor each snack in left, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+            'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for the snack in the garden but void is "nowhere".\nDone.',
+            'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State (the entry for snack in garden) but void is "nowhere".\nDone.',
+            'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    Define place as the entry for snack in garden.\n    If place is void, state "nowhere".\n    Otherwise, state place.\nDone.',
+            'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    Define place as the entry for snack in garden but void is "nowhere".\n    State place.\nDone.',
+            'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    If garden has a key for snack, state the entry for snack in garden.\n    Otherwise, state "nowhere".\nDone.',
+            'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nin garden, the entry for "peas" becomes "by the gate".\nfor each snack in supper, repeat:\n    state the entry for snack in garden but void is "nowhere".\ndone.',
+            'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, entry for "peas" becomes "by the gate".\nFor each thing in supper, repeat:\n    State the entry for thing in garden but void is "nowhere".\nDone.',
         ],
     ],
     methods: [
@@ -462,6 +558,12 @@ test('a typed guess: the whole line, or its one number alone', () => {
 // The slips any exercise can meet, said where the exercise has no reaction of its own. Their
 // samples are the programs the messages were measured with (judge.ts, "The common slips").
 const COMMON_SAMPLES = {
+    'another word for State': 'Define hops as 3.\nIf hops is 3, say "Halfway!".',
+    'another word for Define': 'Set hops to 5.\nState hops.',
+    'another word for cast': 'Bind void to hop, given (the number times):\n    State times.\nDone.\nCall hop on (3).',
+    'a block with nothing in it': 'Define hops as a series with (3, 5, 2).\nFor each day in hops, repeat:\nDone.\nState "Rest!".',
+    'a loop with no repeat': 'Define hops as a series with (3, 5, 2).\nFor each day in hops:\n    State day.\nDone.',
+    'another word for each': 'Define hops as a series with (3, 5, 2).\nFor every day in hops, repeat:\n    State day.\nDone.',
     'curly quote marks': 'State “Hello!”.',
     'single quote marks': 'State \'Hello!\'.',
     'another mark for the period': 'State "Hello!"!',
@@ -528,7 +630,28 @@ test('the Field Guide: each entry is found once, in the order it is numbered', (
         });
 });
 
-for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text']) {
+// Programs that print the goal of Maps and break ONE of its rules each, so no rule can go missing
+// behind another. The samples above mostly break two at once.
+test('maps: the right words are not enough', () => {
+    const given = 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\n';
+    const moved = 'In garden, the entry for "peas" becomes "by the gate".\n';
+    const loop = 'For each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.';
+    const step = lessons.maps.steps.find(s => s.kind === 'exercise');
+    for (const [rule, code] of [
+        ["the beetle's words", given.replace(',\n    "beans" : "by the wall"', '') + moved + loop],
+        ["Grace's supper", given.replace('"cake"', '"pie"') + moved + loop],
+        ['moving the peas', given + 'garden becomes a map with ("clover" : "in row three", "peas" : "by the gate").\n' + loop],
+        ['going through supper', given + moved + ['first', 'second', 'third'].map(which => `State the entry for the ${which} of supper in garden but void is "nowhere".`).join('\n')],
+        ['letting the map say where', given + moved + 'For each snack in supper, repeat:\n    If snack is "peas", state "by the gate".\n    Otherwise, state the entry for snack in garden but void is "nowhere".\nDone.'],
+        ['not knowing about the cake', given + moved + 'For each snack in supper, repeat:\n    If snack is "cake", state "nowhere".\n    Otherwise, state the entry for snack in garden.\nDone.'],
+    ]) {
+        const tried = attempt(code);
+        assert.deepEqual(tried.output.split('\n').filter(line => line.trim() !== ''), step.goal, `${rule}: this must print the goal, or it proves nothing`);
+        assert.equal(lessons.respond(step, tried).done, false, `accepted without ${rule}`);
+    }
+});
+
+for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps']) {
     test(`${name}: every reaction is what its sample gets`, () => {
         for (const step of lessons[name].steps) {
             if (step.kind !== 'exercise' && step.kind !== 'parsons') continue;

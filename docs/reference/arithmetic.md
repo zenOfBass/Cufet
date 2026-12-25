@@ -22,7 +22,7 @@
 
 **Binary `-` needs spaces**: `a - b` subtracts, and `a-b` is one name. `1-1` subtracts, since a name cannot start with a digit. A minus straight before a value negates it.
 
-**Dividing by zero** raises an exception, `In case of exception` catches it.
+**Dividing by zero** raises an exception, and so does an answer larger than the largest number (see number). `In case of exception` catches it.
 
 **Both sides are numbers.** A text, a fact or a voidable is refused: `+` does not join text, and a voidable needs its `void` case handled first.
 

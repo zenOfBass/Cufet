@@ -2293,11 +2293,14 @@ static int cufet_str_code_point(const char* s) {
             sb.AppendLine($"}}");
             sb.AppendLine($"static void {name}_append({name}* s, {ec} v) {{ {name}_ensure(s); s->data[s->len++] = v; }}");
             sb.AppendLine($"static void {name}_prepend({name}* s, {ec} v) {{ {name}_ensure(s); if (s->len > 0) memmove(s->data + 1, s->data, (size_t)s->len * sizeof({ec})); s->data[0] = v; s->len++; }}");
-            // after1: the correct 0-based insertion index (1-based position it inserts after).
-            sb.AppendLine($"static void {name}_insert({name}* s, int after1, {ec} v) {{ {name}_ensure(s); int pos = after1; if (s->len > pos) memmove(s->data + pos + 1, s->data + pos, (size_t)(s->len - pos) * sizeof({ec})); s->data[pos] = v; s->len++; }}");
-            // idx1: 1-based; pass -1 for "last".
-            sb.AppendLine($"static void {name}_remove_at({name}* s, int idx1) {{ int idx = (idx1 < 0) ? s->len - 1 : idx1 - 1; if (s->len - idx - 1 > 0) memmove(s->data + idx, s->data + idx + 1, (size_t)(s->len - idx - 1) * sizeof({ec})); s->len--; }}");
-            sb.AppendLine($"static void {name}_remove_value({name}* s, {ec} v) {{ for (int i = 0; i < s->len; i++) {{ if ({EqCall("s->data[i]", "v", elem)}) {{ if (s->len - i - 1 > 0) memmove(s->data + i, s->data + i + 1, (size_t)(s->len - i - 1) * sizeof({ec})); s->len--; return; }} }} }}");
+            // ★ The place is CHECKED, here and in _remove_at, in the words a read uses. Neither was:
+            // `Insert … after item 9` of three items wrote past the buffer, and removing from an empty
+            // series left its length at -1.
+            // after1: 1-based, so once checked it is also the 0-based index the new item goes at.
+            sb.AppendLine($"static void {name}_insert({name}* s, long long after1, {ec} v, const char* what, int line) {{ int pos = (int)cufet_idx_check(after1, s->len, what, line); {name}_ensure(s); if (s->len > pos) memmove(s->data + pos + 1, s->data + pos, (size_t)(s->len - pos) * sizeof({ec})); s->data[pos] = v; s->len++; }}");
+            // idx1: 1-based; pass CUFET_LAST for "last".
+            sb.AppendLine($"static void {name}_remove_at({name}* s, long long idx1, const char* what, int line) {{ int idx = (int)(idx1 == CUFET_LAST ? cufet_last_check(s->len, what, line) : cufet_idx_check(idx1, s->len, what, line)) - 1; if (s->len - idx - 1 > 0) memmove(s->data + idx, s->data + idx + 1, (size_t)(s->len - idx - 1) * sizeof({ec})); s->len--; }}");
+            sb.AppendLine($"static void {name}_remove_value({name}* s, {ec} v, const char* what, int line) {{ for (int i = 0; i < s->len; i++) {{ if ({EqCall("s->data[i]", "v", elem)}) {{ if (s->len - i - 1 > 0) memmove(s->data + i, s->data + i + 1, (size_t)(s->len - i - 1) * sizeof({ec})); s->len--; return; }} }} cufet_raise(cufet_msgf(\"Value not found in %s on line %d.\", what, line)); }}");
             // Writes as (e1, e2, ...) — no trailing newline, so it nests inside record/object fields.
             sb.AppendLine($"static void {name}_write({name}* s) {{");
             // ★ Met again inside itself — a node in its own kids — it prints `(…)` (cufet_walk).

@@ -153,6 +153,16 @@ export const lesson9: Lesson = {
                     lines: [hopper('`cheer` gives back text, so what you use instead has to be text too!')],
                 },
                 {
+                    case: 'but void is on the first cast',
+                    when: a => lines(a).join(' ') === 'Rest! void' && /\bbut\s+void\s+is\b/i.test(a.code),
+                    lines: [grace("Right words, on the wrong line. The first cast has something to give back. It's the second one that gives back nothing.")],
+                },
+                {
+                    case: 'the casts swapped',
+                    when: a => lines(a).join(' ') === 'Keep going! Rest!',
+                    lines: [hopper('They swapped places! Five hops first, and then two.')],
+                },
+                {
                     case: 'the nothing handled another way',
                     when: a => sameWords(a, CHEERED) && cheerUntouched(a.code) && !/\bbut\s+void\s+is\b/.test(a.code),
                     lines: [grace("That says the right thing. But this one's for trying `but void is`: put it after the second cast, with what to say instead.")],
@@ -218,6 +228,11 @@ export const lesson9: Lesson = {
                     case: 'the hops by hand',
                     when: a => sameWords(a, FIVE_HOPS) && !hopIsAVoidFunction(a.code),
                     lines: [grace('Right lines, but the task was `hop`. Put it in a `Bind`.')],
+                },
+                {
+                    case: 'hop without a loop',
+                    when: a => sameWords(a, FIVE_HOPS) && hopIsAVoidFunction(a.code) && !loops(a.code),
+                    lines: [grace("Right hops, for three and for two. But ask `hop` for ten, and it can't get there. Count up to `times`, with a loop.")],
                 },
                 {
                     case: 'one hop each',

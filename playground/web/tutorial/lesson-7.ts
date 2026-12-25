@@ -244,6 +244,11 @@ export const lesson7: Lesson = {
                     lines: [grace('Cufet explains it: a variable made inside the loop is gone after `Done.` Define it before the loop starts.')],
                 },
                 {
+                    case: 'Add to the total',
+                    when: a => refusedSaying(a, "'Add' is not a statement"),
+                    lines: [grace("To add to a variable, use `becomes`: `The total becomes`, and then the total plus that day's hops.")],
+                },
+                {
                     case: 'the whole series added',
                     when: a => refusedSaying(a, 'arithmetic requires numbers on both sides'),
                     lines: [hopper('`hops` is the whole series! Add the one whose turn it is, the variable after `For each`.')],

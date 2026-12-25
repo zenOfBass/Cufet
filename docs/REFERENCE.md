@@ -256,7 +256,7 @@ Results print in their minimal form regardless of scale picked up along the way 
 
 A number literal can carry an **exponent**: `6.022e23`, `1E-9`, `2e+2`. It means exactly the number written out in full, so `1.5e3` is `1500`. The `e` counts only when a digit follows it (or a sign and then a digit), so `2 * e` still reads a name called `e`.
 
-A number holds up to 28 places after the point and 29 digits in all. A literal with **more places than that rounds**, to the nearest, half to even, so `1e-40` is `0`. A literal **larger** than the largest number, `79228162514264337593543950335` (about `7.9e28`), is refused. An exponent is notation, not range: `1e50` does not fit any better than its fifty-one digits would.
+A number holds up to 28 places after the point and 29 digits in all. A literal with **more places than that rounds**, to the nearest, half to even, so `1e-40` is `0`. A literal **larger** than the largest number, `79228162514264337593543950335` (about `7.9e28`), is refused. An exponent is notation, not range: `1e50` does not fit any better than its fifty-one digits would. Arithmetic whose **answer** is larger than that raises an exception, as division by zero does.
 
 ---
 
@@ -1943,7 +1943,7 @@ Done.
 Cufet keeps two kinds of bad outcome apart:
 
 - **A failure** is expected, and part of what a function promises: a file not found, an invalid setting. Its caller must handle it.
-- **An exception** is what should not happen in correct code: dividing by zero, an index past the end.
+- **An exception** is what should not happen in correct code: dividing by zero, an answer too large for a number, an index past the end.
 
 #### Failure values (`failure T`)
 

@@ -68,6 +68,12 @@ possibly a child.
     with a period."
   - More on a line than Cufet expected. **Grace:** "Cufet expected that line to end where it says,
     with a period. Is a word too many, or a mark missing?"
+  - `say`, `print` and the like. **Grace:** "Cufet's word for saying something is `State`."
+  - `Make`, `Let`, `Keep` and the like, for a new variable. **Grace:** "To make a new variable, the word is `Define`."
+  - `call` for a function. **Grace:** "The word for running a function is `cast`."
+  - `For every`, `For all`. **Hopper:** "The words are `For each`!"
+  - A block with nothing in it. **Grace:** "There's nothing in that block yet. What it does goes above its `Done.`"
+  - A loop's line with no `repeat`. **Grace:** "A loop's first line ends with `, repeat:`."
   - `is more than`. **Grace:** "Cufet's words for that are `is greater than`."
   - A question with no `is`. **Grace:** "The question needs its `is`: `is greater than`, or `is less than`."
   - `is at least`, `is at most`, or `greater than or equal to`. **Grace:** "Cufet doesn't know that way of asking. It knows `is greater than`, and `is less than`."

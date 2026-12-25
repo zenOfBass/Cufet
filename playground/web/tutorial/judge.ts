@@ -153,7 +153,49 @@ const lineWithoutPeriod = (a: Attempt) => refused(a, 'this line needs a period a
 const unknownFirstWord = (a: Attempt) => refused(a, "isn't a word Cufet knows to start a line with");
 const capitalWord = (a: Attempt) => refused(a, "starts with a capital letter, so it can't be a name");
 
+/** Cufet stopped at a word it took for a name, or for nothing it knows, where an instruction goes. */
+const strangeWord = (a: Attempt) => unknownFirstWord(a) || refused(a, 'is two names side by side')
+    || refused(a, "expected 'becomes', but found")
+    || refused(a, "expected 'given', but found the word");
+
+/** `say "Hi".`, at the start of a line or after an `If`'s comma. */
+export const anotherWordForState = (a: Attempt) => strangeWord(a)
+    && /(?:^|[,:])\s*(?:say|print|show|write|display|echo)\b(?!\s*(?:becomes|is)\b)/im.test(withoutTexts(a.code));
+
+/** `Make answer as 7 * 7.` or `Keep 7 * 7 as answer.`: a new variable, so not one that already has its `Define`. */
+export const anotherWordForDefine = (a: Attempt) => {
+    if (!strangeWord(a)) return false;
+    const [, second] = /^\s*(?:make|let|set|create|keep|store|save|declare|var)\s+(?:the\s+)?([\w-]+)\b[^\n]*\s(?:as|be|is|to|=)\s/im.exec(withoutTexts(a.code)) ?? [];
+    return second !== undefined && !new RegExp(`^\\s*Define\\s+${second}\\s+as\\b`, 'im').test(plainly(a.code));
+};
+
 export const COMMON_SLIPS: Reaction[] = [
+    {
+        // ★ Before the misspelled first word: `Say` is spelled perfectly well (play-tested).
+        case: 'another word for State',
+        when: anotherWordForState,
+        lines: [{ who: 'grace', text: "Cufet's word for saying something is `State`." }],
+    },
+    {
+        case: 'another word for Define',
+        when: anotherWordForDefine,
+        lines: [{ who: 'grace', text: 'To make a new variable, the word is `Define`.' }],
+    },
+    {
+        case: 'another word for cast',
+        when: a => strangeWord(a) && /\b(?:call|use|do|invoke)\s+[a-z][\w-]*\s+on\b/i.test(withoutTexts(a.code)),
+        lines: [{ who: 'grace', text: 'The word for running a function is `cast`.' }],
+    },
+    {
+        case: 'another word for each',
+        when: a => refused(a, "expected 'each', but found"),
+        lines: [{ who: 'hopper', text: 'The words are `For each`!' }],
+    },
+    {
+        case: 'a loop with no repeat',
+        when: a => refused(a, "expected ',', but found the mark ':'"),
+        lines: [{ who: 'grace', text: "A loop's first line ends with `, repeat:`." }],
+    },
     {
         case: 'no period on the last line',
         when: a => lineWithoutPeriod(a) && a.output.includes('The file ended before one came'),
@@ -190,6 +232,11 @@ export const COMMON_SLIPS: Reaction[] = [
         case: 'a block without its Done',
         when: a => refused(a, "and the file ended before its 'Done.'"),
         lines: [{ who: 'hopper', text: 'Every colon opens a block, and every block needs its `Done.`' }],
+    },
+    {
+        case: 'a block with nothing in it',
+        when: a => refused(a, "expected at least one instruction inside this block, but found the word 'Done'"),
+        lines: [{ who: 'grace', text: "There's nothing in that block yet. What it does goes above its `Done.`" }],
     },
     {
         case: 'curly quote marks',

@@ -42,8 +42,9 @@ Pull books on collections, and the c-language.
         Define right-c as cast one's c-of on (right-side) or pass the failure off.
         Define sides as a series of c-language axiom with (left-c, right-c).
         Define prefix as cast order-prefix on (a series of node with (left-side, right-side), sides).
-        If left-kind is not "matrix", return cast in-order on (prefix, call-of-two on ("cufet_mat_scale", item 2 of sides, item 1 of sides)).
-        If right-kind is not "matrix", return cast in-order on (prefix, call-of-two on ("cufet_mat_scale", item 1 of sides, item 2 of sides)).
+        Define at-line as cast line-number on (cast field-of on (expression, 4)).
+        If left-kind is not "matrix", return cast in-order on (prefix, call-at-line on ("cufet_mat_scale", item 2 of sides, item 1 of sides, at-line)).
+        If right-kind is not "matrix", return cast in-order on (prefix, call-at-line on ("cufet_mat_scale", item 1 of sides, item 2 of sides, at-line)).
         Define operator as (cast field-of on (expression, 2))'s word.
         Define called as "cufet_mat_mul".
         Define said as "left matrix columns must equal right matrix rows for matrix product".
@@ -57,9 +58,9 @@ Pull books on collections, and the c-language.
         Done.
         Cast one's register-failable on ("failure of matrix").
         Define type-c as cast failable-c-name on ("failure of matrix").
-        Define c-language matrix-worked, given (the term called, the c-language axiom left, the c-language axiom right, the term some, the term fail, the text said),
-            as [({ CufetMatrix* cf_mr = the called(the left, the right); cf_mr ? the some(cf_mr) : the fail((CufetFailure){ the said, "dimension-mismatch" }); })].
-        Define worked as matrix-worked on (called, item 1 of sides, item 2 of sides, "{type-c}_some", "{type-c}_fail", said).
+        Define c-language matrix-worked, given (the term called, the c-language axiom left, the c-language axiom right, the number at-line, the term some, the term fail, the text said),
+            as [({ CufetMatrix* cf_mr = the called(the left, the right, the at-line); cf_mr ? the some(cf_mr) : the fail((CufetFailure){ the said, "dimension-mismatch" }); })].
+        Define worked as matrix-worked on (called, item 1 of sides, item 2 of sides, at-line, "{type-c}_some", "{type-c}_fail", said).
         Return cast one's c-unwrapped on (cast in-order on (prefix, worked), "failure of matrix").
     Done.
 

@@ -1290,7 +1290,7 @@ Pull a book on collections.
         If container's kind is "SeriesType":
             Define element as cast field-of on (container, 1).
             Define given-type as cast one's infer on (cast field-of on (statement, 3)) or pass the failure off.
-            If cast is-none on (given-type) is false and cast same-type on (given-type, element) is false:
+            If cast is-none on (given-type) is false and cast assignable on (element, given-type) is false:
                 If cast beyond-types on (given-type) or cast beyond-types on (element), return a failure (cast not-judged on ("setting an item to another kind")).
                 Define many as cast plural-words on (element).
                 Return a failure (cast refusal-of on ("{spoken} holds {many}",
@@ -1405,7 +1405,7 @@ Pull a book on collections.
         Done.
         Define element as cast field-of on (container, 1).
         Define given-type as cast one's infer on (value) or pass the failure off.
-        If cast is-none on (given-type) is false and cast same-type on (given-type, element) is false:
+        If cast is-none on (given-type) is false and cast assignable on (element, given-type) is false:
             If cast beyond-types on (given-type) or cast beyond-types on (element), return a failure (cast not-judged on ("removing another kind")).
             Define many as cast plural-words on (element).
             Return a failure (cast refusal-of on ("{spoken} holds {many}",

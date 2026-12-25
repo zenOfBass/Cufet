@@ -107,9 +107,9 @@ Pull books on collections, and the c-language.
             c->data[index1 - 1] = scratch->data[0];
         }
 
-        /* Takes one character out and closes the gap. -1 means the last, matching the series form. */
+        /* Takes one character out and closes the gap. CUFET_LAST means the last, matching the series form. */
         static void cufet_chase_remove_at(CufetChase* c, long long index1, const char* name, int line) {
-            int at = (index1 < 0)
+            int at = (index1 == CUFET_LAST)
                 ? (int)cufet_last_check(c->len, name, line)
                 : (int)cufet_idx_check(index1, c->len, name, line);
             memmove(&c->data[at - 1], &c->data[at], sizeof(int32_t) * (size_t)(c->len - at));
@@ -226,18 +226,12 @@ Pull books on collections, and the c-language.
         ].
     Done.
 
-    /// What a refusal calls the chase it reaches into: its name, when it has one.
-    Bind text to chase-label, given (the node target):
-        If target's kind is "VariableReference", return cast unquoted on (cast field-of on (target, 1)).
-        Return "the series".
-    Done.
-
     // ── Expressions ───────────────────────────────────────────────────────
 
     /// `item … of <chase>`, `the first of`, `the last of` — one character, as a text.
     Bind c-language axiom or failure to c-chase-item unto emitter, given (the node target, the node index, the number at-line):
         Define chase-c as cast one's c-of on (target) or pass the failure off.
-        Define label as cast chase-label on (target).
+        Define label as cast series-label on (target).
         If cast is-nothing on (index):
             Define c-language last-item, given (the c-language axiom held, the text label, the number at-line),
                 as [({ CufetChase* cf_ch = the held; cufet_chase_at(cf_ch, cufet_last_check(cf_ch->len, the label, the at-line)); })].
@@ -275,7 +269,7 @@ Pull books on collections, and the c-language.
         Define at-end as false.
         Define at as c-verbatim on ([0]).
         If (cast field-of on (statement, 4))'s word is not "true":
-            If the number of sides is 3, the at becomes place-checked on (item 3 of sides, cast chase-label on (target), at-line).
+            If the number of sides is 3, the at becomes place-checked on (item 3 of sides, cast series-label on (target), at-line).
             Otherwise:
                 The at becomes c-verbatim on ([cf_ch->len]).
                 The at-end becomes true.
@@ -305,11 +299,11 @@ Pull books on collections, and the c-language.
     /// `Remove item … from`, `Remove the last from`, and `Remove "<character>" from` a chase.
     Bind void or failure to emit-chase-remove unto emitter, given (the node statement):
         Define target as cast field-of on (statement, 1).
-        Define label as cast chase-label on (target).
+        Define label as cast series-label on (target).
         If cast is-nothing on (cast field-of on (statement, 2)):
             Define chase-c as cast one's c-of on (target) or pass the failure off.
             Define c-language cufet-chase-remove-form, given (the c-language axiom chase-c, the text message, the number word),
-                as [cufet_chase_remove_at(the chase-c, -1, the message, the word);].
+                as [cufet_chase_remove_at(the chase-c, CUFET_LAST, the message, the word);].
             Cast one's put on (cufet-chase-remove-form on (chase-c, "{label}", cast line-number on (cast field-of on (statement, 3)))).
             Return.
         Done.
@@ -318,7 +312,7 @@ Pull books on collections, and the c-language.
         If statement's kind is "SeriesRemoveValueStatement":
             Define c-language value-removed, given (the c-language axiom held, the c-language axiom value, the text label, the number at-line),
                 as [cufet_chase_remove_value(the held, the value, the label, the at-line);].
-            Cast one's put on (cast in-order-statement on (item 1 of sides, value-removed on (item 2 of sides, item 3 of sides, label, cast line-number on (cast field-of on (statement, 3))))).
+            Cast one's put on (cast in-order-statement on (item 1 of sides, value-removed on (item 2 of sides, item 3 of sides, cast series-quoted on (target), cast line-number on (cast field-of on (statement, 3))))).
             Return.
         Done.
         Define c-language place-removed, given (the c-language axiom held, the c-language axiom place, the text label, the number at-line),
@@ -330,7 +324,7 @@ Pull books on collections, and the c-language.
     Bind void or failure to emit-chase-set unto emitter, given (the node statement):
         Define target as cast field-of on (statement, 1).
         Define chase-c as cast one's c-of on (target) or pass the failure off.
-        Define label as cast chase-label on (target).
+        Define label as cast series-label on (target).
         Define at-line as cast line-number on (cast field-of on (statement, 4)).
         Define value as cast one's c-of on (cast field-of on (statement, 3)) or pass the failure off.
         // The chase, then the place, CHECKED, then the character, as the interpreter works them out:

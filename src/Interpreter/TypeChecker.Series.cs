@@ -377,7 +377,9 @@ public sealed partial class TypeChecker
                 "Only a series, a chase or a map can be the target of 'Remove ... from'.");
 
         var valueType = InferType(removeVal.Value);
-        if (valueType != null && valueType != seriesType.ElementType)
+        // The rule `Insert` follows: whatever could have gone in can be named to take it out. It asked
+        // for the element type exactly, which no value in a catalog or a series of voidables is.
+        if (valueType != null && !IsAssignable(seriesType.ElementType, valueType))
             throw TypeError(
                 $"{FormatExpr(removeVal.Series)} holds {FormatTypePlural(seriesType.ElementType)}",
                 $"It is a series of {FormatTypePlural(seriesType.ElementType)}, so only {FormatTypePlural(seriesType.ElementType)} can be removed from it",
@@ -412,7 +414,7 @@ public sealed partial class TypeChecker
         if (containerType is SeriesType seriesType)
         {
             var valueType = InferType(seriesSet.Value);
-            if (valueType != null && valueType != seriesType.ElementType)
+            if (valueType != null && !IsAssignable(seriesType.ElementType, valueType))   // the rule `Insert` follows
                 throw TypeError(
                     $"{FormatExpr(seriesSet.Series)} holds {FormatTypePlural(seriesType.ElementType)}",
                     $"It is a series of {FormatTypePlural(seriesType.ElementType)}, so its items can only be set to {FormatTypePlural(seriesType.ElementType)}",
@@ -440,7 +442,7 @@ public sealed partial class TypeChecker
 
             if (seriesSet.Index is NumberLiteral { Value: var ov })
             {
-                var idx     = (int)ov;
+                var idx     = WholeNumbers.Of(ov);
                 var display = FormatExpr(seriesSet.Series);
                 var allPos  = GetAllPositionalTypes(ot);
                 if (idx < 1 || idx > allPos.Count)
@@ -454,7 +456,7 @@ public sealed partial class TypeChecker
                             ? "Set its fields by name instead."
                             : $"Positions run 1 through {allPos.Count}.");
 
-                var fieldType = allPos[idx - 1];
+                var fieldType = allPos[(int)idx - 1];
                 var valueType = InferType(seriesSet.Value);
                 if (valueType != null && valueType != fieldType)
                     throw TypeError(
@@ -479,7 +481,7 @@ public sealed partial class TypeChecker
 
             if (seriesSet.Index is NumberLiteral { Value: var v })
             {
-                var idx = (int)v;
+                var idx = WholeNumbers.Of(v);
                 var display = FormatExpr(seriesSet.Series);
                 if (idx < 1 || idx > rt.PositionalTypes.Count)
                     throw TypeError(
@@ -492,7 +494,7 @@ public sealed partial class TypeChecker
                             ? "Set its fields by name instead."
                             : $"Positions run 1 through {rt.PositionalTypes.Count}.");
 
-                var fieldType = rt.PositionalTypes[idx - 1];
+                var fieldType = rt.PositionalTypes[(int)idx - 1];
                 var valueType = InferType(seriesSet.Value);
                 if (valueType != null && valueType != fieldType)
                     throw TypeError(
@@ -661,7 +663,7 @@ public sealed partial class TypeChecker
                     "Use a position like 'the first of ...' or a field name like 'the city of ...'.");
             if (acc.Index is NumberLiteral { Value: var v })
             {
-                var idx = (int)v;
+                var idx = WholeNumbers.Of(v);
                 var displayName = acc.Target is VariableReference vr ? $"'{vr.Name}'" : "this record";
                 if (idx < 1 || idx > rt.PositionalTypes.Count)
                     throw TypeError(
@@ -673,7 +675,7 @@ public sealed partial class TypeChecker
                         rt.PositionalTypes.Count == 0
                             ? "Access its fields by name instead."
                             : $"Positions run 1 through {rt.PositionalTypes.Count}.");
-                return rt.PositionalTypes[idx - 1];
+                return rt.PositionalTypes[(int)idx - 1];
             }
             if (rt.PositionalTypes.Count == 0)
                 throw TypeError(
@@ -694,7 +696,7 @@ public sealed partial class TypeChecker
                     "Use a position like 'the first of ...' or a field name like 'the city of ...'.");
             if (acc.Index is NumberLiteral { Value: var v })
             {
-                var idx = (int)v;
+                var idx = WholeNumbers.Of(v);
                 var allPos = GetAllPositionalTypes(ot);
                 if (idx < 1 || idx > allPos.Count)
                     throw TypeError(
@@ -706,7 +708,7 @@ public sealed partial class TypeChecker
                         allPos.Count == 0
                             ? "Access its fields by name instead."
                             : $"Positions run 1 through {allPos.Count}.");
-                return allPos[idx - 1];
+                return allPos[(int)idx - 1];
             }
             if (GetAllPositionalTypes(ot).Count == 0)
                 throw TypeError(

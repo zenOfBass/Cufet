@@ -56,6 +56,9 @@ Pull books on collections, and the c-language.
         as [the name(the first, the second, the third)] permanently.
     Define c-language call-at-line, given (the term name, the c-language axiom first, the c-language axiom second, the number at-line),
         as [the name(the first, the second, the at-line)] permanently.
+    /// A call that names what it was changing when it refuses: `spoken` is what the message calls it.
+    Define c-language call-naming, given (the term name, the c-language axiom first, the c-language axiom second, the text spoken, the number at-line),
+        as [the name(the first, the second, the spoken, the at-line)] permanently.
     Define c-language bracketed, given (the c-language axiom inner), as [(the inner)] permanently.
     Define c-language negated, given (the c-language axiom inner), as [(!the inner)] permanently.
     Define c-language listed-on, given (the c-language axiom listing, the c-language axiom next), as [the listing, the next] permanently.

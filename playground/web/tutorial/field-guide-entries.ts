@@ -235,6 +235,19 @@ export const ENTRIES = [
         example: { code: 'State "clover" joined to "leaf".', says: ['cloverleaf'] },
         page: 'text-operations',
     },
+    // ── Maps (the garden) ───────────────────────────────────────────────────────────────
+    {
+        id: 'map', name: 'Map', kind: 'value',
+        means: 'Things kept in pairs: a **key**, and what is kept under it. `a map with (…)` makes one, and `the entry for … in` looks a key up.',
+        example: { code: 'Define homes as a map with ("frog" : "the pond", "mole" : "a tunnel").\nState the entry for "mole" in homes.', says: ['a tunnel'] },
+        page: 'map',
+    },
+    {
+        id: 'entry', name: 'Entry', kind: 'value',
+        means: 'What a map keeps under a key. It is voidable, because the key may not be there. `becomes` gives a key a new entry, or adds the key.',
+        example: { code: 'Define homes as a map with ("frog" : "the pond", "mole" : "a tunnel").\nIn homes, the entry for "owl" becomes "the old tree".\nState the entry for "owl" in homes.\nState the entry for "fish" in homes but void is "who knows?".', says: ['the old tree', 'who knows?'] },
+        page: 'map',
+    },
     // ── Methods (the garden) ────────────────────────────────────────────────────────────
     {
         id: 'method', name: 'Method', kind: 'instruction',

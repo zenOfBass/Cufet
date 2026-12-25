@@ -166,7 +166,7 @@ State cast add-up on (a series with (3, 5, 2)).
 *The editor holds the program from Beat 2. Done when the output is `10`, `11`, then `0`, and the
 new line uses `cast add-up`.*
 
-> **Hopper:** Zero! Told you she was resting.
+> **Hopper:** Zero! She rested *all week*.
 
 ### The hint ladder
 
@@ -181,9 +181,11 @@ new line uses `cast add-up`.*
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
 | `State cast add-up on (0, 0, 0).` | `That doesn't work: 'add-up' takes 1 value, but was given 3.` and more | **Grace:** `add-up` needs one thing: a series. Put `a series with` in front of the zeros. |
+| `State cast add-up on (a series with 0, 0, 0).` | `Line 10, column 37: expected '(', but found the number 0.` | **Grace:** The numbers need round brackets of their own: `a series with (0, 0, 0)`. |
 | `State add-up (…)`, no `cast`, or no `on` | `'add-up(' looks like a call, and Cufet calls a function with 'cast': …` | **Grace:** To run it, write `cast`, its name, and `on`. Then what to give it, in round brackets. |
 | `Cast add-up on (a series with (0, 0, 0)).`, no `State` | Runs, but prints only `10` and `11` | **Hopper:** It added them up, but nobody said the answer! Put `State` in front. |
 | `State 0.` | Prints the right lines, but isn't done | **Grace:** Right, but you worked it out yourself. Let `add-up` do it. |
+| Lettuce's line above the others | Runs, prints `0` first | **Grace:** That's the right line, in the wrong place. Lettuce's week goes last, under mine. |
 
 ## Beat 5: a blank page (Make)
 
@@ -234,6 +236,7 @@ Keep going!
 | The two `State cast cheer` lines replaced by the words | Prints the right lines, but isn't done | **Grace:** Right lines, but they didn't come from `cheer`. Leave my two `State cast cheer` lines at the bottom, and let `cheer` give back the words. |
 | Another number: `is greater than 4`, `is greater than 2` | Prints the right lines, but isn't done | **Hopper:** Nearly! But I said more than *three* hops. Check the number in your question. |
 | "Rest!" and "Keep going!" the wrong way round | Prints `Keep going!`, then `Rest!` | **Hopper:** That's the wrong way round! More than three hops, and I need a rest. |
+| `Return "Keep going!".` above the `If` | Runs, prints `Keep going!` twice | **Hopper:** `Return` leaves right there, so the `If` never gets a turn! The `If` goes first. |
 | `If hops is 5, …` | Prints the right lines, but isn't done | **Hopper:** It works for five and two. But six hops, and I'd get no rest! Ask whether it's *greater than* three. |
 | `Bind text to cheer (the number hops):` | `expected ':', but found the mark '('.` | **Grace:** What it needs comes after a comma and the word `given`: `cheer, given (the number hops):` |
 | `given (hops)` | `expected a name, but found the mark ')'.` | **Grace:** Say what kind of thing it is, too: `given (the number hops)`. |

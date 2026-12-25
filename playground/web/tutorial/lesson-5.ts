@@ -20,6 +20,9 @@ const asksForFive = (code: string) => /(If|when)\s+hops\s+is\s+5\b/i.test(plainl
 /** It asks about another number than three: `greater than 4` says the right thing for 5 and 2 too. */
 const wrongNumber = (code: string) => (cutoffOf(code) ?? 4) !== 4;
 
+/** It asks whether hops IS some number, which is never the question the program was written with. */
+const asksForOne = (code: string) => /\b(?:If|when)\s+hops\s+is\s+\d+\s*[,:]/i.test(plainly(code));
+
 /** Three hops or fewer to start with, which is the next exercise's: the answer is then the other side's. */
 const startsLow = (code: string) => /^\s*Define\s+hops\s+as\s+[0-3]\s*\./im.test(plainly(code));
 
@@ -129,6 +132,11 @@ export const lesson5: Lesson = {
                     case: 'If hops is not',
                     when: a => sameWords(a, OTHER_WAY) && /^\s*If\s+hops\s+is\s+not\s+(?:equal\s+to\s+)?3\b/im.test(plainly(a.code)) && !/^\s*Otherwise\b/im.test(a.code),
                     lines: [grace('That works! But it asks the same question twice. `Otherwise` does it without asking again. Try it.')],
+                },
+                {
+                    case: 'the question about three gone',
+                    when: a => sameWords(a, OTHER_WAY) && !/^\s*Otherwise\b/im.test(a.code) && !/^\s*If\s+hops\s+is\s+3\b/im.test(plainly(a.code)),
+                    lines: [grace('Right for two hops. But the line that asks about three is gone. Put it back, and start yours with `Otherwise`.')],
                 },
                 {
                     case: 'no question at all',
@@ -262,7 +270,7 @@ export const lesson5: Lesson = {
             kind: 'exercise',
             task: 'Change just the first line, to `Define hops as 2.` Then run it again.',
             goal: NOT_TIRED,
-            done: a => sameWords(a, NOT_TIRED) && (decides(a.code) || usesWhen(a.code)) && startsLow(a.code),
+            done: a => sameWords(a, NOT_TIRED) && (decides(a.code) || usesWhen(a.code)) && startsLow(a.code) && !asksForOne(a.code) && !wrongNumber(a.code),
             hints: [],
             reactions: [
                 {
@@ -274,6 +282,11 @@ export const lesson5: Lesson = {
                     case: 'the question changed instead',
                     when: a => sameWords(a, NOT_TIRED) && !startsLow(a.code),
                     lines: [grace('Right words! But leave the question as it was. Change only the first line, to `Define hops as 2.`')],
+                },
+                {
+                    case: 'the question changed too',
+                    when: a => sameWords(a, NOT_TIRED) && startsLow(a.code) && (asksForOne(a.code) || wrongNumber(a.code)),
+                    lines: [grace('Right words! But the question changed too. Ask whether hops `is greater than 3` again, and let the first line be the only new one.')],
                 },
                 {
                     case: 'nothing said for two hops',

@@ -1546,7 +1546,7 @@ public sealed partial class CodeGenerator
     {
         bool matrixOnLeft = TypeOf(b.Left) is MatrixType;
         return InOrder(new[] { b.Left, b.Right }, new[] { EmitExpr(b.Left), EmitExpr(b.Right) },
-            both => matrixOnLeft ? $"cufet_mat_scale({both[0]}, {both[1]})" : $"cufet_mat_scale({both[1]}, {both[0]})");
+            both => matrixOnLeft ? $"cufet_mat_scale({both[0]}, {both[1]}, {b.Line})" : $"cufet_mat_scale({both[1]}, {both[0]}, {b.Line})");
     }
 
     // The raw `matrix or failure` (cfl) for a matrix binary op: the runtime fn returns NULL on a
@@ -1565,7 +1565,7 @@ public sealed partial class CodeGenerator
         };
         int id = _freshId++;
         _preEmits.Add(
-            $"{cfl} cf_mx{id}; {{ CufetMatrix* cf_mr{id} = {InOrder(new[] { b.Left, b.Right }, new[] { l, r }, both => $"{fn}({both[0]}, {both[1]})")}; " +
+            $"{cfl} cf_mx{id}; {{ CufetMatrix* cf_mr{id} = {InOrder(new[] { b.Left, b.Right }, new[] { l, r }, both => $"{fn}({both[0]}, {both[1]}, {b.Line})")}; " +
             $"if (cf_mr{id}) {{ cf_mx{id}.is_failure = 0; cf_mx{id}.val = cf_mr{id}; cf_mx{id}.message = 0; cf_mx{id}.category = 0; }} " +
             $"else {{ cf_mx{id}.is_failure = 1; cf_mx{id}.message = \"{msg}\"; cf_mx{id}.category = \"dimension-mismatch\"; }} }}");
         return $"cf_mx{id}";

@@ -132,6 +132,11 @@ export const lesson8: Lesson = {
                     lines: [grace('`add-up` needs one thing: a series. Put `a series with` in front of the zeros.')],
                 },
                 {
+                    case: 'a series without its brackets',
+                    when: a => refusedSaying(a, "expected '(', but found the number") && /\bseries\s+with\b/i.test(a.code),
+                    lines: [grace('The numbers need round brackets of their own: `a series with (0, 0, 0)`.')],
+                },
+                {
                     case: 'no cast',
                     when: a => refusedSaying(a, 'looks like a call') || refusedSaying(a, "a function runs with 'cast'"),
                     lines: [grace('To run it, write `cast`, its name, and `on`. Then what to give it, in round brackets.')],
@@ -142,12 +147,17 @@ export const lesson8: Lesson = {
                     lines: [hopper("It added them up, but nobody said the answer! Put `State` in front.")],
                 },
                 {
+                    case: "Lettuce's week too early",
+                    when: a => lines(a).length === 3 && lines(a).at(-1) !== '0' && [...lines(a)].sort().join(' ') === [...THREE_WEEKS].sort().join(' '),
+                    lines: [grace("That's the right line, in the wrong place. Lettuce's week goes last, under mine.")],
+                },
+                {
                     case: 'zero worked out by hand',
                     when: a => sameWords(a, THREE_WEEKS) && castsOfAddUp(a.code) < 3,
                     lines: [grace('Right, but you worked it out yourself. Let `add-up` do it.')],
                 },
             ],
-            success: [hopper('Zero! Told you she was resting.')],
+            success: [hopper('Zero! She rested *all week*.')],
         },
 
         // ── Beat 5: a blank page, with the last two lines written ───────────────────────────
@@ -225,6 +235,11 @@ export const lesson8: Lesson = {
                     case: 'cheer asks for five',
                     when: a => sameWords(a, CHEERS) && asksForFive(a.code),
                     lines: [hopper("It works for five and two. But six hops, and I'd get no rest! Ask whether it's *greater than* three.")],
+                },
+                {
+                    case: 'Return before the If',
+                    when: a => lines(a).join(' ') === 'Keep going! Keep going!' && /\bReturn\s+"Keep going!?"[\s\S]*\bIf\b/i.test(a.code),
+                    lines: [hopper('`Return` leaves right there, so the `If` never gets a turn! The `If` goes first.')],
                 },
                 {
                     case: 'no given',

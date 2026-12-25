@@ -1003,7 +1003,7 @@ public sealed partial class CodeGenerator
                     string value = insHome ? EmitEscapeCopy(p[1], saElem, sa.EscapeToDepth, $"({p[0]})->home") : p[1];
                     return sa.ToStart ? $"{ser}_prepend({p[0]}, {value})"
                          : sa.AfterIndex == null ? $"{ser}_append({p[0]}, {value})"
-                         : $"{ser}_insert({p[0]}, cufet_to_int({p[2]}), {value})";
+                         : $"{ser}_insert({p[0]}, cufet_to_int({p[2]}), {value}, \"{SeriesDisplayName(sa.Series)}\", {sa.Line})";
                 }, pastedTwice: insHome);
                 EmitStoreWithEscape(sb, indent, sa.EscapeToDepth, $"{inserted};");
                 break;
@@ -1017,7 +1017,7 @@ public sealed partial class CodeGenerator
                 string chNm = SeriesDisplayName(sra.Series);
                 if (sra.Index == null)
                 {
-                    sb.AppendLine($"{indent}cufet_chase_remove_at({chSer}, -1, \"{chNm}\", {sra.Line});");
+                    sb.AppendLine($"{indent}cufet_chase_remove_at({chSer}, CUFET_LAST, \"{chNm}\", {sra.Line});");
                     break;
                 }
                 string chIdx = EmitExpr(sra.Index);
@@ -1031,16 +1031,17 @@ public sealed partial class CodeGenerator
             case SeriesRemoveAtStatement sra:
             {
                 string ser = SeriesStructOf(sra.Series);
+                string serNm = SeriesDisplayName(sra.Series);
                 string serExpr = EmitExpr(sra.Series);
                 FlushPreEmits(sb, indent);
                 if (sra.Index == null)
-                    sb.AppendLine($"{indent}{ser}_remove_at({serExpr}, -1);");
+                    sb.AppendLine($"{indent}{ser}_remove_at({serExpr}, CUFET_LAST, \"{serNm}\", {sra.Line});");
                 else
                 {
                     string idxExpr = EmitExpr(sra.Index);
                     FlushPreEmits(sb, indent);
                     string removed = InOrder(new[] { sra.Series, sra.Index }, new[] { serExpr, idxExpr },
-                        both => $"{ser}_remove_at({both[0]}, cufet_to_int({both[1]}))");
+                        both => $"{ser}_remove_at({both[0]}, cufet_to_int({both[1]}), \"{serNm}\", {sra.Line})");
                     sb.AppendLine($"{indent}{removed};");
                 }
                 break;
@@ -1054,7 +1055,7 @@ public sealed partial class CodeGenerator
                 string oneExpr = EmitExpr(srv.Value);
                 FlushPreEmits(sb, indent);
                 string chDropped = InOrder(new[] { srv.Series, srv.Value }, new[] { chaseExpr, oneExpr },
-                    both => $"cufet_chase_remove_value({both[0]}, {both[1]}, \"{SeriesDisplayName(srv.Series)}\", {srv.Line})");
+                    both => $"cufet_chase_remove_value({both[0]}, {both[1]}, \"{SeriesQuotedName(srv.Series)}\", {srv.Line})");
                 sb.AppendLine($"{indent}{chDropped};");
                 break;
             }
@@ -1080,7 +1081,7 @@ public sealed partial class CodeGenerator
                 string valExpr = EmitAsType(srv.Value, (TypeOf(srv.Series) as SeriesType)?.ElementType);
                 FlushPreEmits(sb, indent);
                 string dropped = InOrder(new[] { srv.Series, srv.Value }, new[] { serExpr, valExpr },
-                    both => $"{ser}_remove_value({both[0]}, {both[1]})");
+                    both => $"{ser}_remove_value({both[0]}, {both[1]}, \"{SeriesQuotedName(srv.Series)}\", {srv.Line})");
                 sb.AppendLine($"{indent}{dropped};");
                 break;
             }
@@ -1139,9 +1140,9 @@ public sealed partial class CodeGenerator
             case SeriesSetStatement ss:
             {
                 var (at, block) = CheckedPlace(sb, indent, ss);
-                string setValue = EmitExpr(ss.Value);
-                FlushPreEmits(sb, block);
                 var setElem = (TypeOf(ss.Series) as SeriesType)?.ElementType;
+                string setValue = EmitAsType(ss.Value, setElem);
+                FlushPreEmits(sb, block);
                 string value = EmitEscapeCopy(setValue, setElem, ss.EscapeToDepth, $"({at.Series})->home");
                 sb.AppendLine($"{block}({at.Series})->data[{at.Index} - 1] = {value}; }}");
                 break;
@@ -1592,7 +1593,8 @@ public sealed partial class CodeGenerator
         // ⚠ Ascending or EMPTY — a range that ends below where it starts does not count down.
         // See EvaluateRangeExpr for the measurement that changed it; both backends had the
         // inferred-direction behavior and both had to lose it together.
-        sb.AppendLine($"{inner}for (CufetDec {iterName} = {s}; cufet_cmp({iterName}, {e}) <= 0; {iterName} = cufet_add({iterName}, {st})) {{");
+        sb.AppendLine($"{inner}int {d} = 1;");
+        sb.AppendLine($"{inner}for (CufetDec {iterName} = {s}; {d} && cufet_cmp({iterName}, {e}) <= 0; {d} = cufet_range_next(&{iterName}, {st})) {{");
         // Track the loop variable's type (a number) so it resolves in the body — and so a task
         // spawned in the body can capture it (consistent with the series/map foreach).
         string raw = fe.IteratorName ?? "it";
@@ -1812,6 +1814,10 @@ public sealed partial class CodeGenerator
             if (_usesConcurrency)
                 sb.AppendLine($"{inner}int cf_xc{id} = cufet_nlive;");
             sb.AppendLine($"{inner}int cf_xa{id} = cufet_arena_top;");
+            // ★ And where allocations were going. A store that escapes a rabbit sets that for its own
+            // length, and a raise from inside one jumped past the line that puts it back: whatever
+            // ran next was allocated in an arena the catch below had just popped.
+            sb.AppendLine($"{inner}int cf_xo{id} = cufet_alloc_override;");
             sb.AppendLine($"{inner}int {sup} = 0; (void){sup};");
             sb.AppendLine($"{inner}const char* {xmsg} = 0; (void){xmsg};");
             // ⚠ CUFET_PLAIN_SETJMP, never bare `setjmp` — on Windows the bare form makes the
@@ -1875,6 +1881,7 @@ public sealed partial class CodeGenerator
             if (_usesConcurrency)
                 sb.AppendLine($"{inner}cufet_free_chans_from(cf_xc{id});");
             sb.AppendLine($"{inner}while (cufet_arena_top > cf_xa{id}) cufet_arena_pop();");
+            sb.AppendLine($"{inner}cufet_alloc_override = cf_xo{id};");
             var savedExcH = _currentExcHandler;
             var savedExcV = _currentExcVar;
             // ⚠ The handler's binding may have been RENAMED — `In case of exception (the trouble):`
@@ -2614,12 +2621,12 @@ public sealed partial class CodeGenerator
         int id = _freshId++;
         string at = $"cf_pos{id}", made = $"cf_posv{id}";
         string fault = recordOrObject is ObjectType ot
-            ? $"cufet_raise(cufet_msgf(\"Object '{ot.Name}' has no positional field at position %d (line {line}).\", {at}));"
-            : $"cufet_raise(cufet_msgf(\"This record has {count} positional field(s); there is no position %d (line {line}).\", {at}));";
+            ? $"cufet_raise(cufet_msgf(\"Object '{ot.Name}' has no positional field at position %lld (line {line}).\", {at}));"
+            : $"cufet_raise(cufet_msgf(\"This record has {count} positional field(s); there is no position %lld (line {line}).\", {at}));";
         var arms = new StringBuilder();
         for (int i = 1; i <= count; i++)
             arms.Append(resultC == null ? $"case {i}: {arm(i)}; break; " : $"case {i}: {made} = {arm(i)}; break; ");
-        string head = $"int {at} = cufet_to_int({EmitExpr(index!)}); ";
+        string head = $"long long {at} = cufet_to_int({EmitExpr(index!)}); ";
         return resultC == null
             ? $"{{ {head}switch ({at}) {{ {arms}default: {fault} }} }}"
             : $"({{ {head}{resultC} {made}; switch ({at}) {{ {arms}default: {fault} memset(&{made}, 0, sizeof {made}); }} {made}; }})";
@@ -3194,7 +3201,7 @@ public sealed partial class CodeGenerator
             ? InOrder(new[] { r.Text, r.From, upto }, new[] { EmitExpr(r.Text), EmitExpr(r.From), EmitExpr(upto) },
                       all => $"cufet_str_range({all[0]}, cufet_to_int({all[1]}), cufet_to_int({all[2]}), {r.Line})")
             : InOrder(new[] { r.Text, r.From }, new[] { EmitExpr(r.Text), EmitExpr(r.From) },
-                      both => $"cufet_str_range({both[0]}, cufet_to_int({both[1]}), -1, {r.Line})"),
+                      both => $"cufet_str_range({both[0]}, cufet_to_int({both[1]}), CUFET_END, {r.Line})"),
         TextSubstringEdge e   => InOrder(new[] { e.Text, e.Count }, new[] { EmitExpr(e.Text), EmitExpr(e.Count) },
                                          both => $"cufet_str_edge({both[0]}, cufet_to_int({both[1]}), {(e.FromStart ? "1" : "0")})"),
         TextReplace rp        => InOrder(new[] { rp.Text, rp.Old, rp.New }, new[] { EmitExpr(rp.Text), EmitExpr(rp.Old), EmitExpr(rp.New) },

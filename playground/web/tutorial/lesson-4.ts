@@ -1,7 +1,7 @@
 // Lesson 4: becomes. The words are tutorial/lesson-4-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, sameWords, typesOut, withoutTexts, words } from './judge';
+import { outputLines, plainly, sameWords, typesOut, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -19,6 +19,8 @@ const HOPS = ['Hop 1!', 'Hop 2!', 'Hop 3!'];
 // ★ Right programs that use more than the lessons have taught. They are told so, and they count:
 // "you counted them yourself" is wrong of somebody whose program counted (play-tested).
 const increments = (code: string) => /^\s*Increment\b/im.test(withoutTexts(code));
+/** Nothing counted yet, so that all three hops are counted: Grace says so at the end. */
+const startsAtZero = (code: string) => /^\s*Define\s+[a-z][\w-]*\s+as\s+0\s*\./im.test(plainly(code));
 const loops = (code: string) => /^\s*(While|Repeat|For\s+each)\b/im.test(code);
 
 export const lesson4: Lesson = {
@@ -139,7 +141,7 @@ export const lesson4: Lesson = {
             start: '',
             task: 'Start a variable at zero, and make it one bigger before each hop.',
             goal: HOPS,
-            done: a => sameWords(a, HOPS) && /\bbecomes\b/.test(a.code) && !typesOut(a.code, HOPS),
+            done: a => sameWords(a, HOPS) && /\bbecomes\b/.test(a.code) && !typesOut(a.code, HOPS) && startsAtZero(a.code),
             hints: [
                 [grace('Start with `Define hops as 0.` Then, for each hop, make it one bigger and say it.')],
                 [hopper('Making it bigger is `The hops becomes hops + 1.` Saying it needs a hole: `{hops}`!')],
@@ -149,7 +151,7 @@ export const lesson4: Lesson = {
             reactions: [
                 {
                     case: 'Increment for becomes',
-                    when: a => sameWords(a, HOPS) && increments(a.code),
+                    when: a => sameWords(a, HOPS) && increments(a.code) && startsAtZero(a.code),
                     lines: [hopper("Ooo, `Increment`! That's a shortcut for `becomes`. You're ahead of us, friend!")],
                     done: true,
                 },
@@ -161,13 +163,18 @@ export const lesson4: Lesson = {
                 },
                 {
                     case: 'counted by hand',
-                    when: a => sameWords(a, HOPS) && !/\bbecomes\b/.test(a.code),
+                    when: a => sameWords(a, HOPS) && !/\bbecomes\b/.test(a.code) && !increments(a.code),
                     lines: [grace('Those are the right hops, but you counted them yourself. Make a variable, and let `becomes` do the counting.')],
                 },
                 {
                     case: 'a variable nobody says',
                     when: a => sameWords(a, HOPS) && typesOut(a.code, HOPS),
                     lines: [hopper("Right hops! But your variable isn't in them. Leave a hole for it: `Hop {hops}!`")],
+                },
+                {
+                    case: 'one already counted',
+                    when: a => sameWords(a, HOPS) && !startsAtZero(a.code),
+                    lines: [grace('Right hops! But yours starts with one already counted. Start at zero, and make it one bigger before *every* hop, the first one too.')],
                 },
                 {
                     case: 'said before made bigger',

@@ -20,6 +20,7 @@ import { lesson8 } from './tutorial/lesson-8';
 import { lesson9 } from './tutorial/lesson-9';
 import { objects } from './tutorial/objects';
 import { methods } from './tutorial/methods';
+import { maps } from './tutorial/maps';
 import { records } from './tutorial/records';
 import { text } from './tutorial/text';
 import { FieldGuide } from './tutorial/field-guide';
@@ -1033,7 +1034,7 @@ async function play(lesson: Lesson): Promise<void> {
 
 const LESSONS: Lesson[] = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9];
 /** The garden's lessons, in no order: each is reached from the map. A place with none says it isn't written. */
-const GARDEN: Lesson[] = [objects, methods, records, text];
+const GARDEN: Lesson[] = [objects, methods, records, text, maps];
 
 /**
  * The end of a lesson. With a lesson after it, a button goes on to it, and this resolves when it is

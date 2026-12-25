@@ -439,6 +439,10 @@ static void cufet_close_file(FILE* f) {
 }
 static void cufet_close_files_from(int n) { while (cufet_nfiles > n) fclose(cufet_live_files[--cufet_nfiles]); }
 
+/* Places no number can name, as cufet_to_int never gives either: the end of a text for `to the end`,
+   and the last item for `the last`. */
+#define CUFET_END  0x7FFFFFFFFFFFFFFFLL
+#define CUFET_LAST (-CUFET_END - 1)
 /* 1-based series bounds checks — the messages replicate the interpreter's warm OOB errors.
    (Compiled series access was previously UNCHECKED — E-prime adds the checks so OOB is a real,
    catchable exception instead of undefined behavior.) */
@@ -465,7 +469,12 @@ static long long cufet_last_check(int len, const char* name, int line) {
 /* ───────── 256-bit unsigned helper (little-endian limbs) ───────── */
 typedef struct { unsigned long long v[4]; } cufet_u256;
 
-static void cufet_decimal_overflow(void) { fprintf(stderr, "decimal overflow\n"); exit(1); }
+/* Past the largest number: an exception, as dividing by zero is. Interpreter.TooLarge has the words. */
+static void cufet_decimal_overflow(int line) {
+    cufet_raise(cufet_msgf("The answer is larger than a number can hold — the largest is 79228162514264337593543950335. This happened on line %d.", line));
+}
+/* The 256-bit helpers are only ever handed what fits: running out here is a fault in this file. */
+static void cufet_wide_overflow(void) { fprintf(stderr, "internal: 256-bit overflow in the number code\n"); exit(1); }
 
 static cufet_u256 u256_zero(void) { cufet_u256 r = {{0,0,0,0}}; return r; }
 static cufet_u256 u256_from_u128(unsigned __int128 x) {
@@ -496,13 +505,13 @@ static cufet_u256 u256_mul(cufet_u256 a, cufet_u256 b) {
         }
         acc[i+4] += (unsigned long long)carry;
     }
-    if (acc[4] | acc[5] | acc[6] | acc[7]) cufet_decimal_overflow();
+    if (acc[4] | acc[5] | acc[6] | acc[7]) cufet_wide_overflow();
     cufet_u256 r; r.v[0]=acc[0]; r.v[1]=acc[1]; r.v[2]=acc[2]; r.v[3]=acc[3]; return r;
 }
 static cufet_u256 u256_mul_small(cufet_u256 a, unsigned long long m) {
     cufet_u256 r; unsigned __int128 c = 0;
     for (int i = 0; i < 4; i++) { unsigned __int128 t = (unsigned __int128)a.v[i] * m + c; r.v[i] = (unsigned long long)t; c = t >> 64; }
-    if (c) cufet_decimal_overflow();
+    if (c) cufet_wide_overflow();
     return r;
 }
 static void u256_divmod(cufet_u256 num, cufet_u256 den, cufet_u256* quo, cufet_u256* rem) {
@@ -526,7 +535,7 @@ static const cufet_u256 CUFET_DEC_MAX = {{0xFFFFFFFFFFFFFFFFULL, 0x00000000FFFFF
 
 /* Reduce (coef, scale, sign) to canonical form, dropping low digits with round-half-even.
    'inexact' is the division sticky bit: a nonzero true remainder below coef's least digit. */
-static CufetDec cufet_dec_reduce(cufet_u256 coef, int scale, int sign, int inexact) {
+static CufetDec cufet_dec_reduce(cufet_u256 coef, int scale, int sign, int inexact, int line) {
     /* Nothing to drop: the loop below would divide by 10^0 and keep every digit. That divide is a
        256-step bit loop, run on EVERY add and subtract — MEASURED at 91% of a compiled program's
        time (the Cufet checker, 24 million adds on one file), 58 s down to 7.8 s with this. */
@@ -542,7 +551,7 @@ static CufetDec cufet_dec_reduce(cufet_u256 coef, int scale, int sign, int inexa
         cufet_u256 p = u256_pow10(d), q, r;
         u256_divmod(coef, p, &q, &r);
         while (u256_cmp(q, CUFET_DEC_MAX) > 0) {                        /* drop more until coef fits 96 bits */
-            d++; if (scale - d < 0) cufet_decimal_overflow();
+            d++; if (scale - d < 0) cufet_decimal_overflow(line);
             p = u256_mul_small(p, 10ULL); u256_divmod(coef, p, &q, &r);
         }
         int bumped = 0;
@@ -596,12 +605,15 @@ static long long cufet_foreign_ll(CufetDec d, int line) {
     unsigned long long m = (unsigned long long)d.coef;
     return d.sign ? -(long long)m : (long long)m;
 }
-static int cufet_to_int(CufetDec d) {                                   /* truncate toward zero */
+/* A number as a whole one, truncated toward zero. Past what 64 bits hold it stays at the edge and
+   never wraps: `item 4294967297 of xs` read item 1. The interpreter's twin is WholeNumbers.Of. */
+static long long cufet_to_int(CufetDec d) {
     unsigned __int128 c = d.coef; for (int s = d.scale; s > 0; s--) c /= 10;
-    int v = (int)c; return d.sign ? -v : v;
+    long long v = c > (unsigned __int128)CUFET_END ? CUFET_END : (long long)c;
+    return d.sign ? -v : v;
 }
 
-static CufetDec cufet_add_signed(CufetDec a, CufetDec b) {
+static CufetDec cufet_add_signed(CufetDec a, CufetDec b, int line) {
     int s = a.scale > b.scale ? a.scale : b.scale;
     cufet_u256 ca = u256_mul(u256_from_u128(a.coef), u256_pow10(s - a.scale));
     cufet_u256 cb = u256_mul(u256_from_u128(b.coef), u256_pow10(s - b.scale));
@@ -613,14 +625,14 @@ static CufetDec cufet_add_signed(CufetDec a, CufetDec b) {
         else if (c > 0)  { rc = u256_sub(ca, cb); rsign = a.sign; }
         else             { rc = u256_sub(cb, ca); rsign = b.sign; }
     }
-    return cufet_dec_reduce(rc, s, rsign, 0);
+    return cufet_dec_reduce(rc, s, rsign, 0, line);
 }
-static CufetDec cufet_add(CufetDec a, CufetDec b) { return cufet_add_signed(a, b); }
-static CufetDec cufet_sub(CufetDec a, CufetDec b) { b.sign = (b.coef == 0) ? 0 : !b.sign; return cufet_add_signed(a, b); }
-static CufetDec cufet_mul(CufetDec a, CufetDec b) {
+static CufetDec cufet_add(CufetDec a, CufetDec b, int line) { return cufet_add_signed(a, b, line); }
+static CufetDec cufet_sub(CufetDec a, CufetDec b, int line) { b.sign = (b.coef == 0) ? 0 : !b.sign; return cufet_add_signed(a, b, line); }
+static CufetDec cufet_mul(CufetDec a, CufetDec b, int line) {
     cufet_u256 rc = u256_mul_u128(a.coef, b.coef);
     int rsign = (a.coef == 0 || b.coef == 0) ? 0 : (a.sign ^ b.sign);
-    return cufet_dec_reduce(rc, a.scale + b.scale, rsign, 0);
+    return cufet_dec_reduce(rc, a.scale + b.scale, rsign, 0, line);
 }
 static CufetDec cufet_neg(CufetDec a) { a.sign = (a.coef == 0) ? 0 : !a.sign; return a; }
 static int cufet_cmp(CufetDec a, CufetDec b) {
@@ -634,6 +646,17 @@ static int cufet_cmp(CufetDec a, CufetDec b) {
     int c = u256_cmp(ca, cb);
     return a.sign ? -c : c;
 }
+/* On to the next number of a range, or 0 when there is none: past the largest number a range is over,
+   whatever it runs to. ★ Asked with a subtraction, which cannot itself overflow, and only once a side is
+   past half the largest — no smaller pair can reach it. */
+static int cufet_range_next(CufetDec* n, CufetDec step) {
+    if (((n->coef | step.coef) >> 95) && !n->sign) {
+        CufetDec largest = { (((unsigned __int128)1) << 96) - 1, 0, 0 };
+        if (cufet_cmp(cufet_sub(largest, *n, 0), step) < 0) return 0;
+    }
+    *n = cufet_add(*n, step, 0);
+    return 1;
+}
 
 /* `Exit.` / `Exit with N.` — end the program with a chosen status.
    ★★ This mirrors the ending of cufet_raise exactly, minus the message: this thread's pending
@@ -645,11 +668,11 @@ static int cufet_cmp(CufetDec a, CufetDec b) {
    format a fractional number through different code, and a message that quoted it could differ
    in a digit while being right about everything that matters. */
 static void cufet_exit(CufetDec status, int line) {
-    int n = cufet_to_int(status);
+    long long n = cufet_to_int(status);
     if (cufet_cmp(cufet_dec_from_ll(n), status) != 0 || n < 0 || n > 255)
         cufet_raise(cufet_msgf("an exit status must be a whole number from 0 to 255 (line %d).", line));
     cufet_run_unmakers_to(0);
-    exit(n);
+    exit((int)n);
 }
 
 /* Minimal form, the way .NET leaves a decimal DIVISION: 11/10 is 1.1 at scale 1, not
@@ -662,12 +685,17 @@ static CufetDec cufet_dec_strip(CufetDec d) {
 }
 static CufetDec cufet_div(CufetDec a, CufetDec b, int line) {
     if (b.coef == 0) cufet_raise(cufet_msgf("Division by zero on line %d.", line));
-    int e = (b.scale - a.scale) + 28;                                   /* compute value * 10^28, then reduce */
+    /* Compute value * 10^28, then reduce. e is never negative: a scale is at most 28.
+       A large number over one with many places does not fit 256 bits at 28 places (1e25 divided by
+       1.0000000000000000000000000001 stopped the program). `places` is then fewer, which loses
+       nothing: the quotient is far past 96 bits there, and reduce drops those digits anyway. */
+    int e = (b.scale - a.scale) + 28;
     cufet_u256 num = u256_from_u128(a.coef), den = u256_from_u128(b.coef);
-    if (e >= 0) num = u256_mul(num, u256_pow10(e)); else den = u256_mul(den, u256_pow10(-e));
+    while (e > 0 && num.v[3] < 0x1000000000000000ULL) { num = u256_mul_small(num, 10ULL); e--; }
+    int places = 28 - e;
     cufet_u256 Q, R; u256_divmod(num, den, &Q, &R);
     int rsign = (a.coef == 0) ? 0 : (a.sign ^ b.sign);
-    if (u256_cmp(Q, CUFET_DEC_MAX) <= 0) {
+    if (places == 28 && u256_cmp(Q, CUFET_DEC_MAX) <= 0) {
         /* Result fits at scale 28: round the sub-unit remainder half-to-even HERE,
            because cufet_dec_reduce only rounds when it must drop digits (d>0), and
            here there are none to drop. 2R vs den decides; tie -> even coefficient.
@@ -675,9 +703,9 @@ static CufetDec cufet_div(CufetDec a, CufetDec b, int line) {
         cufet_u256 twoR = u256_add(R, R);
         int c = u256_cmp(twoR, den);
         if (c > 0 || (c == 0 && (Q.v[0] & 1ULL))) Q = u256_add(Q, u256_from_u128(1));
-        return cufet_dec_strip(cufet_dec_reduce(Q, 28, rsign, 0));
+        return cufet_dec_strip(cufet_dec_reduce(Q, 28, rsign, 0, line));
     }
-    return cufet_dec_strip(cufet_dec_reduce(Q, 28, rsign, !u256_is_zero(R)));
+    return cufet_dec_strip(cufet_dec_reduce(Q, places, rsign, !u256_is_zero(R), line));
 }
 static CufetDec cufet_mod(CufetDec a, CufetDec b, int line) {           /* remainder, sign of dividend */
     if (b.coef == 0) cufet_raise(cufet_msgf("Modulo by zero on line %d.", line));
@@ -685,10 +713,11 @@ static CufetDec cufet_mod(CufetDec a, CufetDec b, int line) {           /* remai
     cufet_u256 num, den;
     if (e >= 0) { num = u256_mul(u256_from_u128(a.coef), u256_pow10(e)); den = u256_from_u128(b.coef); }
     else        { num = u256_from_u128(a.coef); den = u256_mul(u256_from_u128(b.coef), u256_pow10(-e)); }
-    cufet_u256 Q, R; u256_divmod(num, den, &Q, &R);                    /* Q = floor(|a|/|b|) */
-    CufetDec q; q.coef = ((unsigned __int128)Q.v[1] << 64) | Q.v[0]; q.scale = 0;
-    q.sign = (a.sign ^ b.sign); if (q.coef == 0) q.sign = 0;
-    return cufet_sub(a, cufet_mul(q, b));                               /* a - trunc(a/b)*b */
+    /* ★ R itself, exact, at the finer of the two scales. It was a - trunc(a/b)*b, and a quotient past
+       96 bits rounded in that product: 79228162514264337593543950335 % 0.7 came out near 1e28.
+       It always fits: it is no larger than a, and smaller than b, and one of them is unscaled. */
+    cufet_u256 Q, R; u256_divmod(num, den, &Q, &R);
+    return cufet_dec_reduce(R, e >= 0 ? b.scale : a.scale, a.sign, 0, line);
 }
 
 /* Format matches the interpreter: strip trailing zeros, then plain decimal digits. */
@@ -886,9 +915,8 @@ static CufetBits cufet_bits_shift(CufetBits a, CufetDec amount, int left, int li
     if (cufet_cmp(amount, cufet_dec_from_ll(0)) < 0)
         cufet_raise(cufet_msgf("the shift amount cannot be negative — shift the other way instead (line %d).", line));
 
-    /* Clamp before converting: anything past the ceiling behaves identically, and cufet_to_int
-       would overflow on a genuinely huge amount. */
-    int by = cufet_cmp(amount, cufet_dec_from_ll(64)) > 0 ? 65 : cufet_to_int(amount);
+    /* Clamp before converting: anything past the ceiling behaves identically. */
+    int by = cufet_cmp(amount, cufet_dec_from_ll(64)) > 0 ? 65 : (int)cufet_to_int(amount);
 
     if (!left) {
         CufetBits out;
@@ -922,7 +950,7 @@ static CufetBits cufet_bits_at_width(CufetBits x, CufetDec w, int line) {
         cufet_format_number(buf, sizeof(buf), w);
         cufet_raise(cufet_msgf("a stated width must be a whole, non-negative number of bits, not %s (line %d).", buf, line));
     }
-    int stated = cufet_cmp(w, cufet_dec_from_ll(64)) > 0 ? 65 : cufet_to_int(w);
+    int stated = cufet_cmp(w, cufet_dec_from_ll(64)) > 0 ? 65 : (int)cufet_to_int(w);
     int needed = cufet_bits_minwidth(x.value);
     if (stated < needed)
         cufet_raise(cufet_msgf("%d bits cannot hold this value - it needs %d (line %d). "
@@ -1242,19 +1270,19 @@ static int cufet_u8_index(const char* s, int off) {
         if ((p[i] & 0xC0) != 0x80) n++;
     return n;
 }
-static const char* cufet_str_range(const char* s, int from1, int to1, int line) {
+/* CUFET_END for `to the end`. It was any negative number, so a computed end below 1 read to the end too. */
+static const char* cufet_str_range(const char* s, long long from1, long long to1, int line) {
     if (from1 <= 0) cufet_raise(cufet_msgf("a character position must be 1 or greater — positions start at 1 (line %d).", line));
     int len = cufet_u8_len(s);
-    if (to1 < 0 || to1 > len) to1 = len;      /* to1 < 0 sentinel = to end; clamp high */
-    int length = to1 - from1 + 1;              /* 1-based inclusive */
-    if (length <= 0) return "";
-    int from_b = cufet_u8_offset(s, from1 - 1);
-    int to_b   = cufet_u8_offset(s, to1);
+    if (to1 > len) to1 = len;                  /* clamp high; 1-based, both ends included */
+    if (to1 < from1) return "";
+    int from_b = cufet_u8_offset(s, (int)from1 - 1);
+    int to_b   = cufet_u8_offset(s, (int)to1);
     return cufet_str_substr(s, from_b, to_b - from_b);
 }
-static const char* cufet_str_edge(const char* s, int count, int from_start) {
+static const char* cufet_str_edge(const char* s, long long count, int from_start) {
     int len = cufet_u8_len(s);
-    int c = count < 0 ? 0 : (count > len ? len : count);
+    int c = count < 0 ? 0 : (count > len ? len : (int)count);
     if (from_start) return cufet_str_substr(s, 0, cufet_u8_offset(s, c));
     int from_b = cufet_u8_offset(s, len - c);
     return cufet_str_substr(s, from_b, (int)strlen(s) - from_b);
@@ -2761,9 +2789,9 @@ static void cufet_chase_set(CufetChase* c, int index1, const char* one, int line
     c->data[index1 - 1] = scratch->data[0];
 }
 
-/* Takes one character out and closes the gap. -1 means the last, matching the series form. */
+/* Takes one character out and closes the gap. CUFET_LAST means the last, matching the series form. */
 static void cufet_chase_remove_at(CufetChase* c, long long index1, const char* name, int line) {
-    int at = (index1 < 0)
+    int at = (index1 == CUFET_LAST)
         ? (int)cufet_last_check(c->len, name, line)
         : (int)cufet_idx_check(index1, c->len, name, line);
     memmove(&c->data[at - 1], &c->data[at], sizeof(int32_t) * (size_t)(c->len - at));
@@ -2915,40 +2943,40 @@ static void cufet_mat_set(CufetMatrix* m, long long r, long long c, CufetDec v, 
    (literals are rejected statically by the typechecker), matching the interpreter's messages. */
 static CufetMatrix* cufet_mat_sized(CufetDec rd, CufetDec cd, CufetDec fill, int line) {
     long long r = cufet_to_int(rd), c = cufet_to_int(cd);
-    if (cufet_cmp(rd, cufet_dec_from_ll(r)) != 0 || r < 1) cufet_raise(cufet_msgf("Matrix row count must be a positive whole number, but got %s (line %d).", cufet_text_from_dec(rd), line));
-    if (cufet_cmp(cd, cufet_dec_from_ll(c)) != 0 || c < 1) cufet_raise(cufet_msgf("Matrix column count must be a positive whole number, but got %s (line %d).", cufet_text_from_dec(cd), line));
+    if (cufet_cmp(rd, cufet_dec_from_ll(r)) != 0 || r < 1 || r > 0x7FFFFFFF) cufet_raise(cufet_msgf("Matrix row count must be a positive whole number, but got %s (line %d).", cufet_text_from_dec(rd), line));
+    if (cufet_cmp(cd, cufet_dec_from_ll(c)) != 0 || c < 1 || c > 0x7FFFFFFF) cufet_raise(cufet_msgf("Matrix column count must be a positive whole number, but got %s (line %d).", cufet_text_from_dec(cd), line));
     CufetMatrix* m = cufet_mat_new((int)r, (int)c);
     if (cufet_cmp(fill, cufet_dec_from_ll(0)) != 0)   /* interpreter skips the fill when it equals 0 */
         for (long long i = 0; i < r * c; i++) m->data[i] = fill;
     return m;
 }
-static CufetMatrix* cufet_mat_add(CufetMatrix* a, CufetMatrix* b) {
+static CufetMatrix* cufet_mat_add(CufetMatrix* a, CufetMatrix* b, int line) {
     if (a->rows != b->rows || a->cols != b->cols) return NULL;
     CufetMatrix* m = cufet_mat_new(a->rows, a->cols);
-    for (int i = 0; i < a->rows * a->cols; i++) m->data[i] = cufet_add(a->data[i], b->data[i]);
+    for (int i = 0; i < a->rows * a->cols; i++) m->data[i] = cufet_add(a->data[i], b->data[i], line);
     return m;
 }
-static CufetMatrix* cufet_mat_sub(CufetMatrix* a, CufetMatrix* b) {
+static CufetMatrix* cufet_mat_sub(CufetMatrix* a, CufetMatrix* b, int line) {
     if (a->rows != b->rows || a->cols != b->cols) return NULL;
     CufetMatrix* m = cufet_mat_new(a->rows, a->cols);
-    for (int i = 0; i < a->rows * a->cols; i++) m->data[i] = cufet_sub(a->data[i], b->data[i]);
+    for (int i = 0; i < a->rows * a->cols; i++) m->data[i] = cufet_sub(a->data[i], b->data[i], line);
     return m;
 }
 /* Scaling: every element times a scalar. Returns non-NULL always — there are no dimensions to
    disagree, which is why the emit site does not wrap it in a failable the way the others are. */
-static CufetMatrix* cufet_mat_scale(CufetMatrix* a, CufetDec f) {
+static CufetMatrix* cufet_mat_scale(CufetMatrix* a, CufetDec f, int line) {
     CufetMatrix* m = cufet_mat_new(a->rows, a->cols);
-    for (int i = 0; i < a->rows * a->cols; i++) m->data[i] = cufet_mul(a->data[i], f);
+    for (int i = 0; i < a->rows * a->cols; i++) m->data[i] = cufet_mul(a->data[i], f, line);
     return m;
 }
-static CufetMatrix* cufet_mat_mul(CufetMatrix* a, CufetMatrix* b) {   /* real matrix product, m×n · n×p */
+static CufetMatrix* cufet_mat_mul(CufetMatrix* a, CufetMatrix* b, int line) {   /* real matrix product, m×n · n×p */
     if (a->cols != b->rows) return NULL;
     CufetMatrix* m = cufet_mat_new(a->rows, b->cols);
     for (int r = 0; r < a->rows; r++)
         for (int c = 0; c < b->cols; c++) {
             CufetDec s = cufet_dec_from_ll(0);
             for (int k = 0; k < a->cols; k++)
-                s = cufet_add(s, cufet_mul(a->data[r * a->cols + k], b->data[k * b->cols + c]));
+                s = cufet_add(s, cufet_mul(a->data[r * a->cols + k], b->data[k * b->cols + c], line), line);
             m->data[r * b->cols + c] = s;
         }
     return m;
@@ -3010,7 +3038,9 @@ static CufetDec cufet_random_number(CufetDec low, CufetDec high, int line) {
         cufet_raise(cufet_msgf("Random number range is invalid: low (%s) is greater than high (%s) (line %d).",
                     cufet_text_from_dec(low), cufet_text_from_dec(high), line));
     long long lo = cufet_to_int(low), hi = cufet_to_int(high);
-    return cufet_dec_from_ll(lo + cufet_rng_below(hi - lo + 1));
+    /* Unsigned, so that a range as wide as 64 bits is still a range: its width wraps to 0. */
+    unsigned long long span = (unsigned long long)hi - (unsigned long long)lo + 1ULL, r = cufet_rng_u64();
+    return cufet_dec_from_ll((long long)((unsigned long long)lo + (span == 0 ? r : r % span)));
 }
 
 """;

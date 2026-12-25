@@ -156,7 +156,7 @@ Here on line 3, you're trying to change 'petals' here.
 
 *Whichever they chose:*
 
-> **Grace:** `one` is whichever flower it's cast on. `Cast rose's bloom`, and `one` is the rose.
+> **Grace:** `one` is whichever flower it's cast on. `Cast daisy's bloom`, and `one` is the daisy.
 
 *Found: One.*
 
@@ -201,7 +201,9 @@ Define lunch as a new carrot { the size 9, the taste "crunchy" }.
 | `State cast lunch's bite.` | `That doesn't work: this function gives nothing back — it can't be used as a value.` | **Hopper:** `bite` doesn't say anything, it just bites! Cast it on its own line. |
 | `Cast carrot's bite.` | `That doesn't work: 'carrot' isn't defined.` | **Grace:** `carrot` is the kind of thing. This one is called `lunch`. |
 | One bite | `It is 8 long.` | **Hopper:** Only one bite? I want two! |
+| `Bind number to bite`, and `Return one's size - 1.` | `It is 9 long.` | **Grace:** `bite` worked out one less, and gave it back. The carrot didn't change. Inside `bite`, use `becomes`: `One's size becomes one's size - 1.` |
 | `+ 1` | `It is 11 long.` | **Hopper:** It *grew*! A bite makes it shorter. |
+| `State lunch's size.` | Runs, prints `7` | **Hopper:** Seven! That's it! Now say it in a sentence: `"It is {lunch's size} long."` |
 | Two taken off by hand, no method | `It is 7 long.`, not done | **Grace:** Right answer! But teach the carrot to be bitten: give it a `bite` method. |
 | `State "It is 7 long.".` | Prints the right line, but isn't done | **Grace:** You counted that yourself! Leave a hole, and let the carrot say it: `{lunch's size}`. |
 | A `bite` that takes two, cast once | `It is 7 long.`, not done | **Hopper:** Seven! But that was one *big* bite, and I want two. One off each time! |

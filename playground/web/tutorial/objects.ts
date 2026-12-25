@@ -183,6 +183,11 @@ export const objects: Lesson = {
                     lines: [hopper("Curly brackets for making one! Round ones are for saying what it is.")],
                 },
                 {
+                    case: 'round brackets, and with',
+                    when: a => a.outcome === 'refused' && /\bnew\s+carrot\s+with\b/i.test(a.code),
+                    lines: [hopper('Curly brackets for making one, and no `with`! Round ones are for saying what it is.')],
+                },
+                {
                     case: 'a dot for the size',
                     when: a => a.outcome === 'refused' && /\b(?:lunch|dinner)\.(?:size|taste)\b/i.test(a.code),
                     lines: [grace('No dot. Write it the way you\'d say it: `lunch\'s size`.')],
@@ -246,6 +251,11 @@ export const objects: Lesson = {
                     case: 'the carrots typed out',
                     when: a => sameWords(a, CARROTS) && typesOut(a.code, CARROTS),
                     lines: [grace("Right sentences! But you filled them in yourself. Leave holes, and let the carrots do it: `{lunch's size}`.")],
+                },
+                {
+                    case: 'carrots as records',
+                    when: a => /\brecord\s+with\b/i.test(a.code) && !describesACarrot(a.code) && (sameWords(a, CARROTS) || refusedSaying(a, 'but got a record')),
+                    lines: [grace("That keeps each carrot's two things together. But Cufet still doesn't know what a *carrot* is. Start with `Define object carrot`.")],
                 },
                 {
                     case: 'four loose variables',

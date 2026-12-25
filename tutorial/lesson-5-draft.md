@@ -147,6 +147,7 @@ Keep going!
 | The `Otherwise` line above the `If` | `Line 3, column 1: 'Otherwise' has to come straight after an 'If' (after its 'Done.', in the block form), with nothing in between. Is something between them, or is the 'If' missing?` | **Grace:** `Otherwise` only makes sense after an `If`. Move it below. |
 | A second `If`: `If hops is not 3, state "Keep going!".` | Runs, prints the right lines, but isn't done | **Grace:** That works! But it asks the same question twice. `Otherwise` does it without asking again. Try it. |
 | Just `State "Keep going!".` under the `If` | Runs, prints the right lines, but isn't done | **Hopper:** Right for two hops! But that line runs every time, even when I'm resting. Start it with `Otherwise`. |
+| Changes the `If` line itself: `If hops is 2, state "Keep going!".` | Runs, prints the right lines, but isn't done | **Grace:** Right for two hops. But the line that asks about three is gone. Put it back, and start yours with `Otherwise`. |
 | A second `If`: `If hops is 2, state "Keep going!".` | Runs, prints the right lines, but isn't done | **Grace:** That works for two. But `Otherwise` catches every other number too, not just two. Try it with `Otherwise`. |
 
 ## Beat 4: more than one line (Predict)
@@ -230,6 +231,7 @@ Keep going!
 | --- | --- | --- |
 | Only `State "Keep going!".` after the first line | Prints the right line, but isn't done | **Hopper:** That always says "Keep going!" Put the `If` and the `Otherwise` back, and change only the first line. |
 | Leaves `hops` at 5 and changes the question | Prints the right line, but isn't done | **Grace:** Right words! But leave the question as it was. Change only the first line, to `Define hops as 2.` |
+| Changes the first line, and the question too | Prints the right line, but isn't done | **Grace:** Right words! But the question changed too. Ask whether hops `is greater than 3` again, and let the first line be the only new one. |
 | The `Otherwise` line gone | Runs, prints nothing | **Grace:** It didn't say anything! The `Otherwise` line is gone. Put it back under the `If`. |
 | Changes nothing | Prints `Rest!` | **Hopper:** That's still five hops! The first line has to say 2 now. |
 

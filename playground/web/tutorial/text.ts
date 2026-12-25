@@ -38,8 +38,10 @@ const saysIt = (a: Attempt) => a.outcome === 'ran' && outputLines(a.output).leng
 const comesFromTheSign = (code: string) => {
     const rest = code.replace(/\bDefine\s+(?:the\s+)?(?:text\s+)?sign\s+as\s+"Do not feed the rabbits\.?"/i, '');
     return rest !== code && /\bsign\b/i.test(rest) && !typesOut(code, GOAL)
-        && (/\breplace\b/i.test(rest) || !/"[^"\n{]*\b(?:feed|rabbits)\b[^"\n]*"/i.test(rest));
+        && (/\breplace\b/i.test(rest) || !typedTexts(rest).some(typed => /\b(?:do|feed|rabbits)\b/i.test(typed)));
 };
+/** What the player typed in quote marks, without the holes. */
+const typedTexts = (code: string) => (code.match(/"[^"\n]*"/g) ?? []).map(typed => typed.replace(/\{[^{}]*\}/g, ' '));
 const right = (a: Attempt) => saysIt(a) && comesFromTheSign(a.code);
 
 export const text: Lesson = {
@@ -159,6 +161,11 @@ export const text: Lesson = {
                     done: true,
                 },
                 {
+                    case: 'cut in the middle of the sentence',
+                    when: a => refusedSaying(a, "expected '.', but found the word 'split'"),
+                    lines: [grace('Cut the sign on a line of its own first, and give the pieces a name: `Define pieces as sign split by "not ".`')],
+                },
+                {
                     case: 'split in front of the sign',
                     when: a => refusedSaying(a, "but found the word 'split'"),
                     lines: [hopper('The sign goes first! `sign split by "not "`.')],
@@ -204,6 +211,11 @@ export const text: Lesson = {
                     lines: [hopper("It's `joined to`, and it goes in the middle! One piece, `joined to`, the other piece.")],
                 },
                 {
+                    case: 'joined to in front',
+                    when: a => refusedSaying(a, "found the word 'joined'"),
+                    lines: [hopper('`joined to` goes in the middle! One piece before it and the other piece after, all on one line.')],
+                },
+                {
                     case: 'joined with no to',
                     when: a => refusedSaying(a, "expected 'to'") && uses(a, /\bjoined\b/i),
                     lines: [hopper("It's `joined to`! One piece goes before it, and the other piece goes after.")],
@@ -211,7 +223,7 @@ export const text: Lesson = {
                 {
                     case: 'joining the whole series',
                     when: a => refusedSaying(a, 'you can only join text to text'),
-                    lines: [grace("`joined to` wants one text on each side, and `pieces` is a series. Take them out of it: `the first of pieces`, and `the second of pieces`.")],
+                    lines: [grace("`joined to` wants one text on each side, and a sign you've cut is a series. Take the pieces out of it: `the first of pieces`, and `the second of pieces`.")],
                 },
                 {
                     case: 'nothing was cut',
@@ -257,6 +269,11 @@ export const text: Lesson = {
                     case: 'only one piece',
                     when: a => sameWords(a, ['Do']) || sameWords(a, ['feed the rabbits']),
                     lines: [hopper("That's one piece! Now put the other one with it, using `joined to`.")],
+                },
+                {
+                    case: 'half the sign typed again',
+                    when: a => saysIt(a) && !comesFromTheSign(a.code) && !typesOut(a.code, GOAL) && /\b(?:first|second|last)\s+of\b/i.test(a.code),
+                    lines: [grace('Half of that came out of the sign, and you typed the other half. Let both halves come from `pieces`.')],
                 },
                 {
                     case: 'the sign typed again',

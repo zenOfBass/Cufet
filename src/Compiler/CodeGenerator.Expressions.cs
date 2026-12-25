@@ -354,8 +354,8 @@ public sealed partial class CodeGenerator
             $"{RangeStepGuard(st, range.Line)}" +
             // ⚠ Ascending or EMPTY, matching the loop form and the interpreter — see
             // EvaluateRangeExpr for why the inferred direction went.
-            $"for (CufetDec {it} = {s}; cufet_cmp({it}, {e}) <= 0; " +
-            $"{it} = cufet_add({it}, {st})) {name}_append({tmp}, {it}); }}");
+            $"int {d} = 1; for (CufetDec {it} = {s}; {d} && cufet_cmp({it}, {e}) <= 0; " +
+            $"{d} = cufet_range_next(&{it}, {st})) {name}_append({tmp}, {it}); }}");
         return tmp;
     }
 
@@ -750,8 +750,20 @@ public sealed partial class CodeGenerator
 
     // The name used in OOB messages — the interpreter passes the variable's name (quoted inside
     // the message template); non-variable targets fall back like SeriesDisplayName does.
-    private static string SeriesDisplayName(IExpression target) =>
-        target is VariableReference vr ? vr.Name : "the series";
+    private static string SeriesDisplayName(IExpression target) => target switch
+    {
+        VariableReference vr => vr.Name,
+        PossessiveAccess  pa => $"{SeriesDisplayName(pa.Target)}'s {pa.Member}",
+        _                    => "the series",
+    };
+
+    // The same with its quotes, for the messages that put none round it — Interpreter.SeriesDisplayName.
+    private static string SeriesQuotedName(IExpression target) => target switch
+    {
+        VariableReference vr => $"'{vr.Name}'",
+        PossessiveAccess  pa => $"{SeriesQuotedName(pa.Target)}'s {pa.Member}",
+        _                    => "the series",
+    };
 
     private string EmitCastExpr(CastExpression cast)
     {
@@ -1544,9 +1556,9 @@ public sealed partial class CodeGenerator
             case TokenType.Star    when TypeOf(b.Left) is BitsType: return $"cufet_bits_mul({L}, {R}, {b.Line})";
             case TokenType.Slash   when TypeOf(b.Left) is BitsType: return $"cufet_bits_div({L}, {R}, {b.Line})";
             case TokenType.Percent when TypeOf(b.Left) is BitsType: return $"cufet_bits_mod({L}, {R}, {b.Line})";
-            case TokenType.Plus:    return $"cufet_add({L}, {R})";
-            case TokenType.Minus:   return $"cufet_sub({L}, {R})";
-            case TokenType.Star:    return $"cufet_mul({L}, {R})";
+            case TokenType.Plus:    return $"cufet_add({L}, {R}, {b.Line})";
+            case TokenType.Minus:   return $"cufet_sub({L}, {R}, {b.Line})";
+            case TokenType.Star:    return $"cufet_mul({L}, {R}, {b.Line})";
             case TokenType.Slash:   return $"cufet_div({L}, {R}, {b.Line})";
             case TokenType.Percent: return $"cufet_mod({L}, {R}, {b.Line})";
             // Gates on bit patterns. Note these are function calls, not && / ||: combining two

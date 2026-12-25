@@ -1,7 +1,7 @@
 // Lesson 1: saying words. The words are tutorial/lesson-1-draft.md's, and that file is where they
 // are agreed; change them there first, then here.
 
-import { sameText, sameWords } from './judge';
+import { anotherWordForState, outputLines, sameText, sameWords, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line, Reaction } from './lesson';
 
@@ -10,6 +10,10 @@ const hopper = (text: string, answer?: string): Line => ({ who: 'hopper', text, 
 
 const refusedSaying = (a: Attempt, fragment: string) =>
     a.outcome === 'refused' && a.output.includes(fragment);
+
+/** What it said, all its lines together, words only. */
+const said = (a: Attempt) => a.outcome === 'ran' ? words(a.output) : '';
+const saidTwice = (a: Attempt) => a.outcome === 'ran' && outputLines(a.output).length === 2;
 
 /**
  * The draft's reactions to a broken `State` line. They are about the line, not the greeting, so
@@ -33,7 +37,7 @@ const brokenLine: Reaction[] = [
     },
     {
         case: 'the first word is not State',
-        when: a => refusedSaying(a, "isn't a word Cufet knows to start a line with"),
+        when: a => refusedSaying(a, "isn't a word Cufet knows to start a line with") || anotherWordForState(a),
         lines: [grace("The first word has to be `State`. The computer won't guess what you meant.")],
     },
     {
@@ -144,6 +148,11 @@ export const lesson1: Lesson = {
                     when: a => sameWords(a, ['Hello, Hopper!']),
                     lines: [hopper('Hello! ...Oh, wait. Grace asked first. Do her, then me!')],
                 },
+                {
+                    case: 'hello to Grace on two lines',
+                    when: a => saidTwice(a) && said(a) === 'hello grace',
+                    lines: [grace('One `State` is enough. Put the whole greeting between its quote marks.')],
+                },
                 ...brokenLine,
             ],
             success: [grace("Hello to you too. That's your first program. You wrote it, and it did what you said.")],
@@ -161,6 +170,26 @@ export const lesson1: Lesson = {
                     case: 'Grace again',
                     when: a => sameWords(a, ['Hello, Grace!']),
                     lines: [hopper("That's Grace again! It's my turn: `Hello, Hopper!`")],
+                },
+                {
+                    case: 'hello to both of them',
+                    when: a => said(a) === 'hello grace hello hopper' || said(a) === 'hello hopper hello grace',
+                    lines: [hopper("Grace already got hers! This one's just for me.")],
+                },
+                {
+                    case: 'hello to Hopper on two lines',
+                    when: a => saidTwice(a) && said(a) === 'hello hopper',
+                    lines: [grace('One `State` is enough. Put the whole greeting between its quote marks.')],
+                },
+                {
+                    case: 'hello, me',
+                    when: a => said(a) === 'hello me',
+                    lines: [hopper('I meant me! *Hopper!*')],
+                },
+                {
+                    case: 'only his name',
+                    when: a => said(a) === 'hopper',
+                    lines: [hopper("That's my name! Now say hello to it.")],
                 },
                 ...brokenLine,
             ],

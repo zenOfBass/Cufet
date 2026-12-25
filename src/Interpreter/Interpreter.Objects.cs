@@ -182,10 +182,10 @@ public sealed partial class Interpreter
     }
 
     // Returns (owner, zeroBasedIndex) for a positional field, traversing the embed chain.
-    private (ObjectValue owner, int idx)? FindOwnerForPositional(ObjectValue ov, int oneBasedIdx)
+    private (ObjectValue owner, int idx)? FindOwnerForPositional(ObjectValue ov, long oneBasedIdx)
     {
         if (oneBasedIdx >= 1 && oneBasedIdx <= ov.PositionalFields.Count)
-            return (ov, oneBasedIdx - 1);
+            return (ov, (int)oneBasedIdx - 1);
         if (ov.EmbeddedObject != null)
             return FindOwnerForPositional(ov.EmbeddedObject, oneBasedIdx - ov.PositionalFields.Count);
         return null;

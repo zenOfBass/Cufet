@@ -1,7 +1,7 @@
 // Lesson 2: numbers. The words are tutorial/lesson-2-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, sameWords, words } from './judge';
+import { outputLines, sameWords, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -148,6 +148,16 @@ export const lesson2: Lesson = {
                     lines: [hopper("That's just the question again! Take the quote marks off, so Cufet works it out.")],
                 },
                 {
+                    case: 'the answer first',
+                    when: a => a.outcome === 'ran' && outputLines(a.output).map(words).join(' / ') === '144 / what is 12 12',
+                    lines: [grace('The answer came out before the question! Swap the two lines.')],
+                },
+                {
+                    case: 'the answer alone',
+                    when: a => a.outcome === 'ran' && a.output.trim() === '144',
+                    lines: [hopper("That's the answer! Now my question goes on the line above it, in quote marks.")],
+                },
+                {
                     case: 'worked it out by hand',
                     when: a => sameWords(a, QUIZ) && !cufetDidTheSum(a.code),
                     lines: [grace("That's the right number, but you worked it out yourself. Write `12 * 12` and let Cufet do the work.")],
@@ -166,6 +176,16 @@ export const lesson2: Lesson = {
                     case: '= 144 on the end',
                     when: a => lastLine(a) === 'true',
                     lines: [grace("You've asked Cufet whether twelve twelves make 144, and it says that's true! Leave off the `= 144` and it will give you the number.")],
+                },
+                {
+                    case: 'and between the two',
+                    when: a => a.outcome === 'refused' && /""\s*(?:and\b|,)/i.test(withoutTexts(a.code)),
+                    lines: [grace('One `State` says one thing. Give `12 * 12` a `State` of its own, on the next line.')],
+                },
+                {
+                    case: 'plus between the two',
+                    when: a => refusedSaying(a, 'arithmetic requires numbers on both sides'),
+                    lines: [grace('`+` only adds numbers. The question goes in one pair of quote marks, and the answer gets a `State` of its own.')],
                 },
                 {
                     case: 'both on one line',

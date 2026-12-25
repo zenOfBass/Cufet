@@ -187,6 +187,8 @@ void
 | `but void "Keep going!"`, no `is` | `Line 6, column 34: expected 'is', but found the text "Keep going!".` | **Grace:** It's `but void is`, with "is". |
 | `or "Keep going!"` | `That doesn't work: 'or' needs both sides to be the same kind of thing.` and more | **Grace:** `or` is for questions. For nothing, it's `but void is`. |
 | `but void is 0` | `That doesn't work: the default value is a number, but the voidable holds text.` and more | **Hopper:** `cheer` gives back text, so what you use instead has to be text too! |
+| The two casts the other way round | Runs, prints `Keep going!` first | **Hopper:** They swapped places! Five hops first, and then two. |
+| `but void is` on the first cast | Runs, prints `Rest!`, then `void` | **Grace:** Right words, on the wrong line. The first cast has something to give back. It's the second one that gives back nothing. |
 | Handles the `void` with an `If`, or says the words by hand | Prints the right lines, but isn't done | **Grace:** That says the right thing. But this one's for trying `but void is`: put it after the second cast, with what to say instead. |
 | Changes `Return void.` to `Return "Keep going!".` | Prints the right lines, but isn't done | **Grace:** That works, but `cheer` was meant to stay as it is. Say what to use at the last line instead. |
 | A comma before `but`, or `But` on a line of its own | Refused | **Grace:** It's all one instruction: `State cast cheer on (2) but void is`, then the words, then the period. |
@@ -243,6 +245,7 @@ Hop 2!
 | Only one `Done.` | `this 'Bind' opens a block, and the file ended before its 'Done.'.` and more | **Hopper:** Two colons, two `Done.`s: one for the loop, one for the function. |
 | No function: the hops written out by hand | Prints the right lines, but isn't done | **Grace:** Right lines, but the task was `hop`. Put it in a `Bind`. |
 | No loop: just `State "Hop {times}!".` | Runs, prints `Hop 3!`, then `Hop 2!` | **Hopper:** That's only one hop each time! Count up from one, with a loop, like my hop counter. |
+| Every hop typed out inside `hop`, with an `If` for the third | Prints the right lines, but isn't done | **Grace:** Right hops, for three and for two. But ask `hop` for ten, and it can't get there. Count up to `times`, with a loop. |
 | `State` before `becomes` | Runs, prints `Hop 0!` first | **Hopper:** Hop zero? Count the hop before you say it. |
 | Counts down from `times` | Runs, prints the hops backwards | **Hopper:** You're counting down! That's for rockets. Hops go up, from one. |
 | A `Return` inside `hop` | `That doesn't work: this function is declared void — it gives nothing back.` and more | **Grace:** `hop` gives nothing back, so it doesn't need a `Return`. Take that line out. |

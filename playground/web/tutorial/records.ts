@@ -153,6 +153,11 @@ export const records: Lesson = {
                     lines: [grace("A record's parts are read with `the … of`: `the row of mine`.")],
                 },
                 {
+                    case: 'Copy into',
+                    when: a => a.outcome === 'refused' && /^\s*Copy\b/im.test(a.code),
+                    lines: [grace('To copy my plan, give the copy a name: `Define mine as plan.`')],
+                },
+                {
                     case: 'a copy of',
                     when: a => refusedSaying(a, "'the copy of …'"),
                     lines: [grace('Storing it already makes the copy. It\'s just `Define mine as plan.`')],
@@ -173,6 +178,11 @@ export const records: Lesson = {
                     case: '\'s to change the row',
                     when: a => refusedSaying(a, 'possessive assignment requires an object'),
                     lines: [grace('A record\'s parts are changed with `of`: `The row of mine becomes 4.`')],
+                },
+                {
+                    case: 'Define for a part',
+                    when: a => refusedSaying(a, "expected 'as', but found the word 'of'"),
+                    lines: [grace("`mine` has a row already, so there's nothing to define. To change it, use `becomes`: `The row of mine becomes 4.`")],
                 },
                 {
                     case: 'whose row?',

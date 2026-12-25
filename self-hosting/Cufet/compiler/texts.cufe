@@ -128,7 +128,7 @@ Pull books on collections, and the c-language.
             Return cast in-order on (prefix, replaced on (text-c, second, item 4 of sides, cast line-number on (cast field-of on (expression, 4)))).
         Done.
         // `the characters from … to … of`, to the end when there is no `to`.
-        Define upto as c-verbatim on ([-1]).
+        Define upto as c-verbatim on ([CUFET_END]).
         If last is 3, the upto becomes call-of-one on ("cufet_to_int", item 4 of sides).
         Define c-language ranged, given (the c-language axiom whole, the c-language axiom first-place, the c-language axiom upto, the number at-line),
             as [cufet_str_range(the whole, cufet_to_int(the first-place), the upto, the at-line)].

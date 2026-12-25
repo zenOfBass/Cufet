@@ -4253,7 +4253,7 @@ public sealed partial class TypeChecker
                     "Write a whole count, as in '0b0 at 3 bits'.");
             int needed = 64;
             while (needed > 0 && (bl.Value >> (needed - 1)) == 0) needed--;
-            if ((int)nl.Value < needed)
+            if (nl.Value < needed)
                 throw TypeError(
                     $"{(int)nl.Value} bits cannot hold this value - it needs {needed}",
                     null, baw.Line, baw.Column,

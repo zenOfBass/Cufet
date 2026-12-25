@@ -1296,8 +1296,8 @@ public sealed partial class Interpreter
                     wanted.Append(dropping);
                     if (wanted.Count != 1)
                         throw new RuntimeException(
-                            $"'Remove' from a chase takes exactly one character, not {wanted.Count} "
-                          + $"(line {srv.Line}).");
+                            $"'Remove' from a chase takes exactly one character, and \"{dropping}\" is {wanted.Count}. "
+                          + $"This happened on line {srv.Line}.");
                     int at = srvChase.IndexOf(wanted[0]);
                     if (at < 0)
                         throw new RuntimeException(
@@ -1349,7 +1349,7 @@ public sealed partial class Interpreter
                         throw new RuntimeException($"'last' is not supported for objects on line {ss.Line}.");
                     if (Evaluate(ss.Index) is not decimal ssD)
                         throw new RuntimeException($"Object position must be a number on line {ss.Line}.");
-                    var ssIdx = (int)ssD;
+                    var ssIdx = WholeNumbers.Of(ssD);
                     var ssOwner = FindOwnerForPositional(ssOv, ssIdx);
                     if (ssOwner == null)
                         throw new RuntimeException($"Object '{ssOv.TypeName}' has no positional field at position {ssIdx} (line {ss.Line}).");
@@ -1362,12 +1362,12 @@ public sealed partial class Interpreter
                         throw new RuntimeException($"'last' is not supported for records on line {ss.Line}.");
                     if (Evaluate(ss.Index) is not decimal ssD)
                         throw new RuntimeException($"Record position must be a number on line {ss.Line}.");
-                    var ssIdx = (int)ssD;
+                    var ssIdx = WholeNumbers.Of(ssD);
                     if (ssIdx < 1 || ssIdx > ssRrv.PositionalFields.Count)
                         throw new RuntimeException(ssRrv.PositionalFields.Count == 0
                             ? $"This record has no positional fields (line {ss.Line})."
                             : $"This record has {ssRrv.PositionalFields.Count} positional field(s); there is no position {ssIdx} (line {ss.Line}).");
-                    ssRrv.PositionalFields[ssIdx - 1] = BindCopy(Evaluate(ss.Value));
+                    ssRrv.PositionalFields[(int)ssIdx - 1] = BindCopy(Evaluate(ss.Value));
                     break;
                 }
                 if (ssTarget is not List<object> list)
@@ -1537,7 +1537,7 @@ public sealed partial class Interpreter
                 break;
 
             case SeedChanceStatement ss:
-                _rng = new Random((int)(decimal)Evaluate(ss.Seed));
+                _rng = new Random(unchecked((int)WholeNumbers.Of((decimal)Evaluate(ss.Seed))));
                 break;
 
             case RunStatement runStmt: ExecuteRunStatement(runStmt); break;
@@ -1756,7 +1756,7 @@ public sealed partial class Interpreter
         var raw = Evaluate(indexExpr);
         if (raw is not decimal d)
             throw new RuntimeException($"Series index must be a number on line {line}.");
-        var idx = (int)d;
+        var idx = WholeNumbers.Of(d);
         if (idx < 1 || idx > count)
         {
             var range = count == 0
@@ -1764,7 +1764,7 @@ public sealed partial class Interpreter
                 : $"'{seriesName}' has {count} {(count == 1 ? "item" : "items")} (you can reach items 1 through {count})";
             throw new RuntimeException($"There's no item {idx} — {range}. This happened on line {line}.");
         }
-        return idx - 1; // convert to 0-based
+        return (int)idx - 1; // convert to 0-based
     }
 
     private static string OrdinalSuffix(int n) => (n % 100) switch
@@ -1894,9 +1894,11 @@ public sealed partial class Interpreter
         if (low > high)
             throw new RuntimeException(
                 $"Random number range is invalid: low ({low}) is greater than high ({high}) (line {rn.Line}).");
-        var lo = (int)low;
-        var hi = (int)high;
-        return (object)(decimal)_rng.Next(lo, hi + 1);
+        long lo = WholeNumbers.Of(low), hi = WholeNumbers.Of(high);
+        // ⚠ `Next` wherever it reaches, so a seed gives the numbers it always gave.
+        return lo >= int.MinValue && hi < int.MaxValue
+            ? (object)(decimal)_rng.Next((int)lo, (int)hi + 1)
+            : (object)(decimal)(hi == long.MaxValue ? _rng.NextInt64(lo - 1, hi) + 1 : _rng.NextInt64(lo, hi + 1));
     }
 
     private object EvaluateRandomItem(RandomItem ri)
@@ -2056,12 +2058,12 @@ public sealed partial class Interpreter
                 throw new RuntimeException($"'last' is not supported for records on line {sa.Line}.");
             if (Evaluate(sa.Index) is not decimal d)
                 throw new RuntimeException($"Record position must be a number on line {sa.Line}.");
-            var idx = (int)d;
+            var idx = WholeNumbers.Of(d);
             if (idx < 1 || idx > rv.PositionalFields.Count)
                 throw new RuntimeException(rv.PositionalFields.Count == 0
                     ? $"This record has no positional fields (line {sa.Line})."
                     : $"This record has {rv.PositionalFields.Count} positional field(s); there is no position {idx} (line {sa.Line}).");
-            return rv.PositionalFields[idx - 1];
+            return rv.PositionalFields[(int)idx - 1];
         }
 
         if (val is ObjectValue ov)
@@ -2070,7 +2072,7 @@ public sealed partial class Interpreter
                 throw new RuntimeException($"'last' is not supported for objects on line {sa.Line}.");
             if (Evaluate(sa.Index) is not decimal od)
                 throw new RuntimeException($"Object position must be a number on line {sa.Line}.");
-            var oidx = (int)od;
+            var oidx = WholeNumbers.Of(od);
             var owner = FindOwnerForPositional(ov, oidx);
             if (owner == null)
                 throw new RuntimeException($"Object '{ov.TypeName}' has no positional field at position {oidx} (line {sa.Line}).");
@@ -2081,15 +2083,13 @@ public sealed partial class Interpreter
         // this it reported "Expected a series" for a perfectly good buffer.
         if (val is CufetChase chase)
         {
-            var chaseName = sa.Target is VariableReference cvr ? cvr.Name : "this expression";
-            int at = ResolveIndex(sa.Index, chase.Count, chaseName, sa.Line);
+            int at = ResolveIndex(sa.Index, chase.Count, SeriesPlainName(sa.Target), sa.Line);
             return char.ConvertFromUtf32(chase[at]);
         }
 
         if (val is not List<object> list)
             throw new RuntimeException($"Expected a series on line {sa.Line}.");
-        var sname = sa.Target is VariableReference vr ? vr.Name : "this expression";
-        return list[ResolveIndex(sa.Index, list, sname, sa.Line)];
+        return list[ResolveIndex(sa.Index, list, SeriesPlainName(sa.Target), sa.Line)];
     }
 
     // `<bits> at <n> bits`. Widening is free; narrowing is refused when a set bit would be lost.
@@ -2100,7 +2100,7 @@ public sealed partial class Interpreter
         if (Evaluate(baw.Width) is not decimal wd || wd < 0 || wd != decimal.Truncate(wd))
             throw new RuntimeException($"a stated width must be a whole, non-negative number of bits (line {baw.Line}).");
 
-        int stated = (int)wd;
+        int stated = (int)Math.Min(WholeNumbers.Of(wd), 65);
         int needed = 64;
         while (needed > 0 && (bv.Value >> (needed - 1)) == 0) needed--;
         if (stated < needed)
@@ -2244,26 +2244,24 @@ public sealed partial class Interpreter
     private object EvaluateTextSubstringRange(TextSubstringRange range)
     {
         var text    = (string)Evaluate(range.Text);
-        var fromIdx = (int)(decimal)Evaluate(range.From); // 1-based
+        var fromIdx = WholeNumbers.Of((decimal)Evaluate(range.From)); // 1-based
         if (fromIdx <= 0)
             throw new RuntimeException($"a character position must be 1 or greater — positions start at 1 (line {range.Line}).");
 
         // Every count here is in code points, so the arithmetic is unchanged and only the unit
         // moved. TextPositions.Slice does the conversion to UTF-16 offsets at the last moment.
         var chars  = TextPositions.Length(text);
-        var toIdx  = range.To != null ? (int)(decimal)Evaluate(range.To) : chars;
-        var from0  = fromIdx - 1;
-        var to0    = Math.Min(toIdx, chars) - 1; // clamp high, 0-based inclusive
-        var length = to0 - from0 + 1;
-        return (object)TextPositions.Slice(text, from0, length);
+        var toIdx  = range.To != null ? WholeNumbers.Of((decimal)Evaluate(range.To)) : chars;
+        var last   = Math.Min(toIdx, chars);     // clamp high; 1-based, both ends included
+        return last < fromIdx ? "" : (object)TextPositions.Slice(text, (int)fromIdx - 1, (int)(last - fromIdx) + 1);
     }
 
     private object EvaluateTextSubstringEdge(TextSubstringEdge edge)
     {
         var text    = (string)Evaluate(edge.Text);
-        var count   = (int)(decimal)Evaluate(edge.Count);
+        var count   = WholeNumbers.Of((decimal)Evaluate(edge.Count));
         var chars   = TextPositions.Length(text);
-        var clamped = Math.Clamp(count, 0, chars);
+        var clamped = (int)Math.Clamp(count, 0, chars);
         return (object)(edge.FromStart
             ? TextPositions.Slice(text, 0, clamped)
             : TextPositions.Slice(text, chars - clamped, clamped));
@@ -2382,7 +2380,11 @@ public sealed partial class Interpreter
         // zero-width range yields an EMPTY series" — directly above a loop that counted down.
         // The note and the code had disagreed for long enough that the note lost.
         for (decimal n = start; n <= end; n += step)
+        {
             list.Add(n);
+            // Past the largest number a range is over, whatever it runs to. `cufet_range_next` asks the same.
+            if (n > 0 && decimal.MaxValue - n < step) break;
+        }
         return Series(list, new NumberType());   // ISA.2d
     }
 
@@ -2591,8 +2593,8 @@ public sealed partial class Interpreter
         // hands back a plain matrix, and both orders mean the same thing.
         if (b.Op is TokenType.Star)
         {
-            if (lv2 is MatrixValue smL && rv2 is decimal sfR) return MatrixScale(smL, sfR);
-            if (lv2 is decimal sfL && rv2 is MatrixValue smR) return MatrixScale(smR, sfL);
+            if (lv2 is MatrixValue smL && rv2 is decimal sfR) return MatrixScale(smL, sfR, b.Line);
+            if (lv2 is decimal sfL && rv2 is MatrixValue smR) return MatrixScale(smR, sfL, b.Line);
         }
 
         // Matrix arithmetic: +, -, * built-in for (matrix, matrix) operands.
@@ -2609,15 +2611,15 @@ public sealed partial class Interpreter
 
         return b.Op switch
         {
-            TokenType.Plus     => (object)(ToNumber(lv2, "+") + ToNumber(rv2, "+")),
-            TokenType.Minus    => (object)(ToNumber(lv2, "-") - ToNumber(rv2, "-")),
-            TokenType.Star     => (object)(ToNumber(lv2, "*") * ToNumber(rv2, "*")),
+            TokenType.Plus     => (object)Calculate(b.Op, ToNumber(lv2, "+"), ToNumber(rv2, "+"), b.Line),
+            TokenType.Minus    => (object)Calculate(b.Op, ToNumber(lv2, "-"), ToNumber(rv2, "-"), b.Line),
+            TokenType.Star     => (object)Calculate(b.Op, ToNumber(lv2, "*"), ToNumber(rv2, "*"), b.Line),
             TokenType.Slash    => ToNumber(rv2, "/") == 0
                                     ? throw new RuntimeException($"Division by zero on line {b.Line}.")
-                                    : (object)(ToNumber(lv2, "/") / ToNumber(rv2, "/")),
+                                    : (object)Calculate(b.Op, ToNumber(lv2, "/"), ToNumber(rv2, "/"), b.Line),
             TokenType.Percent  => ToNumber(rv2, "%") == 0
                                     ? throw new RuntimeException($"Modulo by zero on line {b.Line}.")
-                                    : (object)(ToNumber(lv2, "%") % ToNumber(rv2, "%")),
+                                    : (object)Calculate(b.Op, ToNumber(lv2, "%"), ToNumber(rv2, "%"), b.Line),
             TokenType.Equal    => (object)ValuesEqual(lv2, rv2),
             TokenType.NotEqual => (object)!ValuesEqual(lv2, rv2),
             TokenType.Lt       => (object)(ToNumber(lv2, "<")  < ToNumber(rv2, "<")),
@@ -2773,6 +2775,31 @@ public sealed partial class Interpreter
     // Backstop: fires only if a non-number reaches an arithmetic operator at runtime.
     // The type checker should prevent this for well-typed programs — if this fires,
     // investigate whether the checker has a coverage gap on the path that produced the value.
+    /// <summary>One sum on two numbers. An answer past the largest number is an exception a program
+    /// can catch, as dividing by zero is: <c>cufet_decimal_overflow</c> says the same words.</summary>
+    /// <remarks>⚠ Never inlined, for its <c>try</c>: EvaluateBinary's own frame is what decides how deep an
+    /// expression can go.</remarks>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static decimal Calculate(TokenType op, decimal left, decimal right, int line)
+    {
+        try
+        {
+            return op switch
+            {
+                TokenType.Plus  => left + right,
+                TokenType.Minus => left - right,
+                TokenType.Star  => left * right,
+                TokenType.Slash => left / right,
+                _               => left % right,
+            };
+        }
+        catch (OverflowException) { throw TooLarge(line); }
+    }
+
+    private static RuntimeException TooLarge(int line) => new(
+        "The answer is larger than a number can hold — the largest is 79228162514264337593543950335. " +
+        $"This happened on line {line}.");
+
     private static decimal ToNumber(object val, string op) =>
         val is decimal d ? d : throw new RuntimeException($"Operator '{op}' requires a number.");
 

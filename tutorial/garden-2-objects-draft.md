@@ -225,6 +225,7 @@ Dinner is 4 long, and soft.
 | `Define object Carrot` | `Line 1, column 15: 'Carrot' starts with a capital letter, so it can't be a name. …` | **Hopper:** Names start with a small letter! `carrot`, not `Carrot`. |
 | `Define lunch as a carrot { … }`, no `new` | `Line 2, column 26: expected '.', but found the mark '{'.` | **Hopper:** It has to be a *new* carrot! `a new carrot`. |
 | Round brackets to make it: `a new carrot (…)` | `Line 2, column 30: 'carrot(' looks like a call …` | **Hopper:** Curly brackets for making one! Round ones are for saying what it is. |
+| `a new carrot with (…)` | `Line 2, column 30: expected '.', but found the word 'with'.` | **Hopper:** Curly brackets for making one, and no `with`! Round ones are for saying what it is. |
 | `{lunch.size}` | `expected '}', but found the mark '.'.` | **Grace:** No dot. Write it the way you'd say it: `lunch's size`. |
 | `{ the size is 9, … }`, or `as`, `=` or a colon | `That doesn't work: 'carrot' takes 0 fields by position …` and more | **Grace:** Nothing goes in between: `the size 9`, and `the taste "crunchy"`. |
 | `{ size 9, taste "crunchy" }`, no `the` | `Line 2, column 37: expected '}', but found the number 9.` | **Grace:** Each one starts with `the` here too: `the size 9`. |
@@ -239,6 +240,7 @@ Dinner is 4 long, and soft.
 | Mixes them up: lunch four long, or soft | Runs, prints `Lunch is 4 long, and soft.` or the like | **Hopper:** No, no, lunch is the *crunchy* one! See, they swapped in your head too. |
 | The sentences typed out, with no holes | Prints the right sentences, but isn't done | **Grace:** Right sentences! But you filled them in yourself. Leave holes, and let the carrots do it: `{lunch's size}`. |
 | Four variables, and no object | Prints the right sentences, but isn't done | **Grace:** Right sentences! But that's four loose things, the way they were in Hopper's head. Put each carrot's together. |
+| Two records, and no object | Prints the right sentences, but isn't done; or, with `lunch's size`, `possessive access ('s) requires an object, but got a record …` | **Grace:** That keeps each carrot's two things together. But Cufet still doesn't know what a *carrot* is. Start with `Define object carrot`. |
 
 ## Before it ends
 

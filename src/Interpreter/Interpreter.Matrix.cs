@@ -48,8 +48,7 @@ public sealed partial class Interpreter
         if (Evaluate(colExpr) is not decimal colD)
             throw new RuntimeException($"Matrix column index must be a number on line {line}.");
 
-        var row = (int)rowD;
-        var col = (int)colD;
+        long row = WholeNumbers.Of(rowD), col = WholeNumbers.Of(colD);
 
         if (row < 1 || row > mv.Rows)
             throw new RuntimeException(
@@ -58,7 +57,7 @@ public sealed partial class Interpreter
             throw new RuntimeException(
                 $"Column index {col} is out of range — this matrix has {mv.Cols} column(s) (line {line}).");
 
-        return (mv, row, col);
+        return (mv, (int)row, (int)col);
     }
 
     private object EvaluateMatrixSized(MatrixSized ms)
@@ -66,14 +65,14 @@ public sealed partial class Interpreter
         var rowsVal = Evaluate(ms.Rows);
         if (rowsVal is not decimal rowsD)
             throw new RuntimeException($"Matrix row count must be a number on line {ms.Line}.");
-        if (rowsD != Math.Truncate(rowsD) || rowsD < 1)
+        if (rowsD != Math.Truncate(rowsD) || rowsD < 1 || rowsD > int.MaxValue)
             throw new RuntimeException(
                 $"Matrix row count must be a positive whole number, but got {rowsD} (line {ms.Line}).");
 
         var colsVal = Evaluate(ms.Cols);
         if (colsVal is not decimal colsD)
             throw new RuntimeException($"Matrix column count must be a number on line {ms.Line}.");
-        if (colsD != Math.Truncate(colsD) || colsD < 1)
+        if (colsD != Math.Truncate(colsD) || colsD < 1 || colsD > int.MaxValue)
             throw new RuntimeException(
                 $"Matrix column count must be a positive whole number, but got {colsD} (line {ms.Line}).");
 
@@ -97,24 +96,24 @@ public sealed partial class Interpreter
 
     private object ExecuteMatrixOp(TokenType op, MatrixValue a, MatrixValue b, int line) => op switch
     {
-        TokenType.Plus  => MatrixAdd(a, b),
-        TokenType.Minus => MatrixSubtract(a, b),
-        TokenType.Star  => MatrixMultiply(a, b),
+        TokenType.Plus  => MatrixAdd(a, b, line),
+        TokenType.Minus => MatrixSubtract(a, b, line),
+        TokenType.Star  => MatrixMultiply(a, b, line),
         _ => throw new RuntimeException($"Unsupported matrix operator on line {line}."),
     };
 
     // ★ Scaling. No dimension check, because there is nothing to check against — which is why it
     // is the one matrix operation that returns a plain matrix rather than a fallible one.
-    private static object MatrixScale(MatrixValue m, decimal factor)
+    private static object MatrixScale(MatrixValue m, decimal factor, int line)
     {
         var data = new decimal[m.Rows * m.Cols];
         for (int r = 1; r <= m.Rows; r++)
             for (int c = 1; c <= m.Cols; c++)
-                data[(r - 1) * m.Cols + (c - 1)] = m.GetItem(r, c) * factor;
+                data[(r - 1) * m.Cols + (c - 1)] = Calculate(TokenType.Star, m.GetItem(r, c), factor, line);
         return new MatrixValue(m.Rows, m.Cols, data);
     }
 
-    private static object MatrixAdd(MatrixValue a, MatrixValue b)
+    private static object MatrixAdd(MatrixValue a, MatrixValue b, int line)
     {
         if (a.Rows != b.Rows || a.Cols != b.Cols)
             throw new FailureUnwind(new FailureValue(
@@ -122,11 +121,11 @@ public sealed partial class Interpreter
         var data = new decimal[a.Rows * a.Cols];
         for (int r = 1; r <= a.Rows; r++)
             for (int c = 1; c <= a.Cols; c++)
-                data[(r - 1) * a.Cols + (c - 1)] = a.GetItem(r, c) + b.GetItem(r, c);
+                data[(r - 1) * a.Cols + (c - 1)] = Calculate(TokenType.Plus, a.GetItem(r, c), b.GetItem(r, c), line);
         return (object)new MatrixValue(a.Rows, a.Cols, data);
     }
 
-    private static object MatrixSubtract(MatrixValue a, MatrixValue b)
+    private static object MatrixSubtract(MatrixValue a, MatrixValue b, int line)
     {
         if (a.Rows != b.Rows || a.Cols != b.Cols)
             throw new FailureUnwind(new FailureValue(
@@ -134,11 +133,11 @@ public sealed partial class Interpreter
         var data = new decimal[a.Rows * a.Cols];
         for (int r = 1; r <= a.Rows; r++)
             for (int c = 1; c <= a.Cols; c++)
-                data[(r - 1) * a.Cols + (c - 1)] = a.GetItem(r, c) - b.GetItem(r, c);
+                data[(r - 1) * a.Cols + (c - 1)] = Calculate(TokenType.Minus, a.GetItem(r, c), b.GetItem(r, c), line);
         return (object)new MatrixValue(a.Rows, a.Cols, data);
     }
 
-    private static object MatrixMultiply(MatrixValue a, MatrixValue b)
+    private static object MatrixMultiply(MatrixValue a, MatrixValue b, int line)
     {
         if (a.Cols != b.Rows)
             throw new FailureUnwind(new FailureValue(
@@ -149,7 +148,7 @@ public sealed partial class Interpreter
             {
                 decimal sum = 0;
                 for (int k = 1; k <= a.Cols; k++)
-                    sum += a.GetItem(r, k) * b.GetItem(k, c);
+                    sum = Calculate(TokenType.Plus, sum, Calculate(TokenType.Star, a.GetItem(r, k), b.GetItem(k, c), line), line);
                 data[(r - 1) * b.Cols + (c - 1)] = sum;
             }
         return (object)new MatrixValue(a.Rows, b.Cols, data);

@@ -43,7 +43,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
     // by both checkers (docs/SOUNDNESS.md, obligation O1), so they count under the verdicts and no
     // longer under the trees. The floor fell because three programs changed sides, not because
     // three trees stopped matching.
-    private const int HandWrittenTreeFloor = 320;
+    private const int HandWrittenTreeFloor = 329;
 
     /// <summary>The same, of the hand-written projects both checkers accept.</summary>
     private const int ProjectTreeFloor = 21;
@@ -117,6 +117,12 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
     /// </summary>
     private static readonly string[] Judged =
     [
+        // Setting and removing take whatever `Insert` does, in a catalog or a series of voidables; nothing else (2026-12-25).
+        .. PipelineLimitsTests.Programs,
+        "Define xs as a series with (1, 2).\nItem 1 of xs becomes \"a\".",
+        "Define xs as a series with (1, 2).\nRemove \"a\" from xs.",
+        "Define cs as a catalog of (number or text) with (1).\nItem 1 of cs becomes true.",
+        "Define cs as a catalog of (number or text) with (1).\nRemove true from cs.",
         // A task and the functions it captured: what each changes of what IT captured, or gives back of it (B33, 2026-12-16).
         "Define s as a series with (1, 2).\nDefine g as a function given (the number q): Return (the number of s) + q. Done.\nDefine h as a function given (the number q): Return cast g on (q). Done.\nPull a rabbit.\n    Have rabbit start a task as tk: Return cast h on (1). Done.\n    State the awaited result of tk.\nDone.\n",
         "Define s as a series with (1, 2).\nDefine g as a function given (the number q): Return s. Done.\nDefine x as cast g on (1).\nPull a rabbit.\n    Have rabbit start a task as tk: Return the number of x. Done.\n    State the awaited result of tk.\nDone.\n",

@@ -123,6 +123,7 @@ Define sign as "Do not feed the rabbits.".
 | `replace "not " with "" in sign` | Right, and is done | **Grace:** You swapped the word for nothing at all. That's another way to do it! |
 | `"{the first of pieces}{the second of pieces}"` | Right, and is done | **Grace:** Two holes, side by side. That works too! |
 | `split sign by "not "` | `expected a value, but found the word 'split'` | **Hopper:** The sign goes first! `sign split by "not "`. |
+| `the first of sign split by "not " joined to the second of sign split by "not "` | `expected '.', but found the word 'split'` | **Grace:** Cut the sign on a line of its own first, and give the pieces a name: `Define pieces as sign split by "not ".` |
 | `sign cut by`, `split at` | Refused | **Grace:** The words for cutting are `split by`. |
 | `split by not` | `expected a value, but found the word 'not'` | **Hopper:** What you cut at is text, so it needs quote marks: `"not "`! |
 | `Remove "not " from sign.` | `sign is a text, not a series, chase or map` | **Grace:** The sign is one long text, and `Remove` can't take a word out of that. Cut it at `"not "`, and join the pieces. |
@@ -131,8 +132,9 @@ Define sign as "Do not feed the rabbits.".
 | `+` between the pieces | `arithmetic requires numbers on both sides` | **Grace:** `+` is for numbers. To put two texts together, use `joined to`. |
 | `and` between the pieces | `'and' needs both sides to be the same kind of thing` | **Grace:** `and` doesn't put texts together. `joined to` does. |
 | `join … to …` | Refused | **Hopper:** It's `joined to`, and it goes in the middle! One piece, `joined to`, the other piece. |
+| `State joined to the second of pieces.` | `expected a value, but found the word 'joined'` | **Hopper:** `joined to` goes in the middle! One piece before it and the other piece after, all on one line. |
 | `joined with`, or `joined` alone | `expected 'to'` | **Hopper:** It's `joined to`! One piece goes before it, and the other piece goes after. |
-| `pieces joined to pieces` | `you can only join text to text` | **Grace:** `joined to` wants one text on each side, and `pieces` is a series. Take them out of it: `the first of pieces`, and `the second of pieces`. |
+| `pieces joined to pieces` | `you can only join text to text` | **Grace:** `joined to` wants one text on each side, and a sign you've cut is a series. Take the pieces out of it: `the first of pieces`, and `the second of pieces`. |
 | Cuts at `"Not "` | `There's no item 2 — 'pieces' has 1 item` | **Grace:** There's only one piece, so nothing was cut. What you cut at has to match the sign exactly, small letters and all: `"not "`. |
 | `the third of pieces` | `There's no item 3 — 'pieces' has 2 items` | **Hopper:** There aren't that many pieces! Just a first one and a second one. |
 | `State pieces.` | Says `(Do , feed the rabbits.)` | **Hopper:** Those are the pieces! Now join them: the first one `joined to` the second one. |
@@ -142,7 +144,8 @@ Define sign as "Do not feed the rabbits.".
 | The second piece first | Says `feed the rabbits.Do` | **Hopper:** That's back to front! The first piece goes first. |
 | `State sign.` | Says the whole sign | **Hopper:** It still says `not`! That's the word I *ate*. |
 | Only one of the pieces | Says `Do`, or `feed the rabbits.` | **Hopper:** That's one piece! Now put the other one with it, using `joined to`. |
-| Types the new sign, or a piece of it | Says the right line, but isn't done | **Grace:** Right words! But you typed them yourself. Cut them out of `sign`, and let Cufet join them. |
+| `"Do " joined to the second of pieces`, or the other way about | Says the right line, but isn't done | **Grace:** Half of that came out of the sign, and you typed the other half. Let both halves come from `pieces`. |
+| Types the whole new sign | Says the right line, but isn't done | **Grace:** Right words! But you typed them yourself. Cut them out of `sign`, and let Cufet join them. |
 
 *Done:*
 

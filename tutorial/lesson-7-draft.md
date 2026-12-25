@@ -273,6 +273,7 @@ I hopped 10 times!
 | No `Define total as 0.` | `That doesn't work: 'total' isn't defined.` and more | **Grace:** The total has to start somewhere. Begin it at zero, before the loop. |
 | `Define total as 0.` inside the loop | `That doesn't work: 'total' was defined on line 3, inside a block that has ended.` and more | **Grace:** Cufet explains it: a variable made inside the loop is gone after `Done.` Define it before the loop starts. |
 | `The total becomes total + hops.` | `That doesn't work: arithmetic requires numbers on both sides.` and more | **Hopper:** `hops` is the whole series! Add the one whose turn it is, the variable after `For each`. |
+| `Add count to total.` | `'Add' is not a statement any more — it became 'Insert … into'. …` | **Grace:** To add to a variable, use `becomes`: `The total becomes`, and then the total plus that day's hops. |
 | `For each count of hops, repeat:` | `Line 3, column 16: expected 'in', but found the word 'of'.` | **Grace:** It's `For each count in hops`, with "in". |
 | Adds them up without `For each` | Prints the right thing, but isn't done | **Grace:** That's ten, and Cufet did the adding. This one's for trying `For each`, though. Can you do it that way too? |
 | `State 10.` or `State "I hopped 10 times!".` | Prints the right thing, but isn't done | **Grace:** Right number, but you worked it out yourself. Let `For each` do the adding. |

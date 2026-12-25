@@ -26,7 +26,7 @@ Suppress the exception.
 
 **A failure** is an expected bad outcome that a fallible call gives back (`T or failure`). Inside `Try to:`, a failing call's value is already unwrapped, and a failure jumps to `In case of failure:`. In the handler, `the failure` is it: `the message of the failure`, and `the category of the failure`, a voidable text.
 
-**An exception** is what should not happen in correct code: dividing by zero, an index past the end. It jumps to `In case of exception:`. In the handler, `the exception` is it, and `the message of the exception` its text. `In case of exception (the trouble):` names it differently, for nested handlers.
+**An exception** is what should not happen in correct code: dividing by zero, an answer too large for a number, an index past the end. It jumps to `In case of exception:`. In the handler, `the exception` is it, and `the message of the exception` its text. `In case of exception (the trouble):` names it differently, for nested handlers.
 
 **At least one handler** is required, and a `Try` may have both. A failure goes only to `In case of failure`, an exception only to `In case of exception`.
 

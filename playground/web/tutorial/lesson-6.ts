@@ -1,7 +1,7 @@
 // Lesson 6: repeating. The words are tutorial/lesson-6-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, plainly, sameWords, words } from './judge';
+import { outputLines, plainly, sameWords, typesOut, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -27,6 +27,12 @@ const SAY_THEN_COUNT = '    State "Hop {hops}!".\n    The hops becomes hops + 1.
 
 /** The loop of the next lesson, which can count too: `For each n in the range 1 to 10, repeat:`. */
 const forEach = (code: string) => /^\s*For\s+each\b/im.test(code);
+
+/** The loop says every hop, and none is typed out after it. */
+const saysTen = (a: Attempt) => sameWords(a, TEN) && !typesOut(a.code, TEN);
+const saysSix = (a: Attempt) => sameWords(a, SIX_WITH_HALFWAY) && !typesOut(a.code, hops(6));
+/** One loop with a question in it, not two loops with "Halfway!" between them. */
+const asks = (code: string) => /\b(?:If|when)\b/i.test(withoutTexts(code));
 
 export const lesson6: Lesson = {
     number: 6,
@@ -59,7 +65,7 @@ export const lesson6: Lesson = {
             kind: 'exercise',
             task: 'Make it ten hops. You only need to change one thing.',
             goal: TEN,
-            done: a => sameWords(a, TEN) && loops(a.code),
+            done: a => saysTen(a) && loops(a.code),
             hints: [
                 [grace('Which number decides when it stops?')],
                 [hopper('Change the 3 in the `While` line!')],
@@ -68,7 +74,7 @@ export const lesson6: Lesson = {
             reactions: [
                 {
                     case: 'ten with For each',
-                    when: a => sameWords(a, TEN) && forEach(a.code),
+                    when: a => saysTen(a) && forEach(a.code),
                     lines: [hopper("That's `For each`! We're coming to that one. You're ahead of us, friend!")],
                     done: true,
                 },
@@ -79,8 +85,13 @@ export const lesson6: Lesson = {
                 },
                 {
                     case: 'ten copies, no While',
-                    when: a => sameWords(a, TEN) && !loops(a.code),
+                    when: a => sameWords(a, TEN) && !loops(a.code) && !forEach(a.code),
                     lines: [grace("That's the long way. Let `While` do the repeating, and change one number.")],
+                },
+                {
+                    case: 'the rest typed out',
+                    when: a => sameWords(a, TEN) && typesOut(a.code, TEN),
+                    lines: [grace('The loop did some of them, and you wrote out the rest. Let `While` do all ten: change its one number.')],
                 },
                 {
                     case: 'never started',
@@ -161,7 +172,7 @@ export const lesson6: Lesson = {
             start: '',
             task: 'Six hops, and "Halfway!" after hop three. Use a loop, with an `If` inside it.',
             goal: SIX_WITH_HALFWAY,
-            done: a => sameWords(a, SIX_WITH_HALFWAY) && loops(a.code),
+            done: a => saysSix(a) && loops(a.code) && asks(a.code),
             hints: [
                 [grace('Start like the first hop counter, but going to 6 instead of 3.')],
                 [hopper('Inside the loop, after saying the hop, ask: is hops 3? If so, say "Halfway!"')],
@@ -170,13 +181,13 @@ export const lesson6: Lesson = {
             reactions: [
                 {
                     case: 'six with For each',
-                    when: a => sameWords(a, SIX_WITH_HALFWAY) && forEach(a.code),
+                    when: a => saysSix(a) && forEach(a.code) && asks(a.code),
                     lines: [hopper("That's `For each`! We're coming to that one. You're ahead of us, friend!")],
                     done: true,
                 },
                 {
                     case: 'the < sign',
-                    when: a => sameWords(a, SIX_WITH_HALFWAY) && /While\s+hops\s*<\s*6\b/i.test(plainly(a.code)),
+                    when: a => saysSix(a) && asks(a.code) && /While\s+hops\s*<\s*6\b/i.test(plainly(a.code)),
                     lines: [hopper('`<` means "is less than". Cufet knows both!')],
                     done: true,
                 },
@@ -212,8 +223,13 @@ export const lesson6: Lesson = {
                 },
                 {
                     case: 'six hops by hand',
-                    when: a => sameWords(a, SIX_WITH_HALFWAY) && !loops(a.code),
+                    when: a => sameWords(a, SIX_WITH_HALFWAY) && (typesOut(a.code, hops(6)) || !(loops(a.code) || forEach(a.code))),
                     lines: [grace("Right lines, but that's the long way. Let a loop do the repeating.")],
+                },
+                {
+                    case: 'two loops',
+                    when: a => saysSix(a) && !asks(a.code),
+                    lines: [grace('Right lines! But that took two loops, and one will do. Let it go all the way to six, with an `If` inside it to say "Halfway!"')],
                 },
                 {
                     case: 'halfway every time',

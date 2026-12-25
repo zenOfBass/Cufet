@@ -1,7 +1,7 @@
 // Lesson 3: names. The words are tutorial/lesson-3-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, plainly, sameWords, withoutTexts, words } from './judge';
+import { anotherWordForDefine, outputLines, plainly, sameWords, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -119,6 +119,11 @@ export const lesson3: Lesson = {
             hints: [],
             reactions: [
                 {
+                    case: 'the variable renamed',
+                    when: a => sameWords(a, FOLLOWED) && !holeForAnswer(a.code) && !holdsNumber(a.code, 169) && /\{\s*[a-z][\w-]*\s*\}/.test(plainly(a.code)),
+                    lines: [grace('That works, and the hole follows the new name. But only the math had to change. Call it `answer` again, so Hopper can find it.')],
+                },
+                {
                     case: 'the hole filled in by hand',
                     when: a => sameWords(a, FOLLOWED) && !holeForAnswer(a.code),
                     lines: [grace("That's the right sentence, but now the hole doesn't follow the variable. Put `{answer}` back and change only the first line.")],
@@ -137,6 +142,11 @@ export const lesson3: Lesson = {
                     case: 'the hole gone',
                     when: a => words(lastLine(a)) === 'the answer is answer',
                     lines: [hopper('It just said the word! Only curly brackets make a hole: `{answer}`.')],
+                },
+                {
+                    case: 'thirteen x thirteen',
+                    when: a => refusedSaying(a, "found the name 'times'") || refusedSaying(a, "found the name 'x'") || refusedSaying(a, 'the character "×"'),
+                    lines: [hopper('Remember the star? That\'s "times"! `13 * 13`.')],
                 },
                 {
                     case: 'thirteen in words',
@@ -212,6 +222,11 @@ export const lesson3: Lesson = {
                     case: 'the name outside the sentence',
                     when: a => refusedSaying(a, "found the name 'answer'"),
                     lines: [grace('The variable has to go inside the sentence, in a hole: `{answer}`.')],
+                },
+                {
+                    case: 'Make for Define',
+                    when: anotherWordForDefine,
+                    lines: [grace('To make a new variable, the word is `Define`.')],
                 },
                 {
                     case: 'no "as"',

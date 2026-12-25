@@ -165,10 +165,12 @@ run it again." The player changes the first line and presses Run. Done when the 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
 | Changes the hole to `{169}` instead | Runs, prints `The answer is 169.`, but isn't done | **Grace:** That's the right sentence, but now the hole doesn't follow the variable. Put `{answer}` back and change only the first line. |
+| Renames it: `Define result as 13 * 13.`, and `{result}` | Runs, prints the right sentence, but isn't done | **Grace:** That works, and the hole follows the new name. But only the math had to change. Call it `answer` again, so Hopper can find it. |
 | `Define answer as 169.` | Runs, prints the right sentence, but isn't done | **Grace:** That's the right number, but you worked it out yourself. Write `13 * 13`, and let Cufet do the work. |
 | `answer = 13 * 13.` | `'=' is comparison, not assignment. …` | **Grace:** Cufet doesn't use `=` for that. The whole line is `Define answer as 13 * 13.` |
 | `(answer)` in round brackets, or no brackets | Runs, prints `The answer is (answer).` | **Hopper:** It just said the word! Only curly brackets make a hole: `{answer}`. |
 | `Define answer as thirteen * thirteen.` | `That doesn't work: 'thirteen' isn't defined.` and three more lines | **Hopper:** Numbers are written with digits! Thirteen is `13`. |
+| `13 x 13`, `13 times 13` or `13 × 13` | `Line 1, column 21: expected '.', but found the name 'x'.` | **Hopper:** Remember the star? That's "times"! `13 * 13`. |
 | Leaves `12 * 12` as it was | Runs, prints `The answer is 144.` | **Hopper:** Still 144! It's the `Define` line that has to change, to `13 * 13`. |
 | `Define answer as "13 * 13".` | Runs, prints `The answer is 13 * 13.` | **Hopper:** The math is in quote marks, so Cufet just says it! Take them off. |
 
@@ -210,6 +212,7 @@ The answer is 49.
 | Only `State answer.` for the second line | Runs, prints `49` | **Grace:** The right number, but Hopper wanted a sentence. Try `"The answer is {answer}."` |
 | `State "The answer is " answer.` | `Line 2, column 24: expected '.', but found the name 'answer'.` | **Grace:** The variable has to go inside the sentence, in a hole: `{answer}`. |
 | `Define answer 7 * 7.` | `Line 1, column 15: expected 'as', but found the number 7.` | **Grace:** A variable and its value are joined by `as`: `Define answer as 7 * 7.` |
+| `Make answer as 7 * 7.`, or `Keep 7 * 7 as answer.` | `'Make answer' is two names side by side. A name can't have a space in it; …` | **Grace:** To make a new variable, the word is `Define`. |
 | `Define answer = 7 * 7.` | `'=' is comparison, not assignment. A 'Define' introduces a name with 'as': 'Define answer as ...'.` (and more) | **Grace:** Cufet says it well itself: a `Define` uses `as`, not `=`. |
 | `Define Answer as 7 * 7.` | `Line 1, column 8: names start with a lowercase letter: write 'answer'.` | **Hopper:** Names start with a small letter! `answer`, not `Answer`. |
 | `Define my answer as 7 * 7.` | `That doesn't work: there's no type called 'my'. … A name can't have a space in it, so Cufet read 'my' as a type. …` | **Grace:** A name can't have a space in it. Use one word, like `answer`. |

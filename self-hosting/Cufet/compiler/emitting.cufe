@@ -679,9 +679,9 @@ Pull books on collections, and the c-language.
             Define c-language number-test, given (the c-language axiom left, the c-language axiom right, the c-language axiom test),
                 as [(cufet_cmp(the left, the right) the test 0)].
             Judge operator, where it is:
-                "Plus", return call-of-two on ("cufet_add", left, right).
-                "Minus", return call-of-two on ("cufet_sub", left, right).
-                "Star", return call-of-two on ("cufet_mul", left, right).
+                "Plus", return call-at-line on ("cufet_add", left, right, at-line).
+                "Minus", return call-at-line on ("cufet_sub", left, right, at-line).
+                "Star", return call-at-line on ("cufet_mul", left, right, at-line).
                 "Slash", return call-at-line on ("cufet_div", left, right, at-line).
                 "Percent", return call-at-line on ("cufet_mod", left, right, at-line).
                 "Equal", return number-test on (left, right, [==]).

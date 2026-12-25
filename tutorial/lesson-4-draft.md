@@ -186,6 +186,7 @@ Hop 3!
 | A variable that changes, beside three `State "Hop 1!".` lines | Runs, prints the right hops, but isn't done | **Hopper:** Right hops! But your variable isn't in them. Leave a hole for it: `Hop {hops}!` |
 | `State` before `becomes` each time | Runs, prints `Hop 0!` first | **Hopper:** Hop zero? I haven't hopped yet! Make it one bigger *before* you say it. |
 | Starts at `Define hops as 1.` | Runs, the first line is `Hop 2!` | **Grace:** It's made one bigger before the first hop, so start one lower, at zero. |
+| Starts at 1, and adds only between the hops | Runs, prints the right hops, but isn't done | **Grace:** Right hops! But yours starts with one already counted. Start at zero, and make it one bigger before *every* hop, the first one too. |
 | `State "Hop hops!".` | Runs, prints `Hop hops!` | **Hopper:** "Hop hops"! The variable needs a hole, in curly brackets. |
 | `The hops is hops + 1.` | `Line 2, column 10: 'is' asks a question, it doesn't change anything. To give this a new value, write 'becomes' instead of 'is'.` | **Grace:** Changing a variable uses `becomes`, not `is`. |
 | `The hops = hops + 1.` | `'=' is comparison, not assignment. Did you mean 'hops becomes ...' (update) or 'Define hops as ...' (introduce)?` | **Grace:** Cufet says it well itself: changing a variable uses `becomes`. |
