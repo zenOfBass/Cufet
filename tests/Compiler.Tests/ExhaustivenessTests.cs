@@ -399,8 +399,9 @@ public class ExhaustivenessTests
         "BookLoading.cs: RenameReferences",
     ];
 
-    // A generic AST walk's fingerprint: it asks an unknown node for its properties.
-    private const string WalkFingerprint = "GetType().GetProperties()";
+    // A generic AST walk's fingerprint: it asks an unknown node for its properties — through
+    // AstShape, which looks a kind of node up once, or of reflection directly.
+    private static readonly string[] WalkFingerprints = ["AstShape.PartsOf(", "GetType().GetProperties()"];
 
     private static readonly System.Text.RegularExpressions.Regex MemberDecl = new(
         @"^    (?:(?:public|private|internal|protected|static|sealed|override|virtual|partial|async|unsafe|new)\s+)+[\w<>,\[\]\?\.]+\s+(\w+)\s*(?:<[^>]*>)?\s*\(");
@@ -434,7 +435,7 @@ public class ExhaustivenessTests
                 int end = d + 1 < decls.Count ? decls[d + 1].Line - 1 : lines.Length - 1;
                 bool isWalk = false;
                 for (int i = start; i <= end && !isWalk; i++)
-                    isWalk = lines[i].Contains(WalkFingerprint);
+                    isWalk = WalkFingerprints.Any(lines[i].Contains);
                 if (isWalk)
                     walks.Add(($"{Path.GetFileName(file)}: {decls[d].Name}", file, start, end, lines));
             }

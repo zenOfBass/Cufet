@@ -241,10 +241,9 @@ internal static class AstRebuilder
 
             case IEnumerable sequence:
             {
-                var elementType = ElementTypeOf(node.GetType());
-                if (elementType == null) return false;
+                if (AstShape.ListFor(node.GetType()) is not { } listType) return false;
 
-                var rebuilt  = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(elementType))!;
+                var rebuilt  = (IList)Activator.CreateInstance(listType)!;
                 bool changed = false;
                 foreach (var item in sequence)
                 {
@@ -274,9 +273,9 @@ internal static class AstRebuilder
                 var type = node.GetType();
                 if (type.Namespace != typeof(Program).Namespace) return false;
 
-                var constructor = type.GetConstructors()
-                    .OrderByDescending(c => c.GetParameters().Length).First();
-                var parameters = constructor.GetParameters();
+                var construction = AstShape.ConstructionOf(type)
+                    ?? throw new InvalidOperationException($"{type.Name} has no public constructor to rebuild it with.");
+                var parameters = construction.Parameters;
                 var arguments  = new object?[parameters.Length];
                 bool changed   = false;
 
@@ -286,7 +285,7 @@ internal static class AstRebuilder
                     // substitutions already made to earlier parameters, and report success while
                     // doing it — the same silent-no-op shape as the init-setter trap below, which
                     // took an hour to see precisely because it looked like it had worked.
-                    var property = type.GetProperty(parameters[i].Name!)
+                    var property = parameters[i].Property
                         ?? throw new InvalidOperationException(
                             $"{type.Name}.{parameters[i].Name} has no matching property — "
                             + "AstRebuilder can only rebuild positional records.");
@@ -294,9 +293,8 @@ internal static class AstRebuilder
                 }
                 if (!changed) return false;
 
-                var replacement = constructor.Invoke(arguments);
-                CarryWritableProperties(type, node, replacement, substitute,
-                    parameters.Select(p => p.Name!).ToHashSet(StringComparer.Ordinal));
+                var replacement = construction.Constructor.Invoke(arguments);
+                CarryWritableProperties(construction, node, replacement, substitute);
                 result = replacement;
                 return true;
             }
@@ -313,34 +311,22 @@ internal static class AstRebuilder
     /// node without it reads as "no escape", so the copy never happens and the program keeps a
     /// pointer into a freed region. Losing it would look like memory corruption, not a dropped field.
     ///
-    /// ⚠⚠ <paramref name="fromConstructor"/> is what makes this safe, and leaving it out cost an
+    /// ⚠⚠ <see cref="AstShape.Construction.WrittenAfterwards"/> is what makes this safe, and leaving it out cost an
     /// hour. A positional record's properties are `init`-only, and an `init` setter is a PUBLIC
     /// setter as far as reflection can tell — so copying "everything writable" copied every
     /// substituted value straight back to what it had been. The rebuild reported success and the tree
     /// came out unchanged. Only properties the constructor did NOT set are side channels.
     /// </remarks>
     private static void CarryWritableProperties(
-        Type type, object original, object replacement,
-        Func<CufetType, CufetType> substitute, HashSet<string> fromConstructor)
+        AstShape.Construction construction, object original, object replacement,
+        Func<CufetType, CufetType> substitute)
     {
-        foreach (var property in type.GetProperties())
+        foreach (var property in construction.WrittenAfterwards)
         {
-            if (fromConstructor.Contains(property.Name)) continue;
-            if (property.SetMethod is not { IsPublic: true } || property.GetIndexParameters().Length > 0)
-                continue;
             var value = property.GetValue(original);
             // A carried type gets substituted too — StaticTargetType is one of these.
             if (value is CufetType carried) value = substitute(carried);
             property.SetValue(replacement, value);
         }
-    }
-
-    private static Type? ElementTypeOf(Type collection)
-    {
-        if (collection.IsArray) return collection.GetElementType();
-        foreach (var contract in collection.GetInterfaces())
-            if (contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IEnumerable<>))
-                return contract.GetGenericArguments()[0];
-        return null;
     }
 }

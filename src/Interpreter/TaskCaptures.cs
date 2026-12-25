@@ -77,7 +77,7 @@ public static class TaskCaptures
 
             // Same reflection descend CollectRefsDefs uses, so a new AST node is traversed without
             // needing an arm here.
-            foreach (var prop in node.GetType().GetProperties())
+            foreach (var prop in AstShape.PartsOf(node))
             {
                 Walk(prop.GetValue(node));
                 if (found) return;
@@ -198,7 +198,7 @@ public static class TaskCaptures
                     break;
             }
         }
-        foreach (var prop in node!.GetType().GetProperties())
+        foreach (var prop in AstShape.PartsOf(node!))
             Visit(prop.GetValue(node));
     }
 
@@ -242,7 +242,7 @@ public static class TaskCaptures
                     return false;
                 default:
                     if (val.GetType().Namespace != typeof(IStatement).Namespace) return false;
-                    foreach (var prop in val.GetType().GetProperties())
+                    foreach (var prop in AstShape.PartsOf(val))
                         if (prop.GetIndexParameters().Length == 0 && HandsOver(prop.GetValue(val))) return true;
                     return false;
             }
@@ -299,7 +299,7 @@ public static class TaskCaptures
             }
         }
         if (node is System.Collections.IEnumerable seq and not string) { Visit(seq); return found; }
-        foreach (var prop in node.GetType().GetProperties())
+        foreach (var prop in AstShape.PartsOf(node))
         {
             Visit(prop.GetValue(node));
             if (found) return true;

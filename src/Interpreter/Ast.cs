@@ -1571,7 +1571,7 @@ public static class AstSearch
                 // statements, so matching the interfaces walks straight past the body of every
                 // `If` and every judgment.
                 if (node.GetType().Namespace != typeof(Program).Namespace) return false;
-                foreach (var prop in node.GetType().GetProperties())
+                foreach (var prop in AstShape.PartsOf(node))
                     if (Contains(prop.GetValue(node), predicate)) return true;
                 return false;
         }

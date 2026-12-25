@@ -889,7 +889,7 @@ public static class StashTransform
                 if (node.GetType().Namespace != typeof(Program).Namespace) return false;
                 if (hit(node))    return true;
                 if (opaque(node)) return false;
-                foreach (var property in node.GetType().GetProperties())
+                foreach (var property in AstShape.PartsOf(node))
                     if (Search(property.GetValue(node), hit, opaque)) return true;
                 return false;
         }

@@ -3,6 +3,7 @@ using Cufet.Interpreter;
 using Cufet.Lexer;
 using CufetLexer = Cufet.Lexer.Lexer;
 using CufetInterpreter = Cufet.Interpreter.Interpreter;
+using CufetProgram = Cufet.Interpreter.Program;
 
 namespace Cufet.Playground;
 
@@ -13,6 +14,13 @@ namespace Cufet.Playground;
 // Console.
 public static partial class Runtime
 {
+    // The program Check last passed, kept for the Run of the same source that follows it: the pages
+    // ask for both, one after the other, and checking is nearly all of what either costs.
+    //
+    // ⚠ Given out ONCE. A Run may write files, which a later check would have to read again, and an
+    // executed tree is not one to execute twice. PlaceFile drops it for the same reason.
+    private static (string Source, CufetProgram Program)? _checked;
+
     // Runs a program and returns everything it printed. A Cufet-level error (bad syntax, a type
     // error, an uncaught exception) is part of the ANSWER here, not an exception to propagate
     // into JavaScript: the playground wants to show the message the same way a terminal would.
@@ -20,10 +28,10 @@ public static partial class Runtime
     internal static string Run(string source)
     {
         var output = new StringWriter();
+        var kept   = _checked is { } last && last.Source == source ? last.Program : null;
+        _checked   = null;
         try
         {
-            var tokens  = new CufetLexer(source).Tokenize();
-            var program = new Parser(tokens).Parse();
             // ★★ SourceDirectory is what lets `Pull a ‹name›.` reach ‹name›.cufe — without it the
             // loader never runs and a book in another file is refused as "there is nothing named
             // ... to pull". Measured: the playground could not demonstrate the module system at
@@ -33,8 +41,8 @@ public static partial class Runtime
             // files. A PASTED program has no directory of its own, so "." plays the part of the
             // one it would live in — its books sit beside it there, exactly as siblings do in a
             // checkout.
-            var checker = new TypeChecker { SourceDirectory = "." };
-            program = checker.Check(program);
+            var program = kept ?? new TypeChecker { SourceDirectory = "." }
+                .Check(new Parser(new CufetLexer(source).Tokenize()).Parse());
             // All three streams are passed explicitly. Leaving any of them null falls back to
             // Console, and Console.In throws PlatformNotSupported in a browser — there is no
             // stdin to read. Error goes to the same buffer as output so nothing a program
@@ -90,13 +98,14 @@ public static partial class Runtime
         var reported = new System.Text.StringBuilder();
         IReadOnlyList<Diagnostic> style;
         var checker = new TypeChecker { SourceDirectory = "." };
+        _checked = null;
 
         try
         {
             var tokens  = new CufetLexer(source).Tokenize();
             var parser  = new Parser(tokens);
             var program = parser.Parse();
-            checker.Check(program);
+            _checked = (source, checker.Check(program));
             // ⚠ Style is judged only on a program that PARSES AND TYPE-CHECKS, exactly as the CLI
             // does it. Advising someone on how a line reads while it is still wrong would bury the
             // thing they actually need to fix.
@@ -187,6 +196,7 @@ public static partial class Runtime
     [JSExport]
     internal static string PlaceFile(string path, string content)
     {
+        _checked = null;
         try
         {
             var directory = Path.GetDirectoryName(path);

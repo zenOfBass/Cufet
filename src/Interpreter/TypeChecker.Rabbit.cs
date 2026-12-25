@@ -346,7 +346,7 @@ public sealed partial class TypeChecker
             or GetterDeclaration or SetterDeclaration or UnmakerDeclaration or OperatorOverloadDeclaration => false,
         System.Collections.IEnumerable items => items.Cast<object?>().Any(HasOwnReturn),
         _ when node.GetType().Namespace == typeof(Program).Namespace && node is not CufetType
-            => node.GetType().GetProperties().Any(p => p.GetIndexParameters().Length == 0 && HasOwnReturn(p.GetValue(node))),
+            => AstShape.PartsOf(node).Any(p => p.GetIndexParameters().Length == 0 && HasOwnReturn(p.GetValue(node))),
         _ => false,
     };
 

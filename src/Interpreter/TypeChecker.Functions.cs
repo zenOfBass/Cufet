@@ -172,7 +172,7 @@ public sealed partial class TypeChecker
         }
         if (node.GetType().Namespace != typeof(Program).Namespace || node is CufetType) return;
         if (node is ReturnStatement || DepthTargetOf(node) != null) found.Add(node);
-        foreach (var property in node.GetType().GetProperties())
+        foreach (var property in AstShape.PartsOf(node))
             if (property.GetIndexParameters().Length == 0)
                 CollectDepthNodes(property.GetValue(node), found);
     }

@@ -786,7 +786,7 @@ public static class CiteExpansion
                     // Keyed on the NAMESPACE, the same correction AstSearch carries: several AST
                     // records implement neither IExpression nor IStatement and hold both.
                     if (node.GetType().Namespace != typeof(Program).Namespace) return;
-                    foreach (var property in node.GetType().GetProperties())
+                    foreach (var property in AstShape.PartsOf(node))
                         Walk(property.GetValue(node), visible);
                     return;
             }

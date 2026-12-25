@@ -252,7 +252,7 @@ public sealed partial class CodeGenerator
                 // arm and every judgment — and an open union first seen inside one would have
                 // been left out of the whole-program discovery this pass exists to perform.
                 if (node.GetType().Namespace != typeof(IStatement).Namespace) return false;
-                foreach (var prop in node.GetType().GetProperties())
+                foreach (var prop in AstShape.PartsOf(node))
                     if (ProgramUsesOpenUnion(prop.GetValue(node))) return true;
                 return false;
         }

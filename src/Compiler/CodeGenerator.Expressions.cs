@@ -111,7 +111,7 @@ public sealed partial class CodeGenerator
             }
 
             // The same reflection descend the walks above use, so a new AST node needs no arm here.
-            foreach (var prop in node.GetType().GetProperties())
+            foreach (var prop in AstShape.PartsOf(node))
             {
                 Walk(prop.GetValue(node));
                 if (found) return;

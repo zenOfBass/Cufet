@@ -1441,7 +1441,7 @@ public static class BookLoading
         // Keyed on the namespace, as AstSearch is: ConditionArm and JudgeArm hold statements and
         // implement neither interface.
         if (node.GetType().Namespace != typeof(Program).Namespace) return;
-        foreach (var property in node.GetType().GetProperties())
+        foreach (var property in AstShape.PartsOf(node))
             RenameReferences(property.GetValue(node), hidden, topLevel, declarations, inner);
     }
 }
