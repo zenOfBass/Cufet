@@ -627,6 +627,13 @@ const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms
 /** Where the strip is: the meadow of lessons 1 to 8, the garden wall, or the garden. */
 export type Scene = 'meadow' | 'wall' | 'garden';
 
+/** The farmer's sign, row by row from the top: as it was put up, with a word bitten out of it, and pushed together. */
+const SIGN = {
+    whole: ['.--------------.', '| Do not feed  |', '| the rabbits. |', "'------++------'", '       ||       ', '       ||       '],
+    bitten: ['.---.   .------.', '| Do ) ( feed  |', '| the rabbits. |', "'------++------'", '       ||       ', '       ||       '],
+    mended: ['.-----..-------.', '|   Do feed    |', '| the rabbits. |', "'------++------'", '       ||       ', '       ||       '],
+};
+
 /** Whether a garden flower grows in this column of letters. */
 const isFlower = (column: number) => column % 2 === 0 && scatter(column * 1.7 + 0.3) >= 0.72;
 
@@ -659,6 +666,8 @@ export class Characters {
     private rustleX = 0;
     /** Carrots: where, how many rows of carrot, when one was pulled up (Infinity: not yet), and how many bites it has lost. */
     private readonly carrots: { x: number; rows: number; pulled: number; bites: number }[] = [];
+    /** The farmer's sign, in the middle of the strip, when there is one. */
+    private post: keyof typeof SIGN | null = null;
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly narrow: MediaQueryList) {
         new ResizeObserver(() => this.measure()).observe(canvas);
@@ -750,6 +759,7 @@ export class Characters {
         if (scene !== 'wall') { this.gate = 0; this.gateOpening = false; }
         this.nibbled.clear();
         this.carrots.length = 0;
+        this.post = null;
         this.stale = true;
         if (!this.still.matches) await wait(1200);
     }
@@ -858,6 +868,25 @@ export class Characters {
         await Promise.race([rabbit.hopTo(rabbit.home, this.clock), wait(3000)]);
     }
 
+    /**
+     * The farmer's sign. `whole` puts it up. For the others Hopper hops over to it, bites the word out
+     * or pushes the halves together (`sound` is called as it changes), and hops home.
+     */
+    async sign(is: keyof typeof SIGN, sound: () => void): Promise<void> {
+        if (is === 'whole' || this.still.matches) { this.post = is; this.stale = true; return; }
+        const rabbit = this.hopper, inwards = -Math.sign(rabbit.home);
+        const half = SIGN.whole[0]!.length / 2 * this.grid.cellWidth / this.grid.unit;
+        // It is a long way over on a wide window: more than three seconds.
+        await Promise.race([rabbit.hopTo(-inwards * (half + 0.45), this.clock), wait(6000)]);
+        rabbit.faceTowards(inwards);
+        rabbit.start(is === 'bitten' ? 'nibble' : 'work', this.clock);
+        await wait(is === 'bitten' ? 550 : 900);
+        sound();
+        this.post = is;
+        await wait(900);
+        await Promise.race([rabbit.hopTo(rabbit.home, this.clock), wait(6000)]);
+    }
+
     /** Something rustles, a long way off: the grass at the far edge shakes, and both rabbits go flat. */
     async rustle(): Promise<void> {
         if (this.still.matches) return;
@@ -958,7 +987,7 @@ export class Characters {
         g.textBaseline = 'middle';
         g.textAlign = 'center';
 
-        const pond = this.maria.shown, nibbled = this.nibbled, carrots = this.carrots, rustle = { at: this.rustleX, since: clock - this.rustled };
+        const pond = this.maria.shown, nibbled = this.nibbled, carrots = this.carrots, post = this.post === null ? null : SIGN[this.post], rustle = { at: this.rustleX, since: clock - this.rustled };
         const rabbits = this.rabbits.filter(rabbit => rabbit.act !== 'away');
         const there = pond > 0 ? [this.maria, ...rabbits] : rabbits;
         const figures = there.map(figureOf);
@@ -1006,7 +1035,7 @@ export class Characters {
                 const k = 0.5 + 0.22 * wave;
                 if (wave > -0.35) put(wave > 1.1 ? '~' : wave > 0.3 ? '-' : '.', rgb(70 * k, 130 * k, 190 * k));
             } else {
-                if (carrot()) continue;
+                if (carrot() || sign()) continue;
                 // The ground: this letter is the new one's, or still the old one's.
                 const scene = scatter(column * 5.3 + row * 2.9 + 0.5) < this.blend ? this.scene : this.before;
                 const tall = scene === 'garden' ? 0.32 : 0.2;
@@ -1037,6 +1066,17 @@ export class Characters {
                     }
                 }
                 return false;
+            }
+            // The farmer's sign, a letter to a cell, with nothing growing through it.
+            function sign(): boolean {
+                if (post === null) return false;
+                const line = post[post.length - 1 - Math.floor(wy / (font / unit))];
+                const letter = line?.[column - Math.floor(middle / cellWidth) + line.length / 2];
+                if (letter === undefined) return false;
+                const board = Math.floor(wy / (font / unit)) >= 2;
+                if (!board && letter === ' ') return false;
+                if (letter !== ' ') put(letter, /[\w.]/.test(letter) && line!.startsWith('|') ? rgb(238, 226, 200) : rgb(150, 108, 68));
+                return true;
             }
             function grass(dusk: number): void {
                 // Grass in a light wind. It parts where a rabbit has just landed.

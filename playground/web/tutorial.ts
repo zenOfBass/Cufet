@@ -1012,6 +1012,7 @@ async function play(lesson: Lesson): Promise<void> {
             case 'nibble': await characters.nibble(); break;
             case 'carrots': characters.plant(step.pulled); break;
             case 'bite': await characters.bite(step.times, () => speaker.key('delete', 'rabbit')); break;
+            case 'sign': await characters.sign(step.is, () => speaker.key(step.is === 'bitten' ? 'delete' : 'sweep', 'rabbit')); break;
             case 'pull': speaker.key('sweep', 'rabbit'); await characters.pull(); break;
             case 'rustle':
                 speaker.key('sweep', 'rabbit');

@@ -1,177 +1,167 @@
 # Garden: Text (draft)
 
-A place in the garden, by the farmer's shed, reached from Void (lesson 9) on the map. Built 2026-12-23 at `?at=text`.
+A place in the garden, by the farmer's shed, reached from Void (lesson 9) on the map. Built at `?at=text`; rebuilt around the sign 2026-12-24, in place of a note with an hour in it.
 
-It leans on no other garden lesson. It keeps lesson 2's promise about `joined to` ("That's another trick. We'll get to it later."), and uses lesson 7's series and lesson 9's void.
+It leans on no other garden lesson, only on lesson 7's series. It has no numbers and no void: turning text into a number belongs in Reading input, where somebody really can type "soon".
 
-The rabbits need it: the farmer's note says when the farmer is back, and they have to know how long they have. Every beat is about that one note.
+The rabbits need it: there's a sign about them, they don't like what it says, and Hopper bites the word out before anybody has worked out how the rest goes together.
 
 ## Opening
 
-> **Hopper:** Grace! The farmer left a note on the shed!
->
-> **Grace:** Then why is it in your mouth?
->
-> **Hopper:** ...I thought it was lettuce.
->
-> **Grace:** Give me that. Oh, Hopper. It's in two pieces.
+*A wooden sign stands between the rabbits: `Do not feed the rabbits.`*
 
-## Beat 1: putting it together (Predict)
+> **Hopper:** Grace! There's a sign, and it's about *us*!
+>
+> **Grace:** What does it say?
+>
+> **Hopper:** I only read the end. It says `rabbits`!
+>
+> **Grace:** It says "Do not feed the rabbits."
+>
+> **Hopper:** ...I liked it better before.
+
+## Beat 1: taking it apart (Predict)
 
 *Grace writes:*
 
 ```cufet
-Define left as "Back a".
-Define right as "t 8".
-State left joined to right.
+Define sign as "Do not feed the rabbits.".
+Define words as sign split by " ".
+State the second of words.
 ```
 
-> **Grace:** There's one half, and there's the other. What does it say, friend?
+> **Grace:** Let's take it one word at a time. What will this say, friend?
 
-- `Back at 8` (right): **Hopper:** Good as new! Mostly.
-- `Back a t 8`: **Grace:** `joined to` doesn't add a space. The halves go right up against each other.
-- `left joined to right`: **Hopper:** Those are the names of the pieces! It says what's written on them.
+- `not` (right): **Hopper:** That's the one! That's the word that's in the way!
+- `Do not`: **Grace:** Those are the first two. `the second of words` is only one of them.
+- `o`: **Grace:** That's the second *letter*. We cut the sign at its spaces, so the pieces are whole words.
 
 *Whichever they chose:*
 
-> **Grace:** `joined to` puts two texts together, end to end, and adds nothing of its own.
->
-> **Hopper:** That's the trick I said we'd get to!
+> **Grace:** `split by " "` cuts a text everywhere there is a space, and gives you the pieces as a series.
 
-*Found: Joined to.*
+## Beat 2: what you cut at is gone (Predict, typed, two lines)
 
-## Beat 2: taking it apart (Predict, typed, three lines)
+> **Hopper:** What if we cut it at that word, instead of at the spaces?
 
 *Hopper writes:*
 
 ```cufet
-Define note as "Back at 8".
-For each word in note split by " ", repeat:
-    State word.
+Define sign as "Do not feed the rabbits.".
+Define pieces as sign split by "not ".
+For each piece in pieces, repeat:
+    State piece.
 Done.
 ```
 
-> **Hopper:** Now watch me take it apart again. No teeth this time! What will each line say?
+> **Hopper:** Two pieces! What will each one say?
 
-*Says `Back`, `at`, `8`. Whatever they guessed:*
+*Says `Do`, `feed the rabbits.` Whatever they guessed:*
 
-> **Grace:** `split by " "` cuts a text everywhere there is a space, and gives you the pieces as a series. The spaces themselves are gone.
->
-> **Grace:** You can cut at anything: a comma, a dash, a whole word.
+> **Grace:** You can cut at any text you like. Whatever you cut at is gone, so `not` isn't in either piece.
 
 *Found: Split by.*
 
-## Beat 3: it only looks like a number (Will it run?)
+*Hopper hops over to the sign and bites the word `not` out of it.*
 
-> **Grace:** Back at eight. And the bell just rang six.
+> **Grace:** Hopper! Not the *real* one!
 >
-> **Hopper:** So how long have we got? Eight take away six!
+> **Hopper:** Mmf. It was only one word.
+>
+> **Grace:** Well, now there's a hole in it. The two pieces have to go back together.
 
-*Hopper writes:*
-
-```cufet
-Define note as "Back at 8".
-Define words as note split by " ".
-Define hour as the third of words.
-State hour - 6.
-```
-
-> **Grace:** Will Cufet run it, friend?
-
-*Refused: `arithmetic requires numbers on both sides`.*
-
-- Runs: **Hopper:** I thought so too! It *looks* like an eight.
-- Refused: **Grace:** Well spotted. It looks like an eight, but it came out of a text.
-
-*Whichever they chose:*
-
-> **Grace:** Whatever you cut out of a text is still text. And you can't take a number away from text.
-
-## Beat 4: a number, or nothing (Predict)
+## Beat 3: putting two together (Predict)
 
 *Grace writes:*
 
 ```cufet
-State "8" converted to number.
-State "soon" converted to number.
+Define left as "sun".
+Define right as "flower".
+State left joined to right.
 ```
 
-> **Grace:** So we ask for the number inside it. But what if the note had said "Back soon"? What will these two say?
+> **Grace:** Let's try it on something small first. What will this one say?
 
-- `8`, then `void` (right): **Hopper:** Nothing there! Void.
-- `8`, then `soon`: **Grace:** It can't give back `soon`. That isn't a number, so there's nothing to give.
-- `8`, then `0`: **Grace:** Zero would be a number, and `soon` hasn't got one, not even zero.
+- `sunflower` (right): **Hopper:** A whole sunflower!
+- `sun flower`: **Grace:** `joined to` doesn't add a space. The two go right up against each other.
+- `left joined to right`: **Hopper:** Those are the names of the pieces! It says what's *in* them.
 
 *Whichever they chose:*
 
-> **Grace:** `converted to number` reads the number written in a text. If there isn't one, it gives back void.
->
-> **Hopper:** So we tell it what to use instead, with `but void is`!
+> **Grace:** A hole puts something inside a sentence. `joined to` puts two texts together, end to end, and adds nothing of its own.
 
-*Found: Converted to number.*
+*Found: Joined to.*
 
-## Beat 5: how long have we got? (Make)
+## Beat 4: the sign (Make)
 
-*Grace clears the editor, and leaves the note:*
+*Grace clears the editor, and leaves the sign:*
 
 ```cufet
-Define note as "Back at 8".
+Define sign as "Do not feed the rabbits.".
 ```
 
-> **Grace:** Now for the real thing. How many hours do we have?
+> **Grace:** Now the sign. Cut out `not`, friend, and join what is left.
 >
-> **Hopper:** And if there's no number in the note?
->
-> **Grace:** Then use six. If we don't know, we act as if the farmer is back *now*.
+> **Hopper:** You work out what it says, and I'll do the carpentry!
 
-*Task: "It's six o'clock. Get the hour out of `note`, turn it into a number, and say how many hours are left. If there's no number in it, use six." Goal: `We have 2 hours.` Done when it says that with no minus sign, something is `converted to number`, and `note` is used. Any way of cutting the hour out counts. With `but void is`, the number has to be six; an `If hour is not void` counts too, since a note they can't read then promises them nothing.*
+*Task: "Cut `sign` at the word `not`, and join the two pieces that are left." Goal: `Do feed the rabbits.` Done when it says that with no double space, and the words come out of `sign` and aren't typed in again. Any way of getting them out of it counts.*
 
 ### The hint ladder
 
-1. > **Grace:** Three more lines: split the note into words, get the hour from the third one, then say how many hours are left.
-2. > **Hopper:** The hour is `the third of words converted to number`, and then `but void is 6`, just in case!
+1. > **Grace:** Two more lines: split the sign into two pieces, then say the first one joined to the second.
+2. > **Hopper:** Cut it just like I did: `sign split by "not "`! And the pieces are `the first of pieces` and `the second of pieces`.
 3. > **Grace:** Here it is. Type it yourself:
    >
-   > `Define note as "Back at 8".`
-   > `Define words as note split by " ".`
-   > `Define hour as the third of words converted to number but void is 6.`
-   > `State "We have {hour - 6} hours.".`
+   > `Define sign as "Do not feed the rabbits.".`
+   > `Define pieces as sign split by "not ".`
+   > `State the first of pieces joined to the second of pieces.`
 
 ### Reactions
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
-| Takes six from the text | `arithmetic requires numbers on both sides` | **Grace:** That hour is still text. Turn it into a number first, with `converted to number`. |
-| No `but void is` | `'hour' might be void` | **Grace:** There might not be a number in there. Say what to use then: `but void is 6`. |
-| `the third of note` | `That doesn't work: note is a text, not a series.` and more | **Grace:** The note is one long text. Cut it into words first: `note split by " "`. |
-| `split note by " "` | `expected a value, but found the word 'split'` | **Hopper:** The note goes first! `note split by " "`. |
-| `split by space` | `'space' isn't defined` | **Hopper:** A space is text too! Put a real one between quote marks: `" "`. |
-| `into number` | `expected '.', but found the word 'into'` | **Grace:** The words for it are `converted to number`. |
-| `convert … to number` | `expected '.', but found the name …` | **Grace:** The text goes first, and then `converted to number`. |
-| Joins the number on | `you can only join text to text` | **Grace:** `joined to` wants text on both sides, and that's a number. A hole can hold it: `{hour - 6}`. |
-| Converts another word, or the whole note | Runs, says 0 hours, or -6 | **Grace:** There's no number in that piece, so it came out void. Which word of the note is the hour? |
-| `6 - hour` | Runs, says -2 hours | **Hopper:** *Minus* two? We'd have to hop backwards! Start with the note's hour, and take six away from it. |
-| `{hour but void is 6 - 6}` | Runs, says 8 hours | **Grace:** Everything after `but void is` is what to use instead, and that took the `- 6` with it. Put round brackets around the rest: `(hour but void is 6) - 6`. |
-| Never takes six away | Runs, says 8 hours | **Grace:** Eight is when the farmer comes back. It's six already, so take that away. |
-| `but void is 0`, or any number but six | Says 2 hours, but isn't done | **Grace:** That works for this note. But if we couldn't read it, we'd have to act as if the farmer is back *now*. Use six. |
-| Types the 8 or the 2 in | Prints the right line, but isn't done | **Grace:** Right answer! But that came from us, not from the note. Get the hour out of `note`. |
+| `replace "not " with "" in sign` | Right, and is done | **Grace:** You swapped the word for nothing at all. That's another way to do it! |
+| `"{the first of pieces}{the second of pieces}"` | Right, and is done | **Grace:** Two holes, side by side. That works too! |
+| `split sign by "not "` | `expected a value, but found the word 'split'` | **Hopper:** The sign goes first! `sign split by "not "`. |
+| `sign cut by`, `split at` | Refused | **Grace:** The words for cutting are `split by`. |
+| `split by not` | `expected a value, but found the word 'not'` | **Hopper:** What you cut at is text, so it needs quote marks: `"not "`! |
+| `Remove "not " from sign.` | `sign is a text, not a series, chase or map` | **Grace:** The sign is one long text, and `Remove` can't take a word out of that. Cut it at `"not "`, and join the pieces. |
+| `the first of sign` | `sign is a text, not a series` | **Grace:** The sign is still one long text. Cut it into pieces first: `sign split by "not "`. |
+| `pieces's first` | `possessive access ('s) requires an object` | **Grace:** Ask for a piece by its place: `the first of pieces`. |
+| `+` between the pieces | `arithmetic requires numbers on both sides` | **Grace:** `+` is for numbers. To put two texts together, use `joined to`. |
+| `and` between the pieces | `'and' needs both sides to be the same kind of thing` | **Grace:** `and` doesn't put texts together. `joined to` does. |
+| `join … to …` | Refused | **Hopper:** It's `joined to`, and it goes in the middle! One piece, `joined to`, the other piece. |
+| `joined with`, or `joined` alone | `expected 'to'` | **Hopper:** It's `joined to`! One piece goes before it, and the other piece goes after. |
+| `pieces joined to pieces` | `you can only join text to text` | **Grace:** `joined to` wants one text on each side, and `pieces` is a series. Take them out of it: `the first of pieces`, and `the second of pieces`. |
+| Cuts at `"Not "` | `There's no item 2 — 'pieces' has 1 item` | **Grace:** There's only one piece, so nothing was cut. What you cut at has to match the sign exactly, small letters and all: `"not "`. |
+| `the third of pieces` | `There's no item 3 — 'pieces' has 2 items` | **Hopper:** There aren't that many pieces! Just a first one and a second one. |
+| `State pieces.` | Says `(Do , feed the rabbits.)` | **Hopper:** Those are the pieces! Now join them: the first one `joined to` the second one. |
+| A `State` for each piece | Says it on two lines | **Grace:** Both pieces are there, on two lines. A sign wants them in one: use `joined to`. |
+| Cuts at `"not"` | Says `Do  feed the rabbits.` | **Grace:** Look closely: there are two spaces where `not` was. Cut at `"not "`, with a space after it, and one of them goes too. |
+| Cuts at `" not "` | Says `Dofeed the rabbits.` | **Hopper:** `Dofeed`? Both spaces got cut out! Cut at `"not "`, and the space after `Do` stays. |
+| The second piece first | Says `feed the rabbits.Do` | **Hopper:** That's back to front! The first piece goes first. |
+| `State sign.` | Says the whole sign | **Hopper:** It still says `not`! That's the word I *ate*. |
+| Only one of the pieces | Says `Do`, or `feed the rabbits.` | **Hopper:** That's one piece! Now put the other one with it, using `joined to`. |
+| Types the new sign, or a piece of it | Says the right line, but isn't done | **Grace:** Right words! But you typed them yourself. Cut them out of `sign`, and let Cufet join them. |
 
 *Done:*
 
-> **Hopper:** Two whole hours! That's *so* many flowers.
+> **Hopper:** `Do feed the rabbits.` Coming right up!
 
-*Hopper hops to a flower and bites it.*
+*Hopper hops over to the sign and pushes the two halves together. It says `Do feed the rabbits.`*
 
-> **Grace:** One hour. Good little rabbits always leave early.
+> **Hopper:** *Much* better.
 >
-> **Grace:** You put a note back together, took it apart, and found the number inside.
+> **Grace:** You took a sign apart, left out one word, and put it back together.
 
 ## Before it ends
 
-> **Hopper:** Who do you think the note was for?
+> **Hopper:** Now we just wait for somebody to feed us!
 >
-> **Grace:** Somebody who would worry, I suppose.
+> **Grace:** Nobody has ever fed us, Hopper.
 >
-> **Hopper:** ...The farmer has a *Grace*?
+> **Hopper:** Then who's the sign for?
+>
+> **Hopper:** ...Are they feeding *other rabbits*?
 
-*The map opens. The farmer has only been somebody to be afraid of until now; nobody says any more than this.*
+*The map opens. Nobody puts up a sign like that unless somebody has been feeding them; Hopper gets as far as being jealous, and nobody says the rest.*

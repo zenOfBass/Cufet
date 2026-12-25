@@ -169,6 +169,11 @@ export type Step =
     | { kind: 'bite'; times: number }
     /** Hopper pulls up the big carrot. */
     | { kind: 'pull' }
+    /**
+     * The farmer's sign, between the rabbits. `whole`, it is just there; for the other two Hopper hops
+     * over and does it: bites the word `not` out, or pushes the two halves together.
+     */
+    | { kind: 'sign'; is: 'whole' | 'bitten' | 'mended' }
     /** The map opens (tutorial/DESIGN.md, "The map"): the end of the way here. */
     | { kind: 'map' }
     /** The lesson's last step. The page offers the next lesson, when there is one. */

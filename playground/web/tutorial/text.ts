@@ -2,10 +2,13 @@
 // change them there first, then here.
 //
 // ★ Text can be reached straight from lesson 9, so nothing here leans on another garden lesson. It
-// keeps lesson 2's promise ("joined to" is "another trick, we'll get to it later"), and leans on
-// lesson 7's series and lesson 9's void.
+// leans on lesson 7's series, and on nothing else but texts and variables.
+//
+// ★ No numbers and no void: a first version read an hour out of a note, and the player had to say
+// what a missing number was worth, which had nothing to do with cutting and joining. Turning text
+// into a number belongs where somebody really can type "soon": Reading input.
 
-import { outputLines, sameWords, withoutTexts } from './judge';
+import { outputLines, sameWords, typesOut, withoutTexts } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -14,234 +17,274 @@ const hopper = (text: string, answer?: string): Line => ({ who: 'hopper', text, 
 
 const refusedSaying = (a: Attempt, fragment: string) =>
     a.outcome === 'refused' && a.output.includes(fragment);
+/** What it printed, as one line. */
 const said = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output).join(' ') : '';
+/** A word of the code, outside its texts. */
+const uses = (a: Attempt, word: RegExp) => word.test(withoutTexts(a.code));
 
-const NOTE = 'Define note as "Back at 8".';
-const LEFT = ['We have 2 hours.'];
-
-/** ⚠ The words-only judging drops a minus sign, and `6 - hour` says "We have -2 hours.". */
-const saysTwoHours = (a: Attempt) => sameWords(a, LEFT) && !/-\s*\d/.test(a.output);
-/** The hour comes out of the note: `note` is used after the line that defines it, and something is converted. */
-const converts = (code: string) => /\bconverted\s+to\s+(?:(?:a|the)\s+)?number\b/i.test(code);
-const readsTheNote = (code: string) =>
-    converts(code) && /\bnote\b/i.test(code.replace(/\bDefine\s+(?:the\s+)?(?:text\s+)?note\s+as\b/i, ''));
+const SIGN = 'Define sign as "Do not feed the rabbits.".';
+const CUT = `${SIGN}\nDefine pieces as sign split by "not ".`;
+const GOAL = ['Do feed the rabbits.'];
 
 /**
- * Another number than six after `but void is`. This note has an hour in it, so any number prints the
- * right line, and eight would mean two whole hours for a note they can't read. (With an `If` in its
- * place, such a note promises nothing, and that counts.)
+ * ⚠ Not judged on its words only: that can't see the two spaces cutting at `"not"` leaves, and takes
+ * `(Do , feed the rabbits.)`, the pieces said as a series, for the sign.
  */
-const anotherDefault = (code: string) =>
-    [...code.matchAll(/\bbut\s+void\s+is\s+(\d+(?:\.\d+)?)\b(?!\s*[-+*\/])/gi)].some(([, number]) => Number(number) !== 6);
+const saysIt = (a: Attempt) => a.outcome === 'ran' && outputLines(a.output).length === 1 && /^do feed the rabbits\.?$/i.test(said(a).trim());
+/**
+ * The words come out of `sign`: it still says what it said, it is used after the line that defines
+ * it, and no piece of it is typed in again. (`replace "not feed" with "feed"` names a word on purpose.)
+ */
+const comesFromTheSign = (code: string) => {
+    const rest = code.replace(/\bDefine\s+(?:the\s+)?(?:text\s+)?sign\s+as\s+"Do not feed the rabbits\.?"/i, '');
+    return rest !== code && /\bsign\b/i.test(rest) && !typesOut(code, GOAL)
+        && (/\breplace\b/i.test(rest) || !/"[^"\n{]*\b(?:feed|rabbits)\b[^"\n]*"/i.test(rest));
+};
+const right = (a: Attempt) => saysIt(a) && comesFromTheSign(a.code);
 
 export const text: Lesson = {
     place: 'text',
     title: 'Text',
     steps: [
-        // By the farmer's shed, at dusk.
+        // By the farmer's shed, at dusk. A wooden sign stands between the rabbits.
         { kind: 'ground', scene: 'garden' },
+        { kind: 'sign', is: 'whole' },
         { kind: 'enter', who: 'hopper' },
         { kind: 'enter', who: 'grace' },
         {
             kind: 'say', lines: [
-                hopper('Grace! The farmer left a note on the shed!'),
-                grace('Then why is it in your mouth?'),
-                hopper('...I thought it was lettuce.'),
-                grace("Give me that. Oh, Hopper. It's in two pieces."),
+                hopper("Grace! There's a sign, and it's about *us*!"),
+                grace('What does it say?'),
+                hopper('I only read the end. It says `rabbits`!'),
+                grace('It says "Do not feed the rabbits."'),
+                hopper('...I liked it better before.'),
             ],
         },
 
-        // ── Beat 1: putting it together ─────────────────────────────────────────────────────
-        { kind: 'write', who: 'grace', code: 'Define left as "Back a".\nDefine right as "t 8".\nState left joined to right.' },
-        { kind: 'say', lines: [grace("There's one half, and there's the other. What does it say, friend?")] },
+        // ── Beat 1: taking it apart ─────────────────────────────────────────────────────────
+        { kind: 'write', who: 'grace', code: `${SIGN}\nDefine words as sign split by " ".\nState the second of words.` },
+        { kind: 'say', lines: [grace("Let's take it one word at a time. What will this say, friend?")] },
         {
             kind: 'predict',
-            options: ['`Back at 8`', '`Back a t 8`', '`left joined to right`'],
+            options: ['`not`', '`Do not`', '`o`'],
             correct: 0,
             reactions: [
-                [hopper('Good as new! Mostly.')],
-                [grace("`joined to` doesn't add a space. The halves go right up against each other.")],
-                [hopper("Those are the names of the pieces! It says what's written on them.")],
+                [hopper("That's the one! That's the word that's in the way!")],
+                [grace("Those are the first two. `the second of words` is only one of them.")],
+                [grace("That's the second *letter*. We cut the sign at its spaces, so the pieces are whole words.")],
             ],
             after: [
-                grace('`joined to` puts two texts together, end to end, and adds nothing of its own.'),
-                hopper("That's the trick I said we'd get to!"),
+                grace('`split by " "` cuts a text everywhere there is a space, and gives you the pieces as a series.'),
             ],
         },
 
-        { kind: 'find', entries: ['joined-to'] },
-
-        // ── Beat 2: taking it apart ─────────────────────────────────────────────────────────
-        { kind: 'write', who: 'hopper', code: `${NOTE}\nFor each word in note split by " ", repeat:\n    State word.\nDone.` },
-        { kind: 'say', lines: [hopper("Now watch me take it apart again. No teeth this time! What will each line say?")] },
+        // ── Beat 2: what you cut at is gone ─────────────────────────────────────────────────
+        { kind: 'say', lines: [hopper('What if we cut it at that word, instead of at the spaces?')] },
+        { kind: 'write', who: 'hopper', code: `${CUT}\nFor each piece in pieces, repeat:\n    State piece.\nDone.` },
+        { kind: 'say', lines: [hopper('Two pieces! What will each one say?')] },
         {
             kind: 'predict-lines',
-            slots: 3,
+            slots: 2,
             // A wrong guess is never a fail. Running it shows the answer.
             right: [],
-            wrong: [[], [], []],
+            wrong: [[], []],
             after: [
-                grace('`split by " "` cuts a text everywhere there is a space, and gives you the pieces as a series. The spaces themselves are gone.'),
-                grace('You can cut at anything: a comma, a dash, a whole word.'),
+                grace("You can cut at any text you like. Whatever you cut at is gone, so `not` isn't in either piece."),
             ],
         },
 
         { kind: 'find', entries: ['split-by'] },
 
-        // ── Beat 3: it only looks like a number ─────────────────────────────────────────────
+        // Hopper does it to the real sign.
+        { kind: 'sign', is: 'bitten' },
         {
             kind: 'say', lines: [
-                grace('Back at eight. And the bell just rang six.'),
-                hopper('So how long have we got? Eight take away six!'),
+                grace('Hopper! Not the *real* one!'),
+                hopper('Mmf. It was only one word.'),
+                grace("Well, now there's a hole in it. The two pieces have to go back together."),
             ],
-        },
-        { kind: 'write', who: 'hopper', code: `${NOTE}\nDefine words as note split by " ".\nDefine hour as the third of words.\nState hour - 6.` },
-        { kind: 'say', lines: [grace('Will Cufet run it, friend?')] },
-        {
-            kind: 'predict',
-            asks: 'runs',
-            options: ['Runs', 'Refused'],
-            correct: 1,
-            reactions: [
-                [hopper('I thought so too! It *looks* like an eight.')],
-                [grace('Well spotted. It looks like an eight, but it came out of a text.')],
-            ],
-            after: [grace("Whatever you cut out of a text is still text. And you can't take a number away from text.")],
         },
 
-        // ── Beat 4: a number, or nothing ────────────────────────────────────────────────────
-        { kind: 'write', who: 'grace', code: 'State "8" converted to number.\nState "soon" converted to number.' },
-        { kind: 'say', lines: [grace('So we ask for the number inside it. But what if the note had said "Back soon"? What will these two say?')] },
+        // ── Beat 3: putting two together ────────────────────────────────────────────────────
+        { kind: 'write', who: 'grace', code: 'Define left as "sun".\nDefine right as "flower".\nState left joined to right.' },
+        { kind: 'say', lines: [grace("Let's try it on something small first. What will this one say?")] },
         {
             kind: 'predict',
-            options: ['`8`, then `void`', '`8`, then `soon`', '`8`, then `0`'],
+            options: ['`sunflower`', '`sun flower`', '`left joined to right`'],
             correct: 0,
             reactions: [
-                [hopper('Nothing there! Void.')],
-                [grace("It can't give back `soon`. That isn't a number, so there's nothing to give.")],
-                [grace("Zero would be a number, and `soon` hasn't got one, not even zero.")],
+                [hopper('A whole sunflower!')],
+                [grace("`joined to` doesn't add a space. The two go right up against each other.")],
+                [hopper("Those are the names of the pieces! It says what's *in* them.")],
             ],
             after: [
-                grace("`converted to number` reads the number written in a text. If there isn't one, it gives back void."),
-                hopper('So we tell it what to use instead, with `but void is`!'),
+                grace('A hole puts something inside a sentence. `joined to` puts two texts together, end to end, and adds nothing of its own.'),
             ],
         },
 
-        { kind: 'find', entries: ['converted-to-number'] },
+        { kind: 'find', entries: ['joined-to'] },
 
-        // ── Beat 5: how long have we got? ───────────────────────────────────────────────────
-        // ★ The rabbits need it: they have to know how long until the farmer is back. A note they
-        // can't read has to count as "now", which is what the default is for.
-        { kind: 'write', who: 'grace', code: NOTE },
+        // ── Beat 4: the sign ────────────────────────────────────────────────────────────────
+        // ★ The rabbits need it: the sign has a hole in it, and what the program prints is what
+        // Hopper makes it say.
+        { kind: 'write', who: 'grace', code: SIGN },
         {
             kind: 'say', lines: [
-                grace('Now for the real thing. How many hours do we have?'),
-                hopper("And if there's no number in the note?"),
-                grace('Then use six. If we don\'t know, we act as if the farmer is back *now*.'),
+                grace('Now the sign. Cut out `not`, friend, and join what is left.'),
+                hopper("You work out what it says, and I'll do the carpentry!"),
             ],
         },
         {
             kind: 'exercise',
-            task: "It's six o'clock. Get the hour out of `note`, turn it into a number, and say how many hours are left. If there's no number in it, use six.",
-            goal: LEFT,
-            done: a => saysTwoHours(a) && readsTheNote(a.code) && !anotherDefault(a.code),
+            task: 'Cut `sign` at the word `not`, and join the two pieces that are left.',
+            goal: GOAL,
+            done: right,
             hints: [
-                [grace('Three more lines: split the note into words, get the hour from the third one, then say how many hours are left.')],
-                [hopper('The hour is `the third of words converted to number`, and then `but void is 6`, just in case!')],
+                [grace('Two more lines: split the sign into two pieces, then say the first one joined to the second.')],
+                [hopper('Cut it just like I did: `sign split by "not "`! And the pieces are `the first of pieces` and `the second of pieces`.')],
                 [grace('Here it is. Type it yourself:',
-                    'Define note as "Back at 8".\nDefine words as note split by " ".\nDefine hour as the third of words converted to number but void is 6.\nState "We have {hour - 6} hours.".')],
+                    `${CUT}\nState the first of pieces joined to the second of pieces.`)],
             ],
             reactions: [
                 {
-                    case: 'still text',
-                    when: a => refusedSaying(a, 'arithmetic requires numbers on both sides'),
-                    lines: [grace("That hour is still text. Turn it into a number first, with `converted to number`.")],
+                    case: 'replaced by nothing',
+                    when: a => right(a) && uses(a, /\breplace\b/i),
+                    lines: [grace("You swapped the word for nothing at all. That's another way to do it!")],
+                    done: true,
                 },
                 {
-                    case: 'no but void is',
-                    when: a => refusedSaying(a, 'might be void'),
-                    lines: [grace("There might not be a number in there. Say what to use then: `but void is 6`.")],
+                    case: 'two holes side by side',
+                    when: a => right(a) && /"\s*\{[^{}"]+\}\s*\{[^{}"]+\}\s*"/.test(a.code),
+                    lines: [grace('Two holes, side by side. That works too!')],
+                    done: true,
                 },
                 {
-                    case: 'a word from the whole note',
-                    when: a => refusedSaying(a, 'is a text, not a series'),
-                    lines: [grace('The note is one long text. Cut it into words first: `note split by " "`.')],
-                },
-                {
-                    case: 'split in front',
+                    case: 'split in front of the sign',
                     when: a => refusedSaying(a, "but found the word 'split'"),
-                    lines: [hopper('The note goes first! `note split by " "`.')],
+                    lines: [hopper('The sign goes first! `sign split by "not "`.')],
                 },
                 {
-                    case: 'a space by name',
-                    when: a => refusedSaying(a, "'space' isn't defined"),
-                    lines: [hopper('A space is text too! Put a real one between quote marks: `" "`.')],
+                    case: 'another word for split by',
+                    when: a => a.outcome === 'refused' && (uses(a, /\bcut\b/i) || uses(a, /\bsplit\s+(?!by\b)/i)),
+                    lines: [grace('The words for cutting are `split by`.')],
                 },
                 {
-                    case: 'into number',
-                    when: a => a.outcome === 'refused' && /\binto\s+(?:a\s+)?number\b/i.test(withoutTexts(a.code)),
-                    lines: [grace("The words for it are `converted to number`.")],
+                    case: 'not without quote marks',
+                    when: a => refusedSaying(a, "but found the word 'not'"),
+                    lines: [hopper('What you cut at is text, so it needs quote marks: `"not "`!')],
                 },
                 {
-                    case: 'convert in front',
-                    when: a => a.outcome === 'refused' && /\bconvert\b/i.test(withoutTexts(a.code)),
-                    lines: [grace('The text goes first, and then `converted to number`.')],
+                    case: 'Remove from the sign',
+                    when: a => a.outcome === 'refused' && uses(a, /\bremove\b/i),
+                    lines: [grace("The sign is one long text, and `Remove` can't take a word out of that. Cut it at `\"not \"`, and join the pieces.")],
                 },
                 {
-                    case: 'joining a number',
+                    case: 'a piece of the uncut sign',
+                    when: a => refusedSaying(a, 'is a text, not a series'),
+                    lines: [grace('The sign is still one long text. Cut it into pieces first: `sign split by "not "`.')],
+                },
+                {
+                    case: "a piece with 's",
+                    when: a => refusedSaying(a, "possessive access ('s)"),
+                    lines: [grace('Ask for a piece by its place: `the first of pieces`.')],
+                },
+                {
+                    case: 'plus for joined to',
+                    when: a => refusedSaying(a, 'arithmetic requires numbers on both sides'),
+                    lines: [grace('`+` is for numbers. To put two texts together, use `joined to`.')],
+                },
+                {
+                    case: 'and for joined to',
+                    when: a => refusedSaying(a, "'and' needs both sides"),
+                    lines: [grace("`and` doesn't put texts together. `joined to` does.")],
+                },
+                {
+                    case: 'join in front',
+                    when: a => a.outcome === 'refused' && uses(a, /\bjoin\b/i),
+                    lines: [hopper("It's `joined to`, and it goes in the middle! One piece, `joined to`, the other piece.")],
+                },
+                {
+                    case: 'joined with no to',
+                    when: a => refusedSaying(a, "expected 'to'") && uses(a, /\bjoined\b/i),
+                    lines: [hopper("It's `joined to`! One piece goes before it, and the other piece goes after.")],
+                },
+                {
+                    case: 'joining the whole series',
                     when: a => refusedSaying(a, 'you can only join text to text'),
-                    lines: [grace("`joined to` wants text on both sides, and that's a number. A hole can hold it: `{hour - 6}`.")],
+                    lines: [grace("`joined to` wants one text on each side, and `pieces` is a series. Take them out of it: `the first of pieces`, and `the second of pieces`.")],
                 },
                 {
-                    case: 'the wrong piece',
-                    when: a => /\b-?[06] hours\b/i.test(said(a)) && converts(a.code),
-                    lines: [grace("There's no number in that piece, so it came out void. Which word of the note is the hour?")],
+                    case: 'nothing was cut',
+                    when: a => a.outcome === 'ran' && /There's no item \d+ — '[^']+' has 1 item\b/.test(a.output),
+                    lines: [grace("There's only one piece, so nothing was cut. What you cut at has to match the sign exactly, small letters and all: `\"not \"`.")],
                 },
                 {
-                    case: 'backwards',
-                    when: a => /-2\b/.test(said(a)),
-                    lines: [hopper("*Minus* two? We'd have to hop backwards! Start with the note's hour, and take six away from it.")],
+                    case: 'a piece too far',
+                    when: a => a.outcome === 'ran' && /There's no item \d+ — /.test(a.output),
+                    lines: [hopper("There aren't that many pieces! Just a first one and a second one.")],
                 },
                 {
-                    case: 'six swallowed by but void is',
-                    when: a => /\b8 hours\b/i.test(said(a)) && /\bbut\s+void\s+is\s+\d+\s*-/i.test(a.code),
-                    lines: [grace('Everything after `but void is` is what to use instead, and that took the `- 6` with it. Put round brackets around the rest: `(hour but void is 6) - 6`.')],
+                    case: 'the pieces, not joined',
+                    when: a => /^\(Do\b/.test(said(a)),
+                    lines: [hopper("Those are the pieces! Now join them: the first one `joined to` the second one.")],
                 },
                 {
-                    case: "when, not how long",
-                    when: a => /\b8 hours\b/i.test(said(a)),
-                    lines: [grace("Eight is when the farmer comes back. It's six already, so take that away.")],
+                    case: 'a piece on each line',
+                    when: a => a.outcome === 'ran' && outputLines(a.output).length === 2 && sameWords({ ...a, output: said(a) }, GOAL),
+                    lines: [grace("Both pieces are there, on two lines. A sign wants them in one: use `joined to`.")],
                 },
                 {
-                    case: 'another number than six',
-                    when: a => saysTwoHours(a) && readsTheNote(a.code) && anotherDefault(a.code),
-                    lines: [grace("That works for this note. But if we couldn't read it, we'd have to act as if the farmer is back *now*. Use six.")],
+                    case: 'two spaces in the sign',
+                    when: a => /\bDo {2,}feed\b/.test(said(a)),
+                    lines: [grace('Look closely: there are two spaces where `not` was. Cut at `"not "`, with a space after it, and one of them goes too.')],
                 },
                 {
-                    case: 'the hours by hand',
-                    when: a => saysTwoHours(a) && !readsTheNote(a.code),
-                    lines: [grace('Right answer! But that came from us, not from the note. Get the hour out of `note`.')],
+                    case: 'no space in the sign',
+                    when: a => /\bDofeed\b/i.test(said(a)),
+                    lines: [hopper('`Dofeed`? Both spaces got cut out! Cut at `"not "`, and the space after `Do` stays.')],
+                },
+                {
+                    case: 'back to front',
+                    when: a => /\brabbits\.? *Do\b/.test(said(a)),
+                    lines: [hopper("That's back to front! The first piece goes first.")],
+                },
+                {
+                    case: 'the sign as it was',
+                    when: a => /\bnot\b/.test(said(a)),
+                    lines: [hopper("It still says `not`! That's the word I *ate*.")],
+                },
+                {
+                    case: 'only one piece',
+                    when: a => sameWords(a, ['Do']) || sameWords(a, ['feed the rabbits']),
+                    lines: [hopper("That's one piece! Now put the other one with it, using `joined to`.")],
+                },
+                {
+                    case: 'the sign typed again',
+                    when: a => saysIt(a) && !comesFromTheSign(a.code),
+                    lines: [grace("Right words! But you typed them yourself. Cut them out of `sign`, and let Cufet join them.")],
                 },
             ],
-            success: [hopper("Two whole hours! That's *so* many flowers.")],
+            success: [hopper('`Do feed the rabbits.` Coming right up!')],
         },
 
-        // Off he goes to one of them.
-        { kind: 'nibble' },
+        // He pushes the two halves together.
+        { kind: 'sign', is: 'mended' },
         {
             kind: 'say', lines: [
-                grace('One hour. Good little rabbits always leave early.'),
-                grace('You put a note back together, took it apart, and found the number inside.'),
+                hopper('*Much* better.'),
+                grace('You took a sign apart, left out one word, and put it back together.'),
             ],
         },
 
         // ── Before it ends ──────────────────────────────────────────────────────────────────
-        // ★ The farmer has only been somebody to be afraid of. Nobody says any more than this.
+        // ★ Nobody puts up a sign like that unless somebody has been feeding them. Hopper gets as far
+        // as being jealous, and nobody says the rest.
         {
             kind: 'say', lines: [
-                hopper('Who do you think the note was for?'),
-                grace('Somebody who would worry, I suppose.'),
-                hopper('...The farmer has a *Grace*?'),
+                hopper('Now we just wait for somebody to feed us!'),
+                grace('Nobody has ever fed us, Hopper.'),
+                hopper("Then who's the sign for?"),
+                hopper('...Are they feeding *other rabbits*?'),
             ],
         },
         { kind: 'map' },
