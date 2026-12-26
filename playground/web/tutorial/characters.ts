@@ -668,6 +668,8 @@ export class Characters {
     private readonly carrots: { x: number; rows: number; pulled: number; bites: number }[] = [];
     /** The farmer's sign, in the middle of the strip, when there is one. */
     private post: keyof typeof SIGN | null = null;
+    /** When it started to rain, or Infinity while it is dry. */
+    private rainSince = Infinity;
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly narrow: MediaQueryList) {
         new ResizeObserver(() => this.measure()).observe(canvas);
@@ -760,6 +762,7 @@ export class Characters {
         this.nibbled.clear();
         this.carrots.length = 0;
         this.post = null;
+        this.rainSince = Infinity;
         this.stale = true;
         if (!this.still.matches) await wait(1200);
     }
@@ -887,6 +890,13 @@ export class Characters {
         await Promise.race([rabbit.hopTo(rabbit.home, this.clock), wait(6000)]);
     }
 
+    /** It starts to rain: a few drops, then all of it. Resolves once it is raining properly. */
+    async rain(): Promise<void> {
+        this.rainSince = this.clock;
+        this.stale = true;
+        if (!this.still.matches) await wait(1800);
+    }
+
     /** Something rustles, a long way off: the grass at the far edge shakes, and both rabbits go flat. */
     async rustle(): Promise<void> {
         if (this.still.matches) return;
@@ -988,6 +998,8 @@ export class Characters {
         g.textAlign = 'center';
 
         const pond = this.maria.shown, nibbled = this.nibbled, carrots = this.carrots, post = this.post === null ? null : SIGN[this.post], rustle = { at: this.rustleX, since: clock - this.rustled };
+        // With motion turned off the clock stands still, so the rain is all there at once.
+        const wet = this.still.matches ? Number(this.rainSince < Infinity) : Math.max(0, Math.min(1, (clock - this.rainSince) / 1.8));
         const rabbits = this.rabbits.filter(rabbit => rabbit.act !== 'away');
         const there = pond > 0 ? [this.maria, ...rabbits] : rabbits;
         const figures = there.map(figureOf);
@@ -1035,7 +1047,7 @@ export class Characters {
                 const k = 0.5 + 0.22 * wave;
                 if (wave > -0.35) put(wave > 1.1 ? '~' : wave > 0.3 ? '-' : '.', rgb(70 * k, 130 * k, 190 * k));
             } else {
-                if (carrot() || sign()) continue;
+                if (carrot() || sign() || drop()) continue;
                 // The ground: this letter is the new one's, or still the old one's.
                 const scene = scatter(column * 5.3 + row * 2.9 + 0.5) < this.blend ? this.scene : this.before;
                 const tall = scene === 'garden' ? 0.32 : 0.2;
@@ -1066,6 +1078,16 @@ export class Characters {
                     }
                 }
                 return false;
+            }
+            // Rain, in front of the garden and behind the rabbits: each column has its own drops, at
+            // their own pace, and fewer columns have any while it is only starting.
+            function drop(): boolean {
+                if (wet === 0 || scatter(column * 6.1 + 2.3) > 0.55 * wet) return false;
+                const apart = 9 + Math.floor(6 * scatter(column * 3.3)), pace = 14 + 8 * scatter(column * 4.7);
+                const fallen = Math.floor(clock * pace + apart * scatter(column * 8.9));
+                if ((((row - fallen) % apart) + apart) % apart !== 0) return false;
+                put(wy < 0.12 ? '.' : "'", rgb(120, 160, 205));
+                return true;
             }
             // The farmer's sign, a letter to a cell, with nothing growing through it.
             function sign(): boolean {

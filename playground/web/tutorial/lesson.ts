@@ -174,6 +174,8 @@ export type Step =
      * over and does it: bites the word `not` out, or pushes the two halves together.
      */
     | { kind: 'sign'; is: 'whole' | 'bitten' | 'mended' }
+    /** It starts to rain, and goes on raining until the ground changes. */
+    | { kind: 'rain' }
     /** The map opens (tutorial/DESIGN.md, "The map"): the end of the way here. */
     | { kind: 'map' }
     /** The lesson's last step. The page offers the next lesson, when there is one. */

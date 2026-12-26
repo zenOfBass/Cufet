@@ -248,6 +248,25 @@ export const ENTRIES = [
         example: { code: "Pull a book on math.\n    State math's round of (9.2).\nDone.", says: ['9'] },
         page: 'pull',
     },
+    // ── Failure (the garden) ────────────────────────────────────────────────────────────
+    {
+        id: 'failure', name: 'Failure', kind: 'value',
+        means: 'What a function gives back when it could not do its job, with the reason in words. `number or failure` says a function may give one back, and `return a failure` does it.',
+        example: { code: 'Bind number or failure to share, given (the number carrots):\n    If carrots is 0, return a failure "none left".\n    Return carrots / 2.\nDone.\nState cast share on (6) but on failure 0.', says: ['3'] },
+        page: 'failure',
+    },
+    {
+        id: 'but-on-failure', name: 'But on failure', kind: 'instruction',
+        means: 'Gives a value to use in place of a failure. The reason is lost.',
+        example: { code: 'Bind number or failure to share, given (the number carrots):\n    If carrots is 0, return a failure "none left".\n    Return carrots / 2.\nDone.\nState cast share on (0) but on failure 0.', says: ['0'] },
+        page: 'but-on-failure',
+    },
+    {
+        id: 'try', name: 'Try', kind: 'instruction',
+        means: 'Does what is in its block. If something there fails, the rest of the block is skipped, and `In case of failure:` is done instead. In there, `the message of the failure` is the reason.',
+        example: { code: 'Bind number or failure to share, given (the number carrots):\n    If carrots is 0, return a failure "none left".\n    Return carrots / 2.\nDone.\nTry to:\n    State cast share on (0).\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.', says: ['none left'] },
+        page: 'try',
+    },
     // ── Maps (the garden) ───────────────────────────────────────────────────────────────
     {
         id: 'map', name: 'Map', kind: 'value',
