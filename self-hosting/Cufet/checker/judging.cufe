@@ -610,6 +610,8 @@ Pull a book on collections.
             Otherwise, cast one's forget-narrowing on (name).
             Decrement back by 1.
         Done.
+        // What was put back was proved before this block, which may have given the name a new value.
+        If the number of guarded is greater than 0, cast one's forget-given-again on (body).
         Remove the last from one's bound-below.
     Done.
 
@@ -617,12 +619,13 @@ Pull a book on collections.
         If (the entry for name in one's narrowed) is not void, remove name from one's narrowed.
     Done.
 
-    /// Ends, before a loop is checked, each narrowing its body gives a new value to: the body is
-    /// checked once and runs many times, so what holds at its top must hold on the second turn too.
-    Bind void to forget-given-again unto checker, given (the node loop-body):
+    /// Ends each narrowing of a name these statements give a new value. Asked after an `If` or a
+    /// block that put an outer narrowing back, and before a loop, whose body is checked once and
+    /// runs many times, so what holds at its top must hold on the second turn too.
+    Bind void to forget-given-again unto checker, given (the node statements):
         Define ended as a series of text.
         For each pair in one's narrowed, repeat:
-            If cast gives-again on (loop-body, the key of pair), insert the key of pair into ended.
+            If cast gives-again on (statements, the key of pair), insert the key of pair into ended.
         Done.
         For each name in ended, repeat:
             Cast one's forget-narrowing on (name).
@@ -1136,7 +1139,10 @@ Pull a book on collections.
             If narrowing, cast one's unnarrow on (narrowed-name, saved).
         Done.
         Define otherwise-body as cast field-of on (statement, 2).
-        If cast is-nothing on (otherwise-body), return.
+        If cast is-nothing on (otherwise-body):
+            Cast one's forget-given-again on (statement).
+            Return.
+        Done.
         Define saved as a map from text to node.
         If can-exhaust and union-name is not "" and cast is-none on (remaining-union) is false:
             The else-name becomes union-name.
@@ -1148,6 +1154,9 @@ Pull a book on collections.
         Cast one's check-block on (otherwise-body) or pass the failure off.
         Cast one's exit-scope.
         If else-name is not "", cast one's unnarrow on (else-name, saved).
+        // Each arm put back what an outer test had proved, for the arm after it. Past the whole
+        // `If`, a name any of them gave a new value is no longer what that test found.
+        Cast one's forget-given-again on (statement).
     Done.
 
     // ── Series ────────────────────────────────────────────────────────────

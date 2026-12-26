@@ -3352,6 +3352,10 @@ public sealed partial class TypeChecker
                         else _narrowedVars.Remove(elseNarrowedVar);
                     }
                 }
+                // Each arm put back what an outer test had proved, for the arm after it. Past the
+                // whole `If`, a name any of them gave a new value is no longer what that test found.
+                foreach (var arm in ifStmt.Arms) EndNarrowingsGivenAgainIn(arm.Body);
+                if (ifStmt.ElseBody != null) EndNarrowingsGivenAgainIn(ifStmt.ElseBody);
                 break;
             }
             case WhileStatement whileStmt:
@@ -3888,16 +3892,17 @@ public sealed partial class TypeChecker
         _narrowedVars.Remove(becomes.Name);
     }
 
-    /// <summary>Ends, before a loop is checked, each narrowing its body gives a new value to.</summary>
+    /// <summary>Ends each narrowing of a name these statements give a new value.</summary>
     /// <remarks>
-    /// ★ The body is checked once and runs many times, so what holds at its top must hold on the
+    /// Asked after an `If` or a block that put an outer narrowing back, and before a loop.
+    /// ★ A loop's body is checked once and runs many times, so what holds at its top must hold on the
     /// second turn too. Without this the first turn's narrowing stood for all of them:
     /// `State x * 2. The x becomes "a".` was accepted, and compiled it printed an address.
     /// </remarks>
-    private void EndNarrowingsGivenAgainIn(IReadOnlyList<IStatement> loopBody)
+    private void EndNarrowingsGivenAgainIn(IReadOnlyList<IStatement> body)
     {
         if (_narrowedVars.Count == 0) return;
-        foreach (var name in ReboundNames(loopBody)) _narrowedVars.Remove(name);
+        foreach (var name in ReboundNames(body)) _narrowedVars.Remove(name);
     }
 
     private void CheckLoopBody(IReadOnlyList<IStatement> body)
@@ -5248,6 +5253,8 @@ public sealed partial class TypeChecker
             if (had) _narrowedVars[name] = prev!; // had ⇒ prev non-null
             else _narrowedVars.Remove(name);
         }
+        // What was put back was proved before this block, which may have given the name a new value.
+        if (guardNarrowed.Count > 0) EndNarrowingsGivenAgainIn(body);
     }
 
     /// <summary>A function bound inside a body — not a method, a constructor or a template.</summary>

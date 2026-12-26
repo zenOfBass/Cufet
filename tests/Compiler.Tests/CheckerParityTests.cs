@@ -43,7 +43,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
     // by both checkers (docs/SOUNDNESS.md, obligation O1), so they count under the verdicts and no
     // longer under the trees. The floor fell because three programs changed sides, not because
     // three trees stopped matching.
-    private const int HandWrittenTreeFloor = 336;
+    private const int HandWrittenTreeFloor = 337;
 
     /// <summary>The same, of the hand-written projects both checkers accept.</summary>
     private const int ProjectTreeFloor = 21;
