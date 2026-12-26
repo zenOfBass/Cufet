@@ -35,7 +35,7 @@ export const records: Lesson = {
         {
             kind: 'say', lines: [
                 hopper('Rows and rows and rows. Which one has the clover?'),
-                grace('Row three, twelve hops in. I asked a beetle.'),
+                grace('Row three, twelve hops in. I can smell it.'),
                 hopper('Row three, twelve hops. Row three... twelve... row twelve?'),
                 grace('Two numbers that go together. Cufet can keep them together, as one thing.'),
             ],
@@ -49,7 +49,7 @@ export const records: Lesson = {
             options: ['`12`', '`the hops of patch`', '`3`'],
             correct: 0,
             reactions: [
-                [hopper('Twelve hops! The beetle said so.')],
+                [hopper('Twelve hops! Just like you said.')],
                 [grace("There are no quote marks, so Cufet doesn't say the words. It looks in the patch, and finds the hops.")],
                 [hopper("That's the row! We asked for the hops.")],
             ],
@@ -61,7 +61,7 @@ export const records: Lesson = {
 
         { kind: 'find', entries: ['record'] },
 
-        // ── Beat 2: the beetle was wrong ────────────────────────────────────────────────────
+        // ── Beat 2: only ten hops ───────────────────────────────────────────────────────────
         { kind: 'say', lines: [hopper('Wait. I counted. It was only ten hops!')] },
         { kind: 'write', who: 'hopper', code: `${PATCH}\nThe hops of patch becomes 10.\nState the hops of patch.` },
         { kind: 'say', lines: [hopper('Type what you think it will say now, friend!')] },
@@ -255,8 +255,8 @@ export const records: Lesson = {
         // ── Before it ends ──────────────────────────────────────────────────────────────────
         {
             kind: 'say', lines: [
-                hopper('Grace? What if the beetle had told us about *every* row?'),
-                grace("Then we'd need a way to look them up."),
+                hopper("Grace? What if we wrote down what's in *every* row?"),
+                grace("Then we'd need a way to look it up."),
             ],
         },
         { kind: 'map' },

@@ -2,25 +2,25 @@
 
 A place in the garden, between the vegetable beds, reached from Records on the map (and one day from Unions). Built 2026-12-25 at `?at=maps`.
 
-Records ends by asking for it: "What if the beetle had told us about *every* row?" Nothing here needs a record, though. It leans on lesson 7's series and `For each`, and on lesson 9's `void` and `but void is`, which gets a real job here: a map can't promise that a key is there.
+Records ends by asking for it: "What if we wrote down what's in *every* row?" Nothing here needs a record, though, or anything Records' story said: a player may come here without it. It leans on lesson 7's series and `For each`, and on lesson 9's `void` and `but void is`, which gets a real job here: a map can't promise that a key is there.
 
-The rabbits need it: the beetle tells them where everything grows, very slowly, and they never want to ask him twice. Then Hopper wants his supper, and what the program prints is where he goes for it.
+The rabbits need it: Hopper looks everywhere for the beans, so Grace writes down where everything is. Then he wants his supper, and what the program prints is where he goes for it.
 
 ★ The places are text ("by the wall"), not row numbers, so that what to say for something missing is a word anybody would use: "nowhere". A missing row number would have to be some number, and that is what went wrong in the first version of Text.
 
-★ The beetle's own lines stay as they are, so the peas are moved by the program and not by editing the map. The reason is the beetle: change his words, and he'll want to start over.
+★ Grace's own lines stay as they are, so the peas are moved by the program and not by editing the map. She asks for that, and the task says it too.
 
 ## Opening
 
 *Between the vegetable beds, at dusk.*
 
-> **Hopper:** I asked the beetle where the beans are.
+> **Hopper:** I can't find the beans! I looked in *every* row. I looked behind the shed.
 >
-> **Grace:** And?
+> **Grace:** They're by the wall.
 >
-> **Hopper:** He started with the clover. Then the peas. He got to the beans at *sunset*.
+> **Hopper:** They were by the wall the *whole time*?
 >
-> **Grace:** Then let's keep everything he said, so we never have to ask him twice.
+> **Grace:** I'll write down where everything is. Then you can just look it up.
 
 ## Beat 1: looking something up (Predict)
 
@@ -64,7 +64,7 @@ State the entry for "cake" in garden.
 
 Options: `void` (right), `nowhere`, `cake`.
 
-- `void`: **Hopper:** Nothing? The beetle never said *anything* about cake?
+- `void`: **Hopper:** Nothing? You didn't write down the *cake*?
 - `nowhere`: **Grace:** That's how you or I would say it. Cufet's word for nothing is `void`.
 - `cake`: **Grace:** The map gives back what's written beside the key, and nobody wrote down any cake.
 
@@ -138,11 +138,11 @@ Define supper as a series with ("peas", "cake", "clover").
 >
 > **Grace:** There *is* no cake, Hopper. And the farmer's moved the peas. They're by the gate now.
 >
-> **Hopper:** Ask about the cake anyway! And don't change what the beetle said, friend, or he'll want to start over.
+> **Hopper:** Ask about the cake anyway!
 >
-> **Grace:** Then write what's new underneath.
+> **Grace:** Leave my lines as they are, friend, and write what's new underneath.
 
-*Task: "Under Grace's lines, move the peas: their entry in `garden` becomes "by the gate". Then go through `supper`, and say where each thing is, or "nowhere" if the map doesn't have it." Done when it says this, judged on the words only, the beetle's three pairs and Grace's `supper` are as they were, a line changes `garden`, and a loop asks the map without the places or the cake written in it:*
+*Task: "Under Grace's lines, move the peas: their entry in `garden` becomes "by the gate". Then go through `supper`, and say where each thing is, or "nowhere" if the map doesn't have it." Done when it says this, judged on the words only, Grace's three pairs and her `supper` are as they were, a line changes `garden`, and a loop asks the map without the places or the cake written in it:*
 
 ```output
 by the gate
@@ -185,7 +185,7 @@ in row three
 | Runs Grace's lines as they are | Runs, and says nothing | **Hopper:** That's only what Grace wrote! Move the peas first, underneath. |
 | Only the line that moves the peas | Runs, and says nothing | **Grace:** The peas have moved. Now go through `supper`, and say where each thing is. |
 | The loop, with no `State` in it | Runs, and says nothing | **Hopper:** You looked them all up, but nobody said where they are! `State` it. |
-| Changes `"behind the shed"` in the map itself | Says the right places, but isn't done | **Hopper:** You changed what the beetle said! He'll be here *all night*. Put it back, and move the peas on a line of their own, underneath. |
+| Changes `"behind the shed"` in the map itself | Says the right places, but isn't done | **Grace:** You changed my lines! Put them back, and move the peas underneath, on a line of their own. That's how you change a map once it's made. |
 | `State garden.` | Says `map {clover: in row three, peas: by the gate, beans: by the wall}` | **Hopper:** That's the whole garden! I only want my supper. |
 | `State snack.` in the loop | Says `peas`, `cake`, `clover` | **Hopper:** That's my supper! But *where* is it? Look each one up in `garden`. |
 | `the entry for "snack"` | Says `nowhere`, `nowhere`, `nowhere` | **Grace:** With quote marks, it looks for something called "snack", every time. Take them off, so it's the variable. |
@@ -194,9 +194,9 @@ in row three
 | Quote marks round the whole lookup | Says the words of it, three times | **Hopper:** It only said the words! Take off the quote marks round all that. Only `"nowhere"` needs them. |
 | The right answer, under a loop that was nearly right | Says six places, and the last three are right | **Grace:** That went through supper twice, and the second time was right. Take the first loop out. |
 | `the entry for "cake"` in the loop | Says `nowhere`, `nowhere`, `nowhere` | **Hopper:** That's the same one three times! Look up `snack`, and it's a new one each time round. |
-| `the entry for "Peas"` | Says `behind the shed`, `nowhere`, `in row three` | **Grace:** To a map, `"Peas"` and `"peas"` are two different keys. The beetle's has a small p. |
+| `the entry for "Peas"` | Says `behind the shed`, `nowhere`, `in row three` | **Grace:** To a map, `"Peas"` and `"peas"` are two different keys. Mine has a small p. |
 | `Define peas as "by the gate".` | Says `behind the shed`, `nowhere`, `in row three` | **Grace:** That made a new variable, and the map never heard about it. Change its entry: `In garden, the entry for "peas" becomes`. |
-| `In garden, the entry for "pea" becomes …` | Says `behind the shed`, `nowhere`, `in row three` | **Grace:** That gave the map something new, and its peas are still where they were. The beetle's word for them is `"peas"`. |
+| `In garden, the entry for "pea" becomes …` | Says `behind the shed`, `nowhere`, `in row three` | **Grace:** That gave the map something new, and its peas are still where they were. My word for them is `"peas"`. |
 | Moves the peas after the loop | Says `behind the shed`, `nowhere`, `in row three` | **Grace:** The peas moved after you looked. Put that line above the loop. |
 | The loop, and nothing that moves the peas | Says `behind the shed`, `nowhere`, `in row three` | **Hopper:** That's where the peas *were*! The farmer moved them. Tell `garden` first. |
 | `Remove "peas" from garden.` | Says `nowhere`, `nowhere`, `in row three` | **Grace:** Now the map has no peas at all, and they're only by the gate. Give them a new entry, with `becomes`. |
@@ -217,7 +217,7 @@ in row three
 
 *Hopper hops off for his supper.*
 
-> **Grace:** You put a whole garden in one map, friend, and asked it for just what we wanted.
+> **Grace:** There's a whole garden in that map, friend, and you asked it for just what we wanted.
 
 *Then he's back.*
 
@@ -225,15 +225,13 @@ in row three
 
 ## Before it ends
 
-> **Hopper:** Grace? What does it say for `rabbits`?
+> **Hopper:** Grace? Are *we* in the map?
 >
-> **Grace:** Nowhere.
+> **Grace:** No. It's only things to eat.
 >
-> **Hopper:** But we're right *here*!
->
-> **Grace:** Shh. The farmer doesn't know that.
+> **Hopper:** ...Good.
 
-*The map opens. Nobody says what it means that there are no rabbits in the map.*
+*The map opens.*
 
 ---
 

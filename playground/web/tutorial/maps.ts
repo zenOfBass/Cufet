@@ -1,8 +1,8 @@
 // Maps: a place in the garden, between the vegetable beds at dusk. The words are
 // tutorial/garden-6-maps-draft.md's; change them there first, then here.
 //
-// ★ Reached from Records, whose ending asks for it ("What if the beetle had told us about *every*
-// row?"), and one day from Unions too, so nothing here needs a record. It leans on lesson 7's series
+// ★ Reached from Records, whose ending asks for it ("What if we wrote down what's in *every* row?"),
+// and one day from Unions too, so nothing here needs a record, or anything Records' story said. It leans on lesson 7's series
 // and `For each`, and on lesson 9's void and `but void is`.
 //
 // ★ The places are text, not row numbers: what to say for something that isn't there is then a word
@@ -21,14 +21,14 @@ const saidLines = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output) : 
 /** What it printed, as one line, words only. */
 const said = (a: Attempt) => saidLines(a).map(words).join(' / ');
 
-/** What the beetle said, in the order he said it: the beans came last. */
+/** What Grace writes down. The beans come last, so finding them isn't just reading the first one. */
 const GARDEN = 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").';
 const LOOK = 'For each snack in supper, repeat:\n    State the entry for snack in garden.\nDone.';
 const SUPPER = `${GARDEN}\nDefine supper as a series with ("peas", "cake", "clover").`;
 const PLACES = ['by the gate', 'nowhere', 'in row three'];
 
-/** The beetle's own lines, still as he said them. */
-const beetleSaidSo = (code: string) =>
+/** Grace's map, still as she wrote it. */
+const mapAsWritten = (code: string) =>
     /"clover"\s*:\s*"in row three"/.test(code) && /"peas"\s*:\s*"behind the shed"/.test(code) && /"beans"\s*:\s*"by the wall"/.test(code);
 /** What the player wrote, without Grace's two lines above it. */
 const added = (code: string) => code.replace(/\bDefine\s+garden\b[^)]*\)\s*\./i, '').replace(/\bDefine\s+supper\b[^)]*\)\s*\./i, '');
@@ -55,7 +55,7 @@ const placesInOrder = (lines: string[]) => {
 /** The cake is named, so the program knew it was missing before it asked. */
 const knowsAboutCake = (code: string) => /"cake"/i.test(added(code));
 const asksTheMap = (a: Attempt) =>
-    beetleSaidSo(a.code) && goesThroughSupper(a.code) && movesThePeas(a.code) && loops(a.code) && !placesByHand(a.code) && !knowsAboutCake(a.code);
+    mapAsWritten(a.code) && goesThroughSupper(a.code) && movesThePeas(a.code) && loops(a.code) && !placesByHand(a.code) && !knowsAboutCake(a.code);
 
 /** A line that tries to change the garden, in words that don't. */
 const changesAnotherWay = (code: string) => added(code).split('\n').some(line =>
@@ -80,10 +80,10 @@ export const maps: Lesson = {
         { kind: 'enter', who: 'hopper' },
         {
             kind: 'say', lines: [
-                hopper('I asked the beetle where the beans are.'),
-                grace('And?'),
-                hopper('He started with the clover. Then the peas. He got to the beans at *sunset*.'),
-                grace("Then let's keep everything he said, so we never have to ask him twice."),
+                hopper("I can't find the beans! I looked in *every* row. I looked behind the shed."),
+                grace("They're by the wall."),
+                hopper('They were by the wall the *whole time*?'),
+                grace("I'll write down where everything is. Then you can just look it up."),
             ],
         },
 
@@ -116,7 +116,7 @@ export const maps: Lesson = {
             options: ['`void`', '`nowhere`', '`cake`'],
             correct: 0,
             reactions: [
-                [hopper('Nothing? The beetle never said *anything* about cake?')],
+                [hopper("Nothing? You didn't write down the *cake*?")],
                 [grace("That's how you or I would say it. Cufet's word for nothing is `void`.")],
                 [grace("The map gives back what's written beside the key, and nobody wrote down any cake.")],
             ],
@@ -176,8 +176,8 @@ export const maps: Lesson = {
             kind: 'say', lines: [
                 hopper('Peas first tonight! Then cake. Then clover.'),
                 grace("There *is* no cake, Hopper. And the farmer's moved the peas. They're by the gate now."),
-                hopper("Ask about the cake anyway! And don't change what the beetle said, friend, or he'll want to start over."),
-                grace("Then write what's new underneath."),
+                hopper('Ask about the cake anyway!'),
+                grace("Leave my lines as they are, friend, and write what's new underneath."),
             ],
         },
         {
@@ -297,9 +297,9 @@ export const maps: Lesson = {
                     lines: [hopper('You looked them all up, but nobody said where they are! `State` it.')],
                 },
                 {
-                    case: "the beetle's words changed",
-                    when: a => a.outcome === 'ran' && !beetleSaidSo(a.code),
-                    lines: [hopper("You changed what the beetle said! He'll be here *all night*. Put it back, and move the peas on a line of their own, underneath.")],
+                    case: "Grace's map changed",
+                    when: a => a.outcome === 'ran' && !mapAsWritten(a.code),
+                    lines: [grace("You changed my lines! Put them back, and move the peas underneath, on a line of their own. That's how you change a map once it's made.")],
                 },
                 {
                     case: 'the whole garden said',
@@ -345,7 +345,7 @@ export const maps: Lesson = {
                 {
                     case: 'a capital in the key',
                     when: a => a.outcome === 'ran' && /\bentry\s+for\s+"(?:Peas|PEAS)"/.test(a.code),
-                    lines: [grace('To a map, `"Peas"` and `"peas"` are two different keys. The beetle\'s has a small p.')],
+                    lines: [grace('To a map, `"Peas"` and `"peas"` are two different keys. Mine has a small p.')],
                 },
                 {
                     case: 'a variable called peas',
@@ -355,7 +355,7 @@ export const maps: Lesson = {
                 {
                     case: 'a key the map has never heard of',
                     when: a => a.outcome === 'ran' && /\bentry\s+for\s+"(?!(?:peas|cake|clover|beans|snack)")[^"\n]*"[^\n]*\bbecomes\b/i.test(a.code),
-                    lines: [grace('That gave the map something new, and its peas are still where they were. The beetle\'s word for them is `"peas"`.')],
+                    lines: [grace('That gave the map something new, and its peas are still where they were. My word for them is `"peas"`.')],
                 },
                 {
                     case: 'moved too late',
@@ -412,7 +412,7 @@ export const maps: Lesson = {
 
         // Off he goes, for his supper. Then back.
         { kind: 'leave', who: 'hopper' },
-        { kind: 'say', lines: [grace('You put a whole garden in one map, friend, and asked it for just what we wanted.')] },
+        { kind: 'say', lines: [grace("There's a whole garden in that map, friend, and you asked it for just what we wanted.")] },
         { kind: 'enter', who: 'hopper' },
         {
             kind: 'say', lines: [
@@ -421,13 +421,11 @@ export const maps: Lesson = {
         },
 
         // ── Before it ends ──────────────────────────────────────────────────────────────────
-        // ★ Nobody says what it means that the map has no rabbits in it.
         {
             kind: 'say', lines: [
-                hopper('Grace? What does it say for `rabbits`?'),
-                grace('Nowhere.'),
-                hopper("But we're right *here*!"),
-                grace("Shh. The farmer doesn't know that."),
+                hopper('Grace? Are *we* in the map?'),
+                grace("No. It's only things to eat."),
+                hopper('...Good.'),
             ],
         },
         { kind: 'map' },

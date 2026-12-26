@@ -12,7 +12,7 @@ A place in the garden, reached from Void (lesson 9) on the map, as Objects is. B
 
 > **Hopper:** Rows and rows and rows. Which one has the clover?
 >
-> **Grace:** Row three, twelve hops in. I asked a beetle.
+> **Grace:** Row three, twelve hops in. I can smell it.
 >
 > **Hopper:** Row three, twelve hops. Row three... twelve... row twelve?
 >
@@ -31,7 +31,7 @@ State the hops of patch.
 
 Options: `12` (right), `the hops of patch`, `3`.
 
-- `12`: **Hopper:** Twelve hops! The beetle said so.
+- `12`: **Hopper:** Twelve hops! Just like you said.
 - `the hops of patch`: **Grace:** There are no quote marks, so Cufet doesn't say the words. It looks in the patch, and finds the hops.
 - `3`: **Hopper:** That's the row! We asked for the hops.
 
@@ -43,7 +43,7 @@ Options: `12` (right), `the hops of patch`, `3`.
 
 *Found: Record.*
 
-## Beat 2: the beetle was wrong (Predict, typed)
+## Beat 2: only ten hops (Predict, typed)
 
 > **Hopper:** Wait. I counted. It was only ten hops!
 
@@ -177,9 +177,9 @@ Hopper: row 4, 10 hops.
 
 ## Before it ends
 
-> **Hopper:** Grace? What if the beetle had told us about *every* row?
+> **Hopper:** Grace? What if we wrote down what's in *every* row?
 >
-> **Grace:** Then we'd need a way to look them up.
+> **Grace:** Then we'd need a way to look it up.
 
 *The map opens. Maps is beside Records: looking things up by name.*
 

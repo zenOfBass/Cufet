@@ -73,7 +73,7 @@ const SAMPLES = {
     'nothing written yet': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").',
     'moved, and nothing said': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".',
     'looked up, and nothing said': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    Define place as the entry for snack in garden but void is "nowhere".\nDone.',
-    'the beetle\'s words changed': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "by the gate",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
+    'Grace\'s map changed': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "by the gate",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
     'the whole garden said': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nState garden.',
     'only the snacks': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State snack.\nDone.',
     'the snack in quote marks': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for "snack" in garden but void is "nowhere".\nDone.',
@@ -639,7 +639,7 @@ test('maps: the right words are not enough', () => {
     const loop = 'For each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.';
     const step = lessons.maps.steps.find(s => s.kind === 'exercise');
     for (const [rule, code] of [
-        ["the beetle's words", given.replace(',\n    "beans" : "by the wall"', '') + moved + loop],
+        ["Grace's map", given.replace(',\n    "beans" : "by the wall"', '') + moved + loop],
         ["Grace's supper", given.replace('"cake"', '"pie"') + moved + loop],
         ['moving the peas', given + 'garden becomes a map with ("clover" : "in row three", "peas" : "by the gate").\n' + loop],
         ['going through supper', given + moved + ['first', 'second', 'third'].map(which => `State the entry for the ${which} of supper in garden but void is "nowhere".`).join('\n')],
