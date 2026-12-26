@@ -4958,6 +4958,39 @@ public class InterpreterTests
         Assert.Contains("doesn't work on series of (number or text) values", refused.Message);
     }
 
+    /// <summary>
+    /// ★ The advice is TYPED IN and run, not only read: a join used to say `converted to text` of a
+    /// record, which is refused in turn.
+    /// </summary>
+    [Theory]
+    [InlineData("Define plan as a record with (the row 3, the hops 10).\nState \"Grace: \" joined to plan.", "the hops of plan converted to text", "Define plan as a record with (the row 3, the hops 10).\nState \"Grace: \" joined to the hops of plan converted to text.", "Grace: 10")]
+    [InlineData("Define plan as a record with (the row 3, the hops 10).\nState plan joined to \"!\".", "the hops of plan converted to text", "Define plan as a record with (the row 3, the hops 10).\nState the hops of plan converted to text joined to \"!\".", "10!")]
+    [InlineData("Define plan as a record with (the row 3, the hops 10).\nState plan converted to text.", "the hops of plan converted to text", "Define plan as a record with (the row 3, the hops 10).\nState the hops of plan converted to text.", "10")]
+    [InlineData("Define plan as a record with (the row 3, the hops 10).\nState \"Grace: {plan}\".", "{the hops of plan}", "Define plan as a record with (the row 3, the hops 10).\nState \"Grace: {the hops of plan}\".", "Grace: 10")]
+    [InlineData("Define tag as a record with (the make \"Honda\", the year 2021).\nState \"car: \" joined to tag.", "the make of tag", "Define tag as a record with (the make \"Honda\", the year 2021).\nState \"car: \" joined to the make of tag.", "car: Honda")]
+    [InlineData("Define tag as a record with (the make \"Honda\", the year 2021).\nState \"car: {tag}\".", "{the make of tag}", "Define tag as a record with (the make \"Honda\", the year 2021).\nState \"car: {the make of tag}\".", "car: Honda")]
+    [InlineData("Define inner as a record with (the row 3).\nDefine outer as a record with (the box inner, the size 2).\nState \"x\" joined to outer.", "the size of outer converted to text", "Define inner as a record with (the row 3).\nDefine outer as a record with (the box inner, the size 2).\nState \"x\" joined to the size of outer converted to text.", "x2")]
+    public void ARecordWhereTextGoes_IsShownAFieldThatWorks(string src, string shown, string taken, string prints)
+    {
+        var refused = Assert.Throws<TypeException>(() => Run(src));
+        Assert.Contains($"A record has no text of its own. Use one of its fields: '{shown}'.", refused.Message);
+        Assert.Equal(prints, Run(taken));
+    }
+
+    [Theory]
+    [InlineData("Define ages as a map from text to number.\nState \"x\" joined to ages.")]
+    [InlineData("Define ages as a map from text to number.\nState ages joined to \"x\".")]
+    [InlineData("Define pair as a record with (1, 2).\nState \"x\" joined to pair.")]
+    [InlineData("State \"x\" joined to a record with (the row 3).")]
+    [InlineData("Define the (number or fact) x as 4.\nState \"x\" joined to x.")]
+    public void AJoin_DoesNotOfferAConversionThatIsRefused(string src)
+    {
+        var refused = Assert.Throws<TypeException>(() => Run(src));
+        Assert.Contains("you can only join text to text", refused.Message);
+        Assert.Contains("Only numbers, facts, bits", refused.Message);
+        Assert.DoesNotContain("use 'converted to text'", refused.Message);
+    }
+
     // ── Text Operations — Slice 2: split, contains, find, substring ──────────
 
     [Fact]

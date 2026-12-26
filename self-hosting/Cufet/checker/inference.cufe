@@ -633,6 +633,30 @@ Pull a book on collections.
         Return cast series-text-convertible on (element).
     Done.
 
+    /// Everything `converted to text` takes — `ConvertsToText`.
+    Bind fact to converts-to-text, given (the node shape):
+        Return cast text-convertible on (shape) or cast series-text-convertible on (shape) or cast is-source-value on (shape).
+    Done.
+
+    /// The fix line for a value `converted to text` would refuse — `NoTextFix`. "" for one it takes.
+    /// A record in a variable is shown one of its fields, written the way that works.
+    Bind text to no-text-fix, given (the node said, the node shape, the fact in-hole):
+        If cast converts-to-text on (shape), return "".
+        If said's kind is "VariableReference" and shape's kind is "RecordType":
+            For each pair in (cast field-of on (shape, 2))'s children, repeat:
+                Define held as cast field-of on (pair, 2).
+                If cast converts-to-text on (held):
+                    Define reading as "the {cast unquoted on (item 1 of pair's children)} of {cast unquoted on (cast field-of on (said, 1))}".
+                    Define shown as "{reading} converted to text".
+                    If held's kind is "TextType", the shown becomes reading.
+                    If in-hole, the shown becomes "\{{reading}\}".
+                    Return "A record has no text of its own. Use one of its fields: '{shown}'.".
+                Done.
+            Done.
+        Done.
+        Return "Only numbers, facts, bits, a chase and a series of numbers, facts, texts or bits can be converted to text.".
+    Done.
+
     Bind node or failure to infer-join unto checker, given (the node said):
         Define lhs as cast one's infer on (cast field-of on (said, 1)) or pass the failure off.
         Define rhs as cast one's infer on (cast field-of on (said, 2)) or pass the failure off.
@@ -657,6 +681,11 @@ Pull a book on collections.
                 Return a failure (cast refusal-of on ("you can only join text to text", "", at-row,
                     "join a {cast type-words on (lhs)} to text", left-fix)).
             Done.
+            Define left-field-fix as cast no-text-fix on (cast field-of on (said, 1), lhs, false).
+            If left-field-fix is not "":
+                Return a failure (cast refusal-of on ("you can only join text to text", "", at-row,
+                    "join a {cast type-words on (lhs)} to text", left-field-fix)).
+            Done.
             Return a failure (cast refusal-of on ("you can only join text to text", "", at-row,
                 "join a {cast type-words on (lhs)} to text",
                 "Convert the {cast type-words on (lhs)} first: use 'converted to text'.\nFor example: n converted to text joined to \" items\".")).
@@ -666,6 +695,11 @@ Pull a book on collections.
             If right-fix is not "":
                 Return a failure (cast refusal-of on ("you can only join text to text", "", at-row,
                     "join text to a {cast type-words on (rhs)}", right-fix)).
+            Done.
+            Define right-field-fix as cast no-text-fix on (cast field-of on (said, 2), rhs, false).
+            If right-field-fix is not "":
+                Return a failure (cast refusal-of on ("you can only join text to text", "", at-row,
+                    "join text to a {cast type-words on (rhs)}", right-field-fix)).
             Done.
             Return a failure (cast refusal-of on ("you can only join text to text", "", at-row,
                 "join text to a {cast type-words on (rhs)}",
@@ -698,7 +732,7 @@ Pull a book on collections.
         If cast beyond-types on (operand), return a failure (cast not-judged on ("converting a {operand's kind} to text")).
         Return a failure (cast refusal-of on ("'converted to text' doesn't work on {cast plural-words on (operand)}", "",
             at-row, "convert a {cast type-words on (operand)} to text",
-            "Only numbers, facts, bits, a chase and a series of numbers, facts, texts or bits can be converted to text.")).
+            cast no-text-fix on (value, operand, as-hole))).
     Done.
 
     Bind node or failure to infer-number-convert unto checker, given (the node said):

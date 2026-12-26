@@ -205,6 +205,11 @@ export const records: Lesson = {
                     lines: [grace('Both plans are there! Now take out whatever says the rest.')],
                 },
                 {
+                    case: 'a plan joined to a sentence',
+                    when: a => refusedSaying(a, 'A record has no text of its own'),
+                    lines: [hopper("A whole plan won't fit in a sentence! Put in just the parts you want: `{the row of plan}`.")],
+                },
+                {
                     case: 'the whole plan',
                     when: a => saidLines(a).some(line => line.startsWith('record(')),
                     lines: [hopper("That's the whole plan! Say it in a sentence, with holes.")],

@@ -154,6 +154,7 @@ Hopper: row 4, 10 hops.
 | `the clover of plan` | `this record has no field named 'clover'.` | **Hopper:** A plan doesn't have that! It only has a `row` and `hops`. |
 | `The row of mine becomes "4".` | `field 'row' holds a number, not a text.` | **Grace:** A row is a number, and `"4"` is text. Take off the quote marks. |
 | Both plans, and something else | Runs, prints more than the two lines | **Grace:** Both plans are there! Now take out whatever says the rest. |
+| `State "Grace: " joined to plan.`, or `{plan}` in a hole | `A record has no text of its own. Use one of its fields: …` | **Hopper:** A whole plan won't fit in a sentence! Put in just the parts you want: `{the row of plan}`. |
 | `State plan.` | Runs, prints `record(hops: 10, row: 3)` | **Hopper:** That's the whole plan! Say it in a sentence, with holes. |
 | Changes `plan`'s row, not `mine`'s | Runs, Grace's line says row 4 | **Grace:** Hey, that's *my* row you changed! Change `mine`. |
 | Copies, but never changes the row | Runs, Hopper's line says row 3 | **Hopper:** That's Grace's row! Mine is one over: row 4. |

@@ -29,6 +29,7 @@ public sealed partial class TypeChecker
                 tj.Line, tj.Column,
                 $"join a {FormatType(left)} to text",
                 UnionNarrowingFix(tj.Left, left, CufetType.Text)
+                ?? NoTextFix(tj.Left, left)
                 ?? $"Convert the {FormatType(left)} first: use 'converted to text'.\nFor example: n converted to text joined to \" items\".");
 
         if (right != null && right != CufetType.Text)
@@ -38,6 +39,7 @@ public sealed partial class TypeChecker
                 tj.Line, tj.Column,
                 $"join text to a {FormatType(right)}",
                 UnionNarrowingFix(tj.Right, right, CufetType.Text)
+                ?? NoTextFix(tj.Right, right)
                 ?? $"Convert the {FormatType(right)} first: use 'converted to text'.\nFor example: \"score: \" joined to n converted to text.");
 
         return CufetType.Text;
@@ -46,6 +48,35 @@ public sealed partial class TypeChecker
     private static bool IsTextConvertible(CufetType type) =>
         type == CufetType.Number || type == CufetType.Fact || type == CufetType.Text
         || type == CufetType.Bits || type is ChaseType;
+
+    /// <summary>Everything `converted to text` takes — what InferTextConvert lets through.</summary>
+    private static bool ConvertsToText(CufetType type) =>
+        IsTextConvertible(type) || IsSeriesTextConvertible(type)
+        || type is AxiomType source && IsSourceValue(source);
+
+    /// <summary>
+    /// The fix line for a value `converted to text` would refuse; null for one it takes.
+    /// </summary>
+    /// <remarks>
+    /// ★ A join used to offer `converted to text` for ANY value that wasn't text, so a record was
+    /// sent to a second refusal (found by the user, playing the Records lesson). A record in a
+    /// variable is shown one of its fields, written the way that works.
+    /// </remarks>
+    private static string? NoTextFix(IExpression expr, CufetType type, bool inHole = false)
+    {
+        if (ConvertsToText(type)) return null;
+        if (expr is VariableReference { Name: var name } && type is RecordType record)
+            foreach (var (field, fieldType) in record.NamedFields)
+                if (ConvertsToText(fieldType))
+                {
+                    string read = $"the {field} of {name}";
+                    string shown = inHole ? $"{{{read}}}"
+                        : fieldType == CufetType.Text ? read
+                        : $"{read} converted to text";
+                    return $"A record has no text of its own. Use one of its fields: '{shown}'.";
+                }
+        return "Only numbers, facts, bits, a chase and a series of numbers, facts, texts or bits can be converted to text.";
+    }
 
     private CufetType InferTextConvert(TextConvert tc)
     {
@@ -80,7 +111,7 @@ public sealed partial class TypeChecker
             null,
             tc.Line, tc.Column,
             $"convert a {FormatType(operand)} to text",
-            "Only numbers, facts, bits, a chase and a series of numbers, facts, texts or bits can be converted to text.");
+            NoTextFix(tc.Value, operand, tc.IsHole)!);
     }
 
     private static bool IsSeriesTextConvertible(CufetType type) =>
