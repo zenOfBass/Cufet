@@ -60,7 +60,8 @@ public sealed partial class TypeChecker
     /// <remarks>
     /// ★ A join used to offer `converted to text` for ANY value that wasn't text, so a record was
     /// sent to a second refusal (found by the user, playing the Records lesson). A record in a
-    /// variable is shown one of its fields, written the way that works.
+    /// variable is shown one of its fields, written the way that works. A union one of whose cases
+    /// does convert is told how to find out which case it holds, as a sum is.
     /// </remarks>
     private static string? NoTextFix(IExpression expr, CufetType type, bool inHole = false)
     {
@@ -75,6 +76,8 @@ public sealed partial class TypeChecker
                         : $"{read} converted to text";
                     return $"A record has no text of its own. Use one of its fields: '{shown}'.";
                 }
+        if (type is UnionType { Cases: { } cases } && cases.FirstOrDefault(ConvertsToText) is { } shownCase)
+            return UnionNarrowingFix(expr, type, shownCase);
         return "Only numbers, facts, bits, a chase and a series of numbers, facts, texts or bits can be converted to text.";
     }
 

@@ -65,7 +65,7 @@ public class CompilerParityTests(ITestOutputHelper output, CompiledCufetCompiler
     : PipelineTestBase, IClassFixture<CompiledCufetCompiler>, IClassFixture<CompiledCufetChecker>
 {
     /// <summary>How many hand-written programs must build and print alike. Raised as it grows; never lowered.</summary>
-    private const int BuiltFloor = 595;
+    private const int BuiltFloor = 602;
 
     private static string[] PreludeArgs =>
         ["--prelude", Path.Combine(RepoRoot, "src", "Interpreter", "Prelude").Replace('\\', '/')];
@@ -77,6 +77,8 @@ public class CompilerParityTests(ITestOutputHelper output, CompiledCufetCompiler
     [
         // Places that are not there, values not held, answers too large (2026-12-25).
         .. PipelineLimitsTests.Programs,
+        // A new value for a narrowed name, which reads the name as the test left it (2026-12-25).
+        .. PipelineNarrowingTests.Programs,
         // An object declared and never made, whose field is a map or holds one: its lookup's voidable was
         // registered while the structs were being written, and gcc met it undeclared (2026-12-12).
         "Define object pouch with (the map from number to series of number rows).\nState \"x\".",

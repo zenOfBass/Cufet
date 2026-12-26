@@ -266,6 +266,11 @@ export const maps: Lesson = {
                     lines: [grace('`supper` is the whole list, and a key is only one thing. Go through it with `For each`, and look up one at a time.')],
                 },
                 {
+                    case: 'in a hole, and maybe void',
+                    when: a => refusedSaying(a, 'void has no text to convert to'),
+                    lines: [grace('It might not be in the map at all, so the hole has to say what to use then. `but void is "nowhere"` goes inside it, on the end.')],
+                },
+                {
                     case: 'but void with no is',
                     when: a => refusedSaying(a, "expected 'is', but found the text"),
                     lines: [grace('It\'s `but void is`, with "is".')],
@@ -396,6 +401,11 @@ export const maps: Lesson = {
                     case: 'the cake known already',
                     when: a => sameWords(a, PLACES) && knowsAboutCake(a.code),
                     lines: [grace('You knew there was no cake. Let the map find that out: `but void is "nowhere"`.')],
+                },
+                {
+                    case: 'nowhere, and void too',
+                    when: a => said(a) === 'by the gate / nowhere / void / in row three',
+                    lines: [grace('The cake is said twice, as `nowhere` and as `void`. Say one thing or the other: `but void is` does both jobs in one line.')],
                 },
                 {
                     case: 'the right places, and more',

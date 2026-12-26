@@ -179,6 +179,7 @@ in row three
 | A function that reads `garden` | `'garden' is a top-level value, but function and method bodies can't see top-level data.` and more | **Grace:** A function only knows what you hand it, and nobody handed it the garden. You don't need one here: a loop will do. |
 | `For each snack in garden, repeat:` | `this map uses text keys.` and more | **Grace:** That goes through the whole garden. Go through `supper`, and look each thing up. |
 | `the entry for supper in garden` | `this map uses text keys.` and more | **Grace:** `supper` is the whole list, and a key is only one thing. Go through it with `For each`, and look up one at a time. |
+| `"{the entry for snack in garden}"`, with no `but void is` | `'the entry for snack in garden' might be void, and void has no text to convert to.` | **Grace:** It might not be in the map at all, so the hole has to say what to use then. `but void is "nowhere"` goes inside it, on the end. |
 | `but void "nowhere"` | `Line 8, column 50: expected 'is', but found the text "nowhere".` | **Grace:** It's `but void is`, with "is". |
 | `or "nowhere"`, `otherwise "nowhere"` | `'or' needs both sides to be the same kind of thing.` and more | **Grace:** For when there's nothing, it's `but void is`, and then what to say instead. |
 | `but void is nowhere` | `'nowhere' isn't defined.` and more | **Hopper:** `"nowhere"` is a word to say. Quote marks! |
@@ -205,6 +206,7 @@ in row three
 | The places typed out | Says the right places, but isn't done | **Grace:** Right places! But you looked them up yourself. Let the map do it: `the entry for snack in garden`. |
 | Three lookups, and no loop | Says the right places, but isn't done | **Grace:** Right places! But tomorrow's supper will be something else. Go through `supper` with `For each`, and it won't matter what's in it. |
 | `If snack is "cake", state "nowhere".` | Says the right places, but isn't done | **Grace:** You knew there was no cake. Let the map find that out: `but void is "nowhere"`. |
+| `If … is void, state "nowhere".`, and then the lookup, with no `Otherwise` | Says `nowhere`, and then `void` | **Grace:** The cake is said twice, as `nowhere` and as `void`. Say one thing or the other: `but void is` does both jobs in one line. |
 | `State "They are {…}".`, or something else said too | Says the right places and more, and isn't done | **Hopper:** That's them! But there's more there than I asked for. Just the places! |
 
 *Done:*

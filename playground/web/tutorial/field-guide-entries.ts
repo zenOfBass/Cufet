@@ -261,6 +261,19 @@ export const ENTRIES = [
         example: { code: 'Define object pond with (the number lilies):\n    Bind void to grow:\n        One\'s lilies becomes one\'s lilies + 1.\n    Done.\nDone.\nDefine home as a new pond { the lilies 3 }.\nCast home\'s grow.\nState home\'s lilies.', says: ['4'] },
         page: 'methods',
     },
+    // ── Unions (the garden) ─────────────────────────────────────────────────────────────
+    {
+        id: 'union', name: 'Union', mark: '( or )', kind: 'value',
+        means: 'A choice of kinds, for a value that can be any one of them. A program has to ask which kind it is before using it as just one.',
+        example: { code: 'Define the (number or text) weather as "Sunny!".\nState weather.\nThe weather becomes 3.\nState weather.', says: ['Sunny!', '3'] },
+        page: 'unions',
+    },
+    {
+        id: 'is-a', name: 'Is a', kind: 'instruction',
+        means: 'Asks what kind of value something is. After an `If` that asks it, the value can be used as that kind. After its `Otherwise`, what is left is the other kinds.',
+        example: { code: 'Define the (number or text) carrots as 4.\nIf carrots is a number, state carrots + 1.\nOtherwise, state "No number at all.".', says: ['5'] },
+        page: 'is-a',
+    },
 ] as const satisfies readonly Entry[];
 
 /** An entry's name in a lesson's `find` step: a misspelled one does not compile. */

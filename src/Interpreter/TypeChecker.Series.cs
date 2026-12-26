@@ -30,7 +30,7 @@ public sealed partial class TypeChecker
             EnterScope();
             // Each character is a text made as the loop reaches it.
             Scope[chaseIter] = new TypeInfo(CufetType.Text, forEach.Series, forEach.Line, RabbitDepth: _rabbitDepth);
-            try { CheckBlock(forEach.Body); }
+            try { CheckLoopBody(forEach.Body); }
             finally { ExitScope(); }
             return;
         }
@@ -44,7 +44,7 @@ public sealed partial class TypeChecker
             Scope[setIter] = new TypeInfo(
                 ResolveParamType(setType.ElementType), forEach.Series, forEach.Line,
                 RabbitDepth: ContainerDepthOf(forEach.Series));
-            try { CheckBlock(forEach.Body); }
+            try { CheckLoopBody(forEach.Body); }
             finally { ExitScope(); }
             return;
         }
@@ -59,7 +59,7 @@ public sealed partial class TypeChecker
                 new MappingType(ResolveParamType(mapType.KeyType), ResolveParamType(mapType.ValueType)), forEach.Series, forEach.Line,
                 RabbitDepth: ContainerDepthOf(forEach.Series));
             NoteGiven(iterKey, pairGiven, replacing: false);
-            try { CheckBlock(forEach.Body); }
+            try { CheckLoopBody(forEach.Body); }
             finally { ExitScope(); }
             return;
         }
@@ -115,7 +115,7 @@ public sealed partial class TypeChecker
         NoteGiven(iterKey2, elementGiven, replacing: false);
         try
         {
-            CheckBlock(forEach.Body);
+            CheckLoopBody(forEach.Body);
         }
         finally { ExitScope(); }
     }

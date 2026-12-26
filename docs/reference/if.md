@@ -34,7 +34,7 @@ Done.
 - `x is a <type>` narrows a union to that type, and `Otherwise` to what is left, for a closed union. `x is not a <type>` is the other way round.
 - A one-line guard that leaves (`If x is void, return 0.`) narrows `x` for the rest of the block.
 - Each side of an `and` is checked knowing what the sides before it proved.
-- Narrowing belongs to a variable, and ends when the variable is given a new value. To narrow what an expression gives, put it in a variable first, or `Judge` it.
+- Narrowing belongs to a variable, and ends when the variable is given a new value. A loop that gives it one starts without the narrowing, so test inside the loop. To narrow what an expression gives, put it in a variable first, or `Judge` it.
 
 **An arm that can never run**, such as `If n is a text:` on a number, is allowed, and `cufet check` warns about it.
 

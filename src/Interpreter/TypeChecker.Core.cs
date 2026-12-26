@@ -3355,6 +3355,8 @@ public sealed partial class TypeChecker
                 break;
             }
             case WhileStatement whileStmt:
+                // Before the condition, which is asked again after every turn.
+                EndNarrowingsGivenAgainIn(whileStmt.Body);
                 CheckCondition(whileStmt.Condition, whileStmt.Line, whileStmt.Column);
                 EnterScope();
                 CheckBlock(whileStmt.Body);
@@ -3362,7 +3364,7 @@ public sealed partial class TypeChecker
                 break;
             case RepeatUntilStatement repeatUntil:
                 EnterScope();
-                CheckBlock(repeatUntil.Body);
+                CheckLoopBody(repeatUntil.Body);
                 ExitScope();
                 CheckCondition(repeatUntil.Condition, repeatUntil.Line, repeatUntil.Column);
                 break;
@@ -3874,11 +3876,38 @@ public sealed partial class TypeChecker
                 $"If it needs to change itself, define it without 'permanently'.");
     }
 
+    /// <summary>A new value for a name, which ends whatever a test had narrowed the name to.</summary>
+    /// <remarks>
+    /// ★ Ended AFTER the value is checked: `If x is a number, the x becomes x * 2.` reads the old
+    /// `x`, which is still a number there. At the very end, so that a check which looks at the value
+    /// a second time sees the name as the first did.
+    /// </remarks>
     private void CheckBecomes(BecomesStatement becomes)
     {
-        // Reassignment invalidates any active narrowing on this variable.
+        CheckNewValue(becomes);
         _narrowedVars.Remove(becomes.Name);
+    }
 
+    /// <summary>Ends, before a loop is checked, each narrowing its body gives a new value to.</summary>
+    /// <remarks>
+    /// ★ The body is checked once and runs many times, so what holds at its top must hold on the
+    /// second turn too. Without this the first turn's narrowing stood for all of them:
+    /// `State x * 2. The x becomes "a".` was accepted, and compiled it printed an address.
+    /// </remarks>
+    private void EndNarrowingsGivenAgainIn(IReadOnlyList<IStatement> loopBody)
+    {
+        if (_narrowedVars.Count == 0) return;
+        foreach (var name in ReboundNames(loopBody)) _narrowedVars.Remove(name);
+    }
+
+    private void CheckLoopBody(IReadOnlyList<IStatement> body)
+    {
+        EndNarrowingsGivenAgainIn(body);
+        CheckBlock(body);
+    }
+
+    private void CheckNewValue(BecomesStatement becomes)
+    {
         // ★ Refused, as a READ of an unknown name already is (`NoteUnresolvedName`). This used to
         // `return` — the checker's original leniency, which reads lost and `becomes` kept by
         // oversight: the program started, ran every line above, and stopped at this one. Nothing

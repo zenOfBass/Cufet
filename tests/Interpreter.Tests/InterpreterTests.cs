@@ -4982,13 +4982,45 @@ public class InterpreterTests
     [InlineData("Define ages as a map from text to number.\nState ages joined to \"x\".")]
     [InlineData("Define pair as a record with (1, 2).\nState \"x\" joined to pair.")]
     [InlineData("State \"x\" joined to a record with (the row 3).")]
-    [InlineData("Define the (number or fact) x as 4.\nState \"x\" joined to x.")]
     public void AJoin_DoesNotOfferAConversionThatIsRefused(string src)
     {
         var refused = Assert.Throws<TypeException>(() => Run(src));
         Assert.Contains("you can only join text to text", refused.Message);
         Assert.Contains("Only numbers, facts, bits", refused.Message);
         Assert.DoesNotContain("use 'converted to text'", refused.Message);
+    }
+
+    /// <summary>
+    /// ★ A union one of whose cases has a text says which kind to check for, as a sum does, and the
+    /// check it offers is TYPED IN and run. A hole used to list only what `converted to text` takes.
+    /// </summary>
+    [Theory]
+    [InlineData("Define the (number or text) answer as 4.\n", "State \"{answer}\".", "number", "4")]
+    [InlineData("Define the (number or text) answer as 4.\n", "State answer converted to text.", "number", "4")]
+    [InlineData("Define the (number or fact) answer as 4.\n", "State \"{answer}\".", "number", "4")]
+    [InlineData("Define object cat with (the text name).\nDefine the (cat or fact) answer as true.\n", "State \"{answer}\".", "fact", "true")]
+    public void AUnionWhereTextGoes_SaysWhichKindToCheckFor(string defined, string use, string kind, string prints)
+    {
+        var refused = Assert.Throws<TypeException>(() => Run(defined + use));
+        Assert.Contains($"Check which it is first: 'If answer is a {kind}:'.", refused.Message);
+        Assert.Equal(prints, Run($"{defined}If answer is a {kind}:\n    {use}\nDone."));
+    }
+
+    [Fact]
+    public void AUnionJoinedToText_SaysWhichKindToCheckFor()
+    {
+        var refused = Assert.Throws<TypeException>(() => Run("Define the (number or fact) x as 4.\nState \"x\" joined to x."));
+        Assert.Contains("'x' could be any of (number or fact). Check which it is first: 'If x is a number:'.", refused.Message);
+    }
+
+    [Fact]
+    public void AUnionWithNoCaseThatHasAText_SaysWhatDoes()
+    {
+        var refused = Assert.Throws<TypeException>(() => Run(
+            "Define object cat with (the text name).\nDefine object dog with (the text name).\n" +
+            "Define the (cat or dog) x as a new cat { the name \"Tom\" }.\nState \"{x}\"."));
+        Assert.Contains("Only numbers, facts, bits", refused.Message);
+        Assert.DoesNotContain("Check which it is first", refused.Message);
     }
 
     // ── Text Operations — Slice 2: split, contains, find, substring ──────────

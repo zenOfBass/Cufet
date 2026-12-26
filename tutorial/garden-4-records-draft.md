@@ -117,7 +117,7 @@ State the clover of patch.
 >
 > **Grace:** You don't have to. Copy mine, and change your row.
 
-*Task: "Make `plan`, a record with a `row` of 3 and `hops` of 10. Copy it into `mine`, and change the row of `mine` to 4. Then say both plans." Done when it says this, judged on the words and numbers only, the program makes a `record with`, it has `Define mine as plan.` (or `the plan`), and neither sentence is typed out whole:*
+*Task: "Make `plan`, a record with a `row` of 3 and `hops` of 10. Copy it into `mine`, and change the row of `mine` to 4. Then say both plans." Done when it says this, judged on the words and numbers only, the program makes a `record with`, it has `Define mine as plan.` (or `the plan`), it leaves `plan` as it was, and neither sentence is typed out whole:*
 
 ```output
 Grace: row 3, 10 hops.
@@ -156,7 +156,7 @@ Hopper: row 4, 10 hops.
 | Both plans, and something else | Runs, prints more than the two lines | **Grace:** Both plans are there! Now take out whatever says the rest. |
 | `State "Grace: " joined to plan.`, or `{plan}` in a hole | `A record has no text of its own. Use one of its fields: …` | **Hopper:** A whole plan won't fit in a sentence! Put in just the parts you want: `{the row of plan}`. |
 | `State plan.` | Runs, prints `record(hops: 10, row: 3)` | **Hopper:** That's the whole plan! Say it in a sentence, with holes. |
-| Changes `plan`'s row, not `mine`'s | Runs, Grace's line says row 4 | **Grace:** Hey, that's *my* row you changed! Change `mine`. |
+| Changes `plan`'s row, not `mine`'s | Runs, Grace's line says row 4, or the names are swapped over to hide it | **Grace:** Hey, that's *my* row you changed! Change `mine`. |
 | Copies, but never changes the row | Runs, Hopper's line says row 3 | **Hopper:** That's Grace's row! Mine is one over: row 4. |
 | The sentences typed out, with no holes | Prints the right lines, but isn't done | **Grace:** Right sentences! But you filled them in yourself. Leave holes, and let the plans do it: `{the row of plan}`. |
 | A second record typed out, no copy | Prints the right lines, but isn't done | **Grace:** Right sentences! But you typed my plan all over again. Copy it: `Define mine as plan.` |

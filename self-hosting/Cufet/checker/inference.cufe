@@ -654,6 +654,12 @@ Pull a book on collections.
                 Done.
             Done.
         Done.
+        // A union one of whose cases does convert is told how to find out which case it holds.
+        If shape's kind is "UnionType" and cast is-open-union on (shape) is false:
+            For each one-case in cast union-cases on (shape), repeat:
+                If cast converts-to-text on (one-case), return cast narrowing-words on (said, shape, one-case).
+            Done.
+        Done.
         Return "Only numbers, facts, bits, a chase and a series of numbers, facts, texts or bits can be converted to text.".
     Done.
 

@@ -21,6 +21,8 @@ import { lesson9 } from './tutorial/lesson-9';
 import { objects } from './tutorial/objects';
 import { methods } from './tutorial/methods';
 import { maps } from './tutorial/maps';
+import { unions } from './tutorial/unions';
+import { escapeHtml, inline } from './tutorial/bubble-text';
 import { records } from './tutorial/records';
 import { text } from './tutorial/text';
 import { FieldGuide } from './tutorial/field-guide';
@@ -155,19 +157,6 @@ const hintButton = element<HTMLButtonElement>('hint');
 const outputBox = element('output');
 const tilesList = element<HTMLOListElement>('tiles');
 const editorHost = element('editor');
-
-// ── Little markdown, for the drafts' `code`, **bold** and *italics* ─────────────────────────
-
-function escapeHtml(text: string): string {
-    return text.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
-}
-
-function inline(text: string): string {
-    return escapeHtml(text)
-        .replace(/`([^`]+)`/g, '<code>$1</code>')
-        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*([^*]+)\*/g, '<em>$1</em>');
-}
 
 // ── Grace and Hopper ─────────────────────────────────────────────────────────────────────────
 
@@ -1034,7 +1023,7 @@ async function play(lesson: Lesson): Promise<void> {
 
 const LESSONS: Lesson[] = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9];
 /** The garden's lessons, in no order: each is reached from the map. A place with none says it isn't written. */
-const GARDEN: Lesson[] = [objects, methods, records, text, maps];
+const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions];
 
 /**
  * The end of a lesson. With a lesson after it, a button goes on to it, and this resolves when it is

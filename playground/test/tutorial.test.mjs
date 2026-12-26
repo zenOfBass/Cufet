@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -388,6 +388,42 @@ const SAMPLES = {
     'one bite': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
     'a bite that grows it': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size + 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
     'bitten by hand': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nThe lunch\'s size becomes lunch\'s size - 2.\nState "It is {lunch\'s size} long.".',
+    'in a hole, and maybe void': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State "{the entry for snack in garden}".\nDone.',
+    'nowhere, and void too': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    If the entry for snack in garden is void, state "nowhere".\n    State the entry for snack in garden.\nDone.',
+    // ── Unions ──
+    'not in front': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If not answer is a number, state answer.\n    Otherwise, state "{answer * 2} hops".\nDone.',
+    'no loop yet': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nIf answer is a number, state "{answer * 2} hops".\nOtherwise, state answer.',
+    'too much in the hole': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2 hops}".\n    Otherwise, state answer.\nDone.',
+    'the union taken out': 'Define answers as a series with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hops".\n    Otherwise, state answer.\nDone.',
+    'one hop': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hop".\n    Otherwise, state answer.\nDone.',
+    'there and back said too': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hops there and back".\n    Otherwise, state answer.\nDone.',
+    'is a number with no a': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is number, state "{answer * 2} hops".\n    Otherwise, state answer.\nDone.',
+    'the kind in quote marks': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a "number", state "{answer * 2} hops".\n    Otherwise, state answer.\nDone.',
+    'another word for the kind': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a string, state answer.\n    Otherwise, state "{answer * 2} hops".\nDone.',
+    'asked about Hopper\'s words': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is "too far", state answer.\n    Otherwise, state "{answer * 2} hops".\nDone.',
+    'picked out one by one': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nState "{(the first of answers) * 2} hops".',
+    'answer given a new value': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number:\n        The answer becomes answer * 2.\n        State "{answer} hops".\n    Done.\n    Otherwise, state answer.\nDone.',
+    'doubled in the wrong place': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state answer.\n    Otherwise, state "{answer * 2} hops".\nDone.',
+    'doubled without asking': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    State "{answer * 2} hops".\nDone.',
+    'no comma after the question': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number state "{answer * 2} hops".\n    Otherwise, state answer.\nDone.',
+    'a number joined to words': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state answer * 2 joined to " hops".\n    Otherwise, state answer.\nDone.',
+    'the kind asked another way': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If the type of answer is number, state "{answer * 2} hops".\n    Otherwise, state answer.\nDone.',
+    'nothing under the answers': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\n',
+    'Hopper\'s answers changed': 'Define answers as a series of (number or text)\n    with (5, "very far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hops".\n    Otherwise, state answer.\nDone.',
+    'asked about the whole series': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answers is a number, state "yes".\n    Otherwise, state answer.\nDone.',
+    'all the answers at once': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nState answers.',
+    'worked out by hand': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nState "10 hops".\nState "too far".\nState "24 hops".\nState "after lunch".',
+    'one variable for each answer': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nDefine peas as the first of answers.\nIf peas is a number, state "{peas * 2} hops".\nOtherwise, state peas.\nDefine beans as the second of answers.\nIf beans is a number, state "{beans * 2} hops".\nOtherwise, state beans.\nDefine clover as the third of answers.\nIf clover is a number, state "{clover * 2} hops".\nOtherwise, state clover.\nDefine pond as the fourth of answers.\nIf pond is a number, state "{pond * 2} hops".\nOtherwise, state pond.\n',
+    'the words of the sum': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "answer * 2 hops".\n    Otherwise, state answer.\nDone.',
+    'the word answer': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hops".\n    Otherwise, state "answer".\nDone.',
+    'in a hole without asking': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    State "{answer} hops".\nDone.',
+    'hops after everything': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hops".\n    Otherwise, state "{answer} hops".\nDone.',
+    'only one way': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer} hops".\n    Otherwise, state answer.\nDone.',
+    'the words left out': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hops".\nDone.',
+    'the numbers left out': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a text, state answer.\nDone.',
+    'no hops': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state answer * 2.\n    Otherwise, state answer.\nDone.',
+    'the numbers said twice': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hops".\n    State answer.\nDone.',
+    'only true and false': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    State answer is a number.\nDone.',
 };
 
 // What finishes each exercise and Parsons problem, in the order they come in the lesson.
@@ -513,6 +549,24 @@ const DONE = {
             'Define object carrot with (the number size, the text taste).\nBind void to the function bite unto carrot:\n    One\'s size becomes one\'s size - 1.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
             'Define object carrot with (the number size, the text taste).\nBind void to function bite unto carrot:\n    One\'s size becomes one\'s size - 1.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
             'Define object carrot with (the number size, the text taste):\n    Bind void to function bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+        ],
+    ],
+    unions: [
+        [
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hops".\n    Otherwise, state answer.\nDone.',
+            'Define answers as a series of (number or text) with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hops".\n    Otherwise, state answer.\nDone.',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a text, state answer.\n    Otherwise, state "{answer * 2} hops".\nDone.',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is not a number, state answer.\n    Otherwise, state "{answer * 2} hops".\nDone.',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number:\n        State "{answer * 2} hops".\n    Done.\n    Otherwise:\n        State answer.\n    Done.\nDone.',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hops".\n    If answer is a text, state answer.\nDone.',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hops".\n    Otherwise if answer is a text, state answer.\nDone.',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number:\n        Define hops as answer * 2.\n        State "{hops} hops".\n    Done.\n    Otherwise, state answer.\nDone.',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state "{answer + answer} hops".\n    Otherwise, state answer.\nDone.',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state (answer * 2) converted to text joined to " hops".\n    Otherwise, state answer.\nDone.',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    Judge answer, where it is:\n        A number, state "{it * 2} hops".\n        A text, state it.\n    Done.\nDone.',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each x in the answers, repeat:\n    if x is a Number, state "{2 * x} hops!".\n    otherwise, state x.\nDone.',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nBind text to there-and-back, given (the (number or text) answer):\n    If answer is a number, return "{answer * 2} hops".\n    Return answer.\nDone.\nFor each answer in answers, state cast there-and-back on (answer).',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, the answer becomes "{answer * 2} hops".\n    State answer.\nDone.',
         ],
     ],
 };
@@ -652,7 +706,51 @@ test('maps: the right words are not enough', () => {
     }
 });
 
-for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps']) {
+// The same for Unions. The words are compared, not the text: a changed answer has to differ somewhere.
+test('unions: the right words are not enough', () => {
+    const given = 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\n';
+    const loop = 'For each answer in answers, repeat:\n    If answer is a number, state "{answer * 2} hops".\n    Otherwise, state answer.\nDone.';
+    const step = lessons.unions.steps.find(s => s.kind === 'exercise');
+    for (const [rule, code] of [
+        ["Hopper's answers", given.replace('too far', 'Too far') + loop],
+        ['a loop', given + ['first', 'second', 'third', 'fourth'].map(which => `Define ${which}-one as the ${which} of answers.\nIf ${which}-one is a number, state "{${which}-one * 2} hops".\nOtherwise, state ${which}-one.`).join('\n')],
+        ['asking what kind', given + 'For each answer in answers, repeat:\n    If answer is 3 + 2, state "{(3 + 2) * 2} hops".\n    Otherwise if answer is 3 * 4, state "{3 * 4 * 2} hops".\n    Otherwise, state answer.\nDone.'],
+        ['letting the program double', given + 'For each answer in answers, repeat:\n    If answer is a number:\n        If answer is 5, state "10 hops".\n        Otherwise, state "24 hops".\n    Done.\n    Otherwise, state answer.\nDone.'],
+    ]) {
+        const tried = attempt(code);
+        assert.deepEqual(tried.output.toLowerCase().split('\n').filter(line => line.trim() !== ''), step.goal, `${rule}: this must print the goal, or it proves nothing`);
+        assert.equal(lessons.respond(step, tried).done, false, `accepted without ${rule}`);
+    }
+});
+
+// The names swapped over: the words are right, and Grace's plan is the one that was changed.
+test('records: the plan that changes has to be the copy', () => {
+    const step = lessons.records.steps.find(s => s.kind === 'exercise');
+    const tried = attempt('Define plan as a record with (the row 3, the hops 10).\nDefine mine as plan.\nThe row of plan becomes 4.\nState "Grace: row {the row of mine}, {the hops of mine} hops.".\nState "Hopper: row {the row of plan}, {the hops of plan} hops.".');
+    assert.deepEqual(tried.output.split('\n').filter(line => line.trim() !== ''), step.goal, 'this must print the goal, or it proves nothing');
+    const got = lessons.respond(step, tried);
+    assert.equal(got.done, false);
+    assert.equal(got.reaction?.case, "Grace's row changed");
+});
+
+test('the bubbles: code is shown exactly as it is written', () => {
+    let checked = 0;
+    const walk = thing => {
+        if (!thing || typeof thing !== 'object') return;
+        if (thing.who && typeof thing.text === 'string') {
+            const shown = [...lessons.inline(thing.text).matchAll(/<code>(.*?)<\/code>/g)].map(m => m[1]
+                .replace(/&#42;/g, '*').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+            assert.deepEqual(shown, [...thing.text.matchAll(/`([^`]+)`/g)].map(m => m[1]), thing.text);
+            assert.ok(!/<\/?(?:em|strong)>/.test(shown.join('')), thing.text);
+            checked++;
+        }
+        for (const value of Object.values(thing)) walk(value);
+    };
+    for (const lesson of Object.values(lessons)) if (lesson?.steps) walk(lesson.steps);
+    assert.ok(checked > 500, `only ${checked} lines were checked`);
+});
+
+for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions']) {
     test(`${name}: every reaction is what its sample gets`, () => {
         for (const step of lessons[name].steps) {
             if (step.kind !== 'exercise' && step.kind !== 'parsons') continue;

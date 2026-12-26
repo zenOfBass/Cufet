@@ -43,7 +43,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
     // by both checkers (docs/SOUNDNESS.md, obligation O1), so they count under the verdicts and no
     // longer under the trees. The floor fell because three programs changed sides, not because
     // three trees stopped matching.
-    private const int HandWrittenTreeFloor = 329;
+    private const int HandWrittenTreeFloor = 336;
 
     /// <summary>The same, of the hand-written projects both checkers accept.</summary>
     private const int ProjectTreeFloor = 21;
@@ -348,6 +348,16 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         "Define ages as a map from text to number.\nState \"x\" joined to ages.",
         "Define xs as a series with (1, 2).\nState \"x\" joined to xs.",
         "Define the (number or fact) x as 4.\nState \"x\" joined to x.",
+        // A union where text goes says which kind to check for first, a hole too (2026-12-25).
+        "Define the (number or fact) x as 4.\nState x joined to \"x\".",
+        "Define the (number or text) x as 4.\nState \"{x}\".",
+        "Define the (number or text) x as 4.\nState x converted to text.",
+        "Define spots as a series of (number or text) with (1, \"a\").\nState \"{item 1 of spots}\".",
+        "Define object cat with (the text name).\nDefine the (cat or bits) x as 0xFF.\nState \"{x}\".",
+        "Define object cat with (the text name).\nDefine object dog with (the text name).\nDefine the (cat or dog) x as a new cat { the name \"Tom\" }.\nState \"{x}\".",
+        // A new value reads the name as the test left it, and a loop starts each turn without it (2026-12-25).
+        .. PipelineNarrowingTests.Programs,
+        .. PipelineNarrowingTests.Refused,
         "State \"a\" joined to (\"5\" converted to number).",
         "Define n as \"5\" converted to number.\nState \"a\" joined to n.",
         "Define n as \"5\" converted to number.\nState n + 1.",

@@ -23,6 +23,8 @@ const PLANS = ['Grace: row 3, 10 hops.', 'Hopper: row 4, 10 hops.'];
 /** The plan is a record, and Hopper's is a copy of it: not a second record typed out again. */
 const makesARecord = (code: string) => /\brecord\s+with\b/i.test(code);
 const copiesThePlan = (code: string) => /\bDefine\s+mine\s+as\s+plan\s*\./i.test(plainly(code));
+/** Grace's own plan is changed. Swapping the names over then prints the right words (play-tested). */
+const changesGraces = (code: string) => /\b(?:row|hops)\s+of\s+plan\s+becomes\b/i.test(plainly(code));
 
 export const records: Lesson = {
     place: 'records',
@@ -124,7 +126,7 @@ export const records: Lesson = {
             kind: 'exercise',
             task: "Make `plan`, a record with a `row` of 3 and `hops` of 10. Copy it into `mine`, and change the row of `mine` to 4. Then say both plans.",
             goal: PLANS,
-            done: a => sameWords(a, PLANS) && makesARecord(a.code) && copiesThePlan(a.code) && !typesOut(a.code, PLANS),
+            done: a => sameWords(a, PLANS) && makesARecord(a.code) && copiesThePlan(a.code) && !changesGraces(a.code) && !typesOut(a.code, PLANS),
             hints: [
                 [grace('Five lines: my plan, then your copy, then your row, then a sentence for each of us.')],
                 [hopper('Copying is just `Define mine as plan.` Then `The row of mine becomes 4.`')],
@@ -216,7 +218,7 @@ export const records: Lesson = {
                 },
                 {
                     case: "Grace's row changed",
-                    when: a => saidLines(a).some(line => /^grace\b.*\brow 4\b/i.test(line)),
+                    when: a => saidLines(a).some(line => /^grace\b.*\brow 4\b/i.test(line)) || (sameWords(a, PLANS) && changesGraces(a.code)),
                     lines: [grace("Hey, that's *my* row you changed! Change `mine`.")],
                 },
                 {

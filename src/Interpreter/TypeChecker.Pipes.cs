@@ -148,7 +148,7 @@ public sealed partial class TypeChecker
 
         EnterScope();
         Scope[fe.IteratorName] = new TypeInfo(ResolveParamType(elem), null!, fe.Line);
-        try { CheckBlock(fe.Body); }
+        try { CheckLoopBody(fe.Body); }
         finally { ExitScope(); }
     }
 

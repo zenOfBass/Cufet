@@ -617,6 +617,23 @@ Pull a book on collections.
         If (the entry for name in one's narrowed) is not void, remove name from one's narrowed.
     Done.
 
+    /// Ends, before a loop is checked, each narrowing its body gives a new value to: the body is
+    /// checked once and runs many times, so what holds at its top must hold on the second turn too.
+    Bind void to forget-given-again unto checker, given (the node loop-body):
+        Define ended as a series of text.
+        For each pair in one's narrowed, repeat:
+            If cast gives-again on (loop-body, the key of pair), insert the key of pair into ended.
+        Done.
+        For each name in ended, repeat:
+            Cast one's forget-narrowing on (name).
+        Done.
+    Done.
+
+    Bind void or failure to check-loop-body unto checker, given (the node loop-body):
+        Cast one's forget-given-again on (loop-body).
+        Cast one's check-block on (loop-body) or pass the failure off.
+    Done.
+
     /// What the NEGATION of a guard's condition proves — `x is void` means x is not, past it.
     Bind void to guard-narrowings unto checker, given (the node condition, the map from text to node found,
             the series of text order):
@@ -726,6 +743,8 @@ Pull a book on collections.
                 Cast one's check-if on (statement) or pass the failure off.
             Done.
             "WhileStatement":
+                // Before the condition, which is asked again after every turn.
+                Cast one's forget-given-again on (cast field-of on (statement, 2)).
                 Cast one's check-condition on (cast field-of on (statement, 1), cast number-of on (cast field-of on (statement, 3))) or pass the failure off.
                 Cast one's enter-scope.
                 Cast one's check-block on (cast field-of on (statement, 2)) or pass the failure off.
@@ -733,7 +752,7 @@ Pull a book on collections.
             Done.
             "RepeatUntilStatement":
                 Cast one's enter-scope.
-                Cast one's check-block on (cast field-of on (statement, 1)) or pass the failure off.
+                Cast one's check-loop-body on (cast field-of on (statement, 1)) or pass the failure off.
                 Cast one's exit-scope.
                 Cast one's check-condition on (cast field-of on (statement, 2), cast number-of on (cast field-of on (statement, 3))) or pass the failure off.
             Done.
@@ -1174,7 +1193,7 @@ Pull a book on collections.
                     the shape entry-type, the established-by looped, the line at-row, the permanent false,
                     the module false, the depth pair-depth, the parameter false, the judged false }).
                 Cast one's note-given on (map-iterator, pair-given, false).
-                Cast one's check-block on (cast field-of on (statement, 3)) or pass the failure off.
+                Cast one's check-loop-body on (cast field-of on (statement, 3)) or pass the failure off.
                 Cast one's exit-scope.
                 Return.
             Done.
@@ -1195,7 +1214,7 @@ Pull a book on collections.
                 Cast one's bind-name on (each-name, a new binding {
                     the shape element-type, the established-by looped, the line at-row, the permanent false,
                     the module false, the depth element-depth, the parameter false, the judged false }).
-                Cast one's check-block on (cast field-of on (statement, 3)) or pass the failure off.
+                Cast one's check-loop-body on (cast field-of on (statement, 3)) or pass the failure off.
                 Cast one's exit-scope.
                 Return.
             Done.
@@ -1233,7 +1252,7 @@ Pull a book on collections.
                     the shape cast field-of on (looped-type, 1), the established-by looped, the line at-row, the permanent false,
                     the module false, the depth iterator-depth, the parameter false, the judged false }).
                 Cast one's note-given on (iterator, element-given, false).
-                Cast one's check-block on (cast field-of on (statement, 3)) or pass the failure off.
+                Cast one's check-loop-body on (cast field-of on (statement, 3)) or pass the failure off.
                 Cast one's exit-scope.
             Done.
         Done.
@@ -1597,12 +1616,17 @@ Pull a book on collections.
         Done.
     Done.
 
+    /// A new value for a name, which ends whatever a test had narrowed the name to — AFTER the
+    /// value is checked, because the value reads the name as it was.
     Bind void or failure to check-becomes unto checker, given (the node statement):
+        Cast one's check-new-value on (statement) or pass the failure off.
+        Cast one's forget-narrowing on (cast unquoted on (cast field-of on (statement, 1))).
+    Done.
+
+    Bind void or failure to check-new-value unto checker, given (the node statement):
         Define name as cast unquoted on (cast field-of on (statement, 1)).
         Define value as cast field-of on (statement, 2).
         Define at-row as cast number-of on (cast field-of on (statement, 3)).
-        // Reassigning ends whatever a test had narrowed the name to.
-        Cast one's forget-narrowing on (name).
         Define existing as cast one's look-up on (name).
         // Refused, as a read of an unknown name is. It used to return here, as C#'s did.
         If existing is void:
