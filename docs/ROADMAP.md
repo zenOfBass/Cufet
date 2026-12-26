@@ -24,6 +24,8 @@ The compiler written in Cufet is done: it builds every program in `examples/` an
 
 ## Ongoing, no fixed slot
 
+**Proving all of Cufet sound** ([DESIGN.md](DESIGN.md#the-pillars), pillar 7). The region rules are proved in Lean, on a model of the language ([SOUNDNESS.md](SOUNDNESS.md)). The rest is tested: narrowing, the two checkers themselves, and the C the compilers write. *Open:* the route. Proving the compilers covers every program at once, and every change to a compiler means repairing its proof. Having the compiler optionally emit Lean, a proof for each program it builds, leaves the compiler untrusted and can grow a step at a time: memory, then types and narrowing, then that the C does what the program says. Both need a written semantics of Cufet first, and of the C it generates later.
+
 **Auditing the checker's messages.** The parser's refusals are kept to a reader's words by a test that breaks programs and reads what comes back. Nothing does that for the checker's, which need programs that parse and make no sense, so they are read over now and then.
 
 **An axiom's output bypasses the interpreter's writer.** The interpreter calls an axiom in its own process, so one that prints writes to the real stdout and not to the writer the interpreter was given. Under `cufet` both are the same stream; it matters only where the writer captures, which is the blueprint run in `App/Program.cs` and the pipeline tests (`InterpretRaw`).

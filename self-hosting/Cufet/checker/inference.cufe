@@ -158,7 +158,7 @@ Pull a book on collections.
     /// is narrowed too: its arm says what it is.
     Bind void to note-narrowing unto checker, given (the node said, the node found):
         Define name as cast unquoted on (cast field-of on (said, 1)).
-        Define narrowing as (the entry for name in one's narrowed) is not void.
+        Define narrowing as cast is-none on (cast one's narrowed-now on (name)) is false.
         If narrowing is false and name is "it":
             Define held as cast one's look-up on (name).
             If held is not void, the narrowing becomes held's judged.
@@ -299,9 +299,8 @@ Pull a book on collections.
     Bind node or failure to infer-name unto checker, given (the node said):
         Define name as cast unquoted on (cast field-of on (said, 1)).
         Cast one's note-constant-use on (name).
-        // ⚠ A narrowing is asked FIRST, before scope — C# keeps them by name, not by scope.
-        Define narrowing as the entry for name in one's narrowed.
-        If narrowing is not void, return narrowing.
+        Define narrowing as cast one's narrowed-now on (name).
+        If cast is-none on (narrowing) is false, return narrowing.
         Define found as cast one's look-up on (name).
         If found is not void:
             // ★ C SOURCE that takes nothing IS a value — its text. One with holes is filled first.
@@ -799,6 +798,23 @@ Pull a book on collections.
         Done.
     Done.
 
+    /// A position is a number — C#'s `CheckPosition`. Asked after what is being read, because something
+    /// with no positions at all is the first thing to say.
+    Bind void or failure to check-position unto checker, given (the node index-said, the number at-row):
+        If cast is-nothing on (index-said), return.
+        Define held as cast one's infer on (index-said) or pass the failure off.
+        If cast is-none on (held) or held's kind is "NumberType", return.
+        If held's kind is "VoidableType":
+            Define inner as cast field-of on (held, 1).
+            If inner's kind is "NumberType":
+                Return a failure (cast void-misuse on (index-said, "an item position has to be a number that is there",
+                    "use a voidable number as a position", "'({cast defaulted on (index-said, inner)})'", at-row, "")).
+            Done.
+        Done.
+        Return a failure (cast refusal-of on ("item positions must be numbers", "", at-row,
+            "use a {cast type-words on (held)} as a position", "Positions are counted 1, 2, 3 and so on. Use a whole number.")).
+    Done.
+
     Bind node or failure to infer-series-literal unto checker, given (the node said):
         Define elements as cast field-of on (said, 1).
         Define annotation as cast field-of on (said, 2).
@@ -864,6 +880,12 @@ Pull a book on collections.
     Done.
 
     Bind node or failure to infer-series-access unto checker, given (the node said):
+        Define held as cast one's infer-item on (said) or pass the failure off.
+        Cast one's check-position on (cast field-of on (said, 2), cast number-of on (cast field-of on (said, 3))) or pass the failure off.
+        Return held.
+    Done.
+
+    Bind node or failure to infer-item unto checker, given (the node said):
         Define index-said as cast field-of on (said, 2).
         Define at-row as cast number-of on (cast field-of on (said, 3)).
         If cast is-nothing on (index-said) is false:

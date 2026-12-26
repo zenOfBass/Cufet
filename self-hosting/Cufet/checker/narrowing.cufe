@@ -1,0 +1,442 @@
+/*  What ends a narrowing: a new value that might not pass the test the narrowing came from. From
+    `TypeChecker.Narrowing.cs`.
+
+    ★ `x becomes x + 1` leaves a number a number, and so ends nothing. Every value given to a variable is
+    written down with its type, and a narrowing put back at the end of a block is measured against
+    each one given since. A loop is asked what its body gives before the body is checked, since it
+    runs again: see `glance`.
+
+    ★ A narrowing belongs to a VARIABLE, not to a name. `For each x in …`, `a shadow x`, a parameter and
+    a judgment's `it` are each another variable that may share a name with a tested one, and a test of
+    one says nothing about the other (2026-12-26). So each is kept by `variable-of`.
+
+    ⚠ A CALL never ends one. A function holds its own copy of what it captured, taken when it was made.
+*/
+
+Pull a book on collections.
+    /// A value some `becomes` gave a variable: its type — `none` where nothing says — and what the
+    /// variable is declared to hold.
+    Define object given-value with (the text variable, the node shape, the node held).
+
+    /// What a task of an automatic rabbit may count on: the narrowings that stand from the rabbit's
+    /// `Pull` to its `Done.`, and the names its body gives another value on the way.
+    Define object to-done with (the map from text to node held, the map from text to fact renewed).
+
+    /// The variable a name stands for here: the name with its number. "" for a name nothing has.
+    Bind text to variable-of unto checker, given (the text name):
+        Define found as cast one's look-up on (name).
+        If found is void, return "".
+        Return "{name}@{found's serial}".
+    Done.
+
+    /// What a test proved of the name's variable, or `none`.
+    Bind node to narrowed-now unto checker, given (the text name):
+        If the size of one's narrowed is 0, return cast unknown-type.
+        Return the entry for (cast one's variable-of on (name)) in one's narrowed but void is cast unknown-type.
+    Done.
+
+    /// `none` takes the narrowing off.
+    Bind void to put-narrowing unto checker, given (the text variable, the node shape):
+        If cast is-none on (shape) is false, in one's narrowed, the entry for variable becomes shape.
+        Otherwise if (the entry for variable in one's narrowed) is not void, remove variable from one's narrowed.
+    Done.
+
+    Bind given-value to given-now unto checker, given (the text name, the node shape):
+        Return a new given-value { the variable cast one's variable-of on (name), the shape shape, the held cast one's declared-type on (name) }.
+    Done.
+
+    Bind void to give unto checker, given (the text name, the node shape):
+        Define one-given as cast one's given-now on (name, shape).
+        Insert one-given into one's given-log.
+        Cast one's forget-unless-passing on (one-given).
+    Done.
+
+    /// Does this value leave what a test proved of the variable true?
+    /// ⚠ Of a union, only the very cases it was narrowed to: a cat put into a `(cat or animal)` that
+    /// was narrowed to `animal` is held as a cat, and reading it as the other case reads the wrong one.
+    Bind fact to still-passes, given (the given-value one-given, the node proved):
+        Define shape as one-given's shape.
+        If cast is-none on (shape), return false.
+        If cast same-type on (proved, shape), return true.
+        Define held as one-given's held.
+        If held's kind is "VoidableType", the held becomes cast field-of on (held, 1).
+        If cast is-none on (held), return false.
+        If held's kind is not "UnionType", return cast assignable on (proved, shape).
+        Define kept as cast cases-within on (proved).
+        For each one-case in cast cases-within on (shape), repeat:
+            Define fits as false.
+            For each one-kept in kept, repeat:
+                If cast same-type on (one-case, one-kept), the fits becomes true.
+            Done.
+            If fits is false, return false.
+        Done.
+        Return true.
+    Done.
+
+    Bind series of node to cases-within, given (the node shape):
+        If shape's kind is "UnionType" and cast is-open-union on (shape) is false, return cast union-cases on (shape).
+        If shape's kind is not "VoidableType", return a series with (shape).
+        Define cases as a series of node.
+        For each one-case in cast cases-within on (cast field-of on (shape, 1)), repeat:
+            Insert one-case into cases.
+        Done.
+        Insert cast plain-type on ("VoidType") into cases.
+        Return cases.
+    Done.
+
+    /// Ends each narrowing a value given since then would not pass.
+    Bind void to forget-given-since unto checker, given (the number mark):
+        Define place as mark.
+        While place is less than the number of one's given-log, repeat:
+            Increment place by 1.
+            Cast one's forget-unless-passing on (item place of one's given-log).
+        Done.
+    Done.
+
+    /// Says whether it ended one.
+    Bind fact to forget-unless-passing unto checker, given (the given-value one-given):
+        Define proved as the entry for one-given's variable in one's narrowed.
+        If proved is void, return false.
+        If cast still-passes on (one-given, proved), return false.
+        Remove one-given's variable from one's narrowed.
+        Return true.
+    Done.
+
+    // ── Loops ─────────────────────────────────────────────────────────────
+
+    /// Ends, before a loop is checked, each narrowing one of its turns may end: the body is checked
+    /// once and runs many times, so what holds at its top must hold on the second turn too.
+    /// `left-out`: the `becomes` that are not a turn's, by where they are.
+    Bind void to forget-what-a-turn-ends unto checker, given (the node loop-body, the map from text to fact left-out):
+        // Again after each one ended: a value read from a name that is no longer narrowed is wider.
+        Define ended as true.
+        While ended, repeat:
+            The ended becomes false.
+            If the size of one's narrowed is 0, return.
+            For each seen in cast one's glance on (loop-body, left-out), repeat:
+                If cast one's forget-unless-passing on (cast one's given-now on (seen's called, seen's shape)), the ended becomes true.
+            Done.
+        Done.
+    Done.
+
+    Bind void or failure to check-loop-body unto checker, given (the node loop-body):
+        Cast one's forget-what-a-turn-ends on (loop-body, a map from text to fact).
+        Cast one's check-block on (loop-body) or pass the failure off.
+    Done.
+
+    // ── An automatic rabbit's task ────────────────────────────────────────
+
+    /// ★ The chosen task runs at the rabbit's `Done.`, not where it is written, so a line after it may
+    /// have given a narrowed variable another kind of value by then. What the tasks themselves give is
+    /// left out: one of them runs, once, and nothing it changes comes before it.
+    Bind to-done to held-until-done unto checker, given (the node body):
+        Define by-tasks as a map from text to fact.
+        Cast note-given-by-tasks on (body, false, by-tasks).
+        Define renewed as a map from text to fact.
+        Cast note-given-by-name on (body, by-tasks, renewed).
+        Define now as cast same-entries on (one's narrowed).
+        Cast one's forget-what-a-turn-ends on (body, by-tasks).
+        Define held as one's narrowed.
+        The one's narrowed becomes now.
+        Return a new to-done { the held held, the renewed renewed }.
+    Done.
+
+    /// Where each `becomes` inside the rabbit's own tasks is. A rabbit inside it has its own.
+    Bind void to note-given-by-tasks, given (the node branch, the fact in-task, the map from text to fact by-tasks):
+        If in-task and branch's kind is "BecomesStatement", in by-tasks, the entry for cast becomes-place on (branch) becomes true.
+        If in-task is false and branch's kind is "PullRabbitStatement", return.
+        For each part in branch's children, repeat:
+            If part's kind is not "atom", cast note-given-by-tasks on (part, in-task or branch's kind is "LaunchTaskStatement", by-tasks).
+        Done.
+    Done.
+
+    Bind void to note-given-by-name, given (the node branch, the map from text to fact by-tasks, the map from text to fact renewed):
+        If branch's kind is "BecomesStatement" and (the entry for cast becomes-place on (branch) in by-tasks) is void:
+            In renewed, the entry for cast unquoted on (cast field-of on (branch, 1)) becomes true.
+        Done.
+        For each part in branch's children, repeat:
+            If part's kind is not "atom", cast note-given-by-name on (part, by-tasks, renewed).
+        Done.
+    Done.
+
+    /// Leaves only the narrowings that will stand at `Done.`.
+    Bind void to narrow-for-done unto checker, given (the to-done counted-on):
+        For each pair in counted-on's renewed, repeat:
+            Define variable as cast one's variable-of on (the key of pair).
+            If (the entry for variable in one's narrowed) is not void:
+                Cast one's put-narrowing on (variable, the entry for variable in counted-on's held but void is cast unknown-type).
+            Done.
+        Done.
+    Done.
+
+    // ── What a body gives ─────────────────────────────────────────────────
+
+    /// A value the tree gives a name, by its type.
+    Define object seen-given with (the text called, the node shape).
+
+    /// What a loop's body gives each name, read off the tree without checking it.
+    /// ★ It has to be known before the body is checked, and only checking a value says its type for
+    /// certain. So this types the plain values (sums, texts, names, calls of a named function, items
+    /// and entries) and says `none` for the rest, which ends the narrowing: the refusal then says to
+    /// test inside the loop. ⚠ What it does say must be what the checker will say.
+    Bind series of seen-given to glance unto checker, given (the node loop-body, the map from text to fact left-out):
+        Define found as a series of seen-given.
+        Define reached as a map from text to fact.
+        Cast one's glance-block on (loop-body, a map from text to node, a map from text to node, found, reached).
+        For each pair in left-out, repeat:
+            In reached, the entry for the key of pair becomes true.
+        Done.
+        Cast note-unreached on (loop-body, found, reached).
+        Return found.
+    Done.
+
+    Bind text to becomes-place, given (the node statement):
+        Return "{(cast field-of on (statement, 3))'s word}:{(cast field-of on (statement, 4))'s word}".
+    Done.
+
+    Bind void to note-unreached, given (the node branch, the series of seen-given found, the map from text to fact reached):
+        If branch's kind is "BecomesStatement" and (the entry for cast becomes-place on (branch) in reached) is void:
+            Insert a new seen-given { the called cast unquoted on (cast field-of on (branch, 1)), the shape cast unknown-type } into found.
+        Done.
+        For each part in branch's children, repeat:
+            If part's kind is not "atom", cast note-unreached on (part, found, reached).
+        Done.
+    Done.
+
+    Bind map from text to node to same-entries, given (the map from text to node entries):
+        Define copied as a map from text to node.
+        For each pair in entries, repeat:
+            In copied, the entry for the key of pair becomes the value of pair.
+        Done.
+        Return copied.
+    Done.
+
+    /// Takes out each name these statements give a new value.
+    Bind void to forget-given-in, given (the node statements, the map from text to node proved):
+        Define ended as a series of text.
+        For each pair in proved, repeat:
+            If cast gives-again on (statements, the key of pair), insert the key of pair into ended.
+        Done.
+        For each name in ended, repeat:
+            Remove name from proved.
+        Done.
+    Done.
+
+    /// `own`: the names the body defines. `proved`: what a test inside the body proved.
+    Bind void to glance-block unto checker, given (the node statements, the map from text to node own,
+            the map from text to node proved, the series of seen-given found, the map from text to fact reached):
+        For each statement in statements's children, repeat:
+            Define kind as statement's kind.
+            If kind is "DefineStatement":
+                Define declared as cast field-of on (statement, 7).
+                If cast is-nothing on (declared), the declared becomes cast one's glance-type on (cast field-of on (statement, 2), own, proved).
+                Cast glance-define on (cast unquoted on (cast field-of on (statement, 1)), declared, own, proved).
+            Done.
+            If kind is "BecomesStatement":
+                Define name as cast unquoted on (cast field-of on (statement, 1)).
+                In reached, the entry for cast becomes-place on (statement) becomes true.
+                If (the entry for name in own) is void:
+                    Define shape as cast one's glance-type on (cast field-of on (statement, 2), own, proved).
+                    Insert a new seen-given { the called name, the shape shape } into found.
+                Done.
+                If (the entry for name in proved) is not void, remove name from proved.
+            Done.
+            If kind is "IfStatement", cast one's glance-if on (statement, own, proved, found, reached).
+            If kind is "WhileStatement" or kind is "PullRabbitStatement":
+                Cast one's glance-inner on (cast field-of on (statement, 2), "", cast unknown-type, own, proved, found, reached).
+            Done.
+            If kind is "RepeatUntilStatement":
+                Cast one's glance-inner on (cast field-of on (statement, 1), "", cast unknown-type, own, proved, found, reached).
+            Done.
+            If kind is "ForEachStatement":
+                Define iterator as "it".
+                If cast is-nothing on (cast field-of on (statement, 1)) is false, the iterator becomes cast unquoted on (cast field-of on (statement, 1)).
+                Define looped as cast one's glance-type on (cast field-of on (statement, 2), own, proved).
+                Define element as cast unknown-type.
+                If looped's kind is "SeriesType" or looped's kind is "SetType", the element becomes cast field-of on (looped, 1).
+                If looped's kind is "ChaseType", the element becomes cast plain-type on ("TextType").
+                Cast one's glance-inner on (cast field-of on (statement, 3), iterator, element, own, proved, found, reached).
+            Done.
+            If kind is "TryStatement":
+                For each place in range 1 to 3, repeat:
+                    Define part as cast field-of on (statement, place).
+                    If cast is-nothing on (part) is false:
+                        Cast one's glance-inner on (part, "", cast unknown-type, own, proved, found, reached).
+                    Done.
+                Done.
+            Done.
+        Done.
+    Done.
+
+    Bind void to glance-define, given (the text name, the node shape, the map from text to node own, the map from text to node proved):
+        In own, the entry for name becomes shape.
+        If (the entry for name in proved) is not void, remove name from proved.
+    Done.
+
+    /// A block that may run more than once, or stop part way.
+    Bind void to glance-inner unto checker, given (the node statements, the text iterator, the node element,
+            the map from text to node own, the map from text to node proved,
+            the series of seen-given found, the map from text to fact reached):
+        Cast forget-given-in on (statements, proved).
+        Define own-inside as cast same-entries on (own).
+        Define proved-inside as cast same-entries on (proved).
+        If iterator is not "", cast glance-define on (iterator, element, own-inside, proved-inside).
+        Cast one's glance-block on (statements, own-inside, proved-inside, found, reached).
+    Done.
+
+    Bind void to glance-if unto checker, given (the node statement, the map from text to node own,
+            the map from text to node proved, the series of seen-given found, the map from text to fact reached):
+        Define arms as (cast field-of on (statement, 1))'s children.
+        Define otherwise-body as cast field-of on (statement, 2).
+        Define only-test as cast field-of on (item 1 of arms, 1).
+        Define only-body as cast field-of on (item 1 of arms, 2).
+        For each arm in arms, repeat:
+            Define proved-inside as cast same-entries on (proved).
+            Cast one's glance-prove on (cast field-of on (arm, 1), true, own, proved-inside).
+            Cast one's glance-block on (cast field-of on (arm, 2), cast same-entries on (own), proved-inside, found, reached).
+        Done.
+        If cast is-nothing on (otherwise-body) is false:
+            Define proved-inside as cast same-entries on (proved).
+            If the number of arms is 1, cast one's glance-prove on (only-test, false, own, proved-inside).
+            Cast one's glance-block on (otherwise-body, cast same-entries on (own), proved-inside, found, reached).
+        Done.
+        For each arm in arms, repeat:
+            Cast forget-given-in on (cast field-of on (arm, 2), proved).
+        Done.
+        If cast is-nothing on (otherwise-body) is false:
+            Cast forget-given-in on (otherwise-body, proved).
+            Return.
+        Done.
+        If the number of arms is 1 and (cast definitely-returns on (only-body) or cast leaves-the-block on (only-body)):
+            Cast one's glance-prove on (only-test, false, own, proved).
+        Done.
+    Done.
+
+    /// What a test proves where it comes out `outcome`, put into `proved`.
+    Bind void to glance-prove unto checker, given (the node condition, the fact outcome,
+            the map from text to node own, the map from text to node proved):
+        Define gathered as a map from text to node.
+        Cast one's glance-collect on (condition, outcome, own, proved, gathered).
+        For each pair in gathered, repeat:
+            If cast is-none on (the value of pair) is false, in proved, the entry for the key of pair becomes the value of pair.
+        Done.
+    Done.
+
+    Bind void to glance-collect unto checker, given (the node condition, the fact outcome,
+            the map from text to node own, the map from text to node proved, the map from text to node gathered):
+        Define name as cast type-tested on (condition).
+        Define shape as cast unknown-type.
+        If name is not "":
+            Define held as cast one's glance-name on (name, true, own, proved).
+            If cast is-none on (held), return.
+            Define negated as cast truth-of on (cast field-of on (condition, 3)).
+            If negated is not outcome, the shape becomes cast meet on (held, cast field-of on (condition, 2)).
+            Otherwise if held's kind is "UnionType", the shape becomes cast remove-from-union on (held, cast field-of on (condition, 2)).
+        Done.
+        Otherwise if condition's kind is "BinaryExpression":
+            Define op as (cast field-of on (condition, 2))'s word.
+            If (op is "And" and outcome) or (op is "Or" and outcome is false):
+                Cast one's glance-collect on (cast field-of on (condition, 1), outcome, own, proved, gathered).
+                Cast one's glance-collect on (cast field-of on (condition, 3), outcome, own, proved, gathered).
+                Return.
+            Done.
+            Define present as "Equal".
+            If outcome, the present becomes "NotEqual".
+            The name becomes cast void-tested on (condition, present).
+            If name is "", return.
+            Define held as cast one's glance-name on (name, true, own, proved).
+            If held's kind is "VoidableType", the shape becomes cast field-of on (held, 1).
+        Done.
+        If cast is-none on (shape), return.
+        // A name both sides of an `and` prove is left as it was, as `conjunct-narrowings` leaves it.
+        If outcome and (the entry for name in gathered) is not void, the shape becomes cast unknown-type.
+        In gathered, the entry for name becomes shape.
+    Done.
+
+    Bind node to glance-name unto checker, given (the text name, the fact as-declared,
+            the map from text to node own, the map from text to node proved):
+        If as-declared is false:
+            Define proved-here as the entry for name in proved.
+            If proved-here is not void, return proved-here.
+        Done.
+        Define owned as the entry for name in own.
+        If owned is not void, return owned.
+        If as-declared is false:
+            Define narrowing as cast one's narrowed-now on (name).
+            If cast is-none on (narrowing) is false, return narrowing.
+        Done.
+        // `it` is a judgment's or a loop's, whichever is nearest, and which is not worked out here.
+        If name is "it", return cast unknown-type.
+        Return cast one's declared-type on (name).
+    Done.
+
+    Bind node to glance-type unto checker, given (the node value, the map from text to node own, the map from text to node proved):
+        Define kind as value's kind.
+        If kind is "NumberLiteral" or kind is "SeriesLength", return cast plain-type on ("NumberType").
+        If kind is "StringLiteral" or kind is "TextJoin" or kind is "TextConvert" or kind is "TextReplace"
+                or kind is "TextCase" or kind is "TextTrim", return cast plain-type on ("TextType").
+        If kind is "BooleanLiteral", return cast plain-type on ("FactType").
+        If kind is "VoidLiteral", return cast plain-type on ("VoidType").
+        If kind is "VariableReference", return cast one's glance-name on (cast unquoted on (cast field-of on (value, 1)), false, own, proved).
+        If kind is "RangeExpression", return cast wrapped on ("SeriesType", cast plain-type on ("NumberType")).
+        If kind is "SeriesLiteral":
+            Define elements as (cast field-of on (value, 1))'s children.
+            If the number of elements is 0 or cast is-nothing on (cast field-of on (value, 2)) is false, return cast unknown-type.
+            Define alike as cast one's glance-type on (item 1 of elements, own, proved).
+            If cast is-none on (alike), return alike.
+            For each element in elements, repeat:
+                If cast same-type on (alike, cast one's glance-type on (element, own, proved)) is false, return cast unknown-type.
+            Done.
+            Return cast wrapped on ("SeriesType", alike).
+        Done.
+        If kind is "UnaryExpression":
+            If (cast field-of on (value, 1))'s word is not "Minus", return cast unknown-type.
+            Return cast one's glance-number on (cast field-of on (value, 2), own, proved).
+        Done.
+        If kind is "BinaryExpression":
+            Define op as (cast field-of on (value, 2))'s word.
+            If op is not "Plus" and op is not "Minus" and op is not "Star" and op is not "Slash" and op is not "Percent":
+                Return cast unknown-type.
+            Done.
+            Define left-one as cast one's glance-number on (cast field-of on (value, 1), own, proved).
+            If cast is-none on (left-one), return left-one.
+            Return cast one's glance-number on (cast field-of on (value, 3), own, proved).
+        Done.
+        If kind is "ConditionalExpression":
+            Define one-side as cast one's glance-type on (cast field-of on (value, 1), own, proved).
+            If cast same-type on (one-side, cast one's glance-type on (cast field-of on (value, 3), own, proved)), return one-side.
+            Return cast unknown-type.
+        Done.
+        If kind is not "NumberConvert" and kind is not "ButVoidDefault" and kind is not "SeriesAccess"
+                and kind is not "MapLookup" and kind is not "CastExpression", return cast unknown-type.
+        // What the rest are read out of, or cast.
+        Define source as cast field-of on (value, 1).
+        If kind is "CastExpression":
+            If source's kind is not "VariableReference", return cast unknown-type.
+            Define called as cast unquoted on (cast field-of on (source, 1)).
+            If (the entry for called in own) is not void, return cast unknown-type.
+            Define function-type as cast one's declared-type on (called).
+            If function-type's kind is not "FunctionType", return cast unknown-type.
+            Define gives as cast field-of on (function-type, 2).
+            If cast is-nothing on (gives) or gives's kind is "FailureType", return cast unknown-type.
+            Return gives.
+        Done.
+        Define source-type as cast one's glance-type on (source, own, proved).
+        If kind is "NumberConvert" and source-type's kind is "TextType", return cast wrapped on ("VoidableType", cast plain-type on ("NumberType")).
+        If kind is "ButVoidDefault" and source-type's kind is "VoidableType", return cast field-of on (source-type, 1).
+        If kind is "SeriesAccess" and source-type's kind is "SeriesType", return cast field-of on (source-type, 1).
+        If kind is "MapLookup" and source-type's kind is "MapType":
+            Define kept as cast field-of on (source-type, 2).
+            If kept's kind is "VoidableType", return kept.
+            Return cast wrapped on ("VoidableType", kept).
+        Done.
+        Return cast unknown-type.
+    Done.
+
+    /// The number type when that is what the value is, or `none`.
+    Bind node to glance-number unto checker, given (the node value, the map from text to node own, the map from text to node proved):
+        Define shape as cast one's glance-type on (value, own, proved).
+        If shape's kind is "NumberType", return shape.
+        Return cast unknown-type.
+    Done.
+Done.

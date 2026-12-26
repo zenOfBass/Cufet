@@ -31,6 +31,8 @@ Pull a book on collections.
         the map from text to binding program-scope,
         the fact hoisting-axiom,
         the map from text to node narrowed,
+        the series of given-value given-log,
+        the series of to-done held-to-done,
         the fact in-function,
         the series of node expected-returns,
         the number function-line,
@@ -572,6 +574,7 @@ Pull a book on collections.
         Done.
         Insert below into one's bound-below.
         Define place as 0.
+        Define given-before as the number of one's given-log.
         Define after-nested as false.
         For each statement in body's children, repeat:
             Increment place by 1.
@@ -588,14 +591,15 @@ Pull a book on collections.
                         Define order as a series of text.
                         Cast one's guard-narrowings on (cast field-of on (item 1 of arms, 1), found, order).
                         For each name in order, repeat:
-                            // Only the value from before this block's FIRST guard on the name is kept.
-                            If (the entry for name in first-seen) is void:
-                                In first-seen, the entry for name becomes true.
-                                Define earlier as the entry for name in one's narrowed.
-                                If earlier is not void, in before, the entry for name becomes earlier.
+                            // Only the value from before this block's FIRST guard on the variable is kept.
+                            Define variable as cast one's variable-of on (name).
+                            If (the entry for variable in first-seen) is void:
+                                In first-seen, the entry for variable becomes true.
+                                Define earlier as the entry for variable in one's narrowed.
+                                If earlier is not void, in before, the entry for variable becomes earlier.
                             Done.
-                            Insert name into guarded.
-                            In one's narrowed, the entry for name becomes the entry for name in found but void is cast unknown-type.
+                            Insert variable into guarded.
+                            Cast one's put-narrowing on (variable, the entry for name in found but void is cast unknown-type).
                         Done.
                     Done.
                 Done.
@@ -604,37 +608,13 @@ Pull a book on collections.
         // Undone in reverse, so a narrowing never leaks into a sibling block.
         Define back as the number of guarded.
         While back is greater than 0, repeat:
-            Define name as item back of guarded.
-            Define earlier as the entry for name in before.
-            If earlier is not void, in one's narrowed, the entry for name becomes earlier.
-            Otherwise, cast one's forget-narrowing on (name).
+            Define variable as item back of guarded.
+            Cast one's put-narrowing on (variable, the entry for variable in before but void is cast unknown-type).
             Decrement back by 1.
         Done.
-        // What was put back was proved before this block, which may have given the name a new value.
-        If the number of guarded is greater than 0, cast one's forget-given-again on (body).
+        // What was put back was proved before this block, which may have given the variable a new value.
+        If the number of guarded is greater than 0, cast one's forget-given-since on (given-before).
         Remove the last from one's bound-below.
-    Done.
-
-    Bind void to forget-narrowing unto checker, given (the text name):
-        If (the entry for name in one's narrowed) is not void, remove name from one's narrowed.
-    Done.
-
-    /// Ends each narrowing of a name these statements give a new value. Asked after an `If` or a
-    /// block that put an outer narrowing back, and before a loop, whose body is checked once and
-    /// runs many times, so what holds at its top must hold on the second turn too.
-    Bind void to forget-given-again unto checker, given (the node statements):
-        Define ended as a series of text.
-        For each pair in one's narrowed, repeat:
-            If cast gives-again on (statements, the key of pair), insert the key of pair into ended.
-        Done.
-        For each name in ended, repeat:
-            Cast one's forget-narrowing on (name).
-        Done.
-    Done.
-
-    Bind void or failure to check-loop-body unto checker, given (the node loop-body):
-        Cast one's forget-given-again on (loop-body).
-        Cast one's check-block on (loop-body) or pass the failure off.
     Done.
 
     /// What the NEGATION of a guard's condition proves — `x is void` means x is not, past it.
@@ -747,7 +727,7 @@ Pull a book on collections.
             Done.
             "WhileStatement":
                 // Before the condition, which is asked again after every turn.
-                Cast one's forget-given-again on (cast field-of on (statement, 2)).
+                Cast one's forget-what-a-turn-ends on (cast field-of on (statement, 2), a map from text to fact).
                 Cast one's check-condition on (cast field-of on (statement, 1), cast number-of on (cast field-of on (statement, 3))) or pass the failure off.
                 Cast one's enter-scope.
                 Cast one's check-block on (cast field-of on (statement, 2)) or pass the failure off.
@@ -765,14 +745,17 @@ Pull a book on collections.
             "SeriesInsertStatement":
                 Cast one's refuse-write-into-permanent on (statement, cast field-of on (statement, 2)) or pass the failure off.
                 Cast one's check-insert on (statement) or pass the failure off.
+                Cast one's check-position on (cast field-of on (statement, 3), cast number-of on (cast field-of on (statement, 5))) or pass the failure off.
             Done.
             "SeriesSetStatement":
                 Cast one's refuse-write-into-permanent on (statement, cast field-of on (statement, 1)) or pass the failure off.
                 Cast one's check-series-set on (statement) or pass the failure off.
+                Cast one's check-position on (cast field-of on (statement, 2), cast number-of on (cast field-of on (statement, 4))) or pass the failure off.
             Done.
             "SeriesRemoveAtStatement":
                 Cast one's refuse-write-into-permanent on (statement, cast field-of on (statement, 1)) or pass the failure off.
                 Cast one's check-remove-at on (statement) or pass the failure off.
+                Cast one's check-position on (cast field-of on (statement, 2), cast number-of on (cast field-of on (statement, 3))) or pass the failure off.
             Done.
             "SeriesRemoveValueStatement":
                 Cast one's refuse-write-into-permanent on (statement, cast field-of on (statement, 1)) or pass the failure off.
@@ -893,15 +876,15 @@ Pull a book on collections.
 
     /// A narrowing held while one arm is checked, then put back as it was.
     Bind void to narrow unto checker, given (the text name, the node shape, the map from text to node saved):
-        Define earlier as the entry for name in one's narrowed.
-        If earlier is not void, in saved, the entry for name becomes earlier.
-        In one's narrowed, the entry for name becomes shape.
+        Define variable as cast one's variable-of on (name).
+        Define earlier as the entry for variable in one's narrowed.
+        If earlier is not void, in saved, the entry for variable becomes earlier.
+        Cast one's put-narrowing on (variable, shape).
     Done.
 
     Bind void to unnarrow unto checker, given (the text name, the map from text to node saved):
-        Define earlier as the entry for name in saved.
-        If earlier is not void, in one's narrowed, the entry for name becomes earlier.
-        Otherwise, cast one's forget-narrowing on (name).
+        Define variable as cast one's variable-of on (name).
+        Cast one's put-narrowing on (variable, the entry for variable in saved but void is cast unknown-type).
     Done.
 
     /// What an `and` proves where it holds — C#'s `ConjunctNarrowings`: each side's own narrowing,
@@ -1016,6 +999,7 @@ Pull a book on collections.
 
     Bind void or failure to check-if unto checker, given (the node statement):
         Define arms as (cast field-of on (statement, 1))'s children.
+        Define given-before as the number of one's given-log.
         // The Otherwise narrows by elimination while every arm tests the same name against a type.
         Define union-name as "".
         Define remaining-union as cast unknown-type.
@@ -1042,7 +1026,8 @@ Pull a book on collections.
             If absent is not "" and the number of arms is 1:
                 Define absent-held as cast one's look-up on (absent).
                 If absent-held is not void:
-                    The absent-seen becomes the entry for absent in one's narrowed but void is absent-held's shape.
+                    The absent-seen becomes cast one's narrowed-now on (absent).
+                    If cast is-none on (absent-seen), the absent-seen becomes absent-held's shape.
                 Done.
             Done.
 
@@ -1140,7 +1125,7 @@ Pull a book on collections.
         Done.
         Define otherwise-body as cast field-of on (statement, 2).
         If cast is-nothing on (otherwise-body):
-            Cast one's forget-given-again on (statement).
+            Cast one's forget-given-since on (given-before).
             Return.
         Done.
         Define saved as a map from text to node.
@@ -1155,8 +1140,8 @@ Pull a book on collections.
         Cast one's exit-scope.
         If else-name is not "", cast one's unnarrow on (else-name, saved).
         // Each arm put back what an outer test had proved, for the arm after it. Past the whole
-        // `If`, a name any of them gave a new value is no longer what that test found.
-        Cast one's forget-given-again on (statement).
+        // `If`, what any of them gave counts.
+        Cast one's forget-given-since on (given-before).
     Done.
 
     // ── Series ────────────────────────────────────────────────────────────
@@ -1625,14 +1610,15 @@ Pull a book on collections.
         Done.
     Done.
 
-    /// A new value for a name, which ends whatever a test had narrowed the name to — AFTER the
-    /// value is checked, because the value reads the name as it was.
+    /// A new value for a name, which ends what a test proved of it when it might not pass — given
+    /// AFTER the value is checked, because the value reads the name as it was. See `narrowing.cufe`.
     Bind void or failure to check-becomes unto checker, given (the node statement):
-        Cast one's check-new-value on (statement) or pass the failure off.
-        Cast one's forget-narrowing on (cast unquoted on (cast field-of on (statement, 1))).
+        Define given-type as cast one's check-new-value on (statement) or pass the failure off.
+        Cast one's give on (cast unquoted on (cast field-of on (statement, 1)), given-type).
     Done.
 
-    Bind void or failure to check-new-value unto checker, given (the node statement):
+    /// Checks the value, and gives back its type.
+    Bind node or failure to check-new-value unto checker, given (the node statement):
         Define name as cast unquoted on (cast field-of on (statement, 1)).
         Define value as cast field-of on (statement, 2).
         Define at-row as cast number-of on (cast field-of on (statement, 3)).
@@ -1654,7 +1640,7 @@ Pull a book on collections.
         Done.
 
         Define given-type as cast one's infer on (value) or pass the failure off.
-        If given-type's kind is "none", return.
+        If given-type's kind is "none", return given-type.
         Cast one's note-alias on (name, value, given-type).
 
         If cast assignable on (existing's shape, given-type) is false:
@@ -1695,6 +1681,7 @@ Pull a book on collections.
             Done.
         Done.
         Cast one's note-escape on (statement, ":EscapeToDepth", value, given-type, existing's depth).
+        Return given-type.
     Done.
 
     /// Does a value of type `source` fit where `target` is wanted — C#'s `IsAssignable`.
@@ -1725,6 +1712,8 @@ Pull a book on collections.
             the program-scope a map from text to binding,
             the hoisting-axiom false,
             the narrowed a map from text to node,
+            the given-log a series of given-value,
+            the held-to-done a series of to-done,
             the in-function false,
             the expected-returns a series with (cast unknown-type),
             the function-line 0,

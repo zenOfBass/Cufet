@@ -402,7 +402,6 @@ const SAMPLES = {
     'another word for the kind': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a string, state answer.\n    Otherwise, state "{answer * 2} hops".\nDone.',
     'asked about Hopper\'s words': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is "too far", state answer.\n    Otherwise, state "{answer * 2} hops".\nDone.',
     'picked out one by one': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nState "{(the first of answers) * 2} hops".',
-    'answer given a new value': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number:\n        The answer becomes answer * 2.\n        State "{answer} hops".\n    Done.\n    Otherwise, state answer.\nDone.',
     'doubled in the wrong place': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, state answer.\n    Otherwise, state "{answer * 2} hops".\nDone.',
     'doubled without asking': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    State "{answer * 2} hops".\nDone.',
     'no comma after the question': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number state "{answer * 2} hops".\n    Otherwise, state answer.\nDone.',
@@ -567,6 +566,7 @@ const DONE = {
             'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each x in the answers, repeat:\n    if x is a Number, state "{2 * x} hops!".\n    otherwise, state x.\nDone.',
             'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nBind text to there-and-back, given (the (number or text) answer):\n    If answer is a number, return "{answer * 2} hops".\n    Return answer.\nDone.\nFor each answer in answers, state cast there-and-back on (answer).',
             'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number, the answer becomes "{answer * 2} hops".\n    State answer.\nDone.',
+            'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number:\n        The answer becomes answer * 2.\n        State "{answer} hops".\n    Done.\n    Otherwise, state answer.\nDone.',
         ],
     ],
 };

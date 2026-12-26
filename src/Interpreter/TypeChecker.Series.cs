@@ -642,6 +642,13 @@ public sealed partial class TypeChecker
 
     private CufetType? InferSeriesAccess(SeriesAccess acc)
     {
+        var item = InferItem(acc);
+        CheckPosition(acc.Index, acc.Line, acc.Column);
+        return item;
+    }
+
+    private CufetType? InferItem(SeriesAccess acc)
+    {
         if (acc.Index != null) CheckIndex(acc.Index, acc.Line, acc.Column);
         var targetType = InferType(acc.Target);
         if (targetType == null) return null;

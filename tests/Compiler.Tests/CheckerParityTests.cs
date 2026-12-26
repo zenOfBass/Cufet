@@ -43,7 +43,7 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
     // by both checkers (docs/SOUNDNESS.md, obligation O1), so they count under the verdicts and no
     // longer under the trees. The floor fell because three programs changed sides, not because
     // three trees stopped matching.
-    private const int HandWrittenTreeFloor = 337;
+    private const int HandWrittenTreeFloor = 384;
 
     /// <summary>The same, of the hand-written projects both checkers accept.</summary>
     private const int ProjectTreeFloor = 21;
@@ -358,6 +358,9 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
         // A new value reads the name as the test left it, and a loop starts each turn without it (2026-12-25).
         .. PipelineNarrowingTests.Programs,
         .. PipelineNarrowingTests.Refused,
+        .. PipelinePositionTests.Programs,
+        .. PipelinePositionTests.Refused,
+        .. PipelineValueCallTests.Programs,
         "State \"a\" joined to (\"5\" converted to number).",
         "Define n as \"5\" converted to number.\nState \"a\" joined to n.",
         "Define n as \"5\" converted to number.\nState n + 1.",

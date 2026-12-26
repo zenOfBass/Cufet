@@ -25,7 +25,7 @@ the (<type> or <type>) <name>
 - A group of tests on one variable, `x is a number or x is a fact`, narrows to those cases, and `Otherwise` to the rest.
 - `Judge` narrows `it` in each arm, and checks every case of a closed union is covered.
 - An open union's `Otherwise` is not narrowed.
-- Narrowing belongs to a variable, and ends when it is given a new value.
+- Narrowing belongs to a variable, and ends when it is given a value that might not pass the test.
 
 **`(<type> or void)`** is `voidable <type>`. A union with several types and `void` is a union with a void case.
 

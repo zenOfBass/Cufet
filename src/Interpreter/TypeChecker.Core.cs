@@ -941,7 +941,8 @@ public sealed partial class TypeChecker
         _stashFacts.Locals[key] = type;
     }
     // Active narrowings: variable name → narrowed type (set inside checked branches).
-    private readonly Dictionary<string, CufetType>           _narrowedVars  = new();
+    // What a test proved of each variable, by the variable's own number — see TypeChecker.Narrowing.
+    private readonly Dictionary<int, CufetType>              _narrowed      = new();
 
     // Read-only views of the two nominal-name tables, for consumers that run AFTER Check and need
     // to know which words in the program name a type — the semantic-token producer is the one that
@@ -3201,6 +3202,7 @@ public sealed partial class TypeChecker
                 // exhaustion machinery above is about what arms REMOVE, and this removes nothing.
                 string? negatedElseVar = null;
                 CufetType? negatedElseType = null;
+                int givenBefore = _given.Count;
 
                 foreach (var arm in ifStmt.Arms)
                 {
@@ -3224,7 +3226,7 @@ public sealed partial class TypeChecker
                     else if (ifStmt.Arms.Count == 1
                              && arm.Condition is BinaryExpression { Op: TokenType.Equal, Right: VoidLiteral, Left: VariableReference isVoid }
                              && TryLookup(isVoid.Name, out var isVoidInfo)
-                             && (_narrowedVars.TryGetValue(isVoid.Name, out var already) ? already : isVoidInfo.Type) is VoidableType isVoidType)
+                             && (NarrowedNow(isVoid.Name) ?? isVoidInfo.Type) is VoidableType isVoidType)
                     {
                         negatedElseVar  = isVoid.Name;
                         negatedElseType = isVoidType.Inner;
@@ -3311,8 +3313,8 @@ public sealed partial class TypeChecker
 
                     if (narrowedVar != null && narrowedTo != null)
                     {
-                        _narrowedVars.TryGetValue(narrowedVar, out savedNarrowed);
-                        _narrowedVars[narrowedVar] = Meet(HeldNow(narrowedVar), narrowedTo);
+                        savedNarrowed = NarrowedNow(narrowedVar);
+                        PutNarrowing(VariableOf(narrowedVar), Meet(HeldNow(narrowedVar), narrowedTo));
                     }
                     var conjunctSaved = Narrow(conjunct);
                     NoteArmThatCannotRun(arm.Condition);
@@ -3321,10 +3323,7 @@ public sealed partial class TypeChecker
                     ExitScope();
                     Unnarrow(conjunctSaved);
                     if (narrowedVar != null && narrowedTo != null)
-                    {
-                        if (savedNarrowed != null) _narrowedVars[narrowedVar] = savedNarrowed;
-                        else _narrowedVars.Remove(narrowedVar);
-                    }
+                        PutNarrowing(VariableOf(narrowedVar), savedNarrowed);
                 }
                 if (ifStmt.ElseBody != null)
                 {
@@ -3334,36 +3333,32 @@ public sealed partial class TypeChecker
                     if (canExhaustNarrow && unionVar != null && remainingUnionType != null)
                     {
                         elseNarrowedVar = unionVar;
-                        _narrowedVars.TryGetValue(unionVar, out elseNarrowedSaved);
-                        _narrowedVars[unionVar] = remainingUnionType;
+                        elseNarrowedSaved = NarrowedNow(unionVar);
+                        PutNarrowing(VariableOf(unionVar), remainingUnionType);
                     }
                     else if (negatedElseVar != null && negatedElseType != null)
                     {
                         elseNarrowedVar = negatedElseVar;
-                        _narrowedVars.TryGetValue(negatedElseVar, out elseNarrowedSaved);
-                        _narrowedVars[negatedElseVar] = negatedElseType;
+                        elseNarrowedSaved = NarrowedNow(negatedElseVar);
+                        PutNarrowing(VariableOf(negatedElseVar), negatedElseType);
                     }
                     EnterScope();
                     CheckBlock(ifStmt.ElseBody);
                     ExitScope();
-                    if (elseNarrowedVar != null)
-                    {
-                        if (elseNarrowedSaved != null) _narrowedVars[elseNarrowedVar] = elseNarrowedSaved;
-                        else _narrowedVars.Remove(elseNarrowedVar);
-                    }
+                    if (elseNarrowedVar != null) PutNarrowing(VariableOf(elseNarrowedVar), elseNarrowedSaved);
                 }
                 // Each arm put back what an outer test had proved, for the arm after it. Past the
-                // whole `If`, a name any of them gave a new value is no longer what that test found.
-                foreach (var arm in ifStmt.Arms) EndNarrowingsGivenAgainIn(arm.Body);
-                if (ifStmt.ElseBody != null) EndNarrowingsGivenAgainIn(ifStmt.ElseBody);
+                // whole `If`, what any of them gave counts.
+                EndNarrowingsGivenSince(givenBefore);
                 break;
             }
             case WhileStatement whileStmt:
                 // Before the condition, which is asked again after every turn.
-                EndNarrowingsGivenAgainIn(whileStmt.Body);
+                var left = EndNarrowingsATurnMayEnd(whileStmt.Body);
                 CheckCondition(whileStmt.Condition, whileStmt.Line, whileStmt.Column);
                 EnterScope();
                 CheckBlock(whileStmt.Body);
+                CheckTheGlance(left);
                 ExitScope();
                 break;
             case RepeatUntilStatement repeatUntil:
@@ -3378,6 +3373,7 @@ public sealed partial class TypeChecker
             case SeriesInsertStatement add:
                 RefuseWriteIntoPermanent(add.Series, add.Line, add.Column);
                 CheckSeriesAdd(add);
+                CheckPosition(add.AfterIndex, add.Line, add.Column);
                 break;
             case SeriesRemoveValueStatement removeVal:
                 RefuseWriteIntoPermanent(removeVal.Series, removeVal.Line, removeVal.Column);
@@ -3386,6 +3382,7 @@ public sealed partial class TypeChecker
             case SeriesSetStatement seriesSet:
                 RefuseWriteIntoPermanent(seriesSet.Series, seriesSet.Line, seriesSet.Column);
                 CheckSeriesSet(seriesSet);
+                CheckPosition(seriesSet.Index, seriesSet.Line, seriesSet.Column);
                 break;
             case MatrixSetStatement matrixSet:
                 RefuseWriteIntoPermanent(matrixSet.Matrix, matrixSet.Line, matrixSet.Column);
@@ -3406,6 +3403,7 @@ public sealed partial class TypeChecker
             case SeriesRemoveAtStatement removeAt:
                 RefuseWriteIntoPermanent(removeAt.Series, removeAt.Line, removeAt.Column);
                 CheckSeriesRemoveAt(removeAt);
+                CheckPosition(removeAt.Index, removeAt.Line, removeAt.Column);
                 break;
             case BindStatement { UntoType: { } } unto:
                 // ⚠ Aimed at a TEMPLATE or at a FILLING, this statement is not checked here at all.
@@ -3880,38 +3878,18 @@ public sealed partial class TypeChecker
                 $"If it needs to change itself, define it without 'permanently'.");
     }
 
-    /// <summary>A new value for a name, which ends whatever a test had narrowed the name to.</summary>
+    /// <summary>A new value for a name, which ends what a test proved of it when it might not pass.</summary>
     /// <remarks>
-    /// ★ Ended AFTER the value is checked: `If x is a number, the x becomes x * 2.` reads the old
-    /// `x`, which is still a number there. At the very end, so that a check which looks at the value
-    /// a second time sees the name as the first did.
+    /// ★ Given AFTER the value is checked: `If x is a number, the x becomes "{x * 2} hops".` reads the
+    /// old `x`, which is still a number there. See TypeChecker.Narrowing.
     /// </remarks>
     private void CheckBecomes(BecomesStatement becomes)
     {
-        CheckNewValue(becomes);
-        _narrowedVars.Remove(becomes.Name);
+        Give(becomes.Name, CheckNewValue(becomes));
     }
 
-    /// <summary>Ends each narrowing of a name these statements give a new value.</summary>
-    /// <remarks>
-    /// Asked after an `If` or a block that put an outer narrowing back, and before a loop.
-    /// ★ A loop's body is checked once and runs many times, so what holds at its top must hold on the
-    /// second turn too. Without this the first turn's narrowing stood for all of them:
-    /// `State x * 2. The x becomes "a".` was accepted, and compiled it printed an address.
-    /// </remarks>
-    private void EndNarrowingsGivenAgainIn(IReadOnlyList<IStatement> body)
-    {
-        if (_narrowedVars.Count == 0) return;
-        foreach (var name in ReboundNames(body)) _narrowedVars.Remove(name);
-    }
-
-    private void CheckLoopBody(IReadOnlyList<IStatement> body)
-    {
-        EndNarrowingsGivenAgainIn(body);
-        CheckBlock(body);
-    }
-
-    private void CheckNewValue(BecomesStatement becomes)
+    /// <summary>Checks the value, and says its type.</summary>
+    private CufetType? CheckNewValue(BecomesStatement becomes)
     {
         // ★ Refused, as a READ of an unknown name already is (`NoteUnresolvedName`). This used to
         // `return` — the checker's original leniency, which reads lost and `becomes` kept by
@@ -3941,7 +3919,7 @@ public sealed partial class TypeChecker
                 "If it needs to change, define it without 'permanently'.");
 
         var rhsType = InferType(becomes.Value);
-        if (rhsType == null) return;
+        if (rhsType == null) return null;
         NoteAliasInMethod(becomes.Name, becomes.Value, rhsType);
 
         // A voidable value into a name that holds only present ones: say void, not "a new name".
@@ -3977,6 +3955,7 @@ public sealed partial class TypeChecker
                       becomes.Line, becomes.Column);
         // ESC.1 — annotate (never reject) so the compiler can copy an escaping value outward.
         becomes.EscapeToDepth = EscapeDepthFor(becomes.Value, rhsType, existing.RabbitDepth);
+        return rhsType;
     }
 
     private void CheckReturn(ReturnStatement ret)
@@ -4115,6 +4094,7 @@ public sealed partial class TypeChecker
             "Compare it to something so it says true or false, as in 'If count is 0'.");
     }
 
+    /// <summary>A position that is written out is a whole number.</summary>
     private static void CheckIndex(IExpression index, int line, int col)
     {
         if (index is NumberLiteral { Value: var v } && v % 1 != 0)
@@ -4123,6 +4103,28 @@ public sealed partial class TypeChecker
                 null,
                 line, col,
                 $"use {v} as a position",
+                "Positions are counted 1, 2, 3 and so on. Use a whole number.");
+    }
+
+    /// <summary>A position in a series, a record or an object is a number.</summary>
+    /// <remarks>
+    /// Asked after what is being read, because something with no positions at all is the first thing
+    /// to say. ⚠ Until 2026-12-26 nothing asked: a text or an undefined name checked clean and died
+    /// when it ran, and a position proven not void built C that gcc refused.
+    /// </remarks>
+    private void CheckPosition(IExpression? index, int line, int col)
+    {
+        if (index == null) return;
+        var type = InferType(index);
+        if (type is VoidableType { Inner: NumberType })
+            throw VoidableMisuse(index, "an item position has to be a number that is there",
+                "use a voidable number as a position", $"'({Defaulted(index, CufetType.Number)})'", line, col);
+        if (type is not (null or NumberType))
+            throw TypeError(
+                "item positions must be numbers",
+                null,
+                line, col,
+                $"use a {FormatType(type)} as a position",
                 "Positions are counted 1, 2, 3 and so on. Use a whole number.");
     }
 
@@ -4141,7 +4143,7 @@ public sealed partial class TypeChecker
             throw TaskNameAsValue(handleRead);
         if (expr is VariableReference read)
         {
-            read.NarrowedType = _narrowedVars.ContainsKey(read.Name)
+            read.NarrowedType = NarrowedNow(read.Name) != null
                              || (read.Name == "it" && TryLookup(read.Name, out var bound) && bound.Judged) ? resolved : null;
             if (TryLookup(read.Name, out var held) && held.Permanent && !held.IsParameter
                 && held.Type is not AxiomType && CopiedWhenItMoves(held.Type))
@@ -4493,7 +4495,7 @@ public sealed partial class TypeChecker
         UnburyExpression unbury                                                                          => InferUnbury(unbury),
         UnaryExpression unary                                                                            => InferUnary(unary),
         BinaryExpression bin                                                                             => InferBinary(bin),
-        VariableReference { Name: var n } when _narrowedVars.TryGetValue(n, out var narrowed)           => NoteConstantUse(n, narrowed),
+        VariableReference { Name: var n } when NarrowedNow(n) is { } narrowed                           => NoteConstantUse(n, narrowed),
         // An axiom reached for by name, anywhere but a return. `State get-pid.` used to check
         // clean, print a C# object interpreted, and emit C that would not build — three answers to
         // one program, which is the shape a use guard exists to close. CheckReturn takes the legal
@@ -5205,7 +5207,8 @@ public sealed partial class TypeChecker
 
     private void CheckBlockStatements(IReadOnlyList<IStatement> body, HashSet<string> below)
     {
-        var guardNarrowed = new List<(string Name, CufetType? Prev, bool Had)>();
+        var guardNarrowed = new List<(int Variable, CufetType? Before)>();
+        int givenBefore = _given.Count;
         for (int at = 0; at < body.Count; at++)
         {
             var s = body[at];
@@ -5241,20 +5244,14 @@ public sealed partial class TypeChecker
                 CollectGuardNarrowings(guard.Arms[0].Condition, narrowings);
                 foreach (var (name, ty) in narrowings)
                 {
-                    bool had = _narrowedVars.TryGetValue(name, out var prev);
-                    guardNarrowed.Add((name, had ? prev : null, had));
-                    _narrowedVars[name] = ty;
+                    guardNarrowed.Add((VariableOf(name), NarrowedNow(name)));
+                    PutNarrowing(VariableOf(name), ty);
                 }
             }
         }
-        for (int i = guardNarrowed.Count - 1; i >= 0; i--)
-        {
-            var (name, prev, had) = guardNarrowed[i];
-            if (had) _narrowedVars[name] = prev!; // had ⇒ prev non-null
-            else _narrowedVars.Remove(name);
-        }
+        Unnarrow(guardNarrowed);
         // What was put back was proved before this block, which may have given the name a new value.
-        if (guardNarrowed.Count > 0) EndNarrowingsGivenAgainIn(body);
+        if (guardNarrowed.Count > 0) EndNarrowingsGivenSince(givenBefore);
     }
 
     /// <summary>A function bound inside a body — not a method, a constructor or a template.</summary>
@@ -5336,14 +5333,13 @@ public sealed partial class TypeChecker
     }
 
     /// <summary>Holds each narrowing, handing back what each name held before.</summary>
-    private List<(string Name, CufetType? Before)> Narrow(List<(string Name, CufetType Type)> narrowings)
+    private List<(int Variable, CufetType? Before)> Narrow(List<(string Name, CufetType Type)> narrowings)
     {
-        var saved = new List<(string Name, CufetType? Before)>();
+        var saved = new List<(int Variable, CufetType? Before)>();
         foreach (var (name, type) in narrowings)
         {
-            var held = HeldNow(name);
-            saved.Add((name, _narrowedVars.TryGetValue(name, out var before) ? before : null));
-            _narrowedVars[name] = Meet(held, type);
+            saved.Add((VariableOf(name), NarrowedNow(name)));
+            PutNarrowing(VariableOf(name), Meet(HeldNow(name), type));
         }
         return saved;
     }
@@ -5353,13 +5349,9 @@ public sealed partial class TypeChecker
     private CufetType? HeldNow(string name) => TryLookup(name, out var info) ? info.Type : null;
 
     /// <summary>Puts back what <see cref="Narrow"/> took, last first.</summary>
-    private void Unnarrow(List<(string Name, CufetType? Before)> saved)
+    private void Unnarrow(List<(int Variable, CufetType? Before)> saved)
     {
-        for (int i = saved.Count - 1; i >= 0; i--)
-        {
-            var (name, before) = saved[i];
-            if (before != null) _narrowedVars[name] = before; else _narrowedVars.Remove(name);
-        }
+        for (int i = saved.Count - 1; i >= 0; i--) PutNarrowing(saved[i].Variable, saved[i].Before);
     }
 
     // Collects the narrowings implied by the NEGATION of a guard condition — what holds on the

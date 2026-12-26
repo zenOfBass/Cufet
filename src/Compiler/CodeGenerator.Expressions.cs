@@ -853,7 +853,7 @@ public sealed partial class CodeGenerator
         // Recursion inside a nested Bind: its own name → a direct self-call reusing the current env.
         if (funcExpr is VariableReference svr && _closureSelf is { } self && svr.Name == self.Name)
         {
-            return InOrder(args, args.Select(EmitExpr).ToList(),
+            return InOrder(args, args.Select((arg, i) => EmitAsType(arg, self.Type.ParameterTypes[i])).ToList(),
                 a => $"{self.ClosFn}({string.Join(", ", new[] { "cf_envp" }.Concat(a))})");
         }
         if (funcExpr is VariableReference vr)
@@ -980,7 +980,8 @@ public sealed partial class CodeGenerator
         string val = EmitExpr(funcExpr);
         string tmp = $"cf_fn{_freshId++}";
         _preEmits.Add($"{cfn} {tmp} = {val};");
-        return InOrder(args, args.Select(EmitExpr).ToList(),
+        // Each as the type the function takes: a number for a union or a voidable is wrapped as one (2026-12-26).
+        return InOrder(args, args.Select((arg, i) => EmitAsType(arg, ft.ParameterTypes[i])).ToList(),
             a => $"{tmp}.fn({string.Join(", ", new[] { $"{tmp}.env" }.Concat(a))})");
     }
 

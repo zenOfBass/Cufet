@@ -230,6 +230,11 @@ typedef struct { the c-gives (*fn)(the param-list); void* env; } the struct-c;
             If (the entry for read in own) is void and (the entry for read in one's kinds) is not void, in found, the entry for read becomes true.
             Return.
         Done.
+        // One given a new value is captured too, though nothing may read it.
+        If kind is "BecomesStatement":
+            Define given-name as cast unquoted on (cast field-of on (tree, 1)).
+            If (the entry for given-name in own) is void and (the entry for given-name in one's kinds) is not void, in found, the entry for given-name becomes true.
+        Done.
         For each child in tree's children, repeat:
             Cast one's free-names on (child, own, found).
         Done.
@@ -330,6 +335,14 @@ typedef struct { the c-gives (*fn)(the param-list); void* env; } the struct-c;
         Insert "typedef struct {cast c-open} {fields} {cast c-close} {env-type};\n" into one's lambda-types.
         Define writer as cast one's sibling.
         Cast writer's enter-closure on (takes, taken-names, captured, one's kinds, named, result, label, fn-name, env-type).
+        // One the body gives a new value is a local of its own: each call starts from what was captured.
+        Define c-language own-copy, given (the c-language axiom c-type, the term c-name), as [the c-type the c-name = cf_env->the c-name;].
+        For each name in captured, repeat:
+            // `one` is refused a change, and is read by its address.
+            If name is "one" or cast task-changes on (body, name) is false, skip.
+            Cast writer's put on (own-copy on (cast c-type on (cast one's stored-kind on (name)), cast c-name on (name))).
+            In writer's kinds, the entry for "@{name}" becomes "".
+        Done.
         For each statement in body's children, repeat:
             Cast writer's emit-statement on (statement) or pass the failure off.
         Done.

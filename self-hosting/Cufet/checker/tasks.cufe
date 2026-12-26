@@ -259,6 +259,9 @@ Pull a book on collections.
                 The marked becomes true.
             Done.
         Done.
+        Define earlier-narrowed as cast same-entries on (one's narrowed).
+        Define given-before as the number of one's given-log.
+        If marked, cast one's narrow-for-done on (the last of one's held-to-done).
         If cast is-none on (guard) is false:
             Define binder as cast unquoted on (cast field-of on (statement, 6)).
             Cast one's bind-name on (binder, a new binding {
@@ -269,6 +272,10 @@ Pull a book on collections.
         Cast one's check-block on (body) or pass the failure off.
         If marked, item modes of one's rabbit-modes becomes "automatic".
         Cast one's exit-scope.
+        If marked:
+            The one's narrowed becomes earlier-narrowed.
+            Cast one's forget-given-since on (given-before).
+        Done.
         Define inferred as item (the number of one's expected-returns) of one's expected-returns.
         Remove item (the number of one's expected-returns) from one's expected-returns.
         The one's in-function becomes earlier-in-function.

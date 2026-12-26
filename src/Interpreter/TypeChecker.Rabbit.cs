@@ -35,9 +35,10 @@ public sealed partial class TypeChecker
     private void CheckPullRabbit(PullRabbitStatement prs)
     {
         _rabbitModes.Add((prs.Mode, false));
+        _heldToDone.Add(prs.Mode == "automatic" ? HeldToDone(prs.Body) : null);
         _rabbitScopes.Add(_scopes.Count);
         try { CheckPullRabbitBody(prs); }
-        finally { _rabbitModes.RemoveAt(_rabbitModes.Count - 1); _rabbitScopes.RemoveAt(_rabbitScopes.Count - 1); }
+        finally { _rabbitModes.RemoveAt(_rabbitModes.Count - 1); _heldToDone.RemoveAt(_heldToDone.Count - 1); _rabbitScopes.RemoveAt(_rabbitScopes.Count - 1); }
     }
 
     private void CheckPullRabbitBody(PullRabbitStatement prs)
@@ -184,6 +185,8 @@ public sealed partial class TypeChecker
             _rabbitModes[^1] = (_rabbitModes[^1].Mode, true);
             markedTask = true;
         }
+        var narrowed = markedTask ? NarrowForDone(_heldToDone[^1]!.Value) : null;
+        int givenBefore = _given.Count;
         if (lts.Binder is { } binder && guardType != null)
             Scope[binder] = new TypeInfo(guardType, new DeliveryExpression(lts.Source!, lts.Line, lts.Column),
                                          lts.Line, false, _rabbitDepth);
@@ -201,6 +204,7 @@ public sealed partial class TypeChecker
             _overloadBodyIsFallible  = prevOverloadFallible;
             if (markedTask) _rabbitModes[^1] = (_rabbitModes[^1].Mode, false);
             ExitScope();
+            if (narrowed != null) { PutAllNarrowings(narrowed); EndNarrowingsGivenSince(givenBefore); }
         }
 
         // A task that returns a value on some path must return on every path — same rule as

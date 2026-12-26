@@ -18,7 +18,7 @@ the series of <type> <name>
 
 **The type** is worked out from the items, or given after `of`. An empty series says its type: `a series of number`. A series of records gives the shape with `like (…)`.
 
-**Positions** count from 1. `item <n> of s`, `the first of s` (through `the tenth of`) and `the last of s` read one; a position past the end stops the program. `the number of s` counts the items.
+**Positions** count from 1. `item <n> of s`, `the first of s` (through `the tenth of`) and `the last of s` read one; a position is a number that is not void, and one past the end stops the program. `the number of s` counts the items.
 
 **Changing it**: `Insert` (at the end, the start, or after an item), `Remove` (by position or value), and `Item <n> of s becomes <value>.`. A change to a computed series, such as `(s sorted)`, is lost without a word.
 

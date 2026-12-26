@@ -184,7 +184,6 @@ after lunch
 | `"{answer * 2} hop"` | Says `10 hop` | **Hopper:** More than one of them is `hops`, with an `s`! |
 | `If answer is "too far"`, and doubles the rest | `arithmetic requires numbers on both sides.` | **Grace:** He might say anything at all, so don't ask about the words. Ask about the kind: `If answer is a number`. |
 | `(the first of answers) * 2`, asked about or not | `This value could be any of (number or text).` | **Grace:** Cufet can only keep track of a variable. Go through `answers` with `For each`, and ask about the variable it gives you. |
-| `The answer becomes answer * 2.`, then `State "{answer} hops".`, after asking | `Check which it is first: 'If answer is a number:'.`, since the new value could be either kind again | **Grace:** Leave `answer` the way it is. Double it in the line that says it: `"{answer * 2} hops"`. |
 | Doubles after the `Otherwise`, or outside the `If` | `arithmetic requires numbers on both sides.` | **Grace:** Cufet lets you double it only where it's sure to be a number: on the side of the `If` where the answer to `is a number` is yes. |
 | `answer * 2` with no `If` | `Check which it is first: 'If answer is a number:'.` | **Grace:** They aren't all numbers, so ask before you double: `If answer is a number`. |
 | `State "{answer} hops".`, with no `If` | `'converted to text' doesn't work on (number or text) values.`, and `Check which it is first` | **Grace:** A hole needs to know what kind it has, too. Ask before you use it: `If answer is a number`. |

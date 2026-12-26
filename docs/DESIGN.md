@@ -14,12 +14,16 @@ Where a decision has a cost, the cost is stated.
 
 Every decision below follows from one of these. A decision that follows from none means either a pillar is missing or the decision is inconsistent.
 
+"That's how we've always done it" is not a reason, whether it was another language that did it or this one. A precedent counts only when what made it work there is true here.
+
 1. **Teaching and systems, both.** Cufet serves learners (readable surface, warm errors, forgiving defaults) and systems programmers (static types, real memory, no hidden costs, a native backend) at once. When the two pull apart, the tension is named and decided explicitly, never drifted into.
 2. **The circle.** What a learner uses on day one is made of the same things they later build: a book is an object, a rabbit is a module. Every facility is checked against *could a user eventually have written this?* A "no" is allowed, but it is a named cost.
 3. **Roles readable by eye.** Every uppercase word is a keyword and every lowercase word a name; `{}` is the object world and `()` the data world. A word is reserved only when nothing beside it could tell it from a name, since a reserved word is taken from every program.
 4. **One language, two backends.** The interpreter and the compiler run one language: what a program prints is what it means. What the two can't agree on is refused, not left to differ.
 5. **Lifetime is the only asymmetry.** A module may own a lifetime and a book may not. Regions are depth arithmetic, and a refusal goes where the hazard is, not where it might be.
 6. **Foreign code is an inert value behind one marker.** C enters as a value, an `address`, inside the rabbit block, and is never modeled.
+7. **Formal soundness is a necessity, not a luxury.** A program the checker accepts can't corrupt memory or read a value as something it isn't. The goal is to prove that of all of Cufet, compiler included. What isn't proved yet is tested and named as unproved, and a hole is a bug however rare the program that finds it.
+8. **No half measures.** A feature works everywhere it can be written, on both backends, or it is refused with a reason. Anything worth half doing is worth finishing.
 
 ## Books, modules and lifetime
 
@@ -66,7 +70,7 @@ What it means for a value not to be there, and how types relate.
 
 - **No null; absence is `void`.** Every value is initialized. `void` is one holdable empty value, used both for "gives back nothing" and "found nothing", and `voidable T` is a T or void. One word for absence keeps the vocabulary small and makes a misused void an ordinary type error.
 
-- **Narrowing is on a variable, not an expression.** A lookup worth checking is worth naming, so the checker narrows the named variable rather than tracking expressions and whatever might change them, which is unsound against a mutable map unless done very carefully.
+- **Narrowing is on a variable, not an expression.** A lookup worth checking is worth naming, so the checker narrows the named variable rather than tracking expressions and whatever might change them, which is unsound against a mutable map unless done very carefully. It ends when a new value might not pass the test, not at every new value: ending it at every one refused `While x is less than 10, repeat: The x becomes x + 1.` inside `If x is not void`, where nothing can go wrong.
 
 - **Records are structural; objects are nominal.** A record is data, the same type as any record of its shape; an object is a thing, the same type only as an object of its name.
 

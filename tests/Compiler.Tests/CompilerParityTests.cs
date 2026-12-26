@@ -65,7 +65,7 @@ public class CompilerParityTests(ITestOutputHelper output, CompiledCufetCompiler
     : PipelineTestBase, IClassFixture<CompiledCufetCompiler>, IClassFixture<CompiledCufetChecker>
 {
     /// <summary>How many hand-written programs must build and print alike. Raised as it grows; never lowered.</summary>
-    private const int BuiltFloor = 603;
+    private const int BuiltFloor = 651;
 
     private static string[] PreludeArgs =>
         ["--prelude", Path.Combine(RepoRoot, "src", "Interpreter", "Prelude").Replace('\\', '/')];
@@ -79,6 +79,9 @@ public class CompilerParityTests(ITestOutputHelper output, CompiledCufetCompiler
         .. PipelineLimitsTests.Programs,
         // A new value for a narrowed name, which reads the name as the test left it (2026-12-25).
         .. PipelineNarrowingTests.Programs,
+        // Positions, and functions called through a value (2026-12-26).
+        .. PipelinePositionTests.Programs,
+        .. PipelineValueCallTests.Programs,
         // An object declared and never made, whose field is a map or holds one: its lookup's voidable was
         // registered while the structs were being written, and gcc met it undeclared (2026-12-12).
         "Define object pouch with (the map from number to series of number rows).\nState \"x\".",
@@ -795,6 +798,8 @@ public class CompilerParityTests(ITestOutputHelper output, CompiledCufetCompiler
         "Define object bag with (the series of number items):\n    Get payload as series of number:\n        Return one's items.\n    Done.\nDone.\nDefine held as a new bag { the items (a series of number with (1)) }.\nDefine shelves as a map from text to series of number.\nDefine jobs as a series of void function given (the series of number).\nDefine peek as a function given (the series of number row):\n    Define first-job as jobs.\n    Define shelf as (the entry for \"q\" in shelves) but void is (a series of number with (7)).\n    State shelf.\n    State the number of first-job.\n    Return held's payload.\nDone.\nState cast peek on (a series of number).\n",
         // A series of functions, and no function made anywhere (2026-11-19, docs/soundness/model/fuzz_cufet.py)
         "Define kept as a series of void function given (the series of number).\nState the number of kept.\nDefine lambda-made as a function given (the series of number row):\n    Bind void to inner, given (the series of number q):\n        Define spare as a series of void function given (the series of number).\n        State the number of spare.\n    Done.\n    Cast inner on (row).\nDone.\nCast lambda-made on (a series of number).\n",
+        // A function gives what it captured a new value: its own copy, fresh at every call (2026-12-26)
+        "Define object box with (the number size).\nBind void to outer, given (the number x, the (number or text) y):\n    Define b as a new box { the size 1 }.\n    Define seen as a series of number.\n    Bind void to bump:\n        The x becomes x + 1.\n        The size of b becomes 6.\n        Insert x into seen.\n        Bind void to inner:\n            The x becomes x * 10.\n            State x.\n        Done.\n        Cast inner.\n        Cast inner.\n        State \"{x} {the size of b}\".\n    Done.\n    Cast bump.\n    Cast bump.\n    Bind void to walk, given (the number n):\n        If n is 0, return.\n        The y becomes \"{n}\".\n        The x becomes x + n.\n        Cast walk on (n - 1).\n        State x.\n        If y is a text, state y.\n    Done.\n    Cast walk on (2).\n    Bind void to quiet:\n        The y becomes \"gone\".\n    Done.\n    Cast quiet.\n    State x.\n    State b.\n    State seen.\n    If y is a number, state y.\nDone.\nCast outer on (10, 4).\nDefine total as 1.\nDefine add as a function given (the number n):\n    The total becomes total + n.\n    Return total.\nDone.\nState cast add on (5).\nState cast add on (5).\nState total.",
     ];
 
     [Fact]

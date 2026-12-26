@@ -834,7 +834,7 @@ Remove 85 from scores.                        ← the first item equal to it
 The item n of scores becomes 100.
 ```
 
-A position past the end is an error where it runs.
+A position is a number: anything else is refused, and so is one that might be void. A position past the end is an error where it runs.
 
 ---
 
@@ -1853,7 +1853,7 @@ Otherwise, state "no score".
 Define n as (the entry for "alice" in ages but void is 0).
 ```
 
-- `is not void` narrows a name to its plain type in the arm, until it is set again.
+- `is not void` narrows a name to its plain type in the arm, until it is given a value that might be void.
 - A one-line guard that leaves narrows the rest of its block: after `If x is void, return …`, `x` is plain. `If x is void or y is void, return …` narrows both.
 - Each side of an `and` is checked knowing what the sides before it proved:
 
@@ -1901,7 +1901,7 @@ Otherwise, state x converted to text.    ← x is a fact here
 - **`is not a <type>`** narrows its arm to everything else, and a lone arm's `Otherwise` to the type tested. A tested union works the same way: `is not a (number or text)` leaves the other cases.
 - **A group of tests on one name**, `x is a number or x is a fact`, narrows to those cases, and `Otherwise` to the rest. Tests on different names, or a negated one, narrow nothing.
 - An open union's `Otherwise` is not narrowed.
-- Narrowing belongs to a name, and ends if it is set again. To narrow what an expression gives, name it first, or `Judge` it.
+- Narrowing belongs to a variable, and ends when it is given a value that might not pass the test: `The x becomes x + 1.` leaves a number a number. Another variable of the same name, such as a shadow or a loop's own, is not narrowed by it. To narrow what an expression gives, name it first, or `Judge` it.
 
 ---
 
@@ -2627,6 +2627,8 @@ Done.
 packing kale
 canceling ticket 17
 ```
+
+**The one task runs at the rabbit's `Done.`**, after every other line of the block. So a test above it counts in the task only if no line of the block gives the variable a value that might not pass; otherwise test inside the task.
 
 An automatic rabbit refuses a task that waits on nothing, a named task, a task given to it from inside one of its own tasks, and `for … in …` on any other rabbit's task.
 

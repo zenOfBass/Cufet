@@ -219,11 +219,6 @@ export const unions: Lesson = {
                     lines: [grace('Cufet can only keep track of a variable. Go through `answers` with `For each`, and ask about the variable it gives you.')],
                 },
                 {
-                    case: 'answer given a new value',
-                    when: a => refusedSaying(a, 'Check which it is first') && asksTheKind(added(a.code)) && /\bbecomes\b[^\n]*[*+]/i.test(added(a.code)),
-                    lines: [grace("Leave `answer` the way it is. Double it in the line that says it: `\"{answer * 2} hops\"`.")],
-                },
-                {
                     case: 'a number joined to words',
                     when: a => refusedSaying(a, 'you can only join text to text') || refusedSaying(a, 'use * with number and text')
                         || refusedSaying(a, "expected '.', but found the text"),
