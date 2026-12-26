@@ -256,6 +256,11 @@ export const text: Lesson = {
                     lines: [hopper('`Dofeed`? Both spaces got cut out! Cut at `"not "`, and the space after `Do` stays.')],
                 },
                 {
+                    case: 'every space gone',
+                    when: a => /\bDofeedtherabbits\b/i.test(said(a)),
+                    lines: [grace('Cutting at `" "` takes every space out, and `joined to` puts none back. Cut at `"not "` instead, and there are only two pieces to join.')],
+                },
+                {
                     case: 'back to front',
                     when: a => /\brabbits\.? *Do\b/.test(said(a)),
                     lines: [hopper("That's back to front! The first piece goes first.")],

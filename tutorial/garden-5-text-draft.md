@@ -141,6 +141,7 @@ Define sign as "Do not feed the rabbits.".
 | A `State` for each piece | Says it on two lines | **Grace:** Both pieces are there, on two lines. A sign wants them in one: use `joined to`. |
 | Cuts at `"not"` | Says `Do  feed the rabbits.` | **Grace:** Look closely: there are two spaces where `not` was. Cut at `"not "`, with a space after it, and one of them goes too. |
 | Cuts at `" not "` | Says `Dofeed the rabbits.` | **Hopper:** `Dofeed`? Both spaces got cut out! Cut at `"not "`, and the space after `Do` stays. |
+| Cuts at `" "`, and joins the words | Says `Dofeedtherabbits.` | **Grace:** Cutting at `" "` takes every space out, and `joined to` puts none back. Cut at `"not "` instead, and there are only two pieces to join. |
 | The second piece first | Says `feed the rabbits.Do` | **Hopper:** That's back to front! The first piece goes first. |
 | `State sign.` | Says the whole sign | **Hopper:** It still says `not`! That's the word I *ate*. |
 | Only one of the pieces | Says `Do`, or `feed the rabbits.` | **Hopper:** That's one piece! Now put the other one with it, using `joined to`. |

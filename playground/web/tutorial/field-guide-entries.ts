@@ -235,6 +235,19 @@ export const ENTRIES = [
         example: { code: 'State "clover" joined to "leaf".', says: ['cloverleaf'] },
         page: 'text-operations',
     },
+    // ── Books (the garden) ──────────────────────────────────────────────────────────────
+    {
+        id: 'math-book', name: 'Math', kind: 'value',
+        means: 'A book of number work. `ceiling` goes up to the next whole number, `floor` goes down, and `round` goes to the nearest. It has square roots and powers too.',
+        example: { code: "Pull a book on math.\n    State math's floor of (7 / 2).\n    State math's ceiling of (7 / 2).\nDone.", says: ['3', '4'] },
+        page: 'math',
+    },
+    {
+        id: 'pull-a-book', name: 'Pull a book', kind: 'instruction',
+        means: 'Opens a book: a set of tools already written. What it has can be used until its `Done.`, by the name of the book and `\'s`. Other books are about chance, collections, and more.',
+        example: { code: "Pull a book on math.\n    State math's round of (9.2).\nDone.", says: ['9'] },
+        page: 'pull',
+    },
     // ── Maps (the garden) ───────────────────────────────────────────────────────────────
     {
         id: 'map', name: 'Map', kind: 'value',

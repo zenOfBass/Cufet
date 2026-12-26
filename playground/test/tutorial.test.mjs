@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -218,6 +218,7 @@ const SAMPLES = {
     'the pieces, not joined': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState pieces.',
     'a piece on each line': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState the first of pieces.\nState the second of pieces.',
     'two spaces in the sign': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not".\nState the first of pieces joined to the second of pieces.',
+    'every space gone': 'Define sign as "Do not feed the rabbits.".\nDefine words as sign split by " ".\nState the first of words joined to the third of words joined to the fourth of words joined to the fifth of words.',
     'no space in the sign': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by " not ".\nState the first of pieces joined to the second of pieces.',
     'back to front': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState the second of pieces joined to the first of pieces.',
     'the sign as it was': 'Define sign as "Do not feed the rabbits.".\nState sign.',
@@ -390,6 +391,55 @@ const SAMPLES = {
     'bitten by hand': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nThe lunch\'s size becomes lunch\'s size - 2.\nState "It is {lunch\'s size} long.".',
     'in a hole, and maybe void': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State "{the entry for snack in garden}".\nDone.',
     'nowhere, and void too': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    If the entry for snack in garden is void, state "nowhere".\n    State the entry for snack in garden.\nDone.',
+    // ── Books ──
+    'each pile said beside its trips': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State "{pile}: {math\'s ceiling of (pile / 4)} trips".\n    Done.\nDone.',
+    'Math with a capital': 'Define piles as a series with (10, 7, 13).\nPull a book on Math.\n    For each pile in piles, repeat:\n        State Math\'s ceiling of (pile / 4).\n    Done.\nDone.',
+    'a curly apostrophe': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math’s ceiling of (pile / 4).\n    Done.\nDone.',
+    'the wrong brackets': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of [pile / 4].\n    Done.\nDone.',
+    'words put after the trips': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile / 4) trips.\n    Done.\nDone.',
+    'asked, but not said': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        math\'s ceiling of (pile / 4).\n    Done.\nDone.',
+    'the pile in quote marks': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of ("pile" / 4).\n    Done.\nDone.',
+    'a Done too many': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile / 4).\n    Done.\nDone.\nDone.',
+    'not four to a trip': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile / 3).\n    Done.\nDone.',
+    'four taken away': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile - 4).\n    Done.\nDone.',
+    'all the piles in one': 'Define piles as a series with (10, 7, 13).\nDefine total as 0.\nFor each pile in piles, repeat:\n    The total becomes total + pile.\nDone.\nPull a book on math.\n    State math\'s ceiling of (total / 4).\nDone.',
+    'the trips on one line': 'Define piles as a series with (10, 7, 13).\nDefine trips as a series of number.\nPull a book on math.\n    For each pile in piles, repeat:\n        Insert math\'s ceiling of (pile / 4) into trips.\n    Done.\nDone.\nState trips.',
+    'trips said too': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State "{math\'s ceiling of (pile / 4)} trips".\n    Done.\nDone.',
+    'the book pulled another way': 'Define piles as a series with (10, 7, 13).\nPull a book about math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile / 4).\n    Done.\nDone.',
+    'the book pulled in quote marks': 'Define piles as a series with (10, 7, 13).\nPull a book on "math".\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile / 4).\n    Done.\nDone.',
+    'another mark after the book': 'Define piles as a series with (10, 7, 13).\nPull a book on math:\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile / 4).\n    Done.\nDone.',
+    'the book still on the shelf': 'Define piles as a series with (10, 7, 13).\nFor each pile in piles, repeat:\n    State math\'s ceiling of (pile / 4).\nDone.',
+    'the book put back too soon': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\nDone.\nFor each pile in piles, repeat:\n    State math\'s ceiling of (pile / 4).\nDone.',
+    'one Done for two blocks': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile / 4).\nDone.',
+    'a ceiling that is nobody\'s': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State ceiling of (pile / 4).\n    Done.\nDone.',
+    'no of after the ceiling': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling (pile / 4).\n    Done.\nDone.',
+    'something the book does not have': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceil of (pile / 4).\n    Done.\nDone.',
+    'all three piles asked about': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (piles / 4).\n    Done.\nDone.',
+    'no loop through the piles': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    State math\'s ceiling of (pile / 4).\nDone.',
+    'another sign for dividing': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile divided by 4).\n    Done.\nDone.',
+    'the trips gone with the block': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        Define trips as math\'s ceiling of (pile / 4).\n    Done.\nDone.\nState trips.',
+    'nothing under the piles': 'Define piles as a series with (10, 7, 13).',
+    'the piles changed': 'Define piles as a series with (10, 7, 12).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile / 4).\n    Done.\nDone.',
+    'a dot for the apostrophe': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math.ceiling of (pile / 4).\n    Done.\nDone.',
+    'a hole with no quote marks round it': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State {math\'s ceiling of (pile / 4)}.\n    Done.\nDone.',
+    'worked out, and never said': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        Define trips as math\'s ceiling of (pile / 4).\n    Done.\nDone.',
+    'one sum with typed numbers': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    State math\'s round of (9.2).\nDone.',
+    'part of a trip left over': 'Define piles as a series with (10, 7, 13).\nBind number to trips, given (the number x):\n    Return (x + 3) / 4.\nDone.\nFor each pile in piles, repeat:\n    State cast trips on (pile).\nDone.',
+    'one more than the floor': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s floor of (pile / 4) + 1.\n    Done.\nDone.',
+    'the trips worked out by hand': 'Define piles as a series with (10, 7, 13).\nState 3.\nState 2.\nState 4.',
+    'one pile at a time': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    State math\'s ceiling of (the first of piles / 4).\n    State math\'s ceiling of (the second of piles / 4).\n    State math\'s ceiling of (the third of piles / 4).\nDone.',
+    'the trips without the book': 'Define piles as a series with (10, 7, 13).\nFor each pile in piles, repeat:\n    If pile % 4 is 0, state pile / 4.\n    Otherwise, state (pile - pile % 4) / 4 + 1.\nDone.',
+    'the words of the asking': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State "math\'s ceiling of (pile / 4)".\n    Done.\nDone.',
+    'rounded, and one left behind': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s round of (pile / 4).\n    Done.\nDone.',
+    'rounded down': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s floor of (pile / 4).\n    Done.\nDone.',
+    'divided outside the brackets': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile) / 4.\n    Done.\nDone.',
+    'half trips': 'Define piles as a series with (10, 7, 13).\nFor each pile in piles, repeat:\n    State pile / 4.\nDone.',
+    'only how many in each pile': 'Define piles as a series with (10, 7, 13).\nFor each pile in piles, repeat:\n    State pile.\nDone.',
+    'multiplied': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile * 4).\n    Done.\nDone.',
+    'the sum upside down': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (4 / pile).\n    Done.\nDone.',
+    'all the trips together': 'Define piles as a series with (10, 7, 13).\nDefine trips as 0.\nPull a book on math.\n    For each pile in piles, repeat:\n        The trips becomes trips + math\'s ceiling of (pile / 4).\n    Done.\nDone.\nState trips.',
+    'the radishes three times': 'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (10 / 4).\n    Done.\nDone.',
+    'the trips and more': 'Define piles as a series with (10, 7, 13).\nDefine trips as 0.\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile / 4).\n        The trips becomes trips + math\'s ceiling of (pile / 4).\n    Done.\nDone.\nState trips.',
     // ── Unions ──
     'not in front': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If not answer is a number, state answer.\n    Otherwise, state "{answer * 2} hops".\nDone.',
     'no loop yet': 'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nIf answer is a number, state "{answer * 2} hops".\nOtherwise, state answer.',
@@ -548,6 +598,22 @@ const DONE = {
             'Define object carrot with (the number size, the text taste).\nBind void to the function bite unto carrot:\n    One\'s size becomes one\'s size - 1.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
             'Define object carrot with (the number size, the text taste).\nBind void to function bite unto carrot:\n    One\'s size becomes one\'s size - 1.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
             'Define object carrot with (the number size, the text taste):\n    Bind void to function bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+        ],
+    ],
+    books: [
+        [
+            'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile / 4).\n    Done.\nDone.',
+            'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State cast math\'s ceiling on (pile / 4).\n    Done.\nDone.',
+            'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        Define trips as math\'s ceiling of (pile / 4).\n        State trips.\n    Done.\nDone.',
+            'Pull a book on math.\n    Define piles as a series with (10, 7, 13).\n    For each pile in piles, repeat:\n        State math\'s ceiling of (pile / 4).\n    Done.\nDone.',
+            'Define piles as a series with (10, 7, 13).\nFor each pile in piles, repeat:\n    Pull a book on math.\n        State math\'s ceiling of (pile / 4).\n    Done.\nDone.',
+            'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each in piles, repeat:\n        State math\'s ceiling of (it / 4).\n    Done.\nDone.',
+            'Define piles as a series with (10, 7, 13).\nDefine load as 4.\nPull a book on math.\n    For each pile in piles, repeat:\n        Define trips as pile / load.\n        State math\'s ceiling of trips.\n    Done.\nDone.',
+            'Define piles as a series with (10, 7, 13).\nBind number to trips, given (the number pile):\n    Pull a book on math.\n        Return math\'s ceiling of (pile / 4).\n    Done.\nDone.\nFor each pile in piles, repeat:\n    State cast trips on (pile).\nDone.',
+            'Define piles as a series with (10, 7, 13).\nPull a book on math.\n    For each n in range 1 to 3, repeat:\n        State math\'s ceiling of (item n of piles / 4).\n    Done.\nDone.',
+            'Define piles as a series with (10, 7, 13).\nPull a book on math as sums.\n    For each pile in piles, repeat:\n        State sums\'s ceiling of (pile / 4).\n    Done.\nDone.',
+            'Define piles as a series with (10, 7, 13).\nPull a book on math.\nFor each pile in piles, repeat:\n    State math\'s ceiling of (pile / 4).\nDone.\nDone.',
+            'Define the series of number piles as a series of numbers with (10, 7, 13).\nPull a book on math.\n    For each pile in piles, repeat:\n        State "{math\'s ceiling of (pile / 4)}".\n    Done.\nDone.',
         ],
     ],
     unions: [
@@ -723,6 +789,26 @@ test('unions: the right words are not enough', () => {
     }
 });
 
+// The same for Books: each of these prints 3, 2, 4 and leaves one part of the task out.
+test('books: the right numbers are not enough', () => {
+    const given = 'Define piles as a series with (10, 7, 13).\n';
+    const pulled = body => `Pull a book on math.\n${body}\nDone.`;
+    const loop = body => `For each pile in piles, repeat:\n    ${body}\nDone.`;
+    const step = lessons.books.steps.find(s => s.kind === 'exercise');
+    for (const [rule, code] of [
+        ['the piles as they are', 'Define piles as a series with (11, 7, 13).\n' + pulled(loop("State math's ceiling of (pile / 4)."))],
+        ['a loop', given + pulled(['first', 'second', 'third'].map(which => `State math's ceiling of (the ${which} of piles / 4).`).join('\n'))],
+        ['the ceiling', given + pulled(loop("State math's floor of (pile / 4 + 3 / 4)."))],
+        ['a pile that came from the series', given + pulled("Define n as 0.\nDefine load as 4.\nRepeat:\n    Increment n by 1.\nUntil n is 1.\nState math's ceiling of (10 / load).\nState math's ceiling of (7 / load).\nState math's ceiling of (13 / load).")],
+        ['a sum the player left to Cufet', given + pulled(loop("If pile is 10, state math's ceiling of (2.5).\n    If pile is 7, state math's ceiling of (1.75).\n    If pile is 13, state math's ceiling of (3.25)."))],
+        ['letting the book answer', given + pulled(loop("Define asked as math's ceiling of (pile / 4).\n    If asked is 1 + 2, state 3.\n    Otherwise, state asked."))],
+    ]) {
+        const tried = attempt(code);
+        assert.deepEqual(tried.output.split('\n').filter(line => line.trim() !== ''), step.goal, `${rule}: this must print the goal, or it proves nothing`);
+        assert.equal(lessons.respond(step, tried).done, false, `accepted without ${rule}`);
+    }
+});
+
 // The names swapped over: the words are right, and Grace's plan is the one that was changed.
 test('records: the plan that changes has to be the copy', () => {
     const step = lessons.records.steps.find(s => s.kind === 'exercise');
@@ -750,7 +836,7 @@ test('the bubbles: code is shown exactly as it is written', () => {
     assert.ok(checked > 500, `only ${checked} lines were checked`);
 });
 
-for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions']) {
+for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions', 'books']) {
     test(`${name}: every reaction is what its sample gets`, () => {
         for (const step of lessons[name].steps) {
             if (step.kind !== 'exercise' && step.kind !== 'parsons') continue;
