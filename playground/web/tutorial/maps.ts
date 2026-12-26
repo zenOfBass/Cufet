@@ -417,15 +417,8 @@ export const maps: Lesson = {
         {
             kind: 'say', lines: [
                 hopper('No cake. The peas were *very* good, though.'),
-            ],
-        },
-
-        // ── Before it ends ──────────────────────────────────────────────────────────────────
-        {
-            kind: 'say', lines: [
-                hopper('Grace? Are *we* in the map?'),
-                grace("No. It's only things to eat."),
-                hopper('...Good.'),
+                grace('*Were?*'),
+                hopper('...We might need to change the map again.'),
             ],
         },
         { kind: 'map' },

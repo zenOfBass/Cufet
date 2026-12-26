@@ -222,14 +222,10 @@ in row three
 *Then he's back.*
 
 > **Hopper:** No cake. The peas were *very* good, though.
-
-## Before it ends
-
-> **Hopper:** Grace? Are *we* in the map?
 >
-> **Grace:** No. It's only things to eat.
+> **Grace:** *Were?*
 >
-> **Hopper:** ...Good.
+> **Hopper:** ...We might need to change the map again.
 
 *The map opens.*
 
