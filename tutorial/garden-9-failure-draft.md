@@ -88,7 +88,7 @@ Options: `Can't dig there.` (right); `Start digging!`, then `Can't dig there.`; 
 
 ## Beat 3: the reason (Predict)
 
-> **Hopper:** I told you *why* I can't dig there, too! It's still in there. Watch!
+> **Hopper:** I told you *why* I can't dig there, too! The reason's still in there. Watch!
 
 *Hopper writes:*
 
@@ -205,6 +205,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | --- | --- |
 | The same thing in other words (right, and is done) | **Grace:** In your own words, too! And I can still tell what went wrong, and where. |
 | Exception for failure | **Grace:** That's for another kind of trouble. What `dig` gives back is a failure, so it's `In case of failure:`. |
+| A failure thrown | **Hopper:** `dig` says when it fails, all by itself! Ask it in a `Try to:`, and say why in `In case of failure:`. |
 | Another word for In case of failure | **Hopper:** The words are `In case of failure:`! They go right after the `Try`'s own `Done.` |
 | A Try with no In case | **Grace:** That tries, but it doesn't say what to do if it fails. After the `Try`'s `Done.` comes `In case of failure:`, with a `Done.` of its own. |
 | But void is for a failure | **Grace:** `but void is` is for when nothing comes back. Something does come back here: a failure, with a reason in it. Use `Try to:` and `In case of failure:`. |
@@ -215,8 +216,10 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | The reason asked for without a Try | **Grace:** There's only a failure to ask about inside `In case of failure:`, and that comes after a `Try to:`. |
 | In case before the Try | **Hopper:** The `Try to:` goes first! Then `In case of failure:`, for if it goes wrong. |
 | More than one failure | **Hopper:** It's `In case of failure:`, just the one! |
+| In case with no Try at all | **Grace:** There's no `Try to:` for that to go with. The line that casts `dig` goes inside a `Try to:`, and `In case of failure:` comes after its `Done.` |
 | No Done before In case | **Grace:** The `Try to:` needs its own `Done.`, just before `In case of failure:`. |
 | Try without to | **Hopper:** It's `Try to:`, with a `to`! |
+| A name for the failure | **Grace:** You don't have to name it. It's just `In case of failure:`, and in there it's always called `the failure`. |
 | In case of failure without its colon | **Grace:** `In case of failure:` ends with a colon, and what to do goes on the lines under it. |
 | More on the line after Try to | **Grace:** `Try to:` is a line of its own, and it ends with a colon. What to try goes on the lines under it. |
 | Three Dones, and one missing | **Hopper:** You need three of them! A `Done.` for the `Try`, one for `In case of failure`, and one for the loop. |
@@ -229,6 +232,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Message with no the | **Grace:** It needs a `the` in front: `the message of the failure`. |
 | The message of nothing | **Hopper:** The message of *what?* Say all of it: `the message of the failure`! |
 | Another word for message | **Grace:** The words in a failure are called its `message`: `the message of the failure`. |
+| The reason by another name | **Grace:** In a failure, the reason is called its `message`. Ask for `the message of the failure`. |
 | Dig with no cast | **Hopper:** `dig` is a function, so it needs a `cast`: `cast dig on (spot)`! |
 | Cast dig without on | **Grace:** The place goes after an `on`: `cast dig on (spot)`. |
 | Holes with no quote marks round them | **Hopper:** Holes only work inside quote marks! Put one at the start, and one at the end. |
@@ -242,6 +246,8 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Every place at once | **Hopper:** That's all of them at once! Go through them one at a time, and try to dig. |
 | Dug at the word spot | **Hopper:** That digs at the same words every time! Give it the variable, with no quote marks: `cast dig on (spot)`. |
 | Stopped at the wall | **Hopper:** It stopped at the wall, and never tried the rest! Put the `Try` *inside* the loop, so every place gets its own. |
+| Only the reasons typed in | **Grace:** Right words, and `dig` gave you the minutes! But you typed the reasons in yourself. Let the failure give you those. |
+| Only the minutes typed in | **Grace:** Right words, and the failure gave you the reasons! But you typed the minutes in yourself. Let `dig` give you those. |
 | The reasons typed in | **Grace:** Right words! But you typed them in yourself. Let `dig` give you the minutes, and let the failure give you the reason. |
 | One place after another | **Grace:** Right words! But he might try more places yet. Go through `spots` with `For each`, and it won't matter how many there are. |
 | A stand-in for the reason | **Grace:** That only puts something in its place, and we need to know *why* it failed. Use `Try to:` and `In case of failure:`. |
@@ -252,6 +258,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | The gate left out | **Hopper:** Where's the gate? That one *worked!* Say how many minutes it takes, inside the `Try`. |
 | The failures left out | **Grace:** That's the one that worked. For the others, say the reason, inside `In case of failure:`. |
 | Twenty of what | **Hopper:** Twenty *what?* Put `minutes` after it! |
+| Only one minute | **Hopper:** Twenty *minute?* It's `minutes`, with an `s`! |
 | The places and more | **Grace:** Everything we need is there, and then some. Say one line for each place. |
 | Where it failed, but not why | **Grace:** That's where we can't dig. But *why* can't we? Ask for `the message of the failure`. |
 

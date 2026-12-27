@@ -53,6 +53,10 @@ const asksWhy = (code: string) => /\bmessage\s+of\b/i.test(withoutWords(code));
 /** A place, its minutes or its reason is typed into what the player wrote: they did the work. */
 const workedOutByHand = (code: string) =>
     /\b20\b|\b(?:stones|roots|somebody|wall|gate|oak|hedge)\b/i.test(added(code));
+/** Which half of the work was typed in: the minutes, or the reasons. */
+const typedMinutes = (code: string) => /\b20\b/.test(added(code));
+const typedReasons = (code: string) => /\b(?:stones|roots|somebody)\b/i.test(added(code));
+const castsDig = (code: string) => /\bcast\s+dig\s+on\b/i.test(withoutWords(added(code)));
 /** With Hopper's lines as they were and nothing typed in, a reason can only have come out of a failure. */
 const asksDig = (a: Attempt) => asWritten(a.code) && loops(added(a.code)) && !workedOutByHand(a.code);
 
@@ -121,7 +125,7 @@ export const failure: Lesson = {
         },
 
         // ── Beat 3: the reason ──────────────────────────────────────────────────────────────
-        { kind: 'say', lines: [hopper('I told you *why* I can\'t dig there, too! It\'s still in there. Watch!')] },
+        { kind: 'say', lines: [hopper('I told you *why* I can\'t dig there, too! The reason\'s still in there. Watch!')] },
         {
             kind: 'write', who: 'hopper',
             code: `${DIG_ONE}Try to:\n    State cast dig on ("by the wall").\n    State "Start digging!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.`,
@@ -200,8 +204,15 @@ export const failure: Lesson = {
                     lines: [grace("That's for another kind of trouble. What `dig` gives back is a failure, so it's `In case of failure:`.")],
                 },
                 {
+                    // `throw "too many stones".`: another language's way of saying what `dig` says with `return a failure`.
+                    case: 'a failure thrown',
+                    when: a => a.outcome === 'refused' && /\b(?:throw|raise)\b/i.test(withoutTexts(added(a.code))),
+                    lines: [hopper("`dig` says when it fails, all by itself! Ask it in a `Try to:`, and say why in `In case of failure:`.")],
+                },
+                {
                     case: 'another word for In case of failure',
-                    when: a => a.outcome === 'refused' && tries(a.code) && !/\bIn\s+case\s+of\b/i.test(withoutTexts(a.code))
+                    // `Try:` with an `Except failure:` under it: Cufet stops at the `Except`, before it minds the `to`.
+                    when: a => a.outcome === 'refused' && (tries(a.code) || (/^\s*Try\b/im.test(a.code) && refusedSaying(a, "isn't a word Cufet knows to start a line with"))) && !/\bIn\s+case\s+of\b/i.test(withoutTexts(a.code))
                         && /^\s*(?:On|If|When|Catch|Except|Otherwise|Else|But|In)\b[^\n]*$/im.test(withoutTexts(added(a.code)).replace(/^\s*If\s+(?:spot|the\s+spot)\b.*$/gim, '')),
                     lines: [hopper("The words are `In case of failure:`! They go right after the `Try`'s own `Done.`")],
                 },
@@ -252,6 +263,11 @@ export const failure: Lesson = {
                     lines: [hopper("It's `In case of failure:`, just the one!")],
                 },
                 {
+                    case: 'In case with no Try at all',
+                    when: a => refusedSaying(a, "but found the word 'case'") && !/^\s*Try\b/im.test(a.code),
+                    lines: [grace("There's no `Try to:` for that to go with. The line that casts `dig` goes inside a `Try to:`, and `In case of failure:` comes after its `Done.`")],
+                },
+                {
                     case: 'no Done before In case',
                     when: a => refusedSaying(a, "but found the word 'case'"),
                     lines: [grace("The `Try to:` needs its own `Done.`, just before `In case of failure:`.")],
@@ -260,6 +276,11 @@ export const failure: Lesson = {
                     case: 'Try without to',
                     when: a => refusedSaying(a, "expected 'to', but found") && /^\s*Try\b(?!\s+to\b)/im.test(a.code),
                     lines: [hopper("It's `Try to:`, with a `to`!")],
+                },
+                {
+                    case: 'a name for the failure',
+                    when: a => refusedSaying(a, "expected ':', but found") && /\bIn\s+case\s+of\s+(?:a\s+)?failure\s*(?:\(|as\b)/i.test(withoutTexts(a.code)),
+                    lines: [grace("You don't have to name it. It's just `In case of failure:`, and in there it's always called `the failure`.")],
                 },
                 {
                     case: 'In case of failure without its colon',
@@ -324,6 +345,11 @@ export const failure: Lesson = {
                     lines: [grace("The words in a failure are called its `message`: `the message of the failure`.")],
                 },
                 // Asking dig
+                {
+                    case: 'the reason by another name',
+                    when: a => a.outcome === 'refused' && /'(?:the )?(?:reason|problem|cause|why|error|trouble|explanation)' isn't defined/.test(a.output),
+                    lines: [grace("In a failure, the reason is called its `message`. Ask for `the message of the failure`.")],
+                },
                 {
                     case: 'dig with no cast',
                     when: a => refusedSaying(a, "and a function runs with 'cast'"),
@@ -392,6 +418,16 @@ export const failure: Lesson = {
                     lines: [hopper("It stopped at the wall, and never tried the rest! Put the `Try` *inside* the loop, so every place gets its own.")],
                 },
                 {
+                    case: 'only the reasons typed in',
+                    when: a => sameWords(a, GOAL) && loops(added(a.code)) && typedReasons(a.code) && !typedMinutes(a.code) && castsDig(a.code),
+                    lines: [grace('Right words, and `dig` gave you the minutes! But you typed the reasons in yourself. Let the failure give you those.')],
+                },
+                {
+                    case: 'only the minutes typed in',
+                    when: a => sameWords(a, GOAL) && loops(added(a.code)) && typedMinutes(a.code) && !typedReasons(a.code) && asksWhy(added(a.code)),
+                    lines: [grace('Right words, and the failure gave you the reasons! But you typed the minutes in yourself. Let `dig` give you those.')],
+                },
+                {
                     case: 'the reasons typed in',
                     when: a => sameWords(a, GOAL) && workedOutByHand(a.code) && loops(added(a.code)),
                     lines: [grace('Right words! But you typed them in yourself. Let `dig` give you the minutes, and let the failure give you the reason.')],
@@ -440,6 +476,11 @@ export const failure: Lesson = {
                     case: 'twenty of what',
                     when: a => /\b20(?: \/|$)/.test(said(a)) && /\btoo many roots\b/.test(said(a)),
                     lines: [hopper('Twenty *what?* Put `minutes` after it!')],
+                },
+                {
+                    case: 'only one minute',
+                    when: a => /\b20 minute(?: \/|$)/.test(said(a)),
+                    lines: [hopper("Twenty *minute?* It's `minutes`, with an `s`!")],
                 },
                 {
                     case: 'the places and more',
