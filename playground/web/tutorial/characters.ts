@@ -674,6 +674,10 @@ const PATCH = [
     String.raw` r   r   r  o o  r   r   r `,
     String.raw` v   v   v       v   v   v `,
 ];
+/** Six heads of lettuce in a row, each row by row from the top: `&` for the outer leaves, `@` for the pale ones inside. */
+const LETTUCE = [' ,&&&, ', '(&@@@&)', '&@@@@@&', '`&@@@&\''].map(row => Array(6).fill(row).join(' '));
+/** What a patch is drawn from. */
+const rowsOf = (patch: { of: 'strawberries' | 'lettuce' }) => patch.of === 'lettuce' ? LETTUCE : PATCH;
 /** How long one heave takes, and how many bring the turnip up. */
 const HEAVE = 0.75, HEAVES = 4;
 /** From one morning to the next: how long the sun takes to go over, and when the moon follows it, and how long that takes. */
@@ -715,8 +719,8 @@ export class Characters {
     private post: keyof typeof SIGN | null = null;
     /** The turnip in the middle of the strip: when they began to heave (Infinity: not yet), or null for no turnip. */
     private stuck: number | null = null;
-    /** The strawberries, in the middle of the strip, and how many have been eaten from each side; or null for none. */
-    private patch: { ripe: boolean; eaten: number } | null = null;
+    /** The strawberries, or the lettuces, in the middle of the strip, and how many have been eaten from each side; or null for none. */
+    private patch: { of: 'strawberries' | 'lettuce'; ripe: boolean; eaten: number } | null = null;
     /** When the sun last set off over the garden, with the moon after it, on the way to the next morning. */
     private skySince = -Infinity;
     /** When it started to rain, or Infinity while it is dry. */
@@ -963,17 +967,23 @@ export class Characters {
     }
 
     /** A strawberry patch, in the ground between the rabbits. */
-    strawberries(are: 'green' | 'ripe'): void { this.patch = { ripe: are === 'ripe', eaten: 0 }; this.stale = true; }
+    strawberries(are: 'green' | 'ripe'): void { this.patch = { of: 'strawberries', ripe: are === 'ripe', eaten: 0 }; this.stale = true; }
 
-    /** Both rabbits hop to the strawberries, one on each side, and eat their way in: `munch` is called at each one. */
+    /** Heads of lettuce, in the ground between the rabbits. */
+    lettuces(): void { this.patch = { of: 'lettuce', ripe: true, eaten: 0 }; this.stale = true; }
+
+    /** Both rabbits hop to what grows there, one on each side, and eat their way in: `munch` is called at each one. */
     async feast(munch: () => void): Promise<void> {
         const patch = this.patch;
         if (patch === null) return;
         if (this.still.matches) { patch.eaten = 3; this.stale = true; return; }
-        const half = PATCH[0]!.length / 2 * this.grid.cellWidth / this.grid.unit;
-        await Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(Math.sign(rabbit.home) * (half + 0.45), this.clock))), wait(6000)]);
+        const cell = this.grid.cellWidth / this.grid.unit, half = rowsOf(patch)[0]!.length / 2 * cell;
+        const upTo = (at: number) => Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(Math.sign(rabbit.home) * (at + 0.45), this.clock))), wait(6000)]);
+        await upTo(half);
         for (const rabbit of this.rabbits) rabbit.faceTowards(-Math.sign(rabbit.home));
         for (let i = 0; i < 3; i++) {
+            // The next lettuce is a hop further in; a strawberry plant is within reach.
+            if (i > 0 && patch.of === 'lettuce') await upTo(half - 8 * i * cell);
             for (const rabbit of this.rabbits) rabbit.start('nibble', this.clock);
             await wait(450);
             munch();
@@ -1159,7 +1169,7 @@ export class Characters {
                 const k = 0.5 + 0.22 * wave;
                 if (wave > -0.35) put(wave > 1.1 ? '~' : wave > 0.3 ? '-' : '.', rgb(70 * k, 130 * k, 190 * k));
             } else {
-                if (carrot() || sign() || turnip() || strawberry() || drop()) continue;
+                if (carrot() || sign() || turnip() || strawberry() || lettuce() || drop()) continue;
                 // The ground: this letter is the new one's, or still the old one's.
                 const scene = scatter(column * 5.3 + row * 2.9 + 0.5) < this.blend ? this.scene : this.before;
                 const tall = scene === 'garden' ? 0.32 : 0.2;
@@ -1254,7 +1264,7 @@ export class Characters {
             // The strawberries, a letter to a cell. An unripe berry on the big plants is an `o`; a ripe one is red
             // and two letters high, and an eaten one is gone.
             function strawberry(): boolean {
-                if (patch === null) return false;
+                if (patch?.of !== 'strawberries') return false;
                 const line = PATCH[PATCH.length - 1 - Math.floor(wy / (font / unit))];
                 const at = column - Math.floor(middle / cellWidth) + (PATCH[0]!.length - 1) / 2, letter = line?.[at];
                 if (letter === undefined || letter === ' ') return false;
@@ -1267,6 +1277,18 @@ export class Characters {
                 const berry = Math.min(at - 1, PATCH[0]!.length - 2 - at) / 4;
                 if (berry < patch.eaten || (letter === 'v' && !patch.ripe)) return false;
                 put(!patch.ripe ? 'o' : letter === 'r' ? '%' : 'V', patch.ripe ? rgb(228, 58, 62) : rgb(190, 215, 130));
+                return true;
+            }
+            // The lettuces, eaten from the outside in, a head at a time.
+            function lettuce(): boolean {
+                if (patch?.of !== 'lettuce') return false;
+                const line = LETTUCE[LETTUCE.length - 1 - Math.floor(wy / (font / unit))];
+                const at = column - Math.floor(middle / cellWidth) + (LETTUCE[0]!.length - 1) / 2, letter = line?.[at];
+                if (letter === undefined || letter === ' ') return false;
+                const head = Math.floor(at / 8);
+                if (Math.min(head, 5 - head) < patch.eaten) return false;
+                const k = 0.8 + 0.2 * scatter(column * 2.3 + row * 5.1);
+                put(letter, letter === '@' ? rgb(175 * k, 225 * k, 120 * k) : rgb(110 * k, 190 * k, 85 * k));
                 return true;
             }
             function grass(dusk: number): void {
@@ -1305,7 +1327,7 @@ export class Characters {
                 const at = scatter(column * 1.7 + 0.3);
                 if (!isFlower(column)) return;
                 if (stuck !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= TURNIP[0]!.length / 2) return;     // none in the turnip
-                if (patch !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= PATCH[0]!.length / 2) return;     // or among the strawberries
+                if (patch !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= rowsOf(patch)[0]!.length / 2 + 1) return;     // or among the strawberries, or the lettuces
                 const height = 0.45 + 0.9 * scatter(column * 2.9), sway = Math.sin(clock * 1.2 + column * 0.7) * 0.06;
                 // ★ The head is the row the stem ends in, half a row either side. A band thinner than a
                 // row missed some rows altogether, and those flowers were stems with no head.

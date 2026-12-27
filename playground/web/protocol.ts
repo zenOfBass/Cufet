@@ -11,14 +11,24 @@
 // WasmMainJSPath and copies it verbatim), so it reaches these through JSDoc `@typedef` imports
 // under `// @ts-check` — the same types, checked the same way.
 
-/** Which of the runtime's three entry points a request wants. */
-export type RequestKind = 'run' | 'check' | 'tokens';
+/** Which of the runtime's entry points a request wants. `run-asking` runs a program that can be asked for more input. */
+export type RequestKind = 'run' | 'run-asking' | 'check' | 'tokens';
 
 /** A question for the runtime. `id` comes back on the answer, and is how the two are paired. */
 export interface RuntimeRequest {
     id: number;
     kind: RequestKind;
     source: string;
+    /** For `run-asking`: what the person has typed so far, each line with its '\n', and whether that is all. */
+    typed?: string;
+    ended?: boolean;
+}
+
+/** What `run-asking` answers, as JSON: what was printed up to each line it was given, and after the last. */
+export interface AskingAnswer {
+    /** It stopped at a read, with nothing more typed. */
+    waiting: boolean;
+    printed: string[];
 }
 
 /** The runtime answered. `result` is whatever that entry point returns, always a string. */

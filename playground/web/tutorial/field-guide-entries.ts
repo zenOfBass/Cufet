@@ -344,6 +344,19 @@ export const ENTRIES = [
         example: { code: 'State "One bean.\\nTwo beans.".', says: ['One bean.', 'Two beans.'] },
         page: 'text',
     },
+    // ── Reading input (the garden) ──────────────────────────────────────────────────────
+    {
+        id: 'the-input', name: 'The input', kind: 'value',
+        means: 'What is typed while a program is running. `read a line from the input` stops, waits for a line, and gives it as a text. If no more is coming, it gives `void`.',
+        example: { code: 'State "Who goes there?".\nDefine name as read a line from the input but void is "Nobody".\nState "{name}!".', says: ['Who goes there?', 'Nobody!'] },
+        page: 'input',
+    },
+    {
+        id: 'converted-to-number', name: 'Converted to number', kind: 'instruction',
+        means: 'Makes a number out of a text. A text that is not a number gives `void`, so it needs a `but void is`.',
+        example: { code: 'State "25" converted to number but void is 0.\nState "lots" converted to number but void is 0.', says: ['25', '0'] },
+        page: 'converted-to',
+    },
 ] as const satisfies readonly Entry[];
 
 /** An entry's name in a lesson's `find` step: a misspelled one does not compile. */

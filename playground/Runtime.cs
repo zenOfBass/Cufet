@@ -25,9 +25,88 @@ public static partial class Runtime
     // error, an uncaught exception) is part of the ANSWER here, not an exception to propagate
     // into JavaScript: the playground wants to show the message the same way a terminal would.
     [JSExport]
-    internal static string Run(string source)
+    internal static string Run(string source) => Execute(source, new StringReader(""), new StringWriter());
+
+    // The same, for a page that can ask: `typed` is what the person has typed so far, each line with
+    // its '\n', and `ended` says there will be no more. A program that reads past it stops there, and
+    // the answer says it is waiting; the page asks, and calls again with one more line.
+    //
+    // ★ It is run again FROM THE START each time. A worker inside a synchronous Execute cannot be sent
+    // the line (see worker.js, on why Stop kills it), and a program given the same lines prints the
+    // same things, so what the person sees is a program that paused. ⚠ Not for one that writes files
+    // before it reads: that part is done again. The tutorial's lesson on input has none, and the
+    // playground does not call this.
+    //
+    // Answers {"waiting":…,"printed":[…]}: what it printed up to each line it was given, up to being
+    // told there are no more, and after the last, so the page can show what was typed where it was asked for.
+    [JSExport]
+    internal static string RunAsking(string source, string typed, bool ended)
     {
         var output = new StringWriter();
+        var input  = new AskingReader(typed, ended, output);
+        try { Execute(source, input, output); }
+        catch (Exception) when (input.AskedAt >= 0) { /* it asked, and was left there */ }
+        // What it printed is what it had printed when it asked: a program being left can print more
+        // on the way out, from an unmaker.
+        string all = input.AskedAt >= 0 ? output.ToString()[..input.AskedAt] : output.ToString();
+
+        var answer = new System.Text.StringBuilder("{\"waiting\":").Append(input.AskedAt >= 0 ? "true" : "false").Append(",\"printed\":[");
+        int from = 0;
+        foreach (int upTo in input.GivenAt.Append(all.Length))
+        {
+            answer.Append(JsonString(all[from..upTo])).Append(',');
+            from = upTo;
+        }
+        answer.Length--;
+        return answer.Append("]}").ToString();
+    }
+
+    private sealed class NothingTypedYet : Exception;
+
+    // Hands out what was typed, a line at a time, and stops the program at the first read past it.
+    private sealed class AskingReader(string typed, bool ended, StringWriter output) : TextReader
+    {
+        private int  _next;
+        private bool _toldOfEnd;
+
+        // How much had been printed when each line was given out (and when it was told there are no more), and when it asked for one more (-1: it didn't).
+        public List<int> GivenAt { get; } = [];
+        public int AskedAt { get; private set; } = -1;
+
+        public override string? ReadLine()
+        {
+            if (_next < typed.Length)
+            {
+                int end = typed.IndexOf('\n', _next);
+                var line = typed[_next..end];
+                _next = end + 1;
+                GivenAt.Add(output.GetStringBuilder().Length);
+                return line;
+            }
+            if (ended)
+            {
+                if (!_toldOfEnd) GivenAt.Add(output.GetStringBuilder().Length);
+                _toldOfEnd = true;
+                return null;
+            }
+            AskedAt = output.GetStringBuilder().Length;
+            throw new NothingTypedYet();
+        }
+
+        public override string ReadToEnd()
+        {
+            var all = new System.Text.StringBuilder();
+            while (ReadLine() is { } line) all.Append(line).Append('\n');
+            return all.ToString();
+        }
+
+        // Cufet reads by the line or all at once, never by the letter.
+        public override int Read() => throw new NotSupportedException();
+        public override int Peek() => throw new NotSupportedException();
+    }
+
+    private static string Execute(string source, TextReader input, StringWriter output)
+    {
         var kept   = _checked is { } last && last.Source == source ? last.Program : null;
         _checked   = null;
         try
@@ -68,7 +147,7 @@ public static partial class Runtime
             // Console, and Console.In throws PlatformNotSupported in a browser — there is no
             // stdin to read. Error goes to the same buffer as output so nothing a program writes
             // can silently vanish.
-            new CufetInterpreter(output, new StringReader(""), output).Execute(program);
+            new CufetInterpreter(output, input, output).Execute(program);
         }
         catch (Exception e) when (e is LexerException or ParseException or TypeException or RuntimeException)
         {

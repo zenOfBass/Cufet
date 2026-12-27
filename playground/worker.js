@@ -62,13 +62,14 @@ const { getAssemblyExports, getConfig } = await dotnet
 const exports = await getAssemblyExports(getConfig().mainAssemblyName);
 const runtime = exports.Cufet.Playground.Runtime;
 
-handle = ({ id, kind, source }) => {
+handle = ({ id, kind, source, typed, ended }) => {
     try {
         const started = performance.now();
         // ⚠ The fallthrough is `Run`, which is why `kind` is a union in protocol.ts rather than a
         // string. A misspelled kind did not fail here — it ran the visitor's program.
         const result = kind === 'check'  ? runtime.Check(source)
                      : kind === 'tokens' ? runtime.Tokens(source)
+                     : kind === 'run-asking' ? runtime.RunAsking(source, typed ?? '', ended ?? true)
                      :                     runtime.Run(source);
         self.postMessage({ id, ok: true, result, elapsed: performance.now() - started });
     } catch (e) {

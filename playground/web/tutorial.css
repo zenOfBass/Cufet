@@ -270,6 +270,24 @@ body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
 
 .question { font-family: var(--sans); font-weight: 600; margin: 0 0 10px; }
 
+/* A program that stopped to ask: a line to answer on, under what it said. */
+.output pre .typed { color: var(--accent); }
+.asking { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 12px; }
+.asking input {
+    flex: 1 1 12ch;
+    min-width: 0;
+    max-width: 32ch;
+    padding: 4px 8px;
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--text);
+    background: var(--bg-sunken);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+}
+.asking input:focus { outline: none; box-shadow: 0 0 0 1px var(--accent); }
+.asking button.chosen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
 .choices { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 
 .choices button { text-align: left; }

@@ -9,11 +9,14 @@
 // is lost but the run.
 
 import { isReady } from '../protocol';
-import type { RequestKind, RuntimeAnswer, RuntimeFailure, RuntimeSuccess } from '../protocol';
+import type { AskingAnswer, RequestKind, RuntimeAnswer, RuntimeFailure, RuntimeSuccess } from '../protocol';
 import type { Attempt } from './judge';
 
 /** How long a player's program may run. A tutorial program finishes in milliseconds. */
 export const TIME_LIMIT_MS = 5000;
+
+/** Asks the person for a line, showing what is printed so far. Null: no answer, and none to come. */
+export type Asker = (printed: string[], typed: string[]) => Promise<string | null>;
 
 type Reply = RuntimeSuccess | RuntimeFailure;
 type Waiting = { resolve: (answer: Reply | null) => void };
@@ -64,7 +67,7 @@ export class RuntimeClient {
     }
 
     /** One request. Null when the worker was replaced before it answered. */
-    private request(kind: RequestKind, source: string, limitMs?: number): Promise<Reply | null> {
+    private request(kind: RequestKind, source: string, limitMs?: number, typed?: string, ended?: boolean): Promise<Reply | null> {
         const worker = this.worker;
         if (!worker) return Promise.resolve(null);
         const id = this.nextId++;
@@ -80,7 +83,7 @@ export class RuntimeClient {
                     resolve(null);
                     this.replace();
                 }, limitMs);
-            worker.postMessage({ id, kind, source });
+            worker.postMessage({ id, kind, source, typed, ended });
         });
     }
 
@@ -94,6 +97,18 @@ export class RuntimeClient {
         return answer && answer.ok ? answer.result : null;
     }
 
+    /** Run `code` again, which has already run, with `answer` for the first line it reads and none after. */
+    async runWith(code: string, answer: string | null): Promise<Attempt> {
+        const reply = await this.request('run-asking', code, TIME_LIMIT_MS, answer === null ? '' : `${answer}\n`, true);
+        if (reply === null) return { code, outcome: 'timeout', output: '' };
+        if (!reply.ok) {
+            if (reply.fatal) this.replace();
+            return { code, outcome: 'died', output: reply.error };
+        }
+        const { printed } = JSON.parse(reply.result) as AskingAnswer;
+        return { code, outcome: 'ran', output: printed.join(''), typed: [answer], printed };
+    }
+
     /**
      * Run `code` the way the player's Run button does, and say what happened.
      *
@@ -101,8 +116,11 @@ export class RuntimeClient {
      * extension calls), not by reading the run's text: a program that runs and prints a sentence
      * that happens to look like an error is still a program that ran. The text shown is still the
      * run's, so the player sees exactly the message the command line would print.
+     *
+     * `ask` is called each time the program reads from the input and has been given nothing more. The
+     * time limit is on the program alone, never on the person.
      */
-    async attempt(code: string): Promise<Attempt> {
+    async attempt(code: string, ask: Asker = async () => null): Promise<Attempt> {
         if (code.trim() === '') return { code, outcome: 'empty', output: '' };
         await this.whenReady();
 
@@ -113,12 +131,22 @@ export class RuntimeClient {
                 catch { return false; }
             });
 
-        const answer = await this.request('run', code, TIME_LIMIT_MS);
-        if (answer === null) return { code, outcome: 'timeout', output: '' };
-        if (!answer.ok) {
-            if (answer.fatal) this.replace();
-            return { code, outcome: 'died', output: answer.error };
+        const lines: string[] = [];
+        for (let ended = false; ;) {
+            const answer = await this.request('run-asking', code, TIME_LIMIT_MS, lines.map(line => `${line}\n`).join(''), ended);
+            if (answer === null) return { code, outcome: 'timeout', output: '' };
+            if (!answer.ok) {
+                if (answer.fatal) this.replace();
+                return { code, outcome: 'died', output: answer.error };
+            }
+            const { waiting, printed } = JSON.parse(answer.result) as AskingAnswer;
+            if (waiting) {
+                const line = await ask(printed, lines);
+                if (line === null) ended = true; else lines.push(line);
+                continue;
+            }
+            const typed = [...lines, ...(ended ? [null] : [])];
+            return { code, outcome: refused ? 'refused' : 'ran', output: printed.join(''), ...(typed.length > 0 ? { typed, printed } : {}) };
         }
-        return { code, outcome: refused ? 'refused' : 'ran', output: answer.result };
     }
 }

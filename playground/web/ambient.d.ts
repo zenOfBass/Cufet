@@ -56,6 +56,7 @@ interface CufetAssemblyExports {
         Playground: {
             Runtime: {
                 Run(source: string): string;
+                RunAsking(source: string, typed: string, ended: boolean): string;
                 Check(source: string): string;
                 Tokens(source: string): string;
                 /** Puts a file where a program can read it. Returns "" on success, else why not. */

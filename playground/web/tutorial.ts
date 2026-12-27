@@ -26,6 +26,7 @@ import { books } from './tutorial/books';
 import { failure } from './tutorial/failure';
 import { modules } from './tutorial/modules';
 import { files } from './tutorial/files';
+import { input } from './tutorial/input';
 import { escapeHtml, inline } from './tutorial/bubble-text';
 import { records } from './tutorial/records';
 import { text } from './tutorial/text';
@@ -369,6 +370,9 @@ const gardenMap = new GardenMap(
  */
 let goal: string[] | null = null;
 
+/** What is said over the goal, when it isn't "Make it say:". */
+let goalSays: string | null = null;
+
 /** The exercise's task in a sentence, while one is up: shown above the goal, kept just as long. */
 let task: string | null = null;
 
@@ -410,7 +414,7 @@ function showGoal(result?: HTMLElement): void {
     lines.className = 'goal';
     lines.textContent = goal.join('\n');
     const wanted = document.createElement('div');
-    wanted.append(faint(whichRun ? `Make it say, on ${whichRun.last}:` : 'Make it say:'), lines);
+    wanted.append(faint(whichRun ? `Make it say, on ${whichRun.last}:` : goalSays ?? 'Make it say:'), lines);
     const side = document.createElement('div');
     side.className = 'side-by-side';
     side.append(wanted);
@@ -420,6 +424,62 @@ function showGoal(result?: HTMLElement): void {
         side.append(got);
     }
     outputBox.append(side);
+}
+
+/** What a program printed, with what was typed where it asked for it, as a terminal shows them. */
+function transcript(printed: readonly string[], typed: readonly (string | null)[]): Node[] {
+    return printed.flatMap((words, i) => {
+        const shown: Node[] = [document.createTextNode(words)];
+        if (i < typed.length) {
+            const answer = document.createElement('span');
+            answer.className = 'typed';
+            answer.textContent = `${typed[i] ?? '(no answer)'}\n`;
+            shown.push(answer);
+        }
+        return shown;
+    });
+}
+
+/**
+ * The program has stopped to read from the input: a line to type in, right under what it has printed.
+ * Null when the player would rather not answer. `given` is typed for them, in a prediction.
+ */
+async function askPlayer(printed: string[], typed: string[], given?: string | null): Promise<string | null> {
+    const so = document.createElement('div');
+    const pre = document.createElement('pre');
+    pre.append(...transcript(printed, typed));
+    const form = document.createElement('form');
+    form.className = 'asking';
+    const line = document.createElement('input');
+    line.type = 'text';
+    line.autocomplete = 'off';
+    line.spellcheck = false;
+    line.setAttribute('aria-label', 'Your answer');
+    const answer = document.createElement('button'), none = document.createElement('button');
+    answer.textContent = 'Answer';
+    none.type = 'button';
+    none.textContent = 'No answer';
+    form.append(line, answer, none);
+    so.append(pre, form);
+    outputBox.replaceChildren();
+    if (goal || task) showGoal(so); else outputBox.append(so);
+    outputBox.scrollTop = outputBox.scrollHeight;
+
+    const shut = () => { for (const control of [line, answer, none]) control.disabled = true; };
+    if (given !== undefined) {
+        shut();
+        line.value = given ?? '';
+        if (given === null) none.classList.add('chosen');
+        await sleep(900);
+        return given;
+    }
+    line.focus();
+    const said = await new Promise<string | null>(resolve => {
+        form.addEventListener('submit', event => { event.preventDefault(); resolve(line.value); });
+        none.addEventListener('click', () => resolve(null));
+    });
+    shut();
+    return said;
 }
 
 function showAttempt(attempt: Attempt, guess?: string): void {
@@ -438,7 +498,10 @@ function showAttempt(attempt: Attempt, guess?: string): void {
     }
     const pre = document.createElement('pre');
     switch (attempt.outcome) {
-        case 'ran': pre.textContent = attempt.output || '(nothing)'; break;
+        case 'ran':
+            if (attempt.typed && attempt.printed) pre.append(...transcript(attempt.printed, attempt.typed));
+            else pre.textContent = attempt.output || '(nothing)';
+            break;
         case 'refused': pre.textContent = attempt.output; pre.className = 'refused'; break;
         case 'empty': pre.textContent = '(there is no program to run)'; break;
         case 'timeout': pre.textContent = `Stopped: still running after ${TIME_LIMIT_MS / 1000} seconds.`; pre.className = 'refused'; break;
@@ -452,11 +515,11 @@ function showAttempt(attempt: Attempt, guess?: string): void {
  * Run `code`, showing that work is going on if it takes a moment. Play-tested: a run took about two
  * seconds with nothing on screen to say so. A quick run shows nothing, so the box does not flicker.
  */
-async function attemptShowingWork(code: string, keepBox = false): Promise<Attempt> {
+async function attemptShowingWork(code: string, keepBox = false, given?: (string | null)[]): Promise<Attempt> {
     const running = document.createElement('p');
     running.className = 'running';
     running.innerHTML = '<span class="spinner" aria-hidden="true"></span>Running…';
-    const timer = setTimeout(() => {
+    let timer = setTimeout(() => {
         // `keepBox`: the box holds something still needed (the guess slots), so add below it.
         if (!keepBox) {
             outputBox.replaceChildren();
@@ -466,7 +529,13 @@ async function attemptShowingWork(code: string, keepBox = false): Promise<Attemp
     }, 200);
     for (const file of filesNamed(code)) filesTouched.add(file);
     try {
-        return await runtime.attempt(code);
+        return await runtime.attempt(code, async (printed, typed) => {
+            clearTimeout(timer);
+            running.remove();
+            const line = await askPlayer(printed, typed, given && (given[typed.length] ?? null));
+            timer = setTimeout(() => outputBox.append(running), 600);
+            return line;
+        });
     } finally {
         clearTimeout(timer);
         running.remove();
@@ -598,6 +667,9 @@ async function rabbitRun(who: Who): Promise<void> {
     runButton.classList.remove('by-rabbit');
 }
 
+/** What the player's last `player-run` did. */
+let lastRun: Attempt | null = null;
+
 async function playerRun(step: Extract<Step, { kind: 'player-run' }>): Promise<void> {
     lightRun(true);
     const pressed = runPressed();
@@ -606,7 +678,8 @@ async function playerRun(step: Extract<Step, { kind: 'player-run' }>): Promise<v
     lightRun(false);
     chain++;
     hideBubbles();
-    showAttempt(await attemptShowingWork(codeNow()));
+    lastRun = await attemptShowingWork(codeNow());
+    showAttempt(lastRun);
 }
 
 function questionLine(text: string): HTMLElement {
@@ -618,7 +691,7 @@ function questionLine(text: string): HTMLElement {
 
 async function predict(step: Extract<Step, { kind: 'predict' }>): Promise<void> {
     outputBox.replaceChildren();
-    const question = questionLine(step.asks === 'runs' ? 'Will it run?' : 'What will appear here?');
+    const question = questionLine(step.asks === 'runs' ? 'Will it run?' : step.typed ? 'What will it say next?' : 'What will appear here?');
     const choices = document.createElement('div');
     choices.className = 'choices';
     const buttons = step.options.map(option => {
@@ -663,7 +736,7 @@ async function predict(step: Extract<Step, { kind: 'predict' }>): Promise<void> 
     chain++;
     hideBubbles();
 
-    showAttempt(await attemptShowingWork(codeNow()), step.options[chosen]);
+    showAttempt(await attemptShowingWork(codeNow(), false, step.typed), step.options[chosen]);
     characters.react(chosen === step.correct ? 'happy' : 'listen');
     await say([...(step.reactions[chosen] ?? []), ...step.after]);
 }
@@ -793,7 +866,7 @@ class HintLadder {
  */
 async function untilDone(
     codeNow: () => string,
-    step: { done: (attempt: Attempt) => boolean; reactions: Reaction[]; hints: Line[][]; overRuns?: string[] },
+    step: { done: (attempt: Attempt) => boolean; reactions: Reaction[]; hints: Line[][]; overRuns?: string[]; tries?: (string | null)[] },
     restore: (code: string) => void,
 ): Promise<void> {
     const ladder = new HintLadder(step.hints);
@@ -828,6 +901,13 @@ async function untilDone(
             const attempt: Attempt = { ...await attemptShowingWork(codeNow()), ...(overRuns ? { run } : {}) };
             runButton.disabled = false;
             showAttempt(attempt);
+            // It asked, and was answered: how does it do with other answers?
+            if (step.tries && attempt.outcome === 'ran' && attempt.typed) {
+                runButton.disabled = true;
+                attempt.tries = [];
+                for (const answer of step.tries) attempt.tries.push(await runtime.runWith(attempt.code, answer));
+                runButton.disabled = false;
+            }
             ladder.attempted();
             if (attempt.code.trim() !== '') lastWithCode = attempt.code;
 
@@ -859,6 +939,7 @@ async function exercise(step: Extract<Step, { kind: 'exercise' }>): Promise<void
     if (step.start !== undefined) setCode(step.start);
     goal = step.goal ?? null;
     task = step.task ?? null;
+    goalSays = step.goalSays ?? null;
     if (goal || task) { outputBox.replaceChildren(); showGoal(); }
     setTyping(true);
     try {
@@ -867,6 +948,7 @@ async function exercise(step: Extract<Step, { kind: 'exercise' }>): Promise<void
     } finally {
         goal = null;
         task = null;
+        goalSays = null;
     }
     setTyping(false);
     await say(step.success);
@@ -1019,12 +1101,16 @@ async function play(lesson: Lesson): Promise<void> {
     // A new lesson starts on a clean page, not on the last lesson's program (play-tested).
     setCode('');
     outputBox.replaceChildren();
-    for (const [i, step] of lesson.steps.entries()) {
+    await playSteps(lesson.steps, lesson);
+}
+
+async function playSteps(steps: Step[], lesson: Lesson): Promise<void> {
+    for (const [i, step] of steps.entries()) {
         switch (step.kind) {
             case 'enter': await enter(step.who); break;
             case 'leave': await leave(step.who); break;
             case 'say': {
-                const next = lesson.steps[i + 1];
+                const next = steps[i + 1];
                 // ★ The bubbles that set a task do not hold it up: the editor opens while they are
                 // still showing, clicking through them is optional, and Run clears what is left.
                 // The task panel keeps the instruction (play-tested by every player, three times:
@@ -1064,6 +1150,8 @@ async function play(lesson: Lesson): Promise<void> {
             case 'heave': await characters.heave(() => speaker.key('sweep', 'rabbit')); break;
             case 'night': await characters.night(); break;
             case 'strawberries': characters.strawberries(step.are); break;
+            case 'lettuces': characters.lettuces(); break;
+            case 'either': await playSteps(lastRun && step.when(lastRun) ? step.then : step.otherwise, lesson); break;
             case 'feast': await characters.feast(() => speaker.key('delete', 'rabbit')); break;
             case 'map':
                 markDone(storage, placeOf(lesson));
@@ -1079,7 +1167,7 @@ async function play(lesson: Lesson): Promise<void> {
 
 const LESSONS: Lesson[] = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9];
 /** The garden's lessons, in no order: each is reached from the map. A place with none says it isn't written. */
-const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions, books, failure, modules, files];
+const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions, books, failure, modules, files, input];
 
 /**
  * The end of a lesson. With a lesson after it, a button goes on to it, and this resolves when it is

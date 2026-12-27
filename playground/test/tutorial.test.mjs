@@ -39,20 +39,44 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { failure } from './failure'; export { modules } from './modules'; export { files } from './files'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS, filesNamed, withoutFiles, runAfter } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { failure } from './failure'; export { modules } from './modules'; export { files } from './files'; export { input } from './input'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS, filesNamed, withoutFiles, runAfter } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
 });
 
 /** What the page's RuntimeClient.attempt does, in-process: refused is the CHECKER's say-so. */
-function attempt(code) {
+function attempt(code, ...answers) {
     if (code.trim() === '') return { code, outcome: 'empty', output: '' };
     const refused = runtime.Check(code).split('\n').some(line => {
         try { return JSON.parse(line).severity === 'error'; } catch { return false; }
     });
-    return { code, outcome: refused ? 'refused' : 'ran', output: runtime.Run(code) };
+    // As the page runs every program: `answers` are what the player types where it reads from the input
+    // (null: no answer), and there are no more after them.
+    const { waiting, printed } = JSON.parse(runtime.RunAsking(code, answers.filter(a => a !== null).map(a => `${a}\n`).join(''), true));
+    assert.equal(waiting, false);
+    const typed = [...answers.filter(a => a !== null), null].slice(0, printed.length - 1);
+    return { code, outcome: refused ? 'refused' : 'ran', output: printed.join(''), ...(typed.length > 0 ? { typed, printed } : {}) };
 }
+
+/** Run in `step`, where a program that asks is answered, and then tried with the page's own answers. */
+function attemptIn(step, code, answer = step.tries?.[0] ?? null) {
+    if (!step.tries) return attempt(code);
+    const tried = { ...answered(code, answer) };
+    if (tried.outcome === 'ran' && tried.typed) tried.tries = step.tries.map(other => answered(code, other));
+    return tried;
+}
+
+/** One program with one answer, run once however many tests want it: it writes nothing, so it can't differ. */
+function answered(code, answer) {
+    const key = JSON.stringify([code, answer]);
+    if (!already.has(key)) already.set(key, attempt(code, answer));
+    return already.get(key);
+}
+const already = new Map();
+
+/** What it printed; for a program that asked, what it said once it was answered. */
+const linesOf = tried => (tried.printed ? tried.printed.slice(1).join('') : tried.output).split('\n').filter(line => line.trim() !== '');
 
 /** Take away the files these programs name: they outlast the program that wrote them, as on the page. */
 function clearFiles(...codes) {
@@ -66,7 +90,7 @@ function clearFiles(...codes) {
  * the reaction `wanted`.
  */
 function play(step, code, wanted) {
-    if (!step.overRuns) { const tried = attempt(code); return { tried, got: lessons.respond(step, tried) }; }
+    if (!step.overRuns) { const tried = attemptIn(step, code); return { tried, got: lessons.respond(step, tried) }; }
     clearFiles(code);
     for (let run = 1; ; run++) {
         assert.ok(run < 10, `it never finishes:\n${code}`);
@@ -105,6 +129,42 @@ const SAMPLES = {
     'the letters counted': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all from the file "mornings.txt".\n    State "Day {the length of mornings}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     'read before there is a file': 'Try to:\n    Define mornings as read all lines from the file "mornings.txt".\n    Append "morning\\n" to the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     'two different files': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "morning.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    // Reading input
+    'the answer might be void': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input.\nDefine steps as answer converted to number but void is 0.\nState "You said {answer}.".\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'the number might be void': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'a number in place of the answer': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is 0.\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'a text in place of the number': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is "0".\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'ten taken from a text': 'State "How many steps away is the farmer?".\nDefine steps as read a line from the input but void is "0".\nState "{steps - 10} bites!".',
+    'a text compared with ten': 'State "How many steps away is the farmer?".\nDefine steps as read a line from the input but void is "0".\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'the input converted': 'State "How many steps away is the farmer?".\nDefine steps as read a line from the input converted to number.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'read and converted in one line': 'State "How many steps away is the farmer?".\nDefine steps as read a line from the input but void is "" converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'one variable for both': 'State "How many steps away is the farmer?".\nDefine steps as read a line from the input but void is "".\nThe steps becomes steps converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'another way to ask': 'Define answer as input("How many steps away is the farmer?").\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'Read as an instruction of its own': 'State "How many steps away is the farmer?".\nRead a line from the input.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'read from somewhere else': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the keyboard but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'read with some words missing': 'State "How many steps away is the farmer?".\nDefine answer as read the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'another way to convert': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer as number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'a variable called input': 'State "How many steps away is the farmer?".\nDefine input as read a line from the input but void is "".\nDefine steps as input converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'asking after a void that\'s gone': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nIf answer is void, state "Run!".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'the taking away said out loud': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "steps - 10 bites!".\nOtherwise, state "Run!".',
+    'the input itself': 'State "How many steps away is the farmer?".\nDefine answer as the input.\nState answer.',
+    'it never asked': 'Define steps as 25.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'asked more than once': 'State "How many steps away is the farmer?".\nDefine steps as (read a line from the input but void is "") converted to number but void is 0.\nDefine again as (read a line from the input but void is "") converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'no question': 'Define answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'all the steps for bites': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps} bites!".\nOtherwise, state "Run!".',
+    'the bites typed in': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "15 bites!".\nOtherwise, state "Run!".',
+    'eat or run the wrong way round': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is less than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'bites and running': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nState "Run!".',
+    'run, whatever the answer': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nState "Run!".',
+    'run too soon': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 20, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'bites below nothing': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nState "{steps - 10} bites!".',
+    'close, and nothing said': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".',
+    'close, and still eating': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Eat!".',
+    'ten steps, and still eating': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is 10 or more, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'no telling, and still eating': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 20.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+    'a bite count, and nothing else': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state steps - 10.\nOtherwise, state "Run!".',
+    'the answer said back': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nState answer.',
+    'answered, and nothing said': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.',
     'a file with no Try': 'Append "morning\\n" to the file "mornings.txt".\nDefine mornings as read all lines from the file "mornings.txt".\nState "Day {the number of mornings}.".\nIf the number of mornings is 3, state "They\'re ripe!".',
     'a file, and no In case': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\nDone.',
     'the mornings gone with the Try': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.\nState "Day {the number of mornings}.".\nIf the number of mornings is 3, state "They\'re ripe!".',
@@ -910,6 +970,14 @@ const DONE = {
             'Try to:\n    Append "x" to the file "m.txt".\n    Define marks as read all from the file "m.txt".\n    State "Day {the length of marks}.".\n    If the length of marks is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
         ],
     ],
+    input: [
+        ['State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+         'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is 10 or less, state "Run!".\nOtherwise, state "{steps - 10} bites!".',
+         'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is less than 11, state "Run!".\nIf steps is greater than 10, state "{steps - 10} bites!".',
+         'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nDefine bites as steps - 10.\nIf bites is greater than 0:\n    State "You have {bites} bites.".\nDone.\nOtherwise:\n    State "Run!".\nDone.',
+         'State "How many steps away is the farmer?".\nDefine steps as (read a line from the input but void is "") converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
+         'State "How many steps away is the farmer?".\nDefine answer as read a line from the input.\nIf answer is void, state "Run!".\nOtherwise:\n    Define steps as answer converted to number but void is 0.\n    If steps is greater than 10, state "{steps - 10} bites!".\n    Otherwise, state "Run!".\nDone.'],
+    ],
 };
 
 const backticked = text => [...text.matchAll(/`([^`]+)`/g)].map(m => m[1]);
@@ -1149,6 +1217,53 @@ test('files: the right words are not enough', () => {
     }
 });
 
+// The same for Reading input: each of these says the right thing when the answer is 25.
+test('input: the right words are not enough', () => {
+    const step = lessons.input.steps.find(s => s.kind === 'exercise');
+    const ask = 'State "How many steps away is the farmer?".\n', read = 'Define answer as read a line from the input but void is "".\n';
+    const convert = 'Define steps as answer converted to number but void is 0.\n', bites = 'state "{steps - 10} bites!".\n';
+    for (const [rule, code] of [
+        ['the question', `${read}${convert}If steps is greater than 10, ${bites}Otherwise, state "Run!".`],
+        ['reading once', `${ask}${read}${convert}Define again as read a line from the input but void is "".\nIf steps is greater than 10, ${bites}Otherwise, state "Run!".`],
+        ['working out the bites', `${ask}${read}${convert}If steps is greater than 10, state "15 bites!".\nOtherwise, state "Run!".`],
+        ['running at ten', `${ask}${read}${convert}If steps is 10 or more, ${bites}Otherwise, state "Run!".`],
+        ['running at four', `${ask}${read}${convert}If steps is 4, state "Eat!".\nOtherwise, if steps is greater than 10, ${bites}Otherwise, state "Run!".`],
+        ['running when it is not a number', `${ask}${read.replace('""', '"0"')}Define steps as answer converted to number but void is 20.\nIf steps is greater than 10, ${bites}Otherwise, state "Run!".`],
+        ['running when there is no answer', `${ask}${read.replace('""', '"20"')}${convert}If steps is greater than 10, ${bites}Otherwise, state "Run!".`],
+    ]) {
+        const tried = attemptIn(step, code);
+        assert.deepEqual(linesOf(tried), step.goal, `${rule}: this must say the goal, or it proves nothing\n${tried.output}`);
+        assert.equal(lessons.respond(step, tried).done, false, `accepted without ${rule}`);
+    }
+    // It never reads, so it says the goal whatever is typed.
+    assert.equal(lessons.respond(step, attemptIn(step, `${ask}State "15 bites!".`)).done, false, 'accepted without reading');
+});
+
+test('input: right whatever the player answers, and the rabbits do as it says', () => {
+    const step = lessons.input.steps.find(s => s.kind === 'exercise'), either = lessons.input.steps.find(s => s.kind === 'either');
+    for (const code of DONE.input[0])
+        for (const [answer, eats] of [['25', true], ['11', true], ['1000', true], [' 25 ', true], ['10', false], ['0', false], ['-3', false], ['lots', false], ['', false], [null, false]]) {
+            const tried = attemptIn(step, code, answer);
+            assert.ok(lessons.respond(step, tried).done, `not done when the player answers ${JSON.stringify(answer)}:\n${code}`);
+            assert.equal(either.when(tried), eats, `${JSON.stringify(answer)}: ${tried.output}`);
+        }
+});
+
+// A program that asks: run again from the start with each line typed, as if it had only stopped.
+test('the program stops where it asks, and goes on with the answer', () => {
+    const asking = (code, typed, ended) => JSON.parse(runtime.RunAsking(code, typed, ended));
+    const code = 'State "Who?".\nDefine who as read a line from the input but void is "nobody".\nState "And?".\nDefine other as read a line from the input but void is "nobody".\nState "{who}, {other}.".';
+    assert.deepEqual(asking(code, '', false), { waiting: true, printed: ['Who?\n'] });
+    assert.deepEqual(asking(code, 'Grace\n', false), { waiting: true, printed: ['Who?\n', 'And?\n'] });
+    assert.deepEqual(asking(code, 'Grace\nHopper\n', false), { waiting: false, printed: ['Who?\n', 'And?\n', 'Grace, Hopper.\n'] });
+    assert.deepEqual(asking(code, 'Grace\n', true), { waiting: false, printed: ['Who?\n', 'And?\n', 'Grace, nobody.\n'] });
+    assert.deepEqual(asking(code, '', true), { waiting: false, printed: ['Who?\n', 'And?\nnobody, nobody.\n'] });
+    // Nothing in the program can catch the asking, and one that never reads says all it has to.
+    const tries = 'Try to:\n    State "Who?".\n    Define who as read a line from the input but void is "nobody".\n    State who.\nDone.\nIn case of exception:\n    State "caught".\nDone.';
+    assert.deepEqual(asking(tries, '', false), { waiting: true, printed: ['Who?\n'] });
+    assert.deepEqual(asking('State "Hop!".', '', false), { waiting: false, printed: ['Hop!\n'] });
+});
+
 // The names swapped over: the words are right, and Grace's plan is the one that was changed.
 test('records: the plan that changes has to be the copy', () => {
     const step = lessons.records.steps.find(s => s.kind === 'exercise');
@@ -1176,7 +1291,7 @@ test('the bubbles: code is shown exactly as it is written', () => {
     assert.ok(checked > 500, `only ${checked} lines were checked`);
 });
 
-for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions', 'books', 'failure', 'modules', 'files']) {
+for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions', 'books', 'failure', 'modules', 'files', 'input']) {
     test(`${name}: every reaction is what its sample gets`, () => {
         for (const step of lessons[name].steps) {
             if (step.kind !== 'exercise' && step.kind !== 'parsons') continue;
@@ -1197,7 +1312,7 @@ for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'less
         steps.forEach((step, i) => {
             // The goal on screen is what the first right answer prints, exactly.
             if (step.goal) {
-                const printed = play(step, DONE[name][i][0]).tried.output.split('\n').filter(line => line.trim() !== '');
+                const printed = linesOf(play(step, DONE[name][i][0]).tried);
                 assert.deepEqual(printed, step.goal, 'the goal shown is not what the right answer prints');
             }
             for (const code of DONE[name][i]) {
@@ -1218,7 +1333,7 @@ for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'less
             // Each line without its period, and each two lines together.
             for (const [at, both] of lines.flatMap((_, at) => [[at, false], [at, true]])) {
                 const code = lines.map((line, k) => k === at || (both && k === at + 1) ? line.replace(/\.$/, '') : line).join('\n');
-                const tried = { ...attempt(code), run: 1 };
+                const tried = { ...attemptIn(step, code), run: 1 };
                 if (!tried.output.includes('this line needs a period at the end')) continue;
                 asked++;
                 const got = lessons.respond(step, tried).reaction?.case;
@@ -1247,8 +1362,9 @@ for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'less
             if (step.kind !== 'predict' && step.kind !== 'predict-lines') continue;
             checked++;
             for (const code of codes) {
-                const tried = attempt(code);
-                const printed = tried.output.split('\n').filter(line => line.trim() !== '');
+                const tried = attempt(code, ...(step.typed ?? []));
+                assert.deepEqual(tried.typed, step.typed, `what is typed in this prediction is not what the program reads:\n${code}`);
+                const printed = linesOf(tried);
                 if (step.kind === 'predict' && step.asks === 'runs') {
                     assert.deepEqual(step.options, ['Runs', 'Refused']);
                     assert.equal(step.options[step.correct], tried.outcome === 'refused' ? 'Refused' : 'Runs',

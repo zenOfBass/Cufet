@@ -49,6 +49,8 @@ possibly a child.
   play-tester with nothing to do. When the output alone isn't the whole task (say it *when* something
   is true), the box also keeps the task in a sentence, under "Your task:".
 - **A Make exercise can take several Runs** (Files). Each Run is one more morning, a night passes over the garden between them, and a file one Run wrote is there for the next. A Run that is right so far carries on, and a program Cufet refuses never ran, so it costs no morning. After any other, the files are cleared and it is the first morning again. The output box always says which morning it is. A mistake that only the second morning can show is not pointed out on the first.
+- **A program that reads from the input stops and asks** (Reading input). A line to type in opens in the output box, right under what the program has printed, with **Answer** and **No answer**; no answer is no line, so the program gets `void`. A program can't really be paused in the browser, so it is run again from the start with everything typed so far, and it looks as if it had only stopped. ⚠ A lesson whose program writes a file before it reads would write it once for every answer.
+- **An exercise that asks is tried with other answers, too.** One answer can't show that a program is right for the rest, so when the player's own answer has been shown, the page runs the program again by itself with the answers the lesson lists. The rabbits name the answer that went wrong.
 - **Parsons problems:** put given lines in order.
 - **How an exercise is judged follows its step:** the guess, the output, or whether the checker
   refuses it.
@@ -212,7 +214,5 @@ A dictionary of what the player has met, which reveals itself along the way, lik
 ## Open
 
 - Whether Grace and Hopper speak the hints and reactions, or only the story moments.
-- How Reading input works in a browser: input written before Run, or typing while the program runs.
-  The playground today gives every program empty input.
 - One parse error would mislead a newcomer: `print("hi")` mentions `Becomes`. The tutorial
   can supply its own reactions; whether to improve the messages is a question for the language.

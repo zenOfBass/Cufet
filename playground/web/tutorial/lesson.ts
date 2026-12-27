@@ -75,6 +75,8 @@ export type Step =
         /** Which option is what the program really prints. The page does not need it; the test
          *  checks it against the real build, so a draft and its program cannot drift apart. */
         correct: number;
+        /** What is typed, line by line, where the program reads from the input. Null: no answer, and none to come. */
+        typed?: (string | null)[];
         /** Said once a choice is made, before the player presses Run. */
         nudge?: Line[];
         /** What is said for each option, by index. */
@@ -131,6 +133,14 @@ export type Step =
          * sent back to the first didn't know).
          */
         overRuns?: string[];
+        /**
+         * For a program that asks the player something. Once it has run with their answer, the page runs it
+         * again by itself with each of these (null: no answer), and the attempt carries what it said
+         * (`Attempt.tries`): one answer can't show that a program is right for the others.
+         */
+        tries?: (string | null)[];
+        /** The words over the goal, in place of "Make it say:". */
+        goalSays?: string;
         /** Done when the program ran and this holds, and no reaction said otherwise. */
         done: (attempt: Attempt) => boolean;
         /** The hint ladder. Empty for a variation with no answer offered. */
@@ -193,7 +203,11 @@ export type Step =
     | { kind: 'heave' }
     /** A strawberry patch between the rabbits, its berries `green` or `ripe`. A small plant in the middle is always green. */
     | { kind: 'strawberries'; are: 'green' | 'ripe' }
-    /** Both rabbits hop to the strawberries and eat every ripe one. */
+    /** Heads of lettuce in the ground between the rabbits. */
+    | { kind: 'lettuces' }
+    /** One way or the other, by what the last program the player ran printed. */
+    | { kind: 'either'; when: (last: Attempt) => boolean; then: Step[]; otherwise: Step[] }
+    /** Both rabbits hop to the strawberries, or the lettuces, and eat every ripe one. */
     | { kind: 'feast' }
     /** The rest of the day and the night go by, over the garden, and it is the next morning. */
     | { kind: 'night' }

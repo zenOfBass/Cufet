@@ -17,6 +17,14 @@ export interface Attempt {
     code: string;
     outcome: Outcome;
     output: string;
+    /**
+     * For a program that read from the input: what was typed, line by line (null: no answer, and none to
+     * come), and what it printed before the first, between them, and after the last.
+     */
+    typed?: (string | null)[];
+    printed?: string[];
+    /** In an exercise with `tries` (lesson.ts): the same program again, once with each of those answers. */
+    tries?: Attempt[];
     /** In an exercise that goes over several Runs (lesson.ts, `overRuns`): which Run this is, from 1. */
     run?: number;
 }

@@ -26,6 +26,8 @@ The compiler written in Cufet is done: it builds every program in `examples/` an
 
 - **Pulling several modules on one line.** `Pull books on math, and chance.` pulls two books; `Pull hopper, and grace.` and `Pull a rabbit as anna, and a rabbit as ben.` are refused, with the two lines to write. *It waits for a program that needs it:* of 181 pulls in the examples, the tools and Cufet's own source, none puts a module or a rabbit directly inside another. If it is built, it is one rule for everything pulled by name, since a rabbit is a module: every rabbit on the line takes tasks, and their shared `Done.` waits for all the tasks before it frees anything. Nesting alone does not give that, because an outer rabbit cannot be given a task inside an inner one's block.
 
+- **Reading a number in one line.** `read a line from the input converted to number` converts the input itself and is refused, with a message about a readable stream of text. `read a line from the input but void is "" converted to number but void is 0` stops at the second `but`. What works is brackets around everything before `converted`, or two lines. *Open:* whether there should be one phrase for it, or only a message that says where the brackets go.
+
 ## Cufet in languages other than English
 
 One Cufet underneath, and a translation as a way of seeing it: a table of whole phrases with gaps in them, and a tool that turns a program into the other language and back. Someone who knows the language writes the table and no compiler. Tried on the 93 different lines of the tutorial's nine main lessons, with rough Spanish and Japanese tables: every line came back as it was, Japanese word order included (2026-12-26). What would make a translation easier to write:
