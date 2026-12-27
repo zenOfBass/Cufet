@@ -36,7 +36,8 @@ Found while writing and play-testing the tutorial: places where two phrases mean
 
 - **Refusals about a failure.** "Propagate" and "fallible" are the compiler's words. `the failure` used outside its handler is told to write `Define the failure as <value>.`, which is the wrong advice.
 
-- **Pulling and asking a module.** `cast f on 3` works, and `cast hopper's tug on 3` is refused until the 3 has brackets, with a message about a "receiver". `Pull books on math, and chance.` pulls two books, and `Pull hopper, and grace.` is refused at the comma. *Open:* whether both work.
+- **Asking a module.** `cast f on 3` works, and `cast hopper's tug on 3` is refused until the 3 has brackets, with a message about a "receiver". *Open:* whether it works.
+- **Pulling several modules on one line.** `Pull books on math, and chance.` pulls two books; `Pull hopper, and grace.` and `Pull a rabbit as anna, and a rabbit as ben.` are refused at the comma. *First, the message:* it says "expected '.', but found the mark ','", and should say that only books are pulled several at a time, and to put the second pull inside the first. *The feature waits for a program that needs it:* of 181 pulls in the examples, the tools and Cufet's own source, none puts a module or a rabbit directly inside another. If it is built, it is one rule for everything pulled by name, since a rabbit is a module: every rabbit on the line takes tasks, and their shared `Done.` waits for all the tasks before it frees anything. Nesting alone does not give that, because an outer rabbit cannot be given a task inside an inner one's block.
 
 ## Cufet in languages other than English
 
