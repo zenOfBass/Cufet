@@ -22,6 +22,38 @@ The compiler written in Cufet is done: it builds every program in `examples/` an
 
 2. **Compile-time macros — the `cufet` tag's expander.** Hygienic, expanding to Cufet AST before the checker runs. A macro is what consumes the `cufet` tag of the BLOCKS type, and `Cite` with holes is the substitution half ([DESIGN.md](DESIGN.md#holes-in-cufet-source)). Left: syntax parameters, and generating AST from them, in both front ends and held to the same answers. Macro errors are the worst part of every language that has them, and clear errors are this language's distinguishing feature — that tax is paid deliberately, not early.
 
+## Easier to read than to write
+
+Found while writing and play-testing the tutorial: places where two phrases mean the same thing in English and only one of them is Cufet. Each gets one of two answers before 1.0: the other phrase works too, or its refusal gives the line to write instead.
+
+- **`'s` and `the … of …`.** Both read an object's field: `lunch's size`, `the size of lunch`. A record and a failure take only the second, so `plan's row` and `the failure's message` are refused, and the refusal doesn't give the form that works. A record's field named `first` can't be read by name at all: `the first of r` asks for a position, and the way round that, `r's first`, is for objects only. *Open:* whether `'s` reaches every value with named fields.
+
+- **Comparisons in words.** `is greater than 2`, `is not less than 2` and `is 2 or more` work. `is more than 2`, `is at least 2`, `is at most 2`, `is 2 or greater` and `is greater than or equal to 2` don't, and only the first of those is told what to write. *Open:* which of them to accept.
+
+- **What a hole takes.** `State plan.` prints a record, an object, a map or a failure, and `"{plan}"` is refused. The refusal is about `converted to text`, which nobody wrote, and only a record's says what to put in the hole instead. *Open:* whether a hole takes whatever `State` prints.
+
+- **The two stand-ins.** `but void is 0` needs its `is`, and `but on failure 0` can't have one. Each refuses the other's form without saying so.
+
+- **Refusals about a failure.** "Propagate" and "fallible" are the compiler's words. `the failure` used outside its handler is told to write `Define the failure as <value>.`, which is the wrong advice.
+
+## Cufet in languages other than English
+
+One Cufet underneath, and a translation as a way of seeing it: a table of whole phrases with gaps in them, and a tool that turns a program into the other language and back. Someone who knows the language writes the table and no compiler. Tried on the 93 different lines of the tutorial's nine main lessons, with rough Spanish and Japanese tables: every line came back as it was, Japanese word order included (2026-12-26). What would make a translation easier to write:
+
+- **A list of the phrases, each with a permanent name.** It is what a translator fills in. A phrase may need a different form in different places: `is 0` is `es 0` after Spanish's *if* and `sea 0` after its *until*.
+
+- **Names in any script.** A letter that has no capital form is refused as if it were a capital, so `数`, `수` and `عدد` can't be names. An accent typed as its own character is refused, and so are the vowel signs Hindi needs. *Open:* what tells a keyword from a name (pillar 3) where there are no capitals.
+
+- **A name that is a keyword in the other language.** Spanish would take `texto`, `número`, `serie` and `segundo` from every program, and an English program's names may be any of its words. *Open:* how a name that collides is written.
+
+- **Phrases that keep what was written.** `Increment hops by 1.` is stored as the `becomes` it stands for, so it can't be turned back. The tool has to keep comments and line breaks as they are.
+
+- **English after the parser.** `true`, `void` and `record(row: 3)` in what a program prints, the names of a book's members, and refusals written as sentences where they are raised. A refusal with a permanent name and its details would let the wording live in a table too.
+
+- **Marks and digits.** `。` and `「」` aren't known. A Spanish decimal comma can't be told from the comma in `(2, 5)`, so numbers would stay as they are. `٣` is accepted as a digit and then refused as larger than a number can hold.
+
+- **Languages written without spaces.** Six of the 93 lines could be read two ways in Japanese with the spaces taken out, and none with them left in.
+
 ## Ongoing, no fixed slot
 
 **Proving all of Cufet sound** ([DESIGN.md](DESIGN.md#the-pillars), pillar 7). The region rules are proved in Lean, on a model of the language ([SOUNDNESS.md](SOUNDNESS.md)). The rest is tested: narrowing, the two checkers themselves, and the C the compilers write. *Open:* the route. Proving the compilers covers every program at once, and every change to a compiler means repairing its proof. Having the compiler optionally emit Lean, a proof for each program it builds, leaves the compiler untrusted and can grow a step at a time: memory, then types and narrowing, then that the C does what the program says. Both need a written semantics of Cufet first, and of the C it generates later.
