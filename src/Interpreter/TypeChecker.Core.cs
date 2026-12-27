@@ -2091,6 +2091,8 @@ public sealed partial class TypeChecker
               + $"To run '{vr.Name}' again, cast it: 'cast one's {vr.Name}{(method.Parameters.Count == 0 ? "" : " on (…)")}'.");
         }
 
+        if (MethodWithoutOne(vr.Name, vr.Line, vr.Column, "use") is { } needsOne) throw needsOne;
+
         if (!IsModuleName(vr.Name) && WordWithoutItsPhrase(vr) is { } noType)
             throw noType;
         if (!IsModuleName(vr.Name))
@@ -2126,6 +2128,22 @@ public sealed partial class TypeChecker
                 $"Pull it around the body: 'Pull a book on {vr.Name}. … Done.'");
 
         return null;
+    }
+
+    /// <summary>Another method of the same object, written without `one's` — or null.</summary>
+    /// <remarks>
+    /// The field's mistake above, made with a method. As a value it was told to declare a module, and
+    /// cast it was told to declare a function, though the method was right there in the object.
+    /// </remarks>
+    private TypeException? MethodWithoutOne(string name, int line, int column, string doing)
+    {
+        if (!TryLookup("one", out var receiver) || receiver.Type is not ObjectType owner
+            || FindMethodInOtOrPromoted(owner, name) is not { } method) return null;
+        return TypeError(
+            $"'{name}' is a method of '{owner.Name}', and inside its methods a method is reached through 'one'",
+            null, line, column,
+            $"{doing} '{name}' on its own",
+            $"Write 'cast one's {name}{(method.ParameterTypes.Count == 0 ? "" : " on (…)")}' — 'one' is the {owner.Name} the method was called on.");
     }
 
     /// <summary>

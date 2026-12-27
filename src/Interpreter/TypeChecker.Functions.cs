@@ -1182,6 +1182,8 @@ public sealed partial class TypeChecker
             // ★ Everything that legitimately resolves late has already been taken by the time
             // this is reached — axioms, generic fillings, method dispatch and ordinary bindings
             // are each handled above, and a template’s name is resolved before any of them.
+            // The object's own method first: it is nearer than a block's function or another file's.
+            if (MethodWithoutOne(vr.Name, callLine, callCol, "cast") is { } needsOne) throw needsOne;
             if (_hiddenTopLevelData is HiddenNames { Functions: var ofBlock } && ofBlock.Contains(vr.Name))
                 throw HiddenTopLevelDataError(vr);
             if (NotAProjectYet(vr.Name, callLine, callCol, $"cast '{vr.Name}'") is { } besideIt)

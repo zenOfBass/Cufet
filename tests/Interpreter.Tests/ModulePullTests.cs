@@ -271,6 +271,20 @@ public class ModulePullTests
         Assert.Contains(andSays, ex.Message);
     }
 
+    [Theory]
+    [InlineData("Bind number to heave, 2.", "heave * 2", "'cast one's heave'")]
+    [InlineData("Bind number to heave, 2.", "cast heave", "'cast one's heave'")]
+    [InlineData("Bind number to heave, given (the number n), n.", "heave * 2", "'cast one's heave on (…)'")]
+    [InlineData("Bind number to heave, given (the number n), n.", "cast heave on (turn)", "'cast one's heave on (…)'")]
+    public void AnotherMethodWithoutOne_IsToldToUseOne(string other, string value, string says)
+    {
+        // As a value it said to declare 'heave' as a module; cast, to declare it as a function.
+        var ex = Assert.Throws<TypeException>(() => Run(
+            $"Define object grace with module:\n    {other}\n    Bind number to tug, given (the number turn), {value}.\nDone."));
+        Assert.Contains("'heave' is a method of 'grace', and inside its methods a method is reached through 'one'", ex.Message);
+        Assert.Contains(says, ex.Message);
+    }
+
     [Fact]
     public void AModule_IsRefusedByTheBookForm()
     {

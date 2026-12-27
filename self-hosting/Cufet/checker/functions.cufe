@@ -678,6 +678,11 @@ Pull a book on collections.
                 Return a failure (cast refusal-of on ("'{owner}' has no method named '{name}'", "",
                     at-row, "call method '{name}' on a {owner}", fix)).
             Done.
+            // The object's own method first: it is nearer than a block's function.
+            If found is void:
+                Define needs-one as cast one's method-without-one on (name, at-row, "cast").
+                If needs-one is not "", return a failure needs-one.
+            Done.
             If found is void and (the entry for name in one's hidden but void is "") is "function":
                 Return a failure (cast function-of-the-block on (name, at-row)).
             Done.

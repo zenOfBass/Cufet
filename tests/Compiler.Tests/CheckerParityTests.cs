@@ -117,6 +117,18 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
     /// </summary>
     private static readonly string[] Judged =
     [
+        // Another method of the same object, without `one's` (2026-12-27).
+        "Define object g:\n    Bind number to heave, 2.\n    Bind number to tug, given (the number turn), cast heave.\nDone.",
+        "Define object g:\n    Bind number to heave, given (the number n), n.\n    Bind number to tug, given (the number turn), cast heave on (turn).\nDone.",
+        "Define object g:\n    Bind number to heave, given (the number n), n.\n    Bind number to tug, heave + 1.\nDone.",
+        "Define object g:\n    Bind number to tug, given (the number turn), cast tug on (turn).\nDone.",
+        "Define object base:\n    Bind number to heave, given (the number n), n.\nDone.\nDefine object g as a base:\n    Bind number to tug, cast heave on (1).\nDone.",
+        "Define object g:\n    Bind number to heave, 2.\nDone.\nBind number to tug unto g, cast heave.",
+        "Define object g with module:\n    Bind void to heave, given (the number n):\n        State n.\n    Done.\n    Bind void to tug:\n        Cast heave on (1).\n    Done.\nDone.",
+        "Bind number to heave, 7.\nDefine object g:\n    Bind number to heave, 2.\n    Bind number to tug, cast heave.\nDone.\nState cast (a new g)'s tug.",
+        "Define object g:\n    Bind number to tug, cast heave on (1).\nDone.",
+        "Bind void to work:\n    Bind number to heave, 7.\n    Define object g:\n        Bind number to heave, 2.\n        Bind number to tug, cast heave.\n    Done.\n    State cast heave.\nDone.",
+        "Define object g:\n    Bind number to heave, 2.\nDone.\nState cast heave.",
         // A method's own name where a value goes (2026-12-27).
         "Define object g with module:\n    Bind number to tug, given (the number turn):\n        Return tug * 2.\n    Done.\nDone.",
         "Define object g with module:\n    Bind number to tug, given (the number turn, the number wind):\n        Return tug * 2.\n    Done.\nDone.",

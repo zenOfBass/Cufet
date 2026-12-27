@@ -60,6 +60,16 @@ public class BookOnDiskErrorTests : IDisposable
     }
 
     [Fact]
+    public void TheObjectsOwnMethod_IsNearerThanAnotherFiles()
+    {
+        // A file beside this one that declares the same name took the message over.
+        File.WriteAllText(Path.Combine(_folder, "other.cufe"), "Bind number to heave, 7.\n");
+        var ex = CheckFails("Define object g:\n    Bind number to heave, 2.\n    Bind number to tug, cast heave.\nDone.");
+        Assert.Contains("'heave' is a method of 'g'", ex.Message);
+        Assert.Contains("'cast one's heave'", ex.Message);
+    }
+
+    [Fact]
     public void YourOwnBook_IsNotMadeWithANew()
     {
         // ⚠ `a new planting` was accepted — a value with nothing behind it. A book is pulled.

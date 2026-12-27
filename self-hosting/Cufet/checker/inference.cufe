@@ -347,6 +347,22 @@ Pull a book on collections.
         Return cast one's unresolved on (said) or pass the failure off.
     Done.
 
+    /// Another method of the same object, written without `one's`, as a refusal — or "".
+    Bind text to method-without-one unto checker, given (the text name, the number at-row, the text doing):
+        Define receiver as cast one's look-up on ("one").
+        If receiver is void, return "".
+        If receiver's shape's kind is not "ObjectType", return "".
+        Define owner as cast unquoted on (cast field-of on (receiver's shape, 1)).
+        Define method as cast one's method-type-of on (owner, name).
+        If method is void, return "".
+        Define ending as " on (…)".
+        If the number of (cast field-of on (method, 1))'s children is 0, the ending becomes "".
+        Return cast refusal-of on (
+            "'{name}' is a method of '{owner}', and inside its methods a method is reached through 'one'", "",
+            at-row, "{doing} '{name}' on its own",
+            "Write 'cast one's {name}{ending}' — 'one' is the {owner} the method was called on.").
+    Done.
+
     /// A name nothing in scope defines — C#'s `NoteUnresolvedName`, for code whose scope is final.
     Bind node or failure to unresolved unto checker, given (the node said):
         Define name as cast unquoted on (cast field-of on (said, 1)).
@@ -383,6 +399,8 @@ Pull a book on collections.
                 Return a failure (cast refusal-of on ("'{name}' is the function this line is in, not a value", "",
                     at-row, "use '{name}' as a value", again)).
             Done.
+            Define needs-one as cast one's method-without-one on (name, at-row, "use").
+            If needs-one is not "", return a failure needs-one.
             If cast one's is-module-name on (name) is false:
                 If cast needs-its-phrase on (name), return a failure (cast word-without-its-phrase on (name, at-row)).
                 Return a failure (cast refusal-of on ("'{name}' isn't defined",
