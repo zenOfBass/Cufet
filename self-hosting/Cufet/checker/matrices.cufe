@@ -125,7 +125,7 @@ Pull a book on collections.
         If lk is "MatrixType" and rk is "MatrixType" and (op is "Plus" or op is "Minus" or op is "Star"):
             If one's in-try, return cast plain-type on ("MatrixType").
             If one's handled is false:
-                Return a failure (cast refusal-of on ("matrix '{symbol}' can fail — you must handle the failure", "",
+                Return a failure (cast one's not-handled on ("matrix '{symbol}'", "",
                     at-row, "use '{symbol}' on matrices without handling the potential failure",
                     "Wrap this in a 'Try to: / In case of failure:' block, or use 'but on failure <default>'.")).
             Done.

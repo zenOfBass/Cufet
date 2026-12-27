@@ -141,6 +141,27 @@ public class FallibleEffectErrorTests
         Assert.Contains("'… or pass the failure off.'", ex.Message);
     }
 
+    [Theory]
+    [InlineData("Try to:\n    Cast check on (1).\nDone.\nIn case of failure:\n    Cast check on (1).\nDone.", "'check'", "In case of failure:")]
+    [InlineData("Try to:\n    Cast check on (1).\nDone.\nIn case of failure:\n    If true:\n        Remove the file \"a\".\n    Done.\nDone.", "removing a file", "In case of failure:")]
+    [InlineData("Try to:\n    State \"x\".\nDone.\nIn case of exception (the problem):\n    Cast check on (1).\nDone.", "'check'", "In case of exception")]
+    public void ASecondFailure_InsideAHandler_SaysTheTryAboveDoesNotCoverIt(string source, string what, string handler)
+    {
+        // ★ "you must handle the failure" is what its writer had just done, for the failure before it.
+        var ex = CheckFails(source);
+        Assert.Contains($"{what} can fail here too.", ex.Message);
+        Assert.Contains($"This is inside '{handler}', and the 'Try' above it only covers its own lines.", ex.Message);
+        Assert.DoesNotContain("you must handle the failure", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("Try to:\n    Cast check on (1).\nDone.\nIn case of failure:\n    State \"no\".\nDone.\nCast check on (1).")]
+    [InlineData("Try to:\n    Cast check on (1).\nDone.\nIn case of failure:\n    Define again as a function given (the number n): Cast check on (n). Done.\nDone.")]
+    [InlineData("Try to:\n    Cast check on (1).\nDone.\nIn case of failure:\n    Try to:\n        Cast check on (1).\n    Done.\n    In case of exception:\n        State \"no\".\n    Done.\nDone.")]
+    public void AFailure_OutsideTheHandler_KeepsThePlainWords(string source) =>
+        // After the handler, in a function that only happens to be written there, and in a `Try` of its own.
+        Assert.Contains("'check' can fail — you must handle the failure", CheckFails(source).Message);
+
     [Fact]
     public void AnUnhandledCall_WhereNothingCanFail_OffersOnlyATry()
     {

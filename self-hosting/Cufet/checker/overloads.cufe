@@ -210,7 +210,7 @@ Pull a book on collections.
         If found's kind is "FailureType":
             Define symbol as cast op-symbol on (op).
             If one's in-try is false and one's handled is false:
-                Return a failure (cast refusal-of on ("'{left-name} {symbol} {right-name}' can fail — you must handle the failure", "",
+                Return a failure (cast one's not-handled on ("'{left-name} {symbol} {right-name}'", "",
                     at-row, "use '{symbol}' on '{left-name}' and '{right-name}' without handling the potential failure",
                     "Wrap this in a 'Try to: / In case of failure:' block, or use 'but on failure <default>'.")).
             Done.

@@ -6,7 +6,7 @@ A place in the garden, reached from Objects on the map. Built 2026-12-26 at `?at
 
 The rabbits need it: rain is coming, and Hopper wants to dig a burrow to sit in. He tries four places. What the program prints is where they can dig, and why they can't dig in the others.
 
-★ The last place failed because "somebody lives there", and the somebody is them. The reason is what gets them out of the rain. `but on failure 0` would have lost it, which is what beat 1 is for. Nobody in the lesson says any of that.
+★ The last place failed because "somebody lives there", so there is a burrow there already, and the rabbits move in. The reason is what gets them out of the rain. `but on failure 0` would have lost it, which is what beat 1 is for. Nobody in the lesson says any of that.
 
 ★ The puzzle is where the `Try` goes. Beat 4 shows one round the whole loop, and what that does. Nobody says to put it inside until the player asks for a hint or gets it wrong.
 
@@ -209,6 +209,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Another word for In case of failure | **Hopper:** The words are `In case of failure:`! They go right after the `Try`'s own `Done.` |
 | A Try with no In case | **Grace:** That tries, but it doesn't say what to do if it fails. After the `Try`'s `Done.` comes `In case of failure:`, with a `Done.` of its own. |
 | But void is for a failure | **Grace:** `but void is` is for when nothing comes back. Something does come back here: a failure, with a reason in it. Use `Try to:` and `In case of failure:`. |
+| Dig cast again in In case of failure | **Grace:** Your `Try` is right! But inside `In case of failure:`, `dig` has failed already, and casting it again could fail again. Say why it failed instead: `the message of the failure`. |
 | The failure not handled | **Grace:** `dig` can fail, so you have to say what happens then. Put the line that casts it in a `Try to:`, with an `In case of failure:` after it. |
 | Asked with is a failure | **Grace:** You can't ask it with an `If`. A `Try to:` does the asking: when something in it fails, `In case of failure:` is what happens. |
 | Passed off to nobody | **Grace:** There's nobody out here to pass it to. Deal with it yourself, with `Try to:` and `In case of failure:`. |
@@ -274,7 +275,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 >
 > **Grace:** Hopper... *who* lives under the hedge?
 >
-> **Hopper:** ...*We* do.
+> **Hopper:** We do *now*.
 
 *Hopper goes off.*
 

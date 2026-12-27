@@ -459,9 +459,11 @@ Pull a book on collections.
         Define earlier-in-try as one's in-try.
         Define earlier-handled as one's handled.
         Define earlier-handler as one's in-exception-handler.
+        Define earlier-around as one's handler-around.
         The one's in-try becomes false.
         The one's handled becomes false.
         The one's in-exception-handler becomes false.
+        The one's handler-around becomes "".
         The one's rabbit-depth becomes 0.
         Increment one's nesting by 1.
         The one's in-function becomes true.
@@ -498,6 +500,7 @@ Pull a book on collections.
         The one's in-try becomes earlier-in-try.
         The one's handled becomes earlier-handled.
         The one's in-exception-handler becomes earlier-handler.
+        The one's handler-around becomes earlier-around.
         Decrement one's nesting by 1.
         The one's scopes becomes saved.
         Cast one's trim-type-scopes on (saved-types).
@@ -1058,7 +1061,7 @@ Pull a book on collections.
                     If cast is-failure-type on (cast one's expected-return):
                         The fix becomes "Hand the failure to this function's caller — end the line '… or pass the failure off.' — or wrap the call in a 'Try to: / In case of failure:' block.".
                     Done.
-                    Return a failure (cast refusal-of on ("{display} can fail — you must handle the failure", "",
+                    Return a failure (cast one's not-handled on (display, "",
                         at-row, "call a fallible function without handling the failure", fix)).
                 Done.
             Done.
@@ -1081,7 +1084,7 @@ Pull a book on collections.
                 Return cast field-of on (gives, 1).
             Done.
             If one's handled is false:
-                Return a failure (cast refusal-of on ("{display} can fail — you must handle the failure", "",
+                Return a failure (cast one's not-handled on (display, "",
                     at-row, "use a fallible function's result without handling the failure",
                     "Wrap the call in a 'Try to: / In case of failure:' block, use 'but on failure <default>', or use 'or pass the failure off'.")).
             Done.

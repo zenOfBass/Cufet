@@ -4,8 +4,8 @@
 // ★ Reached from Objects, but nothing here needs it, or anything its story said. It leans on lesson
 // 7's series and `For each`, on lesson 8's functions, and on lesson 9's `but void is`.
 //
-// ★ The last place Hopper tries is where they live, and nothing says so until the rabbits see it:
-// the reason a dig failed is what tells them where to go. A stand-in (`but on failure 0`) loses it.
+// ★ The last place Hopper tries has a burrow in it already, and nothing says so until the rabbits see
+// it: the reason a dig failed is what tells them where to go. A stand-in (`but on failure 0`) loses it.
 
 import { outputLines, sameWords, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
@@ -225,6 +225,12 @@ export const failure: Lesson = {
                     case: 'but void is for a failure',
                     when: a => refusedSaying(a, 'can fail — you must handle the failure') && /\bbut\s+void\s+is\b/i.test(a.code),
                     lines: [grace("`but void is` is for when nothing comes back. Something does come back here: a failure, with a reason in it. Use `Try to:` and `In case of failure:`.")],
+                },
+                {
+                    // The user's: the `Try`'s own line copied into `In case of failure:`.
+                    case: 'dig cast again in In case of failure',
+                    when: a => refusedSaying(a, 'can fail here too'),
+                    lines: [grace("Your `Try` is right! But inside `In case of failure:`, `dig` has failed already, and casting it again could fail again. Say why it failed instead: `the message of the failure`.")],
                 },
                 {
                     case: 'the failure not handled',
@@ -505,7 +511,7 @@ export const failure: Lesson = {
             kind: 'say', lines: [
                 hopper("We don't *have* twenty minutes!"),
                 grace('Hopper... *who* lives under the hedge?'),
-                hopper('...*We* do.'),
+                hopper('We do *now*.'),
             ],
         },
         { kind: 'leave', who: 'hopper' },

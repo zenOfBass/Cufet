@@ -234,9 +234,8 @@ public sealed partial class TypeChecker
         if (_inTryBlock)
             return RunResultType;
         if (!_inFailureHandledContext)
-            throw TypeError(
-                "running a program can fail — you must handle the failure",
-                null, pipe.Line, pipe.Column,
+            throw NotHandled(
+                "running a program", pipe.Line, pipe.Column,
                 "use a subprocess pipe without handling the launch failure",
                 "Wrap in 'Try to: / In case of failure:', use 'but on failure <default>', or use 'or pass the failure off'.");
         return new FailureType(RunResultType);

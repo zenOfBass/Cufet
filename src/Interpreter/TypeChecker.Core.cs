@@ -1206,6 +1206,9 @@ public sealed partial class TypeChecker
     private bool       _inFailureHandledContext = false;
     // When true, 'Suppress the exception.' is valid — only inside an exception handler block.
     private bool       _inExceptionHandler      = false;
+    // The handler these lines are in, as it is written, or null outside one: a failure in there is
+    // not the one the `Try` above it handled, and NotHandled says so.
+    private string?    _handlerAround           = null;
     // Current rabbit nesting depth: 0 = global/function body, 1 = inside one With-rabbit, etc.
     // Reset to 0 on function/lambda/method entry; restored on exit.
     private int        _rabbitDepth             = 0;
@@ -3515,9 +3518,8 @@ public sealed partial class TypeChecker
                     if (cs.PassesFailureOff)
                         CheckPassOffStatement(cs, funcType, displayName);
                     else if (!_inTryBlock && funcType.ReturnType is FailureType)
-                        throw TypeError(
-                            $"{displayName} can fail — you must handle the failure",
-                            null, cs.Line, cs.Column,
+                        throw NotHandled(
+                            displayName, cs.Line, cs.Column,
                             $"call a fallible function without handling the failure",
                             _expectedReturnType is FailureType
                                 ? "Hand the failure to this function's caller — end the line '… or pass the failure off.' — "
@@ -4724,9 +4726,8 @@ public sealed partial class TypeChecker
                 if (overloadReturn is FailureType ft)
                 {
                     if (!_inTryBlock && !_inFailureHandledContext)
-                        throw TypeError(
-                            $"'{ln} {FormatOp(bin.Op)} {rn}' can fail — you must handle the failure",
-                            null, bin.Line, bin.Column,
+                        throw NotHandled(
+                            $"'{ln} {FormatOp(bin.Op)} {rn}'", bin.Line, bin.Column,
                             $"use '{FormatOp(bin.Op)}' on '{ln}' and '{rn}' without handling the potential failure",
                             "Wrap this in a 'Try to: / In case of failure:' block, or use 'but on failure <default>'.");
                     return _inTryBlock ? ft.Inner : (CufetType)ft;
@@ -4760,9 +4761,8 @@ public sealed partial class TypeChecker
             {
                 var matReturn = new FailureType(MatrixType.Instance);
                 if (!_inTryBlock && !_inFailureHandledContext)
-                    throw TypeError(
-                        $"matrix '{FormatOp(bin.Op)}' can fail — you must handle the failure",
-                        null, bin.Line, bin.Column,
+                    throw NotHandled(
+                        $"matrix '{FormatOp(bin.Op)}'", bin.Line, bin.Column,
                         $"use '{FormatOp(bin.Op)}' on matrices without handling the potential failure",
                         "Wrap this in a 'Try to: / In case of failure:' block, or use 'but on failure <default>'.");
                 return _inTryBlock ? MatrixType.Instance : (CufetType)matReturn;

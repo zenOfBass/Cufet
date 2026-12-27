@@ -69,11 +69,11 @@ public sealed partial class TypeChecker
 
         // Strict-fallible rule: must handle the failure at the await site.
         if (tht.ResultType is FailureType && !_inFailureHandledContext)
-            throw TypeError(
-                "this task can fail — you must handle the failure at the await site",
-                null, are.Line, are.Column,
+            throw NotHandled(
+                "this task", are.Line, are.Column,
                 "use a fallible task's result without handling the failure",
-                "Wrap with 'but on failure <default>', use a 'Try to:' block, or 'or pass the failure off'.");
+                "Wrap with 'but on failure <default>', use a 'Try to:' block, or 'or pass the failure off'.",
+                " at the await site");
 
         return tht.ResultType;
     }

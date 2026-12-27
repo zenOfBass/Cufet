@@ -14,11 +14,11 @@
 
 Pull a book on collections.
     /// What reading, listing or running gives back, in the context it stands in.
-    Bind node or failure to fallible-result unto checker, given (the node success, the text context, the number at-row,
+    Bind node or failure to fallible-result unto checker, given (the node success, the text what, the number at-row,
             the text action, the text fix):
         If one's in-try, return success.
         If one's handled is false:
-            Return a failure (cast refusal-of on (context, "", at-row, action, fix)).
+            Return a failure (cast one's not-handled on (what, "", at-row, action, fix)).
         Done.
         Return cast wrapped on ("FailureType", success).
     Done.
@@ -47,7 +47,7 @@ Pull a book on collections.
             "Write the path as a text literal like \"config.txt\", or use a text variable.") or pass the failure off.
         Define success as cast plain-type on ("TextType").
         If (cast field-of on (said, 1))'s word is "AllLines", the success becomes cast wrapped on ("SeriesType", cast plain-type on ("TextType")).
-        Return cast one's fallible-result on (success, "reading from a file can fail — you must handle the failure", at-row,
+        Return cast one's fallible-result on (success, "reading from a file", at-row,
             "use a file read's result without handling the failure",
             "Wrap the read in a 'Try to: / In case of failure:' block, use 'but on failure <default>', or use 'or pass the failure off'.") or pass the failure off.
     Done.
@@ -60,7 +60,7 @@ Pull a book on collections.
             "use a {cast type-words on (path-type)} as a directory path",
             "Write the path as a text literal like \"/home/user\", or use a text variable.") or pass the failure off.
         Return cast one's fallible-result on (cast wrapped on ("SeriesType", cast plain-type on ("TextType")),
-            "listing a directory can fail — you must handle the failure", at-row,
+            "listing a directory", at-row,
             "use a directory listing's result without handling the failure",
             "Wrap it in a 'Try to: / In case of failure:' block, use 'but on failure <default>', or use 'or pass the failure off'.") or pass the failure off.
     Done.
@@ -78,7 +78,7 @@ Pull a book on collections.
     /// handled — inside a `Try` — or refused, as `Run X.` is.
     Bind void or failure to require-handled unto checker, given (the text doing, the number at-row, the text attempt):
         If one's in-try or one's handled, return.
-        Return a failure (cast refusal-of on ("{doing} can fail — you must handle the failure", "", at-row,
+        Return a failure (cast one's not-handled on (doing, "", at-row,
             attempt, "Wrap it in 'Try to: / In case of failure:'.")).
     Done.
 
@@ -291,7 +291,7 @@ Pull a book on collections.
                 "feed a {cast type-words on (fed-type)} to a program",
                 "A child reads bytes, so 'with input' takes text. Convert it first if you have something else.") or pass the failure off.
         Done.
-        Return cast one's fallible-result on (cast run-result-type, "running a program can fail — you must handle the failure", at-row,
+        Return cast one's fallible-result on (cast run-result-type, "running a program", at-row,
             "use a run result without handling the launch failure",
             "Wrap in 'Try to: / In case of failure:', use 'but on failure <default>', or use 'or pass the failure off'.") or pass the failure off.
     Done.
@@ -302,7 +302,7 @@ Pull a book on collections.
         Cast one's check-run-program on (cast field-of on (statement, 1), cast field-of on (statement, 2), cast field-of on (statement, 3),
             false, at-row, "vim") or pass the failure off.
         If one's in-try or one's handled, return.
-        Return a failure (cast refusal-of on ("running a program can fail — you must handle the failure", "", at-row,
+        Return a failure (cast one's not-handled on ("running a program", "", at-row,
             "run a program without handling the launch failure", "Wrap it in 'Try to: / In case of failure:'.")).
     Done.
 
@@ -404,7 +404,7 @@ Pull a book on collections.
                 "Task pipes are statement-only. Only 'run A | run B' subprocess pipes produce a result record.")).
         Done.
         Cast one's check-pipe-stages on (stages) or pass the failure off.
-        Return cast one's fallible-result on (cast run-result-type, "running a program can fail — you must handle the failure", at-row,
+        Return cast one's fallible-result on (cast run-result-type, "running a program", at-row,
             "use a subprocess pipe without handling the launch failure",
             "Wrap in 'Try to: / In case of failure:', use 'but on failure <default>', or use 'or pass the failure off'.") or pass the failure off.
     Done.

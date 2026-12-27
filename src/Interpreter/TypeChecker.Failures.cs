@@ -29,6 +29,19 @@ public sealed partial class TypeChecker
         return CufetType.FailureMarker;
     }
 
+    /// <summary>The refusal for something that can fail with nothing to handle it.</summary>
+    /// <remarks>
+    /// ★ Inside a handler it says where it is. A `Try to:` line copied into its own `In case of
+    /// failure:` was told "you must handle the failure", which its writer had just done: the failure
+    /// before it was handled, and this is another one (2026-12-26, met playing the tutorial).
+    /// </remarks>
+    private TypeException NotHandled(string what, int line, int column, string action, string fix, string where = "") =>
+        _handlerAround is null
+            ? TypeError($"{what} can fail — you must handle the failure{where}", null, line, column, action, fix)
+            : TypeError($"{what} can fail here too",
+                $"This is inside '{_handlerAround}', and the 'Try' above it only covers its own lines",
+                line, column, action, fix);
+
     // "X but on failure Y" → plain T.
     // Checks that X is FailureType(T) and Y is assignable to T; returns T.
     private CufetType? InferFailureFallback(FailureFallback ff)
@@ -153,9 +166,8 @@ public sealed partial class TypeChecker
             return successType; // inside Try body: failure branch not taken, unwrap to T
 
         if (!_inFailureHandledContext)
-            throw TypeError(
-                "reading from a file can fail — you must handle the failure",
-                null, fe.Line, fe.Column,
+            throw NotHandled(
+                "reading from a file", fe.Line, fe.Column,
                 "use a file read's result without handling the failure",
                 "Wrap the read in a 'Try to: / In case of failure:' block, use 'but on failure <default>', or use 'or pass the failure off'.");
 
@@ -181,9 +193,8 @@ public sealed partial class TypeChecker
         if (_inTryBlock) return successType;
 
         if (!_inFailureHandledContext)
-            throw TypeError(
-                "listing a directory can fail — you must handle the failure",
-                null, dce.Line, dce.Column,
+            throw NotHandled(
+                "listing a directory", dce.Line, dce.Column,
                 "use a directory listing's result without handling the failure",
                 "Wrap it in a 'Try to: / In case of failure:' block, use 'but on failure <default>', or use 'or pass the failure off'.");
 
@@ -269,9 +280,8 @@ public sealed partial class TypeChecker
     private void RequireHandledStatement(string doing, int line, int column, string attempt)
     {
         if (_inTryBlock || _inFailureHandledContext) return;
-        throw TypeError(
-            $"{doing} can fail — you must handle the failure",
-            null, line, column,
+        throw NotHandled(
+            doing, line, column,
             attempt,
             "Wrap it in 'Try to: / In case of failure:'.");
     }
@@ -518,9 +528,8 @@ public sealed partial class TypeChecker
             return RunResultType;
 
         if (!_inFailureHandledContext)
-            throw TypeError(
-                "running a program can fail — you must handle the failure",
-                null, run.Line, run.Column,
+            throw NotHandled(
+                "running a program", run.Line, run.Column,
                 "use a run result without handling the launch failure",
                 "Wrap in 'Try to: / In case of failure:', use 'but on failure <default>', or use 'or pass the failure off'.");
 
@@ -543,9 +552,8 @@ public sealed partial class TypeChecker
         // ⚠ Handled the same way as the expression form. Wanting no result does not make a launch
         // infallible — the program may not exist either way.
         if (_inTryBlock || _inFailureHandledContext) return;
-        throw TypeError(
-            "running a program can fail — you must handle the failure",
-            null, run.Line, run.Column,
+        throw NotHandled(
+            "running a program", run.Line, run.Column,
             "run a program without handling the launch failure",
             "Wrap it in 'Try to: / In case of failure:'.");
     }
@@ -564,10 +572,12 @@ public sealed partial class TypeChecker
         // the body must be handled explicitly ('but on failure' / 'or pass the failure off').
         var savedInTryBlock = _inTryBlock;
         _inTryBlock = trySt.FailureHandler != null;
+        var savedHandlerAround = _handlerAround;
+        _handlerAround = null;
         EnterScope();
         Dictionary<string, TypeInfo> made;
         try { CheckBlock(trySt.Body); }
-        finally { made = new Dictionary<string, TypeInfo>(Scope); ExitScope(); _inTryBlock = savedInTryBlock; }
+        finally { made = new Dictionary<string, TypeInfo>(Scope); ExitScope(); _inTryBlock = savedInTryBlock; _handlerAround = savedHandlerAround; }
 
         // Failure handler: bind "the failure" as FailureMarkerType.
         if (trySt.FailureHandler != null)
@@ -575,8 +585,9 @@ public sealed partial class TypeChecker
             EnterScope();
             Scope["the failure"] = new TypeInfo(CufetType.FailureMarker,
                 new VariableReference("the failure", trySt.Line, trySt.Column), trySt.Line);
+            _handlerAround = "In case of failure:";
             try { CheckBlock(trySt.FailureHandler); }
-            finally { ExitScope(); }
+            finally { ExitScope(); _handlerAround = savedHandlerAround; }
         }
 
         // Exception handler: bind "the exception" as ExceptionMarkerType; set _inExceptionHandler.
@@ -590,8 +601,9 @@ public sealed partial class TypeChecker
                 new VariableReference(exceptionBinding, trySt.Line, trySt.Column), trySt.Line);
             var savedInEx = _inExceptionHandler;
             _inExceptionHandler = true;
+            _handlerAround = "In case of exception";
             try { CheckBlock(trySt.ExceptionHandler); }
-            finally { _inExceptionHandler = savedInEx; ExitScope(); }
+            finally { _inExceptionHandler = savedInEx; _handlerAround = savedHandlerAround; ExitScope(); }
         }
 
         // What the body made outlives it when nothing but the body can reach the next statement —

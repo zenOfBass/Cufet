@@ -601,6 +601,7 @@ public sealed partial class TypeChecker
         var prevInTry             = _inTryBlock;
         var prevFailureHandled    = _inFailureHandledContext;
         var prevExceptionHandler  = _inExceptionHandler;
+        var prevHandlerAround     = _handlerAround;
         _recordingStashFn         = null; // a lambda's locals are its own, not the enclosing machine's
         // ★ Its body runs where it is CAST, not where it is written: a Try, a `but on failure` or an
         // exception handler around the writing is not around the running. Kept, a call that may fail
@@ -609,6 +610,7 @@ public sealed partial class TypeChecker
         _inTryBlock               = false;
         _inFailureHandledContext  = false;
         _inExceptionHandler       = false;
+        _handlerAround            = null;
         _inFunction               = true;
         _expectedReturnType       = null; // set by first Return via CheckReturn
         _functionDeclarationLine  = lambda.Line;
@@ -644,6 +646,7 @@ public sealed partial class TypeChecker
             _inTryBlock              = prevInTry;
             _inFailureHandledContext = prevFailureHandled;
             _inExceptionHandler      = prevExceptionHandler;
+            _handlerAround           = prevHandlerAround;
             RestoreScopes(saved);
         }
 
@@ -1039,9 +1042,8 @@ public sealed partial class TypeChecker
         }
 
         if (funcType.ReturnType is FailureType && !_inFailureHandledContext)
-            throw TypeError(
-                $"{displayName} can fail — you must handle the failure",
-                null, cast.Line, cast.Column,
+            throw NotHandled(
+                displayName, cast.Line, cast.Column,
                 "use a fallible function's result without handling the failure",
                 "Wrap the call in a 'Try to: / In case of failure:' block, use 'but on failure <default>', or use 'or pass the failure off'.");
 

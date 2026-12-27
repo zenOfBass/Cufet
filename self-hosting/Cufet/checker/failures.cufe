@@ -108,6 +108,14 @@ Pull a book on collections.
         Return item (the number of one's expected-returns) of one's expected-returns.
     Done.
 
+    /// `NotHandled`: the refusal for something that can fail with nothing to handle it. Inside a handler
+    /// it says so, since the failure before it WAS handled, and this is another one.
+    Bind text to not-handled unto checker, given (the text what, the text at-place, the number at-row, the text action, the text fix):
+        If one's handler-around is "", return cast refusal-of on ("{what} can fail — you must handle the failure{at-place}", "", at-row, action, fix).
+        Return cast refusal-of on ("{what} can fail here too",
+            "This is inside '{one's handler-around}', and the 'Try' above it only covers its own lines", at-row, action, fix).
+    Done.
+
     /// `Cast … or pass the failure off.` as a statement — `CheckPassOffStatement`.
     Bind void or failure to check-pass-off unto checker, given (the node gives, the text display, the number at-row):
         If cast is-failure-type on (gives) is false:
@@ -142,11 +150,14 @@ Pull a book on collections.
 
         Define earlier-try as one's in-try.
         The one's in-try becomes has-failure.
+        Define earlier-around as one's handler-around.
+        The one's handler-around becomes "".
         Cast one's enter-scope.
         Cast one's check-block on (cast field-of on (statement, 1)) or pass the failure off.
         Define body-made as cast one's innermost.
         Cast one's exit-scope.
         The one's in-try becomes earlier-try.
+        The one's handler-around becomes earlier-around.
 
         If has-failure:
             Cast one's enter-scope.
@@ -154,7 +165,9 @@ Pull a book on collections.
                 the shape cast plain-type on ("FailureMarkerType"),
                 the established-by cast placed-reference on ("the failure", at-row, at-column),
                 the line at-row, the permanent false, the module false, the depth 0, the parameter false, the judged false }).
+            The one's handler-around becomes "In case of failure:".
             Cast one's check-block on (failure-handler) or pass the failure off.
+            The one's handler-around becomes earlier-around.
             Cast one's exit-scope.
         Done.
         If has-exception:
@@ -174,8 +187,10 @@ Pull a book on collections.
                 the line at-row, the permanent false, the module false, the depth 0, the parameter false, the judged false }).
             Define earlier-handler as one's in-exception-handler.
             The one's in-exception-handler becomes true.
+            The one's handler-around becomes "In case of exception".
             Cast one's check-block on (exception-handler) or pass the failure off.
             The one's in-exception-handler becomes earlier-handler.
+            The one's handler-around becomes earlier-around.
             Cast one's exit-scope.
         Done.
 
