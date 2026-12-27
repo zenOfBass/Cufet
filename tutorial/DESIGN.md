@@ -202,6 +202,7 @@ A dictionary of what the player has met, which reveals itself along the way, lik
 - **Places are called what they are:** Objects, Text, Records. The nine lessons are a trail of dots of their own, coming in from outside the garden and ending at Void, which the first places branch off.
 - **Only what is done or open has a name.** The rest are small dots on their lines, so there is more to find.
 - **A line means "finishing this can open that".** So no place needs two others (one of the two would always point at it, closed), and no line joins places that only go well together. Where a place really needs two, one comes before the other.
+- **A solid line is a way the player has been; a dashed one is a way they haven't.** The nine lessons' lines follow it too.
 - **What is done is kept in the player's own browser,** and nowhere else. A **Map** button opens the map any time, and anything done can be played again.
 - **A place with no lesson yet says so** when it is clicked.
 - **A garden lesson has no number.** It is known by its place on the map (Objects is `things`), opens at `?at=<place>`, and ends by opening the map again, so the player picks where next. The first is [garden-2-objects-draft.md](garden-2-objects-draft.md).

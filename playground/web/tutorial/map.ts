@@ -2,7 +2,7 @@
 // Places done and open have their names; the rest are small dots, so there is more to find.
 
 import { PLACES, LINES } from './map-places';
-import { neighbors, stateOf } from './map-rules';
+import { lineKind, neighbors, stateOf } from './map-rules';
 import type { Place, State } from './map-rules';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -92,9 +92,7 @@ export class GardenMap {
         this.svg.replaceChildren();
 
         for (const [a, b] of LINES) {
-            const [sa, sb] = [state(a), state(b)], pa = byId.get(a)!, pb = byId.get(b)!;
-            const kind = pa.lesson && pb.lesson ? 'trail' : sa === 'done' && sb === 'done' ? 'walked'
-                : sa !== 'hidden' || sb !== 'hidden' ? 'near' : '';
+            const pa = byId.get(a)!, pb = byId.get(b)!, kind = lineKind(state(a), state(b));
             this.svg.append(make('line', { x1: pa.at[0], y1: pa.at[1], x2: pb.at[0], y2: pb.at[1], class: `line ${kind}` }));
         }
         for (const place of PLACES.filter(p => state(p.id) === 'hidden'))

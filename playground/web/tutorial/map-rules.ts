@@ -38,6 +38,15 @@ export function stateOf(place: Place, done: ReadonlySet<string>, near: Map<strin
     return ready ? 'open' : 'hidden';
 }
 
+/**
+ * How a line is drawn. ★ One rule, for the lessons and the garden alike: solid is a way the player
+ * has been, dashed is one they haven't. `near` and `far` are both dashed; `far` joins two hidden places.
+ */
+export function lineKind(a: State, b: State): 'walked' | 'near' | 'far' {
+    if (a === 'done' && b === 'done') return 'walked';
+    return a === 'hidden' && b === 'hidden' ? 'far' : 'near';
+}
+
 const KEPT = 'cufet-tutorial-done';
 
 /** What the player has done, kept in their own browser: the page saves nothing anywhere else. */

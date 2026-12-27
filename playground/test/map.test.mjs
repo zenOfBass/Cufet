@@ -7,7 +7,7 @@
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -69,6 +69,30 @@ test('the nine lessons are one trail, and the garden starts at Void', () => {
     const near = map.neighbors(map.LINES);
     const first = new Set(map.PLACES.filter(p => map.stateOf(p, new Set(['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9']), near) === 'open').map(p => p.id));
     assert.deepEqual([...first].sort(), [...fromVoid].sort(), 'what opens after the lessons is what Void leads to');
+});
+
+// ★ The lessons once had a dotted line of their own, done or not, and hidden places a solid one, so
+// solid meant both "finished" and "never seen" (2026-12-27).
+test('a line is solid when both its ends are done, in the lessons and the garden alike', () => {
+    const near = map.neighbors(map.LINES), byId = new Map(map.PLACES.map(p => [p.id, p]));
+    const done = new Set(['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'text']);
+    const kinds = { walked: 0, near: 0, far: 0 };
+    for (const [a, b] of map.LINES) {
+        const [sa, sb] = [a, b].map(id => map.stateOf(byId.get(id), done, near)), kind = map.lineKind(sa, sb);
+        assert.equal(kind === 'walked', done.has(a) && done.has(b), `${a}–${b} is ${kind}`);
+        assert.equal(kind === 'far', sa === 'hidden' && sb === 'hidden', `${a}–${b} is ${kind}`);
+        kinds[kind]++;
+    }
+    assert.equal(kinds.walked, 9);   // eight between the lessons, and Void to Text
+    assert.ok(kinds.near > 0 && kinds.far > 0);
+    const css = readFileSync(join(here, '..', 'web', 'tutorial.css'), 'utf8');
+    const rule = name => css.match(new RegExp(`\\.map \\.line${name} \\{([^}]*)\\}`))?.[1] ?? '';
+    assert.match(rule(''), /stroke-dasharray: 3 4/);
+    assert.match(rule('\\.walked'), /stroke-dasharray: none/);
+    for (const name of ['near', 'far']) {
+        assert.match(rule(`\\.${name}`), /stroke:/);
+        assert.doesNotMatch(rule(`\\.${name}`), /stroke-dasharray/);
+    }
 });
 
 test('every place is named and says what it is', () => {
