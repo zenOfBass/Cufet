@@ -2082,7 +2082,7 @@ public sealed partial class TypeChecker
                 vr.Line, vr.Column,
                 $"use '{vr.Name}' here",
                 $"Define it first, take it as a parameter, or — if it is meant to be a module — "
-              + $"declare it: 'Define object {vr.Name} with (...) and {ModuleInterface}:'.");
+              + $"declare it: 'Define object {vr.Name} with () and {ModuleInterface}:'.");
 
         // ★★ And only a MODULE's body may defer, which is narrower than it reads and is the whole
         // of the fix. The permission above exists because a pulled module is a capability of the

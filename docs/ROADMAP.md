@@ -36,6 +36,8 @@ Found while writing and play-testing the tutorial: places where two phrases mean
 
 - **Refusals about a failure.** "Propagate" and "fallible" are the compiler's words. `the failure` used outside its handler is told to write `Define the failure as <value>.`, which is the wrong advice.
 
+- **Pulling and asking a module.** `cast f on 3` works, and `cast hopper's tug on 3` is refused until the 3 has brackets, with a message about a "receiver". `Pull books on math, and chance.` pulls two books, and `Pull hopper, and grace.` is refused at the comma. *Open:* whether both work.
+
 ## Cufet in languages other than English
 
 One Cufet underneath, and a translation as a way of seeing it: a table of whole phrases with gaps in them, and a tool that turns a program into the other language and back. Someone who knows the language writes the table and no compiler. Tried on the 93 different lines of the tutorial's nine main lessons, with rough Spanish and Japanese tables: every line came back as it was, Japanese word order included (2026-12-26). What would make a translation easier to write:

@@ -117,6 +117,19 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
     /// </summary>
     private static readonly string[] Judged =
     [
+        // A module with fields cannot be pulled, its own or an embedded object's, and can be made (2026-12-26).
+        "Define object base with (the number age).\nDefine object counter with () and as a base and module:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull counter.\n    State cast counter's one-more on (1).\nDone.",
+        "Define object base with (number).\nDefine object counter with () and as a base and module:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull counter.\n    State 1.\nDone.",
+        "Define object base:\n    Bind number to old, given (the number n), n + 1.\nDone.\nDefine object counter with () and as a base and module:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull counter.\n    State cast counter's old on (1).\nDone.",
+        "Pull counter.\n    State 1.\nDone.\nDefine object base with (the number age) and as a counter.\nDefine object counter with () and as a base and module.",
+        "Define object counter with (the number tally) and module:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull counter.\n    State cast counter's one-more on (1).\nDone.",
+        "Define object counter with (the number tally) and book:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull a book on counter.\n    State 1.\nDone.",
+        "Define object counter with (the number tally) and region:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull a counter.\n    State 1.\nDone.",
+        "Define object counter with (number) and module:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull counter as c.\n    State 1.\nDone.",
+        "Define object counter with (the number tally with default 3) and module:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull a counter.\n    State 1.\nDone.",
+        "Define object counter with (the number tally) and module:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull a book on counter.\n    State 1.\nDone.",
+        "Define object counter with (the number tally) and module:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nDefine c as a new counter { the tally 3 }.\nState cast c's one-more on (1).",
+        "Define object counter with (the number tally).\nPull counter.\n    State 1.\nDone.",
         // A second failure inside a handler, which the `Try` above it does not cover (2026-12-26).
         "Bind number or failure to dig, given (the text spot):\n    If spot is \"wall\", return a failure \"stones\".\n    Return 20.\nDone.\nTry to:\n    State cast dig on (\"wall\").\nDone.\nIn case of failure:\n    State cast dig on (\"gate\").\nDone.",
         "Bind number or failure to dig, given (the text spot):\n    If spot is \"wall\", return a failure \"stones\".\n    Return 20.\nDone.\nTry to:\n    State cast dig on (\"wall\").\nDone.\nIn case of failure:\n    Cast dig on (\"gate\").\nDone.",

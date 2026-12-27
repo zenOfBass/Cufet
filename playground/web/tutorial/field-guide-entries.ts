@@ -293,6 +293,19 @@ export const ENTRIES = [
         example: { code: 'Define object pond with (the number lilies):\n    Bind void to grow:\n        One\'s lilies becomes one\'s lilies + 1.\n    Done.\nDone.\nDefine home as a new pond { the lilies 3 }.\nCast home\'s grow.\nState home\'s lilies.', says: ['4'] },
         page: 'methods',
     },
+    // ── Modules (the garden) ────────────────────────────────────────────────────────────
+    {
+        id: 'module', name: 'Module', kind: 'value',
+        means: 'A part of a program, with a name of its own. It is an object with no fields, and `and module` at the end. What is inside belongs to it, so two modules can each have a function with the same name.',
+        example: { code: 'Define object owl and module:\n    Bind text to song, "Hoo!".\nDone.\nDefine object duck and module:\n    Bind text to song, "Quack!".\nDone.\nPull owl.\n    State cast owl\'s song.\nDone.', says: ['Hoo!'] },
+        page: 'pull',
+    },
+    {
+        id: 'pull-a-module', name: 'Pull a module', kind: 'instruction',
+        means: 'Brings a module out, so that what is in it can be used by the module\'s name and `\'s`. Its `Done.` puts the module back. One pull can go inside another.',
+        example: { code: 'Define object owl and module:\n    Bind text to song, "Hoo!".\nDone.\nDefine object duck and module:\n    Bind text to song, "Quack!".\nDone.\nPull owl.\n    Pull duck.\n        State cast owl\'s song.\n        State cast duck\'s song.\n    Done.\nDone.', says: ['Hoo!', 'Quack!'] },
+        page: 'pull',
+    },
     // ── Unions (the garden) ─────────────────────────────────────────────────────────────
     {
         id: 'union', name: 'Union', mark: '( or )', kind: 'value',

@@ -376,7 +376,7 @@ Pull a book on collections.
                 Return a failure (cast refusal-of on ("'{name}' isn't defined",
                     "A function or method uses the names it can see where it is WRITTEN — plus any module its caller pulled, and no module is named this",
                     at-row, "use '{name}' here",
-                    "Define it first, take it as a parameter, or — if it is meant to be a module — declare it: 'Define object {name} with (...) and module:'.")).
+                    "Define it first, take it as a parameter, or — if it is meant to be a module — declare it: 'Define object {name} with () and module:'.")).
             Done.
             If one's checking-module is not "", return cast unknown-type.
             Return a failure (cast refusal-of on ("'{name}' isn't pulled here",

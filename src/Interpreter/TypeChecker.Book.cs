@@ -279,7 +279,7 @@ public sealed partial class TypeChecker
                     ps.Line, ps.Column,
                     $"pull '{name}'",
                     $"Add 'and {ModuleInterface}' to its definition: "
-                    + $"'Define object {name} with (...) and {ModuleInterface}:'.");
+                    + $"'Define object {name} with () and {ModuleInterface}:'.");
 
             // ★ The spelling has to match what the thing IS, so a pull that reads the wrong way is
             // refused rather than quietly accepted — which is what "the surface says which KIND of
@@ -309,6 +309,18 @@ public sealed partial class TypeChecker
                     $"pull '{name}' as a book",
                     $"Write 'Pull a {name}.' instead — or add 'and {BookInterface}' to its "
                     + $"definition if it owns no lifetime.");
+
+            // A pull makes one of the module, and has nowhere to give a field its value. Only the
+            // interpreter used to say so, on reaching the pull: the check passed, and a compiled
+            // program read every field as zero. A field that comes with `as a <type>` counts too.
+            if (WithFields(moduleType) is { } holder)
+                throw TypeError(
+                    $"'{name}' has fields, so it can't be pulled",
+                    "Pulling makes one of it, and a pull has nowhere to put a value for "
+                    + (holder.NamedFields.Count > 0 ? $"'{holder.NamedFields[0].FieldName}'" : "its fields"),
+                    ps.Line, ps.Column,
+                    $"pull '{name}'",
+                    $"Take its fields out, or make one with 'a new {name} {{ ... }}' instead of pulling it.");
             return moduleType;
         }
 
@@ -343,8 +355,22 @@ public sealed partial class TypeChecker
             null, ps.Line, ps.Column,
             $"pull '{name}'",
             $"Pull one of the bundled books ({available}), or define an object named "
-            + $"'{name}' as a module: 'Define object {name} with (...) and {ModuleInterface}:'."
+            + $"'{name}' as a module: 'Define object {name} with () and {ModuleInterface}:'."
             + where);
+    }
+
+    /// <summary>The first type with fields, of this one and the ones it embeds — or null.</summary>
+    /// <remarks>
+    /// ⚠ It stops at a type it has been to: a pull may stand above the definitions, and types that
+    /// embed each other in a circle are refused only when those are reached.
+    /// </remarks>
+    private ObjectType? WithFields(ObjectType type)
+    {
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        for (ObjectType? at = type; at is not null && visited.Add(at.Name);
+             at = at.EmbeddedTypeName is { } embedded ? _objectDefs.GetValueOrDefault(embedded) : null)
+            if (at.NamedFields.Count > 0 || at.PositionalTypes.Count > 0) return at;
+        return null;
     }
 
     /// <summary>The file a pull on this name would load, and its text — or null.</summary>

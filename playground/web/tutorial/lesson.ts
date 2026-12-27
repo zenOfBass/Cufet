@@ -176,6 +176,10 @@ export type Step =
     | { kind: 'sign'; is: 'whole' | 'bitten' | 'mended' }
     /** It starts to rain, and goes on raining until the ground changes. */
     | { kind: 'rain' }
+    /** An enormous turnip stands in the garden, between the rabbits, with only its top showing. */
+    | { kind: 'turnip' }
+    /** Both rabbits hop to the turnip and tug, four times, together. It comes out on the fourth. */
+    | { kind: 'heave' }
     /** The map opens (tutorial/DESIGN.md, "The map"): the end of the way here. */
     | { kind: 'map' }
     /** The lesson's last step. The page offers the next lesson, when there is one. */

@@ -193,6 +193,24 @@ Pull a book on collections.
         Return false.
     Done.
 
+    /// The first field a pull of this object would leave without a value, its own or one that comes
+    /// with an object it embeds, as a refusal says it — or "". It stops at a type it has been to:
+    /// types that embed each other in a circle are refused only where they are defined.
+    Bind text to field-wanting unto checker, given (the text name):
+        Define visited as a map from text to fact.
+        Define at-type as name.
+        While at-type is not "" and (the entry for at-type in visited) is void, repeat:
+            In visited, the entry for at-type becomes true.
+            Define definition as cast one's definition-of on (at-type).
+            If definition is void, return "".
+            Define fields as (cast field-of on (definition, 3))'s children.
+            If the number of fields is greater than 0, return "'{cast unquoted on (cast field-of on (item 1 of fields, 1))}'".
+            If the number of (cast field-of on (definition, 2))'s children is greater than 0, return "its fields".
+            The at-type becomes cast embedded-name on (definition).
+        Done.
+        Return "".
+    Done.
+
     /// What `Pull … <name>` reaches — `ResolveModule` — or the refusal.
     Bind node or failure to resolve-module unto checker, given (the text name, the fact via-book-form,
             the number at-row):
@@ -220,7 +238,7 @@ Pull a book on collections.
                 Return a failure (cast refusal-of on ("'{name}' is not a module, so it can't be pulled",
                     "Pulling brings a module into scope, and '{name}' doesn't say it is one",
                     at-row, "pull '{name}'",
-                    "Add 'and module' to its definition: 'Define object {name} with (...) and module:'.")).
+                    "Add 'and module' to its definition: 'Define object {name} with () and module:'.")).
             Done.
             Define is-book as cast conforms-as on (written, "book").
             If is-book and via-book-form is false:
@@ -234,11 +252,18 @@ Pull a book on collections.
                     at-row, "pull '{name}' as a book",
                     "Write 'Pull a {name}.' instead — or add 'and book' to its definition if it owns no lifetime.")).
             Done.
+            Define wanting as cast one's field-wanting on (name).
+            If wanting is not "":
+                Return a failure (cast refusal-of on ("'{name}' has fields, so it can't be pulled",
+                    "Pulling makes one of it, and a pull has nowhere to put a value for {wanting}",
+                    at-row, "pull '{name}'",
+                    "Take its fields out, or make one with 'a new {name} \{ ... \}' instead of pulling it.")).
+            Done.
             Return cast object-type-named on (name).
         Done.
         Return a failure (cast refusal-of on ("there is nothing named '{name}' to pull", "",
             at-row, "pull '{name}'",
-            "Pull one of the bundled books ('blueprints', 'c-language', 'chance', 'collections', 'cufet', 'math', 'regex'), or define an object named '{name}' as a module: 'Define object {name} with (...) and module:'.")).
+            "Pull one of the bundled books ('blueprints', 'c-language', 'chance', 'collections', 'cufet', 'math', 'regex'), or define an object named '{name}' as a module: 'Define object {name} with () and module:'.")).
     Done.
 
     Bind void or failure to check-pull unto checker, given (the node statement):

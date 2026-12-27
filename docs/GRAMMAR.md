@@ -745,7 +745,7 @@ Pull a rabbit as hopper.
 
 - An object is a module when it says `and module`, and a book when it says `and book`. Every book is a module. `and book and module` is refused, and so is `and book and region`.
 - A book owns no lifetime. A module may own a region, with `and region`.
-- An object that is not a module cannot be pulled. A module with fields is refused when the pull runs; make one with `a new <type> { … }` instead.
+- An object that is not a module cannot be pulled. A module with fields cannot be pulled either; make one with `a new <type> { … }` instead.
 - A module's body holds `Define object` declarations and methods. Its object types, and unions of them, are reachable through it; an interface cannot be declared there.
 - A module that declares interfaces hands out only what they declare. One that declares none hands out every method. `module` and `book` declare no methods. Inside the module, through `one`, everything is reachable.
 

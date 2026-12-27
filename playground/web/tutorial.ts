@@ -24,6 +24,7 @@ import { maps } from './tutorial/maps';
 import { unions } from './tutorial/unions';
 import { books } from './tutorial/books';
 import { failure } from './tutorial/failure';
+import { modules } from './tutorial/modules';
 import { escapeHtml, inline } from './tutorial/bubble-text';
 import { records } from './tutorial/records';
 import { text } from './tutorial/text';
@@ -1012,6 +1013,8 @@ async function play(lesson: Lesson): Promise<void> {
                 await characters.rustle();
                 break;
             case 'rain': await characters.rain(); break;
+            case 'turnip': characters.turnip(); break;
+            case 'heave': await characters.heave(() => speaker.key('sweep', 'rabbit')); break;
             case 'map':
                 markDone(storage, placeOf(lesson));
                 await gardenMap.open();
@@ -1026,7 +1029,7 @@ async function play(lesson: Lesson): Promise<void> {
 
 const LESSONS: Lesson[] = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9];
 /** The garden's lessons, in no order: each is reached from the map. A place with none says it isn't written. */
-const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions, books, failure];
+const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions, books, failure, modules];
 
 /**
  * The end of a lesson. With a lesson after it, a button goes on to it, and this resolves when it is

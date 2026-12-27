@@ -120,6 +120,72 @@ public class ModulePullTests
         Assert.Contains("and module", ex.Message);   // the message names the fix
     }
 
+    // Only the interpreter refused this, on reaching the pull: the check passed, and a compiled
+    // program read every field as zero.
+    [Theory]
+    [InlineData("module", "Pull counter.", "with (the number tally)")]
+    [InlineData("book", "Pull a book on counter.", "with (the number tally)")]
+    [InlineData("region", "Pull a counter.", "with (the number tally)")]
+    [InlineData("module", "Pull counter as c.", "with (the number tally with default 3)")]
+    [InlineData("module", "Pull counter.", "with (number)")]
+    public void AModuleWithFields_IsRefusedBeforeAnythingRuns(string kind, string pull, string fields)
+    {
+        var ex = Assert.Throws<TypeException>(() => Run($"""
+            Define object counter {fields} and {kind}:
+                Bind number to one-more, given (the number n), n + 1.
+            Done.
+            State "before".
+            {pull}
+                State 1.
+            Done.
+            """));
+        Assert.Contains("'counter' has fields, so it can't be pulled", ex.Message);
+        Assert.Contains("a new counter { ... }", ex.Message);   // the message names the way that works
+        Assert.Contains("line 5", ex.Message);                  // at the pull
+    }
+
+    [Fact]
+    public void AModuleWhoseFieldsComeFromAnEmbeddedObject_IsRefusedToo()
+    {
+        var ex = Assert.Throws<TypeException>(() => Run("""
+            Define object base with (the number age).
+            Define object counter with () and as a base and module:
+                Bind number to older, given (the number n), one's age + n.
+            Done.
+            Pull counter.
+                State cast counter's older on (1).
+            Done.
+            """));
+        Assert.Contains("'counter' has fields, so it can't be pulled", ex.Message);
+        Assert.Contains("nowhere to put a value for 'age'", ex.Message);
+    }
+
+    [Fact]
+    public void AModuleWithAnEmbeddedObjectThatHasNoFields_IsPulled()
+    {
+        Assert.Equal("2", Run("""
+            Define object base:
+                Bind number to next, given (the number n), n + 1.
+            Done.
+            Define object counter with () and as a base and module.
+            Pull counter.
+                State cast counter's next on (1).
+            Done.
+            """));
+    }
+
+    [Fact]
+    public void AModuleWithFields_CanStillBeMade()
+    {
+        Assert.Equal("4", Run("""
+            Define object counter with (the number tally) and module:
+                Bind number to next, one's tally + 1.
+            Done.
+            Define c as a new counter { the tally 3 }.
+            State cast c's next.
+            """));
+    }
+
     [Fact]
     public void ConformingToModuleRequiresNoMethods()
     {

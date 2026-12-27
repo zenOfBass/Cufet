@@ -235,7 +235,7 @@ public sealed partial class Interpreter
     /// <remarks>
     /// ⚠ Fields have no values to give, because a pull site has nowhere to put them — `Pull
     /// greeting-kit.` names a module, not a construction. So a module is an object with no fields
-    /// for now, and one with fields is refused here rather than being silently built half-empty.
+    /// for now, and the checker refuses to pull one with fields.
     /// If a real need for pull-time arguments arises, that is the requirement that earns a change;
     /// it is not one to invent ahead of time.
     /// </remarks>

@@ -58,7 +58,7 @@ const PAPER: Color = [251, 246, 233];
 
 // ── How they move ───────────────────────────────────────────────────────────────────────────
 
-type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work' | 'trip' | 'throw' | 'nibble' | 'flat' | 'tug';
+type Act = 'away' | 'idle' | 'hop' | 'listen' | 'startled' | 'happy' | 'work' | 'trip' | 'throw' | 'nibble' | 'flat' | 'tug' | 'heave';
 
 /**
  * Where a rabbit's eye is on its head, and how many letters its nose is below it. Hopper's eyes are
@@ -269,6 +269,16 @@ export class Rabbit extends Character {
                 squash = 0.93 - 0.05 * pull;
                 ear = 0.3 - 0.5 * pull;
                 if (t > 1.6) this.start('happy', clock);
+                break;
+            }
+            case 'heave': {         // teeth in the leaves, all of its weight back: each one harder than the last
+                const n = Math.floor(t / HEAVE), pull = Math.sin((t / HEAVE - n) * Math.PI);
+                headPitch = 0.28 - 0.2 * pull; headY = -0.06; reach = 0.3 + 0.3 * pull;
+                lean = 0.03 + (0.14 + 0.1 * n) * pull;
+                squash = 0.95 - 0.08 * pull;
+                ear = 0.3 - 0.6 * pull;
+                eye = pull > 0.5 ? '-' : 'o';
+                if (n >= HEAVES) this.start('happy', clock);
                 break;
             }
             case 'flat': {          // pressed to the ground, ears back, still; then up again, slowly
@@ -634,6 +644,28 @@ const SIGN = {
     mended: ['.-----..-------.', '|   Do feed    |', '| the rabbits. |', "'------++------'", '       ||       ', '       ||       '],
 };
 
+/**
+ * The turnip, row by row from the top: leaves, purple shoulders, white below, and the root. Every
+ * row is as wide as the others, an odd number of letters, so that it has a middle column. In the
+ * ground, only the leaves and the first of its shoulders show.
+ */
+const TURNIP = [
+    ' \\\\    |||    // ',
+    '  \\\\\\  |||  ///  ',
+    '    \\\\\\|||///    ',
+    '   .@@@@@@@@@.   ',
+    ' .@@@@@@@@@@@@@. ',
+    '@@@@@@@@@@@@@@@@@',
+    'OOOOOOOOOOOOOOOOO',
+    " 'OOOOOOOOOOOOO' ",
+    "    'OOOOOOO'    ",
+    '       VVV       ',
+    '        V        ',
+];
+const TURNIP_SHOWS = 5;
+/** How long one heave takes, and how many bring the turnip up. */
+const HEAVE = 0.75, HEAVES = 4;
+
 /** Whether a garden flower grows in this column of letters. */
 const isFlower = (column: number) => column % 2 === 0 && scatter(column * 1.7 + 0.3) >= 0.72;
 
@@ -668,6 +700,8 @@ export class Characters {
     private readonly carrots: { x: number; rows: number; pulled: number; bites: number }[] = [];
     /** The farmer's sign, in the middle of the strip, when there is one. */
     private post: keyof typeof SIGN | null = null;
+    /** The turnip in the middle of the strip: when they began to heave (Infinity: not yet), or null for no turnip. */
+    private stuck: number | null = null;
     /** When it started to rain, or Infinity while it is dry. */
     private rainSince = Infinity;
 
@@ -762,6 +796,7 @@ export class Characters {
         this.nibbled.clear();
         this.carrots.length = 0;
         this.post = null;
+        this.stuck = null;
         this.rainSince = Infinity;
         this.stale = true;
         if (!this.still.matches) await wait(1200);
@@ -890,6 +925,25 @@ export class Characters {
         await Promise.race([rabbit.hopTo(rabbit.home, this.clock), wait(6000)]);
     }
 
+    /** An enormous turnip, in the ground between the rabbits. */
+    turnip(): void { this.stuck = Infinity; this.stale = true; }
+
+    /**
+     * Both rabbits hop to the turnip, one on each side, and heave together: `sound` is called at each
+     * one. It rises a little on the second and the third, and comes out on the fourth. Then they hop home.
+     */
+    async heave(sound: () => void): Promise<void> {
+        if (this.stuck === null) return;
+        if (this.still.matches) { this.stuck = -Infinity; this.stale = true; return; }
+        const half = TURNIP[0]!.length / 2 * this.grid.cellWidth / this.grid.unit;
+        await Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(Math.sign(rabbit.home) * (half + 0.35), this.clock))), wait(6000)]);
+        for (const rabbit of this.rabbits) rabbit.start('heave', this.clock);
+        this.stuck = this.clock;
+        for (let i = 0; i < HEAVES; i++) { sound(); await wait(HEAVE * 1000); }
+        await wait(2000);
+        await Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(rabbit.home, this.clock))), wait(6000)]);
+    }
+
     /** It starts to rain: a few drops, then all of it. Resolves once it is raining properly. */
     async rain(): Promise<void> {
         this.rainSince = this.clock;
@@ -997,7 +1051,7 @@ export class Characters {
         g.textBaseline = 'middle';
         g.textAlign = 'center';
 
-        const pond = this.maria.shown, nibbled = this.nibbled, carrots = this.carrots, post = this.post === null ? null : SIGN[this.post], rustle = { at: this.rustleX, since: clock - this.rustled };
+        const pond = this.maria.shown, nibbled = this.nibbled, carrots = this.carrots, stuck = this.stuck, post = this.post === null ? null : SIGN[this.post], rustle = { at: this.rustleX, since: clock - this.rustled };
         // With motion turned off the clock stands still, so the rain is all there at once.
         const wet = this.still.matches ? Number(this.rainSince < Infinity) : Math.max(0, Math.min(1, (clock - this.rainSince) / 1.8));
         const rabbits = this.rabbits.filter(rabbit => rabbit.act !== 'away');
@@ -1047,7 +1101,7 @@ export class Characters {
                 const k = 0.5 + 0.22 * wave;
                 if (wave > -0.35) put(wave > 1.1 ? '~' : wave > 0.3 ? '-' : '.', rgb(70 * k, 130 * k, 190 * k));
             } else {
-                if (carrot() || sign() || drop()) continue;
+                if (carrot() || sign() || turnip() || drop()) continue;
                 // The ground: this letter is the new one's, or still the old one's.
                 const scene = scatter(column * 5.3 + row * 2.9 + 0.5) < this.blend ? this.scene : this.before;
                 const tall = scene === 'garden' ? 0.32 : 0.2;
@@ -1100,6 +1154,21 @@ export class Characters {
                 if (letter !== ' ') put(letter, /[\w.]/.test(letter) && line!.startsWith('|') ? rgb(238, 226, 200) : rgb(150, 108, 68));
                 return true;
             }
+            // The turnip, a letter to a cell. It comes up by rows: one on the second heave, one more on
+            // the third, and all of it on the fourth, when it stands on the ground.
+            function turnip(): boolean {
+                if (stuck === null) return false;
+                const heaves = (clock - stuck) / HEAVE;
+                const showing = heaves < 1.4 ? TURNIP_SHOWS : heaves < 2.4 ? TURNIP_SHOWS + 1 : heaves < 3.4 ? TURNIP_SHOWS + 2 : TURNIP.length;
+                const up = Math.floor(wy / (font / unit));
+                const line = up < 0 ? undefined : TURNIP[showing - 1 - up], half = (TURNIP[0]!.length - 1) / 2;
+                const letter = line?.[column - Math.floor(middle / cellWidth) + half];
+                if (letter === undefined || letter === ' ') return false;
+                const k = 0.8 + 0.2 * scatter(column * 2.3 + (showing - up) * 5.1);
+                put(letter, /[\\/|]/.test(letter) ? rgb(95 * k, 180 * k, 85 * k)
+                    : TURNIP.indexOf(line!) < 6 ? rgb(190 * k, 105 * k, 175 * k) : rgb(238 * k, 232 * k, 220 * k));
+                return true;
+            }
             function grass(dusk: number): void {
                 // Grass in a light wind. It parts where a rabbit has just landed.
                 let parted = 0;
@@ -1135,6 +1204,7 @@ export class Characters {
             function flower(): void {
                 const at = scatter(column * 1.7 + 0.3);
                 if (!isFlower(column)) return;
+                if (stuck !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= TURNIP[0]!.length / 2) return;     // none in the turnip
                 const height = 0.45 + 0.9 * scatter(column * 2.9), sway = Math.sin(clock * 1.2 + column * 0.7) * 0.06;
                 // ★ The head is the row the stem ends in, half a row either side. A band thinner than a
                 // row missed some rows altogether, and those flowers were stems with no head.
