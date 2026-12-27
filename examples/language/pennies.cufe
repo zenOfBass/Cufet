@@ -18,7 +18,7 @@ Pull a book on math.
     ///
     /// ★ It pulls `math` in its own file, so a program that wants pennies asks for pennies and
     /// nothing else. Compare bookkeeping.cufe, which leaves that dependency to its caller.
-    Define object pennies with () and book:
+    Define object pennies with book:
 
         /// Rounds an amount to whole pennies, away from the halfway point.
         Bind number to to-the-penny, given (the number amount):

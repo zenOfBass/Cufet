@@ -64,7 +64,7 @@ Options: Runs; Refused (right).
 *Grace writes:*
 
 ```cufet
-Define object hopper and module:
+Define object hopper with module:
     Bind number to tug, given (the number turn):
         Return 10 - turn.
     Done.
@@ -86,7 +86,7 @@ Options: `9` (right); `1`; `10`.
 
 *Whichever they chose:*
 
-> **Grace:** It's described like an object, with `and module` at the end. It has no fields, and you don't make a new one. You *pull* it.
+> **Grace:** It's described like an object, but it says `with module`. It has no fields, and you don't make a new one. You *pull* it.
 >
 > **Grace:** After `Pull hopper.`, you can use what's in there. `hopper's tug` is the `tug` that belongs to `hopper`.
 >
@@ -97,12 +97,12 @@ Options: `9` (right); `1`; `10`.
 *Grace writes:*
 
 ```cufet
-Define object hopper and module:
+Define object hopper with module:
     Bind number to tug, given (the number turn):
         Return 10 - turn.
     Done.
 Done.
-Define object grace and module:
+Define object grace with module:
     Bind number to tug, given (the number turn):
         Return turn * 2.
     Done.
@@ -134,12 +134,12 @@ Done.
 *Hopper writes:*
 
 ```cufet
-Define object hopper and module:
+Define object hopper with module:
     Bind number to tug, given (the number turn):
         Return 10 - turn.
     Done.
 Done.
-Define object grace and module:
+Define object grace with module:
     Bind number to tug, given (the number turn):
         Return turn * 2.
     Done.
@@ -174,7 +174,7 @@ Options: Runs (right); Refused.
 *Hopper writes:*
 
 ```cufet
-Define object hopper and module:
+Define object hopper with module:
     Bind number to tug, given (the number turn):
         Return 10 - turn.
     Done.
@@ -206,7 +206,7 @@ Define turns as a series with (1, 2, 3, 4, 5).
 2. > **Hopper:** Then pull us *both*, one inside the other, and put the `For each` in the middle! Each time round, it's my tug `+` Grace's tug.
 3. > **Grace:** Here it is. Type it yourself, under Hopper's lines:
    >
-   > `Define object grace and module:`
+   > `Define object grace with module:`
    > `    Bind number to tug, given (the number turn):`
    > `        Return turn * 2.`
    > `    Done.`
@@ -227,15 +227,15 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | --- | --- |
 | The turns said too (right, and is done) | **Grace:** And you said more than I asked for! Now we can't lose count. |
 | Grace's tug in Hopper's module | **Hopper:** That's *my* module! It's already got a `tug` in it. Grace needs one of her own. |
-| A module with fields | **Grace:** A module has no fields, so it doesn't need a `with`. It's just `Define object grace and module:`. |
+| A module with fields | **Grace:** A module has no fields, so it doesn't need the round brackets. It's just `Define object grace with module:`. |
 | A rabbit with a capital | **Hopper:** In a program, our names start *small!* It's `hopper`, and `grace`. |
 | A module named with a capital | **Grace:** Names start small, a module's too. And this one's mine, so it's `grace`. |
 | Grace's module inside Hopper's | **Hopper:** Hey, you've put Grace inside *my* module! Mine needs its last `Done.` before hers starts. |
 | A self in the module | **Grace:** There's no `self` in Cufet, and we don't need one. The turn is handed to my `tug`, so it's just `turn`: `Return turn * 2.` |
-| The module said another way | **Grace:** The words go in this order: `Define object grace and module:`. |
+| The module said another way | **Grace:** That line goes like this: `Define object grace with module:`. |
 | A module with no colon | **Grace:** That line ends with a colon, and what belongs to the module goes on the lines under it. |
-| An object that is no module | **Hopper:** That's an object, but it isn't a module yet! Put `and module` after its name: `Define object grace and module:`. |
-| A book of Grace | **Grace:** I'm not a book! Mine ends with `and module`, just like Hopper's. |
+| An object that is no module | **Hopper:** That's an object, but it isn't a module yet! Put `with module` after its name: `Define object grace with module:`. |
+| A book of Grace | **Grace:** I'm not a book! Mine says `with module`, just like Hopper's. |
 | Two loose tugs again | **Grace:** That's two of them side by side again, with one name. Put mine in a module called `grace`. |
 | No function in the module | **Grace:** That needs to go in a function, and the function goes in the module: `Bind number to tug, given (the number turn):`. |
 | The module missing a Done | **Hopper:** There's a `Done.` missing up there! The `tug` needs one, and so does the module it's in. |
@@ -276,7 +276,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Hopper's half changed | **Hopper:** Something's different up there! Put my module and the `turns` back the way they were, and write yours underneath. |
 | A module, and nobody pulled | **Grace:** That's my module! Now pull us both, and go through `turns`. |
 | Tugged, and never said | **Hopper:** We tugged and *tugged*, and nobody said how hard! It needs a `State`. |
-| Made new, and no module | **Grace:** That's an object, and I asked for a module: `Define object grace and module:`. Then you don't have to make a new one. You just pull it. |
+| Made new, and no module | **Grace:** That's an object, and I asked for a module: `Define object grace with module:`. Then you don't have to make a new one. You just pull it. |
 | Made new, and not pulled | **Grace:** That works, but there's only one of me! You don't have to make a module. Pull it: `Pull grace.` |
 | A module with another name | **Grace:** That's a good module! But it's mine, so call it `grace`. |
 | Grace's tug left loose | **Grace:** That's how I tug! But it isn't in anything, so nobody can tell it's mine. Put it in a module called `grace`. |
@@ -320,6 +320,6 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 
 Numbered after Methods and before Unions (Modules is two places from Void, by way of Objects).
 
-**Module** (value): A part of a program, with a name of its own. It is an object with no fields, and `and module` at the end. What is inside belongs to it, so two modules can each have a function with the same name.
+**Module** (value): A part of a program, with a name of its own. It is an object with no fields, and `with module` after its name. What is inside belongs to it, so two modules can each have a function with the same name.
 
 **Pull a module** (instruction): Brings a module out, so that what is in it can be used by the module's name and `'s`. Its `Done.` puts the module back. One pull can go inside another.

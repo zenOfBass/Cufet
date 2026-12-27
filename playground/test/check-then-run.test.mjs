@@ -15,7 +15,7 @@ before(async () => {
     runtime = (await getAssemblyExports(getConfig().mainAssemblyName)).Cufet.Playground.Runtime;
 });
 
-const MODULE = answer => `Define object kept and module:\n    Bind number to answer:\n        Return ${answer}.\n    Done.\nDone.`;
+const MODULE = answer => `Define object kept with module:\n    Bind number to answer:\n        Return ${answer}.\n    Done.\nDone.`;
 const PULLS = "Pull a kept.\n    State cast kept's answer.\nDone.";
 
 test('a checked program runs as it would have unchecked, and as often as it is asked to', () => {

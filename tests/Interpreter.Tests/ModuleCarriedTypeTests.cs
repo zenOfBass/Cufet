@@ -262,7 +262,7 @@ public class ModuleCarriedTypeTests : IDisposable
             Done.
             """));
         Assert.Contains("only a module may declare a type inside its body", ex.Message);
-        Assert.Contains("and module", ex.Message);   // the message names the fix
+        Assert.Contains("'Define object plain-thing with module:'", ex.Message);   // the message names the fix
     }
 
     // ── Across a file boundary, which is the reason it exists ──────────────

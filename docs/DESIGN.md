@@ -28,7 +28,7 @@ Every decision below follows from one of these. A decision that follows from non
 ## Books, modules and lifetime
 
 - **A module may own a lifetime; a book may not.** Every other line between them, such as statelessness or instantiation, proved true of both when measured, so lifetime is the one asymmetry. A person must be able to write a module that owns a lifetime, not only pull the one the compiler provides.
-- **`and region` makes a rabbit the first instance of the rule, not an exception.** `Define object workspace with () and region.` opens an arena on `Pull`, can bury, and keeps the outward-only invariant. `Prelude/rabbit.cufe` says `and region` too, so a rabbit's regionhood is a line of Cufet, not a branch in the compiler. It cost one depth increment, because every rule that keeps a rabbit sound is depth arithmetic.
+- **`with region` makes a rabbit the first instance of the rule, not an exception.** `Define object workspace with region.` opens an arena on `Pull`, can bury, and keeps the outward-only invariant. `Prelude/rabbit.cufe` says `with region` too, so a rabbit's regionhood is a line of Cufet, not a branch in the compiler. It cost one depth increment, because every rule that keeps a rabbit sound is depth arithmetic.
 - **`bury` and `unbury` are the floor.** The compiler provides them, as it does `If`: any region gets them, but no one writes them.
 - **A type gets no suspension verb.** A body containing `bury` already says its function is a generator. A verb meaning "calling this suspends my caller" would need a second marker, and each of the three spellings tried borrowed a precedent's surface without its slot.
 
@@ -56,7 +56,7 @@ How the language reads on the page.
 
 - **`Judge` covers every value, by proof or by `Otherwise`.** No set of values can be proved to exhaust a type, so a value judgment always needs `Otherwise`. Type arms and value arms don't mix: a value arm narrows nothing, and the two would have to say which wins when both match. A dead arm warns rather than refuses.
 
-- **A word is reserved only when nothing beside it can tell it from a name** (pillar 3). A word stays a name where its phrase has a mandatory neighbor (`a channel OF`), a slot no value fills (`and region`), or a type that decides (`the length of` text). `catalog`, `the arguments`, `position` and `alphabetic` have none of these, so they stay reserved: deciding by what's in scope would make a line's meaning depend on the lines above it.
+- **A word is reserved only when nothing beside it can tell it from a name** (pillar 3). A word stays a name where its phrase has a mandatory neighbor (`a channel OF`), a slot no value fills (`with region`), or a type that decides (`the length of` text). `catalog`, `the arguments`, `position` and `alphabetic` have none of these, so they stay reserved: deciding by what's in scope would make a line's meaning depend on the lines above it.
 
 - **A line break in text is `\n`, and a character is a code point** (pillar 4). Otherwise a program's meaning would depend on how the tree was checked out, or on the backend (UTF-16 interpreted, UTF-8 compiled). Graphemes would need Unicode tables the emitted C doesn't carry. `<<…>>` turns off escapes and holes together, since `"` and `{` are the two characters a quoted literal can't hold plainly.
 
@@ -78,7 +78,9 @@ What it means for a value not to be there, and how types relate.
 
 - **Objects are flat: no inheritance, no subtyping, no variance.** Inheritance's cost is hidden coupling and a rigid hierarchy; its benefit, polymorphism, comes from interfaces, and reuse from composition and embedding. Embedding promotes members without making a subtype, and conforming to an interface is a flat check, so a function's signature always matches exactly.
 
-- **`as` for embedding, `is` for an interface.** `and as a person` says a customer works as a person, which is honest for composition; `is greetable` claims a kind, which is honest for an interface.
+- **`with` starts what an object says about itself, and `and` carries it on.** When the fields became optional, `and` was left with nothing before it: `Define object hopper and module` read as two things being defined. So the first one takes `with` (`hopper with module`), or `as` when it embeds (`customer as a person`), and a bare `and` is refused.
+
+- **`as` for embedding, `is` for an interface.** `as a person` says a customer works as a person, which is honest for composition; `is greetable` claims a kind, which is honest for an interface.
 
 - **Signatures match exactly, and blanks have no variance** (pillar 1). Without a type hierarchy exact matching is enough, and it is the case variance would widen from if subtyping ever came. A blank is filled by one structural match per argument and means one type everywhere in a call: variance is the part of generics nobody can explain to a learner.
 

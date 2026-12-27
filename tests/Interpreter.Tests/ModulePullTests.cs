@@ -117,7 +117,7 @@ public class ModulePullTests
             Done.
             """));
         Assert.Contains("is not a module", ex.Message);
-        Assert.Contains("and module", ex.Message);   // the message names the fix
+        Assert.Contains("'Define object plain-thing with module:'", ex.Message);   // the message names the fix
     }
 
     // Only the interpreter refused this, on reaching the pull: the check passed, and a compiled
@@ -272,7 +272,7 @@ public class ModulePullTests
             """));
         Assert.Contains("is not a book", ex.Message);
         Assert.Contains("Pull a terminal.", ex.Message);
-        Assert.Contains("and book", ex.Message);   // …or say it is one
+        Assert.Contains("'Define object terminal with book:'", ex.Message);   // …or say it is one
     }
 
     [Fact]

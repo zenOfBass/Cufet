@@ -857,7 +857,7 @@ public sealed partial class CodeGenerator
                 // is purely a scope: register each alias (localName → book) for member-dispatch routing,
                 // emit the body in a C block (scopes body-locals like the interpreter's EnterScope), then
                 // unregister. No arena push (books allocate nothing), no runtime book value, no linking.
-                // ★★ A REGION pull is the one that allocates. `and region` says this module owns a
+                // ★★ A REGION pull is the one that allocates. `with region` says this module owns a
                 // lifetime, so its block is an arena scope exactly as a rabbit's is — the same
                 // push/pop, because it is the same thing. Everything else here is unchanged: the
                 // alias registration and the C block are what a module pull already was.

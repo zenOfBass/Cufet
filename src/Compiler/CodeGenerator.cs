@@ -322,7 +322,7 @@ public sealed partial class CodeGenerator
     // ends by checking that only its own arena is left (`cufet_unbalanced`).
     //
     // `k` levels to unwind = _rabbitDepth − (the rabbit depth recorded where the jump lands), the
-    // same shape as ExcPopStmts. Rabbits and pulls of a module that says `and region` are the only
+    // same shape as ExcPopStmts. Rabbits and pulls of a module that says `with region` are the only
     // arena pushers inside a frame, and both are counted in _rabbitDepth, so the count is exact
     // (the region pull was not, until 2026-12-12). How each level goes depends on what the jump carries out:
     //   Stop / Skip          — nothing crosses (outward stores were already copied by ESC.1/ESC.2),

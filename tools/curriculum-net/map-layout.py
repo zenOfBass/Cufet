@@ -20,7 +20,7 @@ D = 'C:/dev/Cufet/tools/curriculum-net/'
 # open yet. So one need comes before the other (the user, 2026-12-20):
 #   Books needs Text, and Chases hangs off Books alone;
 #   Authoring books (was "A book of your own") hangs off Modules alone. A book is a module that says
-#   `and book`, and pulling one is a line the lesson can show. (A lesson in between, "Books inside
+#   `with book`, and pulling one is a line the lesson can show. (A lesson in between, "Books inside
 #   out", was tried and dropped: it only repeated Modules.)
 TOPICS['books'] = ({'text'}, TOPICS['books'][1])
 TOPICS['chase'] = ({'books'}, TOPICS['chase'][1])

@@ -20,7 +20,7 @@ const saidLines = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output) : 
 /** Every number it printed, in order, whatever is round them. */
 const numbersSaid = (a: Attempt) => saidLines(a).join(' ').match(/-?\d+/g)?.join(' ') ?? '';
 
-const HOPPER = 'Define object hopper and module:\n    Bind number to tug, given (the number turn):\n        Return 10 - turn.\n    Done.\nDone.';
+const HOPPER = 'Define object hopper with module:\n    Bind number to tug, given (the number turn):\n        Return 10 - turn.\n    Done.\nDone.';
 const GRACE = HOPPER.replace('hopper', 'grace').replace('10 - turn', 'turn * 2');
 const LOOSE = 'Bind number to tug, given (the number turn):\n    Return 10 - turn.\nDone.';
 const TURNS = 'Define turns as a series with (1, 2, 3, 4, 5).';
@@ -38,8 +38,8 @@ const added = (code: string) => code.replace(HOPPER_AS_WRITTEN, '').replace(TURN
 /** `code` with its texts taken out, and what is in their holes left in. */
 const withoutWords = (code: string) => code.replace(/"[^"\n]*"/g, text => ` ${(text.match(/\{[^}]*\}/g) ?? []).join(' ')} `);
 
-const HEADER = /\bDefine\s+object\s+grace\s+(?:with\s*\([^)]*\)\s*)?and\s+(?:an?\s+)?module\b/i;
-const HER_TUG = /\bDefine\s+object\s+grace\s+(?:with\s*\(\s*\)\s*)?and\s+(?:an?\s+)?module\s*:[\s\S]*?\bBind\s+number\s+to\s+(?:the\s+)?(?:function\s+)?tug\b\s*,?\s*given\s*\(\s*the\s+number\s+([\w-]+)\s*\)([\s\S]*?)\bDone\b/i;
+const HEADER = /\bDefine\s+object\s+grace\s+with\s+(?:\([^)]*\)\s*and\s+)?(?:an?\s+)?module\b/i;
+const HER_TUG = /\bDefine\s+object\s+grace\s+with\s+(?:\(\s*\)\s*and\s+)?(?:an?\s+)?module\s*:[\s\S]*?\bBind\s+number\s+to\s+(?:the\s+)?(?:function\s+)?tug\b\s*,?\s*given\s*\(\s*the\s+number\s+([\w-]+)\s*\)([\s\S]*?)\bDone\b/i;
 const hasHerModule = (code: string) => HER_TUG.test(withoutTexts(code));
 /** Her tug is the turn twice over, however it is written. */
 const tugsLikeGrace = (code: string) => {
@@ -137,7 +137,7 @@ export const modules: Lesson = {
                 [grace("It starts from ten, and takes the turn away. So the first one is nine.")],
             ],
             after: [
-                grace("It's described like an object, with `and module` at the end. It has no fields, and you don't make a new one. You *pull* it."),
+                grace("It's described like an object, but it says `with module`. It has no fields, and you don't make a new one. You *pull* it."),
                 grace("After `Pull hopper.`, you can use what's in there. `hopper's tug` is the `tug` that belongs to `hopper`."),
                 hopper("*Pull hopper?* You're meant to pull the *turnip!*"),
             ],
@@ -231,8 +231,8 @@ export const modules: Lesson = {
                 {
                     case: 'a module with fields',
                     when: a => refusedSaying(a, "has fields, so it can't be pulled")
-                        || (a.outcome === 'refused' && /\bobject\s+grace\s+with\s*\(\s*[^\s)][^)]*\)\s*and\s+(?:an?\s+)?module\b/i.test(added(a.code))),
-                    lines: [grace("A module has no fields, so it doesn't need a `with`. It's just `Define object grace and module:`.")],
+                        || (a.outcome === 'refused' && /\bobject\s+grace\s+with\s*\(\s*[^\s)][^)]*\)\s*(?:and|with)\s+(?:an?\s+)?module\b/i.test(added(a.code))),
+                    lines: [grace("A module has no fields, so it doesn't need the round brackets. It's just `Define object grace with module:`.")],
                 },
                 {
                     case: 'a rabbit with a capital',
@@ -257,22 +257,22 @@ export const modules: Lesson = {
                 {
                     case: 'the module said another way',
                     when: a => a.outcome === 'refused' && /\bDefine\b[^\n]*\bmodule\b/i.test(withoutTexts(added(a.code))) && !HEADER.test(added(a.code)) && !/\bobject\s+[A-Z]/.test(added(a.code)) && !refusedSaying(a, 'there is nothing named'),
-                    lines: [grace('The words go in this order: `Define object grace and module:`.')],
+                    lines: [grace('That line goes like this: `Define object grace with module:`.')],
                 },
                 {
                     case: 'a module with no colon',
-                    when: a => a.outcome === 'refused' && HEADER.test(added(a.code)) && !/\band\s+(?:an?\s+)?module\s*:/i.test(added(a.code)),
+                    when: a => a.outcome === 'refused' && HEADER.test(added(a.code)) && !/\b(?:with|and)\s+(?:an?\s+)?module\s*:/i.test(added(a.code)),
                     lines: [grace('That line ends with a colon, and what belongs to the module goes on the lines under it.')],
                 },
                 {
                     case: 'an object that is no module',
                     when: a => refusedSaying(a, "is not a module, so it can't be pulled"),
-                    lines: [hopper("That's an object, but it isn't a module yet! Put `and module` after its name: `Define object grace and module:`.")],
+                    lines: [hopper("That's an object, but it isn't a module yet! Put `with module` after its name: `Define object grace with module:`.")],
                 },
                 {
                     case: 'a book of Grace',
                     when: a => refusedSaying(a, 'is a book, so it is pulled as one'),
-                    lines: [grace("I'm not a book! Mine ends with `and module`, just like Hopper's.")],
+                    lines: [grace("I'm not a book! Mine says `with module`, just like Hopper's.")],
                 },
                 {
                     case: 'two loose tugs again',
@@ -480,7 +480,7 @@ export const modules: Lesson = {
                 {
                     case: 'made new, and no module',
                     when: a => a.outcome === 'ran' && /\bnew\s+grace\b/i.test(using(a.code)) && !HEADER.test(added(a.code)),
-                    lines: [grace("That's an object, and I asked for a module: `Define object grace and module:`. Then you don't have to make a new one. You just pull it.")],
+                    lines: [grace("That's an object, and I asked for a module: `Define object grace with module:`. Then you don't have to make a new one. You just pull it.")],
                 },
                 {
                     case: 'made new, and not pulled',

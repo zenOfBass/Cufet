@@ -19,7 +19,7 @@
 ///
 /// ⚠ `rounded-total` uses `math` WITHOUT pulling it, so the block that pulls this book has to
 /// supply it: `Pull a book on math.` around `Pull a book on bookkeeping.` See ledger.cufe.
-Define object bookkeeping with () and book:
+Define object bookkeeping with book:
     Define object charge with (the text note, the number amount):
         Bind text to line:
             Return "{one's note}: {one's amount}".

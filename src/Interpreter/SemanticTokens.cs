@@ -820,7 +820,7 @@ public sealed class SemanticTokenizer
     private void WalkObjectDefinition(ObjectDefinition od)
     {
         // Define object <name> with (<positional types>, the <field type> <field name>, ...)
-        //   [and as a <embedded>] [and <interface> ...]
+        //   — or `with <interface>`, or `as a <embedded>` — and then {and <interface> | and as a <embedded>}
         var cursor = Cursor.At(_tokens, od.Line, od.Column);
         EmitFound(cursor, od.Name, SemanticTokenKind.Type, SemanticTokenModifier.Declaration);
         foreach (var positional in od.PositionalTypes)

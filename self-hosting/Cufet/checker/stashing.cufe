@@ -75,7 +75,7 @@ Pull a book on collections.
 
     // ── Burying and unburying ─────────────────────────────────────────────
 
-    /// Whether this type owns a region — a rabbit, or an object that says `and region`.
+    /// Whether this type owns a region — a rabbit, or an object that says `with region`.
     Bind fact to owns-region unto checker, given (the node shape):
         If shape's kind is not "ObjectType", return false.
         Define definition as cast one's definition-of on (cast unquoted on (cast field-of on (shape, 1))).
@@ -102,7 +102,7 @@ Pull a book on collections.
             Return a failure (cast refusal-of on ("'{agent}' does not own a region, so it cannot be told to bury",
                 "Burying suspends the work in a region, so the thing told to do it has to own one",
                 at-row, "have '{agent}' bury a value",
-                "Take a rabbit as a parameter — 'given (the rabbit {agent}, ...)' — pull one with 'Pull a rabbit as {agent}.', or say 'and region' on the type '{agent}' has.")).
+                "Take a rabbit as a parameter — 'given (the rabbit {agent}, ...)' — pull one with 'Pull a rabbit as {agent}.', or say 'with region' on the type '{agent}' has.")).
         Done.
     Done.
 

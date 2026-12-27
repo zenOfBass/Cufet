@@ -12,7 +12,7 @@ given (the <interface> <name>)
 
 ## Semantics
 
-**Only a parameter's type.** A parameter typed by an interface takes any object whose type says `and <interface>` and has its methods. As the type of a field, an item, a return value or a variable it accepts no conforming value.
+**Only a parameter's type.** A parameter typed by an interface takes any object whose type says it conforms and has its methods. As the type of a field, an item, a return value or a variable it accepts no conforming value.
 
 **Inside the function**, only the interface's methods can be cast on the parameter. It cannot be given a new value, or passed on to another function taking an interface.
 

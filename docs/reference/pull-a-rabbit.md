@@ -40,7 +40,7 @@ The rabbit's own statements run in order in every mode.
 
 **When to use one**: in a long loop, a rabbit inside the body frees each pass's working memory at the end of that pass; and for concurrency.
 
-A rabbit is a region: `rabbit` is a module that says `and region`, so `Pull a rabbit.` is the same form as any `Pull`.
+A rabbit is a region: `rabbit` is a module that says `with region`, so `Pull a rabbit.` is the same form as any `Pull`.
 
 ## Examples
 

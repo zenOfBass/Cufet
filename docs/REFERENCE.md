@@ -1257,6 +1257,7 @@ Cast greet on customer.                 ← the embedded person's method
 ```
 
 - Making one takes its own fields and the embedded ones together, in one `{ … }`.
+- An object with no fields of its own starts with `as`: `Define object regular as a person.`
 - A name in both is refused; reach the embedded one as `the name of the person of customer`.
 - It is not subtyping: a `customer` is not accepted where a `person` is.
 
@@ -1286,6 +1287,8 @@ Bind void to take-lap, given (the driver racer):
     Cast accelerate on (racer, 100).
 Done.
 ```
+
+An object with no fields says it with `with`, and `and` joins on anything more: `Define object robot-driver with driver.`, `Define object robot-driver with driver and greeter.`
 
 An interface is a parameter type only, not subtyping: no object becomes a kind of another.
 
@@ -2790,7 +2793,7 @@ Done.
 **A module is an object that says it is one, and `Pull` brings it into scope.** A book is a module that ships with the language. An object becomes pullable by conforming to `module`, which asks for no methods:
 
 ```cufet
-Define object greeting-kit with () and module:
+Define object greeting-kit with module:
     Bind text to greet, given (the text who):
         Return "hello, " joined to who.
     Done.
@@ -2897,7 +2900,7 @@ Done.
 **A module may hold type declarations as well as members**, which is how a type crosses a file boundary:
 
 ```cufet-fragment
-Define object shapes with () and module:
+Define object shapes with module:
     Define object point with (the number across, the number up):
         Bind number to sum:
             Return one's across + one's up.
@@ -2927,7 +2930,7 @@ Define there as a new point { the across 1, the up 1 }.      ← refused: not in
 
 #### Books and modules
 
-**A book is a module that owns no lifetime.** It says so with `and book`, and is pulled with `Pull a book on ‹name›.`:
+**A book is a module that owns no lifetime.** It says so with `with book`, and is pulled with `Pull a book on ‹name›.`:
 
 ```cufet
 Pull a book on math.
@@ -2935,10 +2938,10 @@ Pull a book on math.
 Done.
 ```
 
-**A region is a module that owns one.** It says so with `and region`, and pulling it opens a lifetime its `Done.` closes:
+**A region is a module that owns one.** It says so with `with region`, and pulling it opens a lifetime its `Done.` closes:
 
 ```cufet
-Define object workspace with () and region.
+Define object workspace with region.
 
 Pull workspace as bench.
     Define scratch as a series of number with (1, 2, 3).
@@ -2946,9 +2949,9 @@ Pull workspace as bench.
 Done.
 ```
 
-- A rabbit is a region (`Prelude/rabbit.cufe` says `and region`). A region you write can be told to bury, and follows the rabbit's rules: a value made inside it cannot be stored where it would outlive it.
+- A rabbit is a region (`Prelude/rabbit.cufe` says `with region`). A region you write can be told to bury, and follows the rabbit's rules: a value made inside it cannot be stored where it would outlive it.
 - The spelling must match the kind. A book pulled with the plain form (`Pull math.`), and a module pulled as a book (`Pull a book on ledger-kit.`), are refused, and each refusal gives the right spelling.
-- `and book and module` is refused (a book is already a module), and so is `and book and region`. `and module and region` is allowed.
+- `with book and module` is refused (a book is already a module), and so is `with book and region`. `with module and region` is allowed.
 - `Pull books on ‹a›, and ‹b›.` pulls several, all books.
 - Nothing about the bundled books is special: `math` is a book because it says so.
 

@@ -268,7 +268,7 @@ if (existsSync(assetsFrom)) {
 // an asset is addressed by the path a program writes, a book by the name a program pulls.
 //
 // ⚠ DERIVED from how a module DECLARES itself, anchored to the START OF A LINE. Matching
-// `and module` anywhere would also catch ledger.cufe, which only mentions the phrase in its opening
+// `with module` anywhere would also catch ledger.cufe, which only mentions the phrase in its opening
 // comment — and seeding the program that does the pulling would be silently pointless.
 //
 // ⚠⚠ LEADING WHITESPACE ALLOWED, and that is the whole of a CI failure. This was anchored at
@@ -278,7 +278,7 @@ if (existsSync(assetsFrom)) {
 // exactly that, its declaration is indented four spaces inside `Pull a book on math.`, and it was
 // therefore never placed on the page at all. MEASURED 2026-09-17: the fix seeds one more file,
 // `pennies.cufe`, and nothing else.
-const DECLARES_A_MODULE = /^[ \t]*Define object [\w-]+ .*\band (module|book)\b/m;
+const DECLARES_A_MODULE = /^[ \t]*Define object [\w-]+ (?:.* )?(?:with|and) (module|book)\b/m;
 
 async function cufeFilesUnder(dir) {
     const found = [];

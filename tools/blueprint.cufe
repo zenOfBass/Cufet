@@ -5,7 +5,7 @@
     `tools/` holds the shell, the REPL and the terminal, which see each other flatly; `tools/snake/`
     is a namespace of its own, and reaches out of itself by qualifying. Nothing here is pulled and
     nothing here is a book. Moving this file up from `tools/snake/` on 2026-09-20 is what turned
-    four `and book` wrappers into four ordinary files.
+    four `with book` wrappers into four ordinary files.
 
     ★★ Running this performs NOTHING. It defines `blueprint` and calls nothing, so what comes out
     is a plan; the build happens afterwards, to that plan. `cufet blueprint.cufe` printing no

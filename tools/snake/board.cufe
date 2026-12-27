@@ -2,7 +2,7 @@
 
     ★★ No wrapper, no marker, no pull. This file is in `tools/snake/`, so what it declares belongs
     to the namespace `snake` along with everything its neighbors declare — the directory says
-    what an `and book` used to have to say a second time. A book or a module inside a project is
+    what an `with book` used to have to say a second time. A book or a module inside a project is
     still perfectly legal; there is just nothing left for one to do here.
 
     ⚠ Nothing here draws anything or reads a key. The model knows where things are and what counts

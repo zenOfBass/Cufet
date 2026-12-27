@@ -302,7 +302,16 @@ public sealed partial class TypeChecker
     {
         if (od.EmbeddedTypeName == null) return;
 
-        if (!_objectDefs.TryGetValue(od.EmbeddedTypeName, out var embedType))
+        // `as a module` is the likely slip for `with module`, and "define object module" is no help.
+        if (!_objectDefs.TryGetValue(od.EmbeddedTypeName, out var embedType)
+            && od.EmbeddedTypeName.ToLowerInvariant() is ModuleInterface or BookInterface or RegionInterface)
+            throw TypeError(
+                $"'{od.EmbeddedTypeName}' is not an object type, so '{od.Name}' cannot embed it",
+                "'as' brings in another object's fields and methods, and 'with' says what this one is",
+                od.Line, od.Column,
+                $"embed '{od.EmbeddedTypeName}' in '{od.Name}'",
+                $"Write 'with {od.EmbeddedTypeName}' instead: 'Define object {od.Name} with {od.EmbeddedTypeName}:'.");
+        if (embedType is null)
             throw TypeError(
                 $"object '{od.Name}' embeds '{od.EmbeddedTypeName}', but no such object type is defined",
                 null, od.Line, od.Column,
@@ -368,7 +377,7 @@ public sealed partial class TypeChecker
     // object must implement every method with a matching signature (return type + param types).
     private void ValidateObjectConformance(ObjectDefinition od, ObjectType objType)
     {
-        // ★★ `and book and module` says nothing `and book` does not, and it READS as a claim to be
+        // ★★ `with book and module` says nothing `with book` does not, and it READS as a claim to be
         // both kinds at once — which is the one thing an object cannot be. `book` is-a `module`, so
         // the pair is refused rather than quietly resolved in `book`'s favor, which is what used
         // to happen: the `module` was ignored and the object pulled as a book.
@@ -385,8 +394,8 @@ public sealed partial class TypeChecker
               + "may not, so saying both adds nothing and claims two answers to one question",
                 od.Line, od.Column,
                 $"declare '{od.Name}' as a book and a module at once",
-                $"Say 'and {BookInterface}' on its own if '{od.Name}' owns no lifetime, "
-              + $"or 'and {ModuleInterface}' on its own if it owns one.");
+                $"Say '{BookInterface}' on its own if '{od.Name}' owns no lifetime, "
+              + $"or '{ModuleInterface}' on its own if it owns one.");
 
         // ★★ The same contradiction, and the sharper one: a book owns NO lifetime by definition,
         // and a region is nothing but a lifetime. Refused here rather than at the pull for the
@@ -397,13 +406,13 @@ public sealed partial class TypeChecker
                 $"'{od.Name}' says both '{BookInterface}' and '{RegionInterface}', "
               + "and a book owns no lifetime",
                 $"A region IS a lifetime — pulling one opens a scope that its 'Done.' closes — so "
-              + $"'and {BookInterface}' and 'and {RegionInterface}' are opposite claims",
+              + $"'{BookInterface}' and '{RegionInterface}' are opposite claims",
                 od.Line, od.Column,
                 $"declare '{od.Name}' as a book and a region at once",
-                $"Say 'and {RegionInterface}' on its own if pulling '{od.Name}' should open a "
-              + $"region, or 'and {BookInterface}' on its own if it is only exported code.");
+                $"Say '{RegionInterface}' on its own if pulling '{od.Name}' should open a "
+              + $"region, or '{BookInterface}' on its own if it is only exported code.");
 
-        // ⚠ `and module and region` is NOT refused, unlike the two above. It is redundant rather
+        // ⚠ `with module and region` is NOT refused, unlike the two above. It is redundant rather
         // than contradictory — a region IS a module, and saying so twice claims one answer twice
         // instead of two answers once. Left alone deliberately; if it becomes noise, refuse it
         // then, with a reason of its own rather than by analogy to these.
@@ -510,7 +519,7 @@ public sealed partial class TypeChecker
         // ★★ A DEFAULT is checked against its field HERE, at the definition, and not at each
         // construction site. The sentence that is wrong is the one that declared it, and a refusal
         // at the literal would point at whoever left the field out — the same reasoning the
-        // `and book and module` refusal above is placed by.
+        // `with book and module` refusal above is placed by.
         //
         // ⚠ MEASURED as a live hole before this existed: `the number age with default "old"`
         // passed `check` outright, because filling the value in only INFERRED its type and never
@@ -1015,12 +1024,12 @@ public sealed partial class TypeChecker
                     $"Define the object type first: Define object {lit.TypeName} with (...).");
 
         // ★ A book of YOUR OWN is consulted too, never made — the bundled ones were refused above,
-        // and a writer's `and book` object was quietly constructed instead: `a new planting` gave a
+        // and a writer's `with book` object was quietly constructed instead: `a new planting` gave a
         // value with nothing behind it. Found writing the tutorial's lesson on books.
         if (IsBookConformer(objType.ConformedInterfaces))
             throw TypeError(
                 $"'{lit.TypeName}' is a book, and a book is pulled, not made",
-                $"'{lit.TypeName}' says 'and book', so it owns no lifetime of its own — it is consulted rather than held",
+                $"'{lit.TypeName}' says it is a book, so it owns no lifetime of its own — it is consulted rather than held",
                 lit.Line, lit.Column,
                 $"construct '{lit.TypeName}' with 'a new'",
                 $"Write 'Pull a book on {lit.TypeName}.' and use its members inside that block.");

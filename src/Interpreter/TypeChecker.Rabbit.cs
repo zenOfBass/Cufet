@@ -688,7 +688,7 @@ public sealed partial class TypeChecker
         throw ShorterLived(line, col, action);
     }
 
-    // ⚠ The advice names no RABBIT. It used to, from before `and region` let anyone write a
+    // ⚠ The advice names no RABBIT. It used to, from before `with region` let anyone write a
     // region, and a program whose only region was one it declared was told about a rabbit it
     // had never pulled. Both fixes are measured to work.
     private static TypeException ShorterLived(int line, int col, string action) =>

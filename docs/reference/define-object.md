@@ -13,6 +13,8 @@ Define object <name> with (<field>, …):
 Done.
 Define object <name>.
 Define object <name> of <blank> with (…).
+Define object <name> with <interface>.
+Define object <name> as a <type>.
 Define object <name> with (…) and <interface> and as a <type>.
 
 <field> is one of:
@@ -42,9 +44,11 @@ Define object <name> with (…) and <interface> and as a <type>.
 
 **A blank.** `of <blank>` after the name leaves a type to fill: `Define object stack of element with (the series of element items).` Each filling, `a stack of number`, is its own type; `a stack` alone is refused. Several blanks are written `of left-thing of right-thing`.
 
-**`and <interface>`** says the object conforms, and the checker holds it to that (see Define interface). **`and module`**, **`and book`** and **`and region`** make it pullable (see Pull).
+**What follows the name** is one list. `with` starts it, with the fields or with an interface, or `as` does, and each thing after that is joined with `and`: `with greeter and as a person`. The fields come first.
 
-**Embedding.** `and as a <type>` embeds another object: its fields and methods are reached through the embedding one, and it is made in the same `{ … }`. A name in both is refused. It is not subtyping: the embedding type is not accepted where the embedded one is.
+**`with <interface>`** says the object conforms, and the checker holds it to that (see Define interface). **`with module`**, **`with book`** and **`with region`** make it pullable (see Pull).
+
+**Embedding.** `as a <type>` embeds another object: its fields and methods are reached through the embedding one, and it is made in the same `{ … }`. A name in both is refused. It is not subtyping: the embedding type is not accepted where the embedded one is.
 
 **A field of the object's own type** is refused, directly or through a voidable, a failable, a record, a catalog case or an embedding, since the object would have no end. Through a series, a map, a set, a channel or a function it is allowed.
 

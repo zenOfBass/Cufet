@@ -359,7 +359,7 @@ Each of these words has a meaning only in the place shown. Anywhere else it is a
 | `default` | `with default <value>` after a field |
 | `starts`, `ends` | `<text> starts with …`, `<text> ends with …` |
 | `code`, `point` | `the code point of <text>` |
-| `region` | `and region` in an object's conformance list |
+| `region` | an object's conformance list |
 | `terminal` | `run <prog> with the terminal` |
 | `left`, `right` | `shifted left by`, `shifted right by` |
 | `hex`, `binary`, `octal` | `converted to hex` / `binary` / `octal` |
@@ -374,7 +374,7 @@ Each of these words has a meaning only in the place shown. Anywhere else it is a
 - `the <ordinal> of x` is always a position. A field named `first` is reached as `x's first`.
 - A statement's first word may be capitalized even when it is not reserved: `Output 7.`, `Seed the chance with 42.`, `Make the directory "out".`
 - `Remove` is decided by what follows it: `Remove <x> from <series>.`, `Remove the file <path>.`, `Remove the directory <path>.`
-- An object may say `and module and region`. `and book and region` is refused.
+- An object may say `with module and region`. `with book and region` is refused.
 - These stay **reserved**: `arguments`, `position`, `number`, `path`, `catalog`, `atlas`, `alphabetic`, `numeric`, `whitespace`.
 - `<text> is alphabetic` (or `numeric`, `whitespace`) is true when every character is in the class. Empty text is in none.
 
@@ -743,8 +743,8 @@ Pull a rabbit as hopper.
 
 **Modules and books.**
 
-- An object is a module when it says `and module`, and a book when it says `and book`. Every book is a module. `and book and module` is refused, and so is `and book and region`.
-- A book owns no lifetime. A module may own a region, with `and region`.
+- An object is a module when it says `with module`, and a book when it says `with book`. Every book is a module. `with book and module` is refused, and so is `with book and region`.
+- A book owns no lifetime. A module may own a region, by saying `region`.
 - An object that is not a module cannot be pulled. A module with fields cannot be pulled either; make one with `a new <type> { … }` instead.
 - A module's body holds `Define object` declarations and methods. Its object types, and unions of them, are reachable through it; an interface cannot be declared there.
 - A module that declares interfaces hands out only what they declare. One that declares none hands out every method. `module` and `book` declare no methods. Inside the module, through `one`, everything is reachable.
@@ -752,7 +752,7 @@ Pull a rabbit as hopper.
 ```cufet-fragment
 Define interface greeter for { The text function greet }.
 
-Define object greeting-kit with () and greeter and module:
+Define object greeting-kit with greeter and module:
     Bind text to greet: Return cast one's helper on (). Done.
     Bind text to helper: Return "hello". Done.
 Done.
@@ -776,7 +776,7 @@ Done.
 - A module's needs are not followed through a free function it calls, or through a function held in a variable.
 
 ```cufet
-Define object circles with () and book:
+Define object circles with book:
     Bind number to area, given (the number r):
         Return math's pi * r * r.
     Done.
@@ -829,6 +829,7 @@ State "after".
 ### Inside an object's body
 
 - An object's body holds methods (`Bind`), getters (`Get`) and setters (`Set`). Its fields are in the `with (…)` header. A `Define` in the body is refused, except that a module's body may declare object types (§5).
+- What follows an object's name is one list. `with (…)`, `with <interface>` or `as a <type>` starts it, and each thing after that is joined with `and`: `with (the text name) and greeter and as a person`. The fields come first. An `and` with nothing before it is refused, and so is a second `with`.
 - A field that holds the object's own type is refused: directly, or through a `voidable`, a failable, a record, a catalog case, another object or an embedding. Through a series, a map, a set, a channel or a function it is allowed (`the series of node children`).
 - `a new <type> { … }` must give every field that has no default. A maker hides that:
 

@@ -212,7 +212,7 @@ public sealed partial class TypeChecker
     /// </para>
     /// <para>
     /// A book conforms BY CONSTRUCTION rather than by declaration — there is no `Define object math`
-    /// to hang an `and module` clause on, because a book's members are implemented natively rather
+    /// to hang a `with module` clause on, because a book's members are implemented natively rather
     /// than in Cufet. That is a difference in how a conformer is BUILT, not in what the contract
     /// asks, which is exactly the line the module design draws: the contract says "may be pulled",
     /// and everything past that is the conformer's own business.
@@ -278,8 +278,7 @@ public sealed partial class TypeChecker
                     $"Pulling brings a module into scope, and '{name}' doesn't say it is one",
                     ps.Line, ps.Column,
                     $"pull '{name}'",
-                    $"Add 'and {ModuleInterface}' to its definition: "
-                    + $"'Define object {name} with () and {ModuleInterface}:'.");
+                    $"Say so where it is defined: 'Define object {name} with {ModuleInterface}:'.");
 
             // ★ The spelling has to match what the thing IS, so a pull that reads the wrong way is
             // refused rather than quietly accepted — which is what "the surface says which KIND of
@@ -295,7 +294,7 @@ public sealed partial class TypeChecker
             if (isBook && !ps.ViaBookForm)
                 throw TypeError(
                     $"'{name}' is a book, so it is pulled as one",
-                    $"'{name}' says 'and {BookInterface}', so it owns no lifetime of its own — "
+                    $"'{name}' says it is a book, so it owns no lifetime of its own — "
                     + "which is why it is consulted rather than held",
                     ps.Line, ps.Column,
                     $"pull '{name}' as though you had one of it",
@@ -307,8 +306,8 @@ public sealed partial class TypeChecker
                     + "of it rather than consulting it",
                     ps.Line, ps.Column,
                     $"pull '{name}' as a book",
-                    $"Write 'Pull a {name}.' instead — or add 'and {BookInterface}' to its "
-                    + $"definition if it owns no lifetime.");
+                    $"Write 'Pull a {name}.' instead — or, if it owns no lifetime, say it is a "
+                    + $"book where it is defined: 'Define object {name} with {BookInterface}:'.");
 
             // A pull makes one of the module, and has nowhere to give a field its value. Only the
             // interpreter used to say so, on reaching the pull: the check passed, and a compiled
@@ -326,14 +325,14 @@ public sealed partial class TypeChecker
 
         // ★ The file IS where a pull looks, and it declares the object — just not as something that
         // can be pulled. The message below would describe that very file as the place to put one.
-        // Found by writing the tutorial's lesson on books, where leaving off `and book` is the first
+        // Found by writing the tutorial's lesson on books, where leaving off `with book` is the first
         // slip there is.
         if (BookFileOnDisk(name) is { } file && DeclaresObject(file.Text, name) && !DeclaresPullable(file.Text))
             throw TypeError(
                 $"{Path.GetFileName(file.Path)} declares 'object {name}', but not as a book, so it cannot be pulled",
                 null, ps.Line, ps.Column,
                 $"pull '{name}'",
-                $"Say what it is where it is defined: 'Define object {name} with () and {BookInterface}:'.");
+                $"Say what it is where it is defined: 'Define object {name} with {BookInterface}:'.");
 
         var available = string.Join(", ", BuiltinBooks.Keys.OrderBy(k => k).Select(k => $"'{k}'"));
 
@@ -355,8 +354,16 @@ public sealed partial class TypeChecker
             null, ps.Line, ps.Column,
             $"pull '{name}'",
             $"Pull one of the bundled books ({available}), or define an object named "
-            + $"'{name}' as a module: 'Define object {name} with () and {ModuleInterface}:'."
+            + $"'{name}' as a module: 'Define object {name} with {ModuleInterface}:'."
             + where);
+    }
+
+    /// <summary>Whether nothing follows this object's name yet, so what is added starts with 'with'.</summary>
+    private bool SaysNothingYet(ObjectType type)
+    {
+        var defined = _objectDefs.GetValueOrDefault(type.Name) ?? type;
+        return defined.NamedFields.Count == 0 && defined.PositionalTypes.Count == 0
+            && defined.EmbeddedTypeName is null && defined.ConformedInterfaces.Count == 0;
     }
 
     /// <summary>The first type with fields, of this one and the ones it embeds — or null.</summary>
@@ -394,16 +401,18 @@ public sealed partial class TypeChecker
             $@"^\s*Define\s+object\s+{System.Text.RegularExpressions.Regex.Escape(name)}\b",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Multiline);
 
-    private static bool DeclaresPullable(string text) =>
-        System.Text.RegularExpressions.Regex.IsMatch(text, @"\band\s+(book|module|region)\b",
+    private static bool DeclaresPullable(string text) => SaysItIs(text, "book|module|region");
+
+    /// <summary>`with book`, or `and book` further along the list — read from a file not parsed.</summary>
+    private static bool SaysItIs(string text, string marker) =>
+        System.Text.RegularExpressions.Regex.IsMatch(text, $@"\b(with|and)\s+({marker})\b",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     /// <summary>Is this name a book — bundled, or a book file a pull would find?</summary>
     private bool IsABook(string name) =>
         BuiltinBooks.ContainsKey(name)
         || (BookFileOnDisk(name) is { } file && DeclaresObject(file.Text, name)
-            && System.Text.RegularExpressions.Regex.IsMatch(file.Text, @"\band\s+book\b",
-                   System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+            && SaysItIs(file.Text, "book"));
 
     /// <summary>Names the language itself owns: the bundled books, and the rabbit.</summary>
     /// <remarks>
@@ -436,7 +445,7 @@ public sealed partial class TypeChecker
     /// <remarks>
     /// ★★ This is what stops `rabbit` being privileged. A bury is commanded to an agent that owns
     /// a region, and until now "owns a region" and "is the rabbit" were the same sentence because
-    /// the rabbit was the only one. `rabbit.cufe` now says `and region` like any other region, so
+    /// the rabbit was the only one. `rabbit.cufe` now says `with region` like any other region, so
     /// this asks the question the rule was always about.
     ///
     /// ⚠ Instance-based, so it reads `_objectDefs` rather than the captured ObjectType — the
@@ -575,7 +584,7 @@ public sealed partial class TypeChecker
         _pendingPullChecks.Clear();
     }
 
-    /// <summary>Whether a name is the kind of module you CONSULT — bundled, or declared `and book`.</summary>
+    /// <summary>Whether a name is the kind of module you CONSULT — bundled, or declared `with book`.</summary>
     private bool IsBookName(string name) =>
         BuiltinBooks.ContainsKey(name)
         || (_objectDefs.TryGetValue(name, out var ot) && IsBookConformer(ot.ConformedInterfaces));

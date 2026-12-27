@@ -10,7 +10,7 @@ A region is a lifetime for values: everything made inside it is freed together w
 Pull a rabbit.
     <statements>
 Done.
-Define object <type> with () and region.
+Define object <type> with region.
 Pull <type>.
     <statements>
 Done.
@@ -18,7 +18,7 @@ Done.
 
 ## Semantics
 
-**Opening one.** `Pull a rabbit.` opens a region, and so does pulling any module that says `and region`. Its `Done.` ends it. The program's top level is the outermost region.
+**Opening one.** `Pull a rabbit.` opens a region, and so does pulling any module that says `with region`. Its `Done.` ends it. The program's top level is the outermost region.
 
 **What lives in one**: a series, a map, a set, a chase, a matrix, a channel, a stash and an address are made in the region open where they are made, and so are the records and objects that hold them.
 

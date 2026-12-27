@@ -296,14 +296,14 @@ export const ENTRIES = [
     // ── Modules (the garden) ────────────────────────────────────────────────────────────
     {
         id: 'module', name: 'Module', kind: 'value',
-        means: 'A part of a program, with a name of its own. It is an object with no fields, and `and module` at the end. What is inside belongs to it, so two modules can each have a function with the same name.',
-        example: { code: 'Define object owl and module:\n    Bind text to song, "Hoo!".\nDone.\nDefine object duck and module:\n    Bind text to song, "Quack!".\nDone.\nPull owl.\n    State cast owl\'s song.\nDone.', says: ['Hoo!'] },
+        means: 'A part of a program, with a name of its own. It is an object with no fields, and `with module` after its name. What is inside belongs to it, so two modules can each have a function with the same name.',
+        example: { code: 'Define object owl with module:\n    Bind text to song, "Hoo!".\nDone.\nDefine object duck with module:\n    Bind text to song, "Quack!".\nDone.\nPull owl.\n    State cast owl\'s song.\nDone.', says: ['Hoo!'] },
         page: 'pull',
     },
     {
         id: 'pull-a-module', name: 'Pull a module', kind: 'instruction',
         means: 'Brings a module out, so that what is in it can be used by the module\'s name and `\'s`. Its `Done.` puts the module back. One pull can go inside another.',
-        example: { code: 'Define object owl and module:\n    Bind text to song, "Hoo!".\nDone.\nDefine object duck and module:\n    Bind text to song, "Quack!".\nDone.\nPull owl.\n    Pull duck.\n        State cast owl\'s song.\n        State cast duck\'s song.\n    Done.\nDone.', says: ['Hoo!', 'Quack!'] },
+        example: { code: 'Define object owl with module:\n    Bind text to song, "Hoo!".\nDone.\nDefine object duck with module:\n    Bind text to song, "Quack!".\nDone.\nPull owl.\n    Pull duck.\n        State cast owl\'s song.\n        State cast duck\'s song.\n    Done.\nDone.', says: ['Hoo!', 'Quack!'] },
         page: 'pull',
     },
     // ── Unions (the garden) ─────────────────────────────────────────────────────────────

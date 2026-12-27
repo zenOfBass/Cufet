@@ -858,10 +858,10 @@ public sealed partial class TypeChecker
                 //
                 // ★★ `book` IS-A `module`, so a BOOK satisfies a `module` parameter — the one
                 // interface relationship the language has, and it was not honored here. MEASURED
-                // 2026-09-17: an object declaring `and book` was refused at a `module` parameter,
+                // 2026-09-17: an object declaring `with book` was refused at a `module` parameter,
                 // with a hint telling the author to "Add 'and module'" to something that already IS
-                // one. ⚠ It stayed invisible because `pennies` was the only `and book` in the repo
-                // and nothing passed it anywhere; making the bundled books declare `and book` is
+                // one. ⚠ It stayed invisible because `pennies` was the only `with book` in the repo
+                // and nothing passed it anywhere; making the bundled books declare `with book` is
                 // what walked into it. Asked through `IsModuleConformer`, which owns that rule, so
                 // the subtype is not restated here and cannot drift from the pull's own check.
                 bool conforms =
@@ -886,8 +886,10 @@ public sealed partial class TypeChecker
 
                 if (!conforms)
                 {
+                    // `with` when it would be the first thing said, and `and` after anything else.
                     var hint = argType is ObjectType nonConforming
-                        ? $"'{nonConforming.Name}' does not declare conformance to '{ifaceT.Name}'. Add 'and {ifaceT.Name}' to its definition."
+                        ? $"'{nonConforming.Name}' does not declare conformance to '{ifaceT.Name}'. "
+                          + $"Add '{(SaysNothingYet(nonConforming) ? "with" : "and")} {ifaceT.Name}' to its definition."
                         : $"Only objects that conform to '{ifaceT.Name}' can be passed here.";
                     throw TypeError(
                         $"argument {i + 1} of {displayName} must satisfy the '{ifaceT.Name}' interface, but you passed a {FormatType(argType)}",

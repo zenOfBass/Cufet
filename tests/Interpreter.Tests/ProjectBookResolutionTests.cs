@@ -379,6 +379,6 @@ public class ProjectBookResolutionTests : IDisposable
             Done.
             """));
         Assert.Contains("'canvas' is not a module", error.Message);
-        Assert.Contains("Add 'and module'", error.Message);
+        Assert.Contains("'Define object canvas with module:'", error.Message);
     }
 }

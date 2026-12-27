@@ -22,7 +22,7 @@ Done.
 
 **Each entry** is a method: what it gives back, `function`, its name, and its parameters. A single-method interface drops the braces.
 
-**Conforming.** `and <interface>` after an object's fields says it conforms. The checker refuses an object that says so and lacks a method, or has one with the wrong parameters or result. An object may conform to several.
+**Conforming.** `and <interface>` after an object's fields says it conforms, or `with <interface>` when it has none. The checker refuses an object that says so and lacks a method, or has one with the wrong parameters or result. An object may conform to several.
 
 **A parameter type, and nothing else.** An interface may be the type of a function's parameter, which then takes any conforming object. As the type of a field, an item, a return value or a variable it accepts no conforming value. An interface parameter cannot be given a new value, or passed on to another function taking an interface.
 

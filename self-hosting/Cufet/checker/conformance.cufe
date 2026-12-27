@@ -202,13 +202,13 @@ Pull a book on collections.
             Return a failure (cast refusal-of on ("'{name}' says both 'book' and 'module', and a book is already a module",
                 "'book' is the narrower kind: a module may own a lifetime and a book may not, so saying both adds nothing and claims two answers to one question",
                 at-row, "declare '{name}' as a book and a module at once",
-                "Say 'and book' on its own if '{name}' owns no lifetime, or 'and module' on its own if it owns one.")).
+                "Say 'book' on its own if '{name}' owns no lifetime, or 'module' on its own if it owns one.")).
         Done.
         If cast conforms-as on (definition, "book") and cast conforms-as on (definition, "region"):
             Return a failure (cast refusal-of on ("'{name}' says both 'book' and 'region', and a book owns no lifetime",
-                "A region IS a lifetime — pulling one opens a scope that its 'Done.' closes — so 'and book' and 'and region' are opposite claims",
+                "A region IS a lifetime — pulling one opens a scope that its 'Done.' closes — so 'book' and 'region' are opposite claims",
                 at-row, "declare '{name}' as a book and a region at once",
-                "Say 'and region' on its own if pulling '{name}' should open a region, or 'and book' on its own if it is only exported code.")).
+                "Say 'region' on its own if pulling '{name}' should open a region, or 'book' on its own if it is only exported code.")).
         Done.
         For each claimed in cast conformed-names on (definition), repeat:
             If cast one's is-interface-name on (claimed) is false:
@@ -270,7 +270,10 @@ Pull a book on collections.
         Define hint as "Only objects that conform to '{wanted}' can be passed here.".
         If argument-type's kind is "ObjectType":
             Define given-name as cast unquoted on (cast field-of on (argument-type, 1)).
-            The hint becomes "'{given-name}' does not declare conformance to '{wanted}'. Add 'and {wanted}' to its definition.".
+            // `with` when it would be the first thing said, and `and` after anything else.
+            Define joiner as "and".
+            If cast one's says-nothing-yet on (given-name), the joiner becomes "with".
+            The hint becomes "'{given-name}' does not declare conformance to '{wanted}'. Add '{joiner} {wanted}' to its definition.".
         Done.
         Define display as reached's display.
         Return a failure (cast refusal-of on (

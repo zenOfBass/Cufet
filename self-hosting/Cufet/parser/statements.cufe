@@ -379,7 +379,28 @@ Pull a book on collections.
         Return false.
     Done.
 
-    /// `Define object <name> [of <blank>…] [with (…)] [and as a <type>] [and <interface>…][: … Done.]`
+    /// `'and'` with nothing before it, as in `Define object hopper and module:`.
+    Bind text to nothing-to-join-to unto parser:
+        Define next-word as (cast one's token-at on (cast one's past-noise on (one's at + 1)))'s lexeme.
+        Define instead as "Start with 'with'".
+        If cast one's kind-after is "As", the instead becomes "Leave the 'and' out, and start with 'as'".
+        If cast one's kind-after is "Identifier", the instead becomes "Write 'with {next-word}' instead of 'and {next-word}'".
+        Return cast one's refused on (cast one's peek,
+            "'and' joins one thing to another, and there is nothing before this one to join to. {instead}.").
+    Done.
+
+    /// A second `with`, or an `as`, where `and` goes.
+    Bind text to joined-with-and unto parser:
+        Define next-word as (cast one's token-at on (cast one's past-noise on (one's at + 1)))'s lexeme.
+        Define instead as "The fields go first, straight after the name: 'with (…)', and then 'and'".
+        If cast one's kind-after is "Identifier", the instead becomes "Write 'and {next-word}' instead of 'with {next-word}'".
+        If cast one's peek-kind is "As", the instead becomes "Write 'and as' instead of 'as'".
+        Return cast one's refused on (cast one's peek,
+            "after the first, each thing an object says about itself is joined on with 'and'. {instead}.").
+    Done.
+
+    /// `Define object <name> [of <blank>…] [with (…) | with <interface> | as a <type>]
+    /// {and <interface> | and as a <type>} [: … Done.]`
     Bind node or failure to object-definition unto parser, given (the token define-tok):
         Cast one's consume on ("Object") or pass the failure off.
         Cast one's skip-noise.
@@ -396,7 +417,13 @@ Pull a book on collections.
         Define permanent as cast listed.
         Define defaults as cast listed.
         Define shape as cast made on ("RecordType", a series with (cast listed, cast listed)).
-        If cast one's peek-kind is "With":
+        // One list follows the name: `with` or `as` starts it, and `and` carries it on.
+        Define started as false.
+        // Two names, or a comma after one, are fields missing their brackets rather than an interface.
+        Define following as cast one's kind-two-after.
+        If cast one's peek-kind is "With" and (cast one's kind-after is not "Identifier"
+                or following is "Identifier" or following is "Comma"):
+            The started becomes true.
             Cast one's advance.
             Cast one's skip-noise.
             The shape becomes cast one's shape-into on (permanent, defaults) or pass the failure off.
@@ -404,8 +431,13 @@ Pull a book on collections.
         Cast one's skip-noise.
         Define embedded as cast nothing.
         Define conformed as cast listed.
-        While cast one's peek-kind is "And", repeat:
-            Cast one's advance.
+        Define joining as true.
+        While joining, repeat:
+            Define joiner as cast one's peek-kind.
+            If joiner is not "And" and (started or (joiner is not "With" and joiner is not "As")), stop.
+            If joiner is "And" and started is false, return a failure (cast one's nothing-to-join-to).
+            The started becomes true.
+            If joiner is not "As", cast one's advance.
             Cast one's skip-noise.
             If cast one's peek-kind is "As":
                 Cast one's advance.
@@ -419,6 +451,7 @@ Pull a book on collections.
             Done.
             Cast one's skip-noise.
         Done.
+        If cast one's peek-kind is "With" or cast one's peek-kind is "As", return a failure (cast one's joined-with-and).
         Define methods as cast listed.
         Define getters as cast listed.
         Define setters as cast listed.
@@ -462,8 +495,8 @@ Pull a book on collections.
                 Otherwise if kind is "Define":
                     Return a failure (cast one's refused on (cast one's peek,
                         "only a module may declare a type inside its body, and "
-                        joined to "'{name-tok's lexeme}' is not one. Add 'and module' to its declaration, or move the type "
-                        joined to "outside this body.")).
+                        joined to "'{name-tok's lexeme}' is not one. Say so where it is defined, 'Define object {name-tok's lexeme} with module:', "
+                        joined to "or move the type outside this body.")).
                 Done.
                 Otherwise:
                     Return a failure (cast one's refused on (cast one's peek,

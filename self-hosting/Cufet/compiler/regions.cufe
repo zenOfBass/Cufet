@@ -252,7 +252,7 @@ Pull books on collections, and the c-language.
         Cast one's emit-region on (statement, named) or pass the failure off.
     Done.
 
-    /// A region's block — a rabbit's, or a pulled object's that says `and region` — with `named`
+    /// A region's block — a rabbit's, or a pulled object's that says `with region` — with `named`
     /// bound to the rabbit inside it, or "" for none.
     Bind void or failure to emit-region unto emitter, given (the node statement, the text named):
         Define label as "r{(cast field-of on (statement, 3))'s word}_{(cast field-of on (statement, 4))'s word}".

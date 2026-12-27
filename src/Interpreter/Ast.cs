@@ -706,9 +706,9 @@ public sealed record SetterDeclaration(
     int Column
 ) : IStatement;
 
-// Define object <name> with (<fields>) [and as a <type>] [and <interface> ...] [: <members> Done.]
+// Define object <name> [with (<fields>) | with <interface> | as a <type>] {and …} [: <members> Done.]
 // EmbeddedTypeName != null → embedding (Slice 4); null = no embed.
-// ConformedInterfaces — interface names declared with "and <interface>" clauses (Slice 5).
+// ConformedInterfaces — interface names declared with "with <interface>" or "and <interface>" (Slice 5).
 // Methods/Getters/Setters == [] when defined without a body.
 public sealed record ObjectDefinition(
     string Name,

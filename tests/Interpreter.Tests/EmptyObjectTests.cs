@@ -130,18 +130,18 @@ public class EmptyObjectTests
     [Fact]
     public void AnOmittedShape_StillTakesAConformanceClause()
     {
-        // ⚠ The `and <interface>` and `and as a <type>` clauses are parsed AFTER the shape, so
+        // ⚠ The `with <interface>` and `as a <type>` clauses are parsed AFTER the shape, so
         // making the shape optional had to leave them reachable.
         Assert.Equal("red\nblue", Run("""
             Define interface namer for the text function shown.
 
-            Define object red and namer:
+            Define object red with namer:
                 Bind text to shown:
                     Return "red".
                 Done.
             Done.
 
-            Define object blue and namer:
+            Define object blue with namer:
                 Bind text to shown:
                     Return "blue".
                 Done.

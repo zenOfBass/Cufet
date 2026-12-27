@@ -17,7 +17,7 @@
     the same way it hides a book's working material.
 */
 
-Define object spans with () and module:
+Define object spans with module:
 
     /// A closed interval on the number line: both edges count as inside.
     Define object span with (the number low, the number high):

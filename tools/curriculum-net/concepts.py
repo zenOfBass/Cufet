@@ -47,7 +47,7 @@ C = {
     "stash":       r"\bbury\b|\bunbury\b",
     "interrupt":   r"\ban interrupt is requested\b",
     "books":       r"\bPull a book on\b",
-    "modules":     r"\band module\b",
+    "modules":     r"\b(?:with|and) module\b",
     "patterns":    r"\bDefine regex\b|\bPull a book on regex\b",
     "bits":        r"\bbits\b|\b0x[0-9A-F]+\b|\b0b[01]+\b",
     "set":         r"\ba set of\b",

@@ -1006,7 +1006,7 @@ So growing a container, or copying a value into it, allocates in the arena that 
 
 **What the runtime does to arenas**, read from the code generator, every case of it:
 
-- **Opened** (`cufet_arena_push`), by a rabbit and by a pull of a module that says `and region`. A new arena goes on top.
+- **Opened** (`cufet_arena_push`), by a rabbit and by a pull of a module that says `with region`. A new arena goes on top.
 - **Freed** (`cufet_arena_pop`), at `Done.` and by every way out of the block that carries no value: `Stop`, `Skip`, a failure that goes to a handler or is passed off, a `Try`'s catch popping down to the depth it recorded, an interrupt, and the end of `main`, of a task and of a pipe stage. The top arena and every block it holds are freed, stubs among them.
 - **Merged** (`cufet_arena_merge_down`, F3), by a `Return` out of the block. Every block of the top arena `a` moves to the one below, `p`; `a` becomes a stub with `fwd = p`, and is made one of `p`'s blocks.
 - **Allocated in.** `cufet_arena_alloc` allocates at the end of `cufet_alloc_home`'s chain if that is set, else at the override's depth if that is set, else in the top arena, and `cufet_arena_here` names the same arena by the same rule. `cufet_arena_alloc_at` allocates at a depth on the stack, for an exception's or a failure's message. `cufet_arena_alloc_in` allocates at the end of a header's chain, or as `cufet_arena_alloc` does for a header with no arena.

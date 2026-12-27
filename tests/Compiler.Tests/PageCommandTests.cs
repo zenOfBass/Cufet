@@ -157,7 +157,7 @@ public class PageCommandTests : IDisposable
 
         Assert.NotEqual(0, exit);
         Assert.Contains("no book in", err);
-        Assert.Contains("and book:", err);
+        Assert.Contains("with book:", err);
     }
 
     /// <remarks>

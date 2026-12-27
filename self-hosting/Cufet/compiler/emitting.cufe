@@ -1036,7 +1036,7 @@ Pull books on collections, and the c-language.
         Return cast made on ("CastExpression", a series with (cast field-of on (expression, 1), cast listed)).
     Done.
 
-    /// Whether a pull opens a region — it pulls an object that says `and region`.
+    /// Whether a pull opens a region — it pulls an object that says `with region`.
     Bind fact to pulls-region unto emitter, given (the node statement):
         For each pulled in (cast field-of on (statement, 1))'s children, repeat:
             Define definition as the entry for cast unquoted on (cast field-of on (pulled, 1)) in one's objects.

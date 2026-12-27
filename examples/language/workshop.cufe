@@ -1,9 +1,9 @@
 /*  A lifetime you wrote yourself, and fields you did not have to fill in.
 
-    ★★ `and region` says this object OWNS A LIFETIME. Pulling it opens a scope that its `Done.`
+    ★★ `with region` says this object OWNS A LIFETIME. Pulling it opens a scope that its `Done.`
     closes, exactly as a rabbit's does — and it can be told to `bury`. That is the whole claim:
     the thing a rabbit does is a thing the language offers, not a power one built-in type was
-    given. `Prelude/rabbit.cufe` says `and region` like this file does, so a rabbit is the first
+    given. `Prelude/rabbit.cufe` says `with region` like this file does, so a rabbit is the first
     instance of the rule rather than an exception to it.
 
     Compare `stashes.cufe`, which buries from `the rabbit helper`. This buries from
@@ -22,7 +22,7 @@
     rabbit's rule because it is one set of rules.
 */
 
-Define object workshop with () and region.
+Define object workshop with region.
 
 Define object job with (the text title,
                         the number copies with default 1,

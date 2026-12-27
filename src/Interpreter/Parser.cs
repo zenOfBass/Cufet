@@ -524,7 +524,8 @@ public sealed class Parser
         tok.Type == TokenType.Identifier
         && string.Equals(tok.Lexeme, word, StringComparison.OrdinalIgnoreCase);
 
-    // Define object <name> with (<fields>) [: <bind-stmts> Done.].
+    // Define object <name> [with (<fields>) | with <interface> | as a <type>]
+    //   {and <interface> | and as a <type>} [: <members> Done.].
     private ObjectDefinition ParseObjectDefinition(int line, int col)
     {
         Consume(TokenType.Object);
@@ -554,7 +555,11 @@ public sealed class Parser
         RecordType shape;
         List<string> permanentFields;
         List<(string Name, IExpression Value)> fieldDefaults;
-        if (Peek().Type == TokenType.With)
+        // Two names, or a comma after one, are fields missing their brackets rather than an interface.
+        bool startsWithFields = Peek().Type == TokenType.With
+            && (PeekAfterCurrent() != TokenType.Identifier
+             || PeekTwoAfterCurrent() is TokenType.Identifier or TokenType.Comma);
+        if (startsWithFields)
         {
             // consumes "with (...)"
             shape = ParseRecordShapeAnnotation(out permanentFields, out fieldDefaults);
@@ -567,14 +572,19 @@ public sealed class Parser
         }
         SkipNoise();
 
-        // Optional trailing 'and' clauses:
-        //   and as a <type-name>   — embedding (at most one)
-        //   and <interface-name>   — conformance (repeatable)
+        // ★ What follows the name is one list. `with` starts it — with the fields, or with an
+        // interface — or `as` does, and `and` carries it on. So `and` never comes first: an object
+        // with no fields used to be `hopper and module`, which read as two things being defined.
+        //   as a <type-name>   — embedding (at most one)
+        //   <interface-name>   — conformance (repeatable)
         string? embeddedTypeName = null;
         var conformedInterfaces = new List<string>();
-        while (Peek().Type == TokenType.And)
+        bool started = startsWithFields;
+        while (Peek().Type == TokenType.And || (!started && Peek().Type is TokenType.With or TokenType.As))
         {
-            Advance(); // consume 'and'
+            if (Peek().Type == TokenType.And && !started) throw NothingToJoinTo();
+            started = true;
+            if (Peek().Type != TokenType.As) Advance(); // consume 'with' or 'and'
             SkipNoise();
             if (Peek().Type == TokenType.As)
             {
@@ -588,6 +598,7 @@ public sealed class Parser
             }
             SkipNoise();
         }
+        if (Peek().Type is TokenType.With or TokenType.As) throw JoinedWithAnd();
 
         var methods = new List<BindStatement>();
         var getters = new List<GetterDeclaration>();
@@ -632,8 +643,8 @@ public sealed class Parser
                 else if (Peek().Type == TokenType.Define)
                     throw new ParseException(Peek().Line, Peek().Column,
                         $"only a module may declare a type inside its body, and " +
-                        $"'{name}' is not one. Add 'and module' to its declaration, or move the type " +
-                        $"outside this body.");
+                        $"'{name}' is not one. Say so where it is defined, 'Define object {name} with module:', " +
+                        $"or move the type outside this body.");
                 else
                     throw new ParseException(Peek().Line, Peek().Column,
                         $"an object's body holds only 'Bind …', 'Get …' and 'Set …' definitions, but {ParseException.Found(Peek())}.");
@@ -649,6 +660,35 @@ public sealed class Parser
         }
 
         return new ObjectDefinition(name, shape.PositionalTypes, shape.NamedFields, methods, getters, setters, embeddedTypeName, conformedInterfaces, line, col, permanentFields, typeParameters, carried, fieldDefaults);
+    }
+
+    /// <summary>`Define object hopper and module:` — an `and` with nothing before it.</summary>
+    /// <remarks>★ Mirrored in self-hosting/Cufet/parser/statements.cufe, as is the one below.</remarks>
+    private ParseException NothingToJoinTo()
+    {
+        var and = Peek();
+        string instead = PeekAfterCurrent() switch
+        {
+            TokenType.As         => "Leave the 'and' out, and start with 'as'",
+            TokenType.Identifier => $"Write 'with {TokenAfterCurrent().Lexeme}' instead of 'and {TokenAfterCurrent().Lexeme}'",
+            _                    => "Start with 'with'",
+        };
+        return new ParseException(and.Line, and.Column,
+            $"'and' joins one thing to another, and there is nothing before this one to join to. {instead}.");
+    }
+
+    /// <summary>`with (the text name) with module` — a second `with`, or an `as`, where `and` goes.</summary>
+    private ParseException JoinedWithAnd()
+    {
+        var found = Peek();
+        string instead = (found.Type, PeekAfterCurrent()) switch
+        {
+            (TokenType.As, _)         => "Write 'and as' instead of 'as'",
+            (_, TokenType.Identifier) => $"Write 'and {TokenAfterCurrent().Lexeme}' instead of 'with {TokenAfterCurrent().Lexeme}'",
+            _                         => "The fields go first, straight after the name: 'with (…)', and then 'and'",
+        };
+        return new ParseException(found.Line, found.Column,
+            $"after the first, each thing an object says about itself is joined on with 'and'. {instead}.");
     }
 
     /// <summary>
@@ -6562,11 +6602,13 @@ public sealed class Parser
     }
 
     // Returns the type of the first non-noise token after the current position.
-    private TokenType PeekAfterCurrent()
+    private TokenType PeekAfterCurrent() => TokenAfterCurrent().Type;
+
+    private Token TokenAfterCurrent()
     {
         int i = _pos + 1;
-        while (i < _tokens.Count && _tokens[i].IsNoise) i++;
-        return i < _tokens.Count ? _tokens[i].Type : TokenType.Eof;
+        while (i < _tokens.Count - 1 && _tokens[i].IsNoise) i++;
+        return i < _tokens.Count ? _tokens[i] : _tokens[^1];
     }
 
     // The type of the SECOND non-noise token after the current one — for `item at (…)`, which needs to

@@ -641,6 +641,13 @@ Pull a book on collections.
         Define embedded as cast embedded-name on (statement).
         If embedded is not "":
             If cast one's definition-of on (embedded) is void:
+                Define lowered as embedded in lowercase.
+                If lowered is "module" or lowered is "book" or lowered is "region":
+                    Return a failure (cast refusal-of on ("'{embedded}' is not an object type, so '{name}' cannot embed it",
+                        "'as' brings in another object's fields and methods, and 'with' says what this one is",
+                        at-row, "embed '{embedded}' in '{name}'",
+                        "Write 'with {embedded}' instead: 'Define object {name} with {embedded}:'.")).
+                Done.
                 Return a failure (cast refusal-of on ("object '{name}' embeds '{embedded}', but no such object type is defined", "",
                     at-row, "embed '{embedded}' in '{name}'",
                     "Define object {embedded} with (...). before defining {name}.")).
@@ -893,7 +900,7 @@ Pull a book on collections.
         Done.
         If cast conforms-as on (cast one's definition-of on (looked-up) but void is cast listed, "book"):
             Return a failure (cast refusal-of on ("'{name}' is a book, and a book is pulled, not made",
-                "'{name}' says 'and book', so it owns no lifetime of its own — it is consulted rather than held",
+                "'{name}' says it is a book, so it owns no lifetime of its own — it is consulted rather than held",
                 at-row, "construct '{name}' with 'a new'",
                 "Write 'Pull a book on {name}.' and use its members inside that block.")).
         Done.

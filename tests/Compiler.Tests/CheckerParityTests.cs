@@ -117,6 +117,27 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
     /// </summary>
     private static readonly string[] Judged =
     [
+        // What an object says after its name: `with` or `as` starts it (2026-12-27).
+        "Define object kit with module:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull kit.\n    State cast kit's one-more on (1).\nDone.",
+        "Define interface greeter for { The text function greet }.\nDefine object kit with greeter and module:\n    Bind text to greet, \"hi\".\nDone.\nPull kit.\n    State cast kit's greet.\nDone.",
+        "Define object person with (the text name).\nDefine object customer as a person.\nState the name of (a new customer { the name \"Mo\" }).",
+        "Define interface greeter for { The text function greet }.\nDefine object person with (the text name).\nDefine object customer as a person and greeter:\n    Bind text to greet, one's name.\nDone.\nBind text to meet, given (the greeter g), cast g's greet.\nState cast meet on (a new customer { the name \"Mo\" }).",
+        "Define object kit with greeter.",
+        "Define object kit as a module.",
+        "Define object kit as a book.",
+        "Define object kit with (the number x) and as a region.",
+        "Define object kit as a person.",
+        "Define object kit.\nPull kit.\n    State 1.\nDone.",
+        "Define object kit with module.\nPull a book on kit.\n    State 1.\nDone.",
+        "Define object kit with book.\nPull kit.\n    State 1.\nDone.",
+        "Define object kit with book.\nDefine k as a new kit.",
+        "Define object kit with book and module.",
+        "Define object kit with region and book.",
+        "Define interface greeter for { The text function greet }.\nDefine object host.\nBind text to meet, given (the greeter g), cast g's greet.\nState cast meet on (a new host).",
+        "Define interface greeter for { The text function greet }.\nDefine object host with (the text name).\nBind text to meet, given (the greeter g), cast g's greet.\nState cast meet on (a new host { the name \"Mo\" }).",
+        "Define interface greeter for { The text function greet }.\nDefine object base.\nDefine object host as a base.\nBind text to meet, given (the greeter g), cast g's greet.\nState cast meet on (a new host).",
+        "Define interface greeter for { The text function greet }.\nDefine object host with (number).\nBind text to meet, given (the greeter g), cast g's greet.\nState cast meet on (a new host { 1 }).",
+        "Bind number to work, given (the kit helper):\n    Have helper bury 1.\nDone.\nDefine object kit.",
         // Types that hold themselves, used above where they are defined (2026-12-26).
         "Define c as a new counter { the age 1 }.\nDefine object base with (the number age) and as a counter.\nDefine object counter with () and as a base.\n",
         "State the age of (a new counter { the age 1 }).\nDefine object base with (the number age) and as a counter.\nDefine object counter with () and as a base.\n",

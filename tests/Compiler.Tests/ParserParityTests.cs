@@ -209,6 +209,27 @@ public class ParserParityTests(ITestOutputHelper output, CompiledCufetParser com
     /// <summary>Refusals no cut or deletion of the corpus reaches.</summary>
     private static readonly string[] Refused =
     [
+        // `with` or `as` starts what an object says about itself, and `and` carries it on (2026-12-27).
+        "Define object kit and module.",
+        "Define object kit and a module:\n    Bind number to n, 1.\nDone.",
+        "Define object kit and as a person.",
+        "Define object kit and (the text name).",
+        "Define object kit and",
+        "Define object kit with",
+        "Define object kit with (the text name) with module.",
+        "Define object kit with greeter with a module.",
+        "Define object kit with (the text name) as a person.",
+        "Define object kit as a person with (the text name).",
+        "Define object kit with module with (the text name).",
+        "Define object kit as a person as a dog.",
+        "Define object kit with text name.",
+        "Define object kit with the text name, the number age.",
+        "Define object kit with name, age.",
+        "Define object kit with age as number.",
+        "Define object kit with as a person.",
+        "Define object kit with 5.",
+        "Define object kit as (the text name).",
+        "Define object kit with greeter:\n    Define object inner with (the number x).\nDone.",
         // A hole's spellings stay out of an ordinary `given` (2026-11-05).
         "Bind number to f, given (the number function next unto walker):\n    Return 1.\nDone.\n",
         "Bind number to f, given (the number or failure function next):\n    Return 1.\nDone.\n",

@@ -301,7 +301,7 @@ public sealed class ObjectType : CufetType
     public string? Unmaker { get; }
     // Slice 4 — embedding: null means no embed; non-null is the embedded type name (handle).
     public string? EmbeddedTypeName { get; }
-    // Slice 5 — conformance: interface names declared with "and <interface>" clauses.
+    // Slice 5 — conformance: interface names declared with "with <interface>" or "and <interface>".
     public IReadOnlyList<string> ConformedInterfaces { get; }
     // Fields declared `the permanently <type> <name>` — settable at construction, never after.
     // A NAME set rather than a flag folded into NamedFields, which is read in ~98 places; a
@@ -703,7 +703,7 @@ public sealed partial class TypeChecker
     /// <para>
     /// ★★ **Lifetime is the whole of the difference, settled 2026-09-17.** A module may own a
     /// region; a book may not. A `rabbit` is the only thing that owns one today, and it is the only
-    /// bundled thing still marked `and module`; letting a writer declare one is a design mountain.
+    /// bundled thing still marked `with module`; letting a writer declare one is a design mountain.
     /// </para>
     /// <para>
     /// ⚠ This used to read *"a module you CONSULT rather than one you hold"*, and that is how the
@@ -1092,8 +1092,6 @@ public sealed partial class TypeChecker
           | System.Text.RegularExpressions.RegexOptions.Multiline);
         // A file that declares a book, a module or a region is a LIBRARY: what it holds is reached
         // through its name, never seen flatly, so its declarations are not this mistake either.
-        var library = new System.Text.RegularExpressions.Regex(@"\band\s+(book|module|region)\b",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         IEnumerable<string> neighbors;
         try { neighbors = Directory.EnumerateFiles(SourceDirectory, "*.cufe").Order(StringComparer.Ordinal).ToList(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
@@ -1104,7 +1102,7 @@ public sealed partial class TypeChecker
             string text;
             try { text = File.ReadAllText(file); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
-            if (library.IsMatch(text) || !declares.IsMatch(text)) continue;
+            if (DeclaresPullable(text) || !declares.IsMatch(text)) continue;
             return TypeError(
                 $"'{name}' is declared in {Path.GetFileName(file)} beside this file, but this folder is not a project, so its files do not see each other",
                 null, line, column, action,
@@ -1444,7 +1442,7 @@ public sealed partial class TypeChecker
             // that never happens.
             //
             // ⚠⚠ MEASURED 2026-09-20: without this a file that declares a module and pulls it
-            // LOADS ITSELF. `selfpull.cufe` declaring `and module` object `selfpull` resolved the
+            // LOADS ITSELF. `selfpull.cufe` declaring `with module` object `selfpull` resolved the
             // pull to its own path and was refused with "'selfpull' does something at its top
             // level, so it cannot be pulled" — pointing at the file when the writer meant the
             // declaration three lines up. A file can never usefully pull itself, and the ring
@@ -2085,7 +2083,7 @@ public sealed partial class TypeChecker
                 vr.Line, vr.Column,
                 $"use '{vr.Name}' here",
                 $"Define it first, take it as a parameter, or — if it is meant to be a module — "
-              + $"declare it: 'Define object {vr.Name} with () and {ModuleInterface}:'.");
+              + $"declare it: 'Define object {vr.Name} with {ModuleInterface}:'.");
 
         // ★★ And only a MODULE's body may defer, which is narrower than it reads and is the whole
         // of the fix. The permission above exists because a pulled module is a capability of the
@@ -3561,7 +3559,7 @@ public sealed partial class TypeChecker
                         bring.Line, bring.Column,
                         $"have '{agent}' bury a value",
                         $"Take a rabbit as a parameter — 'given (the rabbit {agent}, ...)' — pull one "
-                        + $"with 'Pull a rabbit as {agent}.', or say 'and region' on the type "
+                        + $"with 'Pull a rabbit as {agent}.', or say 'with region' on the type "
                         + $"'{agent}' has.");
                 break;
             }

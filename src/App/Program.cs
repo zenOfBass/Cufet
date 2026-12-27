@@ -1121,7 +1121,7 @@ static void Page(string sourcePath)
             Console.Error.WriteLine($"page: there is no book in {sourcePath}.");
             Console.Error.WriteLine(
                 "A page is what a reader gets when they pull a book somebody else wrote, so this "
-                + "needs a file that declares one: 'Define object <name> with () and book:'.");
+                + "needs a file that declares one: 'Define object <name> with book:'.");
         }
         Environment.Exit(1);
         return;

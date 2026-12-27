@@ -42,16 +42,18 @@ public class BookOnDiskErrorTests : IDisposable
             "Define object planting with ():\n" + Members);
         var ex = CheckFails("Pull a book on planting.\n    State planting's plants-in of (20, 0.25).\nDone.");
         Assert.Contains("planting.cufe declares 'object planting', but not as a book", ex.Message);
-        Assert.Contains("'Define object planting with () and book:'", ex.Message);
+        Assert.Contains("'Define object planting with book:'", ex.Message);
     }
 
-    [Fact]
-    public void YourOwnBookUsedWithoutAPull_IsCalledABook()
+    [Theory]
+    [InlineData("with book")]
+    [InlineData("with () and book")]
+    public void YourOwnBookUsedWithoutAPull_IsCalledABook(string says)
     {
         // ⚠ The bundled books got this in lesson 5; a book in a file beside the program still said
         // "'planting' isn't defined … Define it first".
         File.WriteAllText(Path.Combine(_folder, "planting.cufe"),
-            "Define object planting with () and book:\n" + Members);
+            $"Define object planting {says}:\n" + Members);
         var ex = CheckFails("State planting's plants-in of (20, 0.25).");
         Assert.Contains("'planting' is a book, and it is not pulled here", ex.Message);
         Assert.DoesNotContain("Define it first", ex.Message);
