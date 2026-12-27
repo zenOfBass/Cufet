@@ -1495,6 +1495,9 @@ public sealed partial class TypeChecker
         Pass1Hoist(program);
         Pass2ResolveTypes();          // resolve all placeholder ObjectType refs in _objectDefs + global scope
         foreach (var name in bookTypeNames) _typeScopes[^1].Remove(name);
+        // Before any value is looked at: finding a field or a method follows `as a <type>` from type
+        // to type, and never came back from two that embed each other.
+        foreach (var (name, written) in _winningDefinition) RefuseHoldingItself(written, _objectDefs[name]);
         Pass2HoistSharedConstants(program); // top-level `permanently` — visible to bodies checked below
         Pass2CheckOverloads(program); // body-check all overloads; populates _overloadReturnTypes
         CheckBlock(program.Statements);

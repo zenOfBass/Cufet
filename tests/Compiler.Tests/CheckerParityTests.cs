@@ -117,6 +117,18 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
     /// </summary>
     private static readonly string[] Judged =
     [
+        // Types that hold themselves, used above where they are defined (2026-12-26).
+        "Define c as a new counter { the age 1 }.\nDefine object base with (the number age) and as a counter.\nDefine object counter with () and as a base.\n",
+        "State the age of (a new counter { the age 1 }).\nDefine object base with (the number age) and as a counter.\nDefine object counter with () and as a base.\n",
+        "Define object base with (the number age) and as a counter.\nDefine object counter with () and as a base.\nDefine c as a new counter { the age 1 }.",
+        "Bind number to age-of, given (the counter c), c's age.\nDefine object base with (the number age) and as a counter.\nDefine object counter with () and as a base.\n",
+        "Bind void to poke, given (the counter c):\n    The age of c becomes 2.\n    Cast c's hum.\n    State c is c.\nDone.\nDefine object base with (the number age) and as a counter.\nDefine object counter with () and as a base.\n",
+        "Define first-one as a new counter { the age 1 } permanently.\nDefine object base with (the number age) and as a counter.\nDefine object counter with () and as a base.\n",
+        "State a new loop-one { the age 1 }.\nDefine object loop-one with (the number age) and as a loop-one.",
+        "State 1.\nDefine c as a new one-of-three { the age 1 }.\nDefine object one-of-three with (the number age) and as a two-of-three.\nDefine object two-of-three with () and as a three-of-three.\nDefine object three-of-three with () and as a one-of-three.\n",
+        "State a new outer { the age 1 }.\nDefine object outer with () and as a base.\nDefine object base with (the number age) and as a counter.\nDefine object counter with () and as a base.\n",
+        "State the inside of (a new knot { the size-of 1, the inside void }).\nDefine object knot with (the number size-of, the voidable knot inside).",
+        "State 1 + \"a\".\nDefine object knot with (the voidable knot inside).",
         // A module with fields cannot be pulled, its own or an embedded object's, and can be made (2026-12-26).
         "Define object base with (the number age).\nDefine object counter with () and as a base and module:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull counter.\n    State cast counter's one-more on (1).\nDone.",
         "Define object base with (number).\nDefine object counter with () and as a base and module:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull counter.\n    State 1.\nDone.",

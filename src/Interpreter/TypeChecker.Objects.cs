@@ -507,8 +507,6 @@ public sealed partial class TypeChecker
         if (_winningDefinition.TryGetValue(od.Name, out var winner) && !ReferenceEquals(winner, od))
             return;
 
-        RefuseHoldingItself(od, objType);
-
         // ★★ A DEFAULT is checked against its field HERE, at the definition, and not at each
         // construction site. The sentence that is wrong is the one that declared it, and a refusal
         // at the literal would point at whoever left the field out — the same reasoning the

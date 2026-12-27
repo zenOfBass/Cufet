@@ -194,13 +194,10 @@ Pull a book on collections.
     Done.
 
     /// The first field a pull of this object would leave without a value, its own or one that comes
-    /// with an object it embeds, as a refusal says it — or "". It stops at a type it has been to:
-    /// types that embed each other in a circle are refused only where they are defined.
+    /// with an object it embeds, as a refusal says it — or "".
     Bind text to field-wanting unto checker, given (the text name):
-        Define visited as a map from text to fact.
         Define at-type as name.
-        While at-type is not "" and (the entry for at-type in visited) is void, repeat:
-            In visited, the entry for at-type becomes true.
+        While at-type is not "", repeat:
             Define definition as cast one's definition-of on (at-type).
             If definition is void, return "".
             Define fields as (cast field-of on (definition, 3))'s children.

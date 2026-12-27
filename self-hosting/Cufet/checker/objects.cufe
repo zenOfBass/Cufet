@@ -515,6 +515,15 @@ Pull a book on collections.
         Done.
     Done.
 
+    /// Every definition, before any value is looked at: finding a field or a method follows
+    /// `as a <type>` from type to type, and would never come back from two that embed each other.
+    Bind void or failure to refuse-types-holding-themselves unto checker:
+        For each name in one's def-order, repeat:
+            Define definition as the entry for name in one's defs but void is cast listed.
+            Cast one's refuse-holding-itself on (definition, name, cast number-of on (cast field-of on (definition, 9))) or pass the failure off.
+        Done.
+    Done.
+
     Bind void or failure to resolve-definition unto checker, given (the node definition):
         Cast one's check-resolves on (cast field-of on (definition, 2)) or pass the failure off.
         For each pair in (cast field-of on (definition, 3))'s children, repeat:
@@ -612,8 +621,6 @@ Pull a book on collections.
         If winner is void, return.
         If cast shown-tree on (winner) is not cast shown-tree on (statement), return.
         Define at-row as cast number-of on (cast field-of on (statement, 9)).
-        Cast one's refuse-holding-itself on (statement, name, at-row) or pass the failure off.
-
         // A default is checked here, where it is written, not at each `a new` that leaves its field out.
         For each pair in (cast field-of on (statement, 14))'s children, repeat:
             Define field as cast unquoted on (cast field-of on (pair, 1)).

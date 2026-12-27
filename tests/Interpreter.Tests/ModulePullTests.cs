@@ -160,6 +160,23 @@ public class ModulePullTests
         Assert.Contains("nowhere to put a value for 'age'", ex.Message);
     }
 
+    // Following `as a <type>` from one to the other never came back, and the check died of it:
+    // the circle was refused only when the definitions were reached, below the line that used it.
+    [Theory]
+    [InlineData("Define c as a new counter { the age 1 }.")]
+    [InlineData("Pull counter.\n    State 1.\nDone.")]
+    [InlineData("Bind number to age-of, given (the counter c), c's age.")]
+    [InlineData("State 1.")]
+    public void ObjectsThatEmbedEachOther_AreRefusedWhereverTheyAreUsed(string use)
+    {
+        var ex = Assert.Throws<TypeException>(() => Run(use + """
+
+            Define object base with (the number age) and as a counter.
+            Define object counter with () and as a base and module.
+            """));
+        Assert.Contains("'base' contains itself", ex.Message);
+    }
+
     [Fact]
     public void AModuleWithAnEmbeddedObjectThatHasNoFields_IsPulled()
     {

@@ -435,6 +435,7 @@ Pull a book on collections.
         For each added in book-type-names, repeat:
             Remove added from outermost-types.
         Done.
+        Cast one's refuse-types-holding-themselves or pass the failure off.
         Cast one's hoist-shared-constants on (program) or pass the failure off.
         Cast one's check-overloads on (program) or pass the failure off.
         // A value typed ahead of its statement may have been refused inside a body and the refusal

@@ -360,14 +360,9 @@ public sealed partial class TypeChecker
     }
 
     /// <summary>The first type with fields, of this one and the ones it embeds — or null.</summary>
-    /// <remarks>
-    /// ⚠ It stops at a type it has been to: a pull may stand above the definitions, and types that
-    /// embed each other in a circle are refused only when those are reached.
-    /// </remarks>
     private ObjectType? WithFields(ObjectType type)
     {
-        var visited = new HashSet<string>(StringComparer.Ordinal);
-        for (ObjectType? at = type; at is not null && visited.Add(at.Name);
+        for (ObjectType? at = type; at is not null;
              at = at.EmbeddedTypeName is { } embedded ? _objectDefs.GetValueOrDefault(embedded) : null)
             if (at.NamedFields.Count > 0 || at.PositionalTypes.Count > 0) return at;
         return null;
