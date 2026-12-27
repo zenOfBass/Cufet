@@ -493,8 +493,8 @@ export const files: Lesson = {
                 },
             ],
             success: [
-                hopper('It\'s the *third day!*'),
-                grace("And nobody had to remember it."),
+                hopper("It's the *third day!* It *said* so!"),
+                grace('Then what are we waiting for?'),
             ],
         },
         { kind: 'strawberries', are: 'ripe' },
@@ -502,8 +502,17 @@ export const files: Lesson = {
         {
             kind: 'say', lines: [
                 hopper('Are there any *more?*'),
-                grace("Only green ones. It's their first day."),
-                hopper('...Is it the third day yet?'),
+                grace("Only green ones. I've started the file over, so this is their first day."),
+            ],
+        },
+        // ★ A file keeps whatever anybody writes in it.
+        { kind: 'night' },
+        {
+            kind: 'say', lines: [
+                grace("Good morning, Hopper. It's the second day."),
+                hopper("The file says it's the *third.*"),
+                grace('...Hopper. Did you write in the file?'),
+                hopper('It was a *long* night.'),
             ],
         },
         { kind: 'map' },

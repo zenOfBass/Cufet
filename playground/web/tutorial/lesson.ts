@@ -195,6 +195,8 @@ export type Step =
     | { kind: 'strawberries'; are: 'green' | 'ripe' }
     /** Both rabbits hop to the strawberries and eat every ripe one. */
     | { kind: 'feast' }
+    /** The rest of the day and the night go by, over the garden, and it is the next morning. */
+    | { kind: 'night' }
     /** The map opens (tutorial/DESIGN.md, "The map"): the end of the way here. */
     | { kind: 'map' }
     /** The lesson's last step. The page offers the next lesson, when there is one. */

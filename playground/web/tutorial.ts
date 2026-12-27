@@ -482,13 +482,6 @@ async function clearFiles(): Promise<void> {
     filesTouched.clear();
 }
 
-/** A night goes by over the garden. */
-async function night(): Promise<void> {
-    if (stillness.matches) return;
-    const dark = { filter: 'brightness(0.12)' }, light = { filter: 'none' };
-    await stage.animate([light, { ...dark, offset: 0.35 }, { ...dark, offset: 0.6 }, light], { duration: 1500, easing: 'ease-in-out' }).finished;
-}
-
 /** Resolves on the next press of Run. */
 function runPressed(): Promise<void> {
     return new Promise(resolve => runButton.addEventListener('click', () => resolve(), { once: true }));
@@ -829,7 +822,7 @@ async function untilDone(
                 // Yesterday's answer goes first: today's can be the same words, and would look like nothing had happened.
                 outputBox.replaceChildren();
                 showGoal();
-                await night();
+                await characters.night();
                 slept = run;
             }
             const attempt: Attempt = { ...await attemptShowingWork(codeNow()), ...(overRuns ? { run } : {}) };
@@ -1069,6 +1062,7 @@ async function play(lesson: Lesson): Promise<void> {
             case 'rain': await characters.rain(); break;
             case 'turnip': characters.turnip(); break;
             case 'heave': await characters.heave(() => speaker.key('sweep', 'rabbit')); break;
+            case 'night': await characters.night(); break;
             case 'strawberries': characters.strawberries(step.are); break;
             case 'feast': await characters.feast(() => speaker.key('delete', 'rabbit')); break;
             case 'map':

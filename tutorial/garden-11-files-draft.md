@@ -8,7 +8,9 @@ The rabbits need it: there are strawberries, and they are green. They will be ri
 
 ★ The player's program is run once a morning, for three mornings, and nobody changes it in between. The same program has to say something else each time, and only a file can do that. A program that forgets, or that starts the file over with `Write`, looks right on the first morning, and nobody says otherwise: the second morning shows it.
 
-★ A night passes between two Runs: the garden goes dark and light again. With motion turned off, it doesn't.
+★ Between two Runs, the sun goes over the garden and down, and then the moon, and it is the next morning. With motion turned off, they don't.
+
+★ The ending is the lesson turned round: a file keeps whatever anybody writes in it. Nobody says so.
 
 ## Opening
 
@@ -249,9 +251,9 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 
 *Done:*
 
-> **Hopper:** It's the *third day!*
+> **Hopper:** It's the *third day!* It *said* so!
 >
-> **Grace:** And nobody had to remember it.
+> **Grace:** Then what are we waiting for?
 
 *The strawberries are ripe.*
 
@@ -259,9 +261,17 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 
 > **Hopper:** Are there any *more?*
 >
-> **Grace:** Only green ones. It's their first day.
+> **Grace:** Only green ones. I've started the file over, so this is their first day.
+
+*The sun goes over the garden and down, and then the moon. It is the next morning.*
+
+> **Grace:** Good morning, Hopper. It's the second day.
 >
-> **Hopper:** ...Is it the third day yet?
+> **Hopper:** The file says it's the *third.*
+>
+> **Grace:** ...Hopper. Did you write in the file?
+>
+> **Hopper:** It was a *long* night.
 
 *The map opens.*
 

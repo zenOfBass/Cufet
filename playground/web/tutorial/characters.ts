@@ -676,6 +676,8 @@ const PATCH = [
 ];
 /** How long one heave takes, and how many bring the turnip up. */
 const HEAVE = 0.75, HEAVES = 4;
+/** From one morning to the next: how long the sun takes to go over, and when the moon follows it, and how long that takes. */
+const SUN = 1.5, MOON_AFTER = 1.25, MOON = 1.75;
 
 /** Whether a garden flower grows in this column of letters. */
 const isFlower = (column: number) => column % 2 === 0 && scatter(column * 1.7 + 0.3) >= 0.72;
@@ -715,6 +717,8 @@ export class Characters {
     private stuck: number | null = null;
     /** The strawberries, in the middle of the strip, and how many have been eaten from each side; or null for none. */
     private patch: { ripe: boolean; eaten: number } | null = null;
+    /** When the sun last set off over the garden, with the moon after it, on the way to the next morning. */
+    private skySince = -Infinity;
     /** When it started to rain, or Infinity while it is dry. */
     private rainSince = Infinity;
 
@@ -979,6 +983,13 @@ export class Characters {
         await Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(rabbit.home, this.clock))), wait(6000)]);
     }
 
+    /** The rest of the day and the night go by: the sun over the garden and down, then the moon, then it is light again. */
+    async night(): Promise<void> {
+        if (this.still.matches) return;
+        this.skySince = this.clock;
+        await wait((MOON_AFTER + MOON) * 1000);
+    }
+
     /** It starts to rain: a few drops, then all of it. Resolves once it is raining properly. */
     async rain(): Promise<void> {
         this.rainSince = this.clock;
@@ -1098,11 +1109,23 @@ export class Characters {
                 byHand.set(`${letter.column},${letter.row}`, { ...letter, frog: character instanceof Frog });
         const worldX = (x: number) => (x - middle) / unit, worldY = (y: number) => (ground - y) / unit;
         const want = [0, 0, 0, 0, 0, 0];
+        // The sun and the moon, each from the ground on one side, over, and down on the other. What they are
+        // drawn with is kept for last, so that the dark falls on the garden and not on them.
+        const gone = clock - this.skySince, rowHeight = font / unit, half = width / 2 / unit, disc = rowHeight * 2.4;
+        const over = (t: number) => t > 0 && t < 1
+            ? { x: (2 * t - 1) * half * 0.92, y: (ground / unit - disc * 0.4) * Math.sin(Math.PI * t) ** 0.8 - disc * 1.6 } : null;
+        const sun = over(gone / SUN), moon = over((gone - MOON_AFTER) / MOON);
+        const ease = (t: number) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
+        const day = ease(gone / 0.35) * ease((SUN - 0.1 - gone) / 0.5);
+        const dark = ease((gone - SUN + 0.35) / 0.5) * ease((MOON_AFTER + MOON - gone) / 0.45);
+        const inTheSky: { letter: string; color: string; x: number; y: number }[] = [];
 
         for (let row = 0; row * font < height; row++) for (let column = 0; column * cellWidth < width; column++) {
             const x = column * cellWidth, y = row * font;
             const wx = worldX(x + cellWidth / 2), wy = worldY(y + font / 2);
+            let bare = true;
             const put = (letter: string, color: string) => {
+                bare = false;
                 g.fillStyle = color;
                 g.fillText(letter, x + cellWidth / 2, y + font / 2);
             };
@@ -1144,8 +1167,32 @@ export class Characters {
                     grass(scene === 'garden' ? 0.75 : 1);
                 else if (scene === 'wall') wall();
                 else if (scene === 'garden') flower();
+                if (bare && wy > 0) sky();
             }
             continue;
+            // Behind everything: the sun with its rays, or the moon and a few stars.
+            function sky(): void {
+                const show = (letter: string, color: string) => { inTheSky.push({ letter, color, x: x + cellWidth / 2, y: y + font / 2 }); };
+                if (sun) {
+                    const far = Math.hypot(wx - sun.x, wy - sun.y) / disc;
+                    if (far < 1) return show(far < 0.55 ? '@' : far < 0.8 ? 'O' : 'o', rgb(255, 215 - 45 * far, 90 - 30 * far));
+                    const turn = (Math.atan2(wy - sun.y, wx - sun.x) / Math.PI + 1 + clock * 0.06) * 4;     // in eighths of the way round
+                    if (far > 1.25 && far < 1.95 && Math.abs(turn - Math.round(turn)) < 0.2)
+                        return show('-/|\\'[Math.round((turn - clock * 0.24) % 4 + 4) % 4]!, rgb(240, 175, 70));
+                }
+                if (moon) {
+                    const far = Math.hypot(wx - moon.x, wy - moon.y) / disc;
+                    // A crescent: the disc, less another one a little to its right.
+                    const bite = Math.hypot(wx - moon.x - disc * 0.75, wy - moon.y - disc * 0.25) / disc;
+                    if (far < 1 && bite > 0.95) return show(far < 0.8 ? '@' : 'o', rgb(228, 230, 210));
+                    if (far < 1) return;
+                }
+                const star = scatter(column * 12.9 + row * 78.2);
+                if (dark > 0 && star > 0.975 && wy > 0.6) {
+                    const k = dark * (0.65 + 0.35 * Math.sin(clock * 5 + star * 900));
+                    show(star > 0.993 ? '*' : star > 0.985 ? '+' : '.', `rgba(200, 210, 240, ${k.toFixed(2)})`);
+                }
+            }
             // A carrot: its green top, three letters wide, and under it the orange of the carrot, of
             // which only the shoulder shows until it is pulled. Pulled, it stands on the ground, tip down.
             function carrot(): boolean {
@@ -1269,6 +1316,16 @@ export class Characters {
                 else put(sway * wy > 0.02 ? '/' : sway * wy < -0.02 ? '\\' : '|', rgb(60, 120, 70));
             }
         }
+        if (day + dark > 0) {
+            const wash = (how: GlobalCompositeOperation, color: string) => { g.globalCompositeOperation = how; g.fillStyle = color; g.fillRect(0, 0, width, height); };
+            // On what is drawn, and then behind it.
+            wash('source-atop', `rgba(255, 220, 150, ${(0.16 * day).toFixed(3)})`);
+            wash('source-atop', `rgba(8, 12, 34, ${(0.72 * dark).toFixed(3)})`);
+            wash('destination-over', `rgba(60, 105, 150, ${(0.3 * day).toFixed(3)})`);
+            wash('destination-over', `rgba(10, 14, 40, ${(0.85 * dark).toFixed(3)})`);
+            g.globalCompositeOperation = 'source-over';
+        }
+        for (const { letter, color, x, y } of inTheSky) { g.fillStyle = color; g.fillText(letter, x, y); }
     }
 }
 
