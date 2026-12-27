@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { failure } from './failure'; export { modules } from './modules'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { failure } from './failure'; export { modules } from './modules'; export { files } from './files'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS, filesNamed, withoutFiles } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -54,8 +54,66 @@ function attempt(code) {
     return { code, outcome: refused ? 'refused' : 'ran', output: runtime.Run(code) };
 }
 
+/** Take away the files these programs name: they outlast the program that wrote them, as on the page. */
+function clearFiles(...codes) {
+    const files = new Set(codes.flatMap(code => lessons.filesNamed(code)));
+    if (files.size > 0) assert.equal(attempt(lessons.withoutFiles(files)).output.trim(), '', 'the files were not cleared');
+}
+
+/**
+ * What the page does with `code` in `step`. In an exercise that goes over several Runs (`overRuns`), it is
+ * run again for as long as it is right so far, and what comes back is the last Run, or the first that got
+ * the reaction `wanted`.
+ */
+function play(step, code, wanted) {
+    if (!step.overRuns) { const tried = attempt(code); return { tried, got: lessons.respond(step, tried) }; }
+    clearFiles(code);
+    for (let run = 1; ; run++) {
+        assert.ok(run < 10, `it never finishes:\n${code}`);
+        const tried = { ...attempt(code), run };
+        const got = lessons.respond(step, tried);
+        if (!got.reaction?.carriesOn || got.reaction.case === wanted) return { tried, got };
+    }
+}
+
 // The programs from the drafts' "Reactions" tables, keyed by each reaction's `case`.
 const SAMPLES = {
+    // Files (2026-12-27). Each is run morning after morning, for as long as it is right so far.
+    'the third day, in other words': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    If the number of mornings is 3, state "Day 3, and they\'re RIPE, yum!".\n    Otherwise, state "Day {the number of mornings}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the first morning, with no If': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the first morning': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the second morning': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the day typed in': 'State "Day 1.".',
+    'still day one, with Write': 'Try to:\n    Write "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'still day one, with Write above Append': 'Try to:\n    Write "" to the file "mornings.txt".\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'still day one, with a slash the wrong way': 'Try to:\n    Append "morning/n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'still day one, all on one line': 'Try to:\n    Append "morning" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'still day one, with no file': 'Define days as 0.\nThe days becomes days + 1.\nState "Day {days}.".\nIf days is 3, state "They\'re ripe!".',
+    'ripe on the wrong day': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    State "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the third day, and it never said so': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'more than one morning at once': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Append "morning\\n" to the file "mornings.txt".\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the letters counted': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all from the file "mornings.txt".\n    State "Day {the length of mornings}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'read before there is a file': 'Try to:\n    Define mornings as read all lines from the file "mornings.txt".\n    Append "morning\\n" to the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'two different files': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "morning.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'a file with no Try': 'Append "morning\\n" to the file "mornings.txt".\nDefine mornings as read all lines from the file "mornings.txt".\nState "Day {the number of mornings}.".\nIf the number of mornings is 3, state "They\'re ripe!".',
+    'a file, and no In case': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\nDone.',
+    'the mornings gone with the Try': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.\nState "Day {the number of mornings}.".\nIf the number of mornings is 3, state "They\'re ripe!".',
+    'the file name with no quote marks': 'Try to:\n    Append "morning\\n" to the file mornings.txt.\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'a name with no the file': 'Try to:\n    Append "morning\\n" to "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'another word for Append': 'Try to:\n    Add "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'Append without to the file': 'Try to:\n    Append "morning\\n" into the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'a Done missing': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3:\n        State "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'a number put in a file': 'Try to:\n    Append 1 to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the line end outside the quote marks': 'Try to:\n    Append "morning"\\n to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'Read as an instruction': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'read without all': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the whole file counted': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the three in quote marks': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is "3", state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the mornings compared with 3': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the mornings themselves': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State mornings.\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the words of the counting': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day the number of mornings.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'a number, and nothing else': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State the number of mornings.\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'nothing said about the day': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     // Maps (2026-12-25).
     'the snacks said too': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nIn garden, the entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State "{snack}: {the entry for snack in garden but void is "nowhere"}".\nDone.',
     'the garden changed another way': 'Define garden as a map with (\n    "clover" : "in row three",\n    "peas" : "behind the shed",\n    "beans" : "by the wall").\nDefine supper as a series with ("peas", "cake", "clover").\nThe entry for "peas" becomes "by the gate".\nFor each snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.',
@@ -826,6 +884,22 @@ const DONE = {
             'Define answers as a series of (number or text)\n    with (5, "too far", 12, "after lunch").\nFor each answer in answers, repeat:\n    If answer is a number:\n        The answer becomes answer * 2.\n        State "{answer} hops".\n    Done.\n    Otherwise, state answer.\nDone.',
         ],
     ],
+    files: [
+        [
+            'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+            'Try to:\n    Append "morning\\n" to the file "mornings.txt".\nDone.\nIn case of failure:\n    State "Oh no!".\nDone.\nDefine mornings as read all lines from the file "mornings.txt" but on failure a series of text.\nState "Day {the number of mornings}.".\nIf the number of mornings is 3, state "They\'re ripe!".',
+            'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define days as the number of read all lines from the file "mornings.txt".\n    State "Day {days}.".\n    If days is 3:\n        State "They\'re ripe!".\n    Done.\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+            'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    Define days as the number of mornings.\n    State "Day {days}.".\n    State "They\'re ripe!" when days is 3, otherwise "They\'re not ripe yet.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+            'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    If the number of mornings is 1, state "Day 1.".\n    If the number of mornings is 2, state "Day 2.".\n    If the number of mornings is 3:\n        State "Day 3.".\n        State "They\'re ripe!".\n    Done.\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+            'Try to:\n    Define mornings as read all lines from the file "mornings.txt".\n    Define days as the number of mornings + 1.\n    State "Day {days}.".\n    If days is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State "Day 1.".\nDone.\nTry to:\n    Append "morning\\n" to the file "mornings.txt".\nDone.\nIn case of failure:\n    State "Oh no!".\nDone.',
+            'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\n    Otherwise, state "{3 - the number of mornings} more to go.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+            'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is greater than 2, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+            'Define days as 0.\nTry to:\n    Define saved as read all from the file "days.txt".\n    The days becomes saved converted to number but void is 0.\nDone.\nIn case of failure:\n    The days becomes 0.\nDone.\nThe days becomes days + 1.\nTry to:\n    Write (days converted to text) to the file "days.txt".\nDone.\nIn case of failure:\n    State "Oh no!".\nDone.\nState "Day {days}.".\nIf days is 3, state "They\'re ripe!".',
+            'Try to:\n    If the path "m.txt" exists, append "x\\n" to the file "m.txt".\n    Otherwise, write "x\\n" to the file "m.txt".\n    Define mornings as read all lines from the file "m.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+            'Try to:\n    Append "\\nmorning" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    Define days as the number of mornings - 1.\n    State "Day {days}.".\n    If days is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+            'Try to:\n    Append "x" to the file "m.txt".\n    Define marks as read all from the file "m.txt".\n    State "Day {the length of marks}.".\n    If the length of marks is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+        ],
+    ],
 };
 
 const backticked = text => [...text.matchAll(/`([^`]+)`/g)].map(m => m[1]);
@@ -1034,6 +1108,26 @@ test('modules: the right numbers are not enough', () => {
     }
 });
 
+// The same for Files: each of these prints the goal, on the morning given, and leaves one part out.
+test('files: the right words are not enough', () => {
+    const step = lessons.files.steps.find(s => s.kind === 'exercise');
+    const answer = DONE.files[0][0];
+    for (const [rule, run, code] of [
+        ['a file', 3, 'State "Day 3.".\nIf 3 is 3, state "They\'re ripe!".'],
+        ['waiting for the third morning', 1, 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Append "morning\\n" to the file "mornings.txt".\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.'],
+        ['working out the day', 3, 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day 3.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.'],
+        ['asking whether it is the third day', 3, 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    State "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.'],
+        ['reading the file', 3, 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.\nDefine days as 1 + 2.\nState "Day {days}.".\nIf days is 3, state "They\'re ripe!".'],
+        ['adding to the file', 3, 'Try to:\n    Define mornings as read all lines from the file "mornings.txt".\n    Define days as the number of mornings + 1.\n    State "Day {days}.".\n    If days is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.'],
+    ]) {
+        clearFiles(answer);
+        for (let before = 1; before < run; before++) attempt(answer);
+        const tried = { ...attempt(code), run };
+        assert.deepEqual(tried.output.split('\n').filter(line => line.trim() !== ''), step.goal, `${rule}: this must print the goal, or it proves nothing`);
+        assert.equal(lessons.respond(step, tried).done, false, `accepted without ${rule}`);
+    }
+});
+
 // The names swapped over: the words are right, and Grace's plan is the one that was changed.
 test('records: the plan that changes has to be the copy', () => {
     const step = lessons.records.steps.find(s => s.kind === 'exercise');
@@ -1061,14 +1155,13 @@ test('the bubbles: code is shown exactly as it is written', () => {
     assert.ok(checked > 500, `only ${checked} lines were checked`);
 });
 
-for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions', 'books', 'failure', 'modules']) {
+for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions', 'books', 'failure', 'modules', 'files']) {
     test(`${name}: every reaction is what its sample gets`, () => {
         for (const step of lessons[name].steps) {
             if (step.kind !== 'exercise' && step.kind !== 'parsons') continue;
             for (const reaction of step.reactions) {
                 assert.ok(reaction.case in SAMPLES, `no sample for the reaction "${reaction.case}" — add one to SAMPLES`);
-                const tried = attempt(SAMPLES[reaction.case]);
-                const got = lessons.respond(step, tried);
+                const { tried, got } = play(step, SAMPLES[reaction.case], reaction.case);
                 assert.equal(got.reaction?.case, reaction.case,
                     `"${reaction.case}": its sample got ${got.reaction ? `"${got.reaction.case}"` : got.done ? 'done' : 'no reaction'}`
                     + `\n  it ${tried.outcome} with: ${tried.output.trim()}`);
@@ -1083,12 +1176,11 @@ for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'less
         steps.forEach((step, i) => {
             // The goal on screen is what the first right answer prints, exactly.
             if (step.goal) {
-                const printed = attempt(DONE[name][i][0]).output.split('\n').filter(line => line.trim() !== '');
+                const printed = play(step, DONE[name][i][0]).tried.output.split('\n').filter(line => line.trim() !== '');
                 assert.deepEqual(printed, step.goal, 'the goal shown is not what the right answer prints');
             }
             for (const code of DONE[name][i]) {
-                const tried = attempt(code);
-                const got = lessons.respond(step, tried);
+                const { tried, got } = play(step, code);
                 assert.equal(got.reaction, undefined, `${JSON.stringify(code)} set off "${got.reaction?.case}"`);
                 assert.ok(got.done, `${JSON.stringify(code)} did not count as done: ${tried.output.trim()}`);
             }
@@ -1103,10 +1195,14 @@ for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'less
         let codes = [''];
         let exercise = 0;
         let checked = 0;
+        clearFiles(...lessons[name].steps.filter(step => step.kind === 'write').map(step => step.code));
         for (const step of lessons[name].steps) {
             if (step.kind === 'write')
                 codes = step.append ? codes.map(code => `${code.trimEnd()}\n${step.code}`) : [step.code];
             if (step.kind === 'exercise' || step.kind === 'parsons') codes = DONE[name][exercise++];
+            // What a program wrote in a file is there for the next one.
+            if (step.kind === 'player-run')
+                for (const code of codes) assert.equal(attempt(code).outcome, 'ran', `the program to run does not run:\n${code}`);
             if (step.kind !== 'predict' && step.kind !== 'predict-lines') continue;
             checked++;
             for (const code of codes) {

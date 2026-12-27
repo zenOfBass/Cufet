@@ -663,6 +663,17 @@ const TURNIP = [
     '        V        ',
 ];
 const TURNIP_SHOWS = 5;
+/**
+ * The strawberry patch, row by row from the top. `r` and `v` are the two halves of a berry on the big
+ * plants, which ripens; `o` is one on the small plant in the middle, which doesn't.
+ */
+const PATCH = [
+    String.raw`   \\|//           \\|//   `,
+    String.raw` .--\|/--.  \|/  .--\|/--. `,
+    String.raw` |   |   |  .|.  |   |   | `,
+    String.raw` r   r   r  o o  r   r   r `,
+    String.raw` v   v   v       v   v   v `,
+];
 /** How long one heave takes, and how many bring the turnip up. */
 const HEAVE = 0.75, HEAVES = 4;
 
@@ -702,6 +713,8 @@ export class Characters {
     private post: keyof typeof SIGN | null = null;
     /** The turnip in the middle of the strip: when they began to heave (Infinity: not yet), or null for no turnip. */
     private stuck: number | null = null;
+    /** The strawberries, in the middle of the strip, and how many have been eaten from each side; or null for none. */
+    private patch: { ripe: boolean; eaten: number } | null = null;
     /** When it started to rain, or Infinity while it is dry. */
     private rainSince = Infinity;
 
@@ -797,6 +810,7 @@ export class Characters {
         this.carrots.length = 0;
         this.post = null;
         this.stuck = null;
+        this.patch = null;
         this.rainSince = Infinity;
         this.stale = true;
         if (!this.still.matches) await wait(1200);
@@ -944,6 +958,27 @@ export class Characters {
         await Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(rabbit.home, this.clock))), wait(6000)]);
     }
 
+    /** A strawberry patch, in the ground between the rabbits. */
+    strawberries(are: 'green' | 'ripe'): void { this.patch = { ripe: are === 'ripe', eaten: 0 }; this.stale = true; }
+
+    /** Both rabbits hop to the strawberries, one on each side, and eat their way in: `munch` is called at each one. */
+    async feast(munch: () => void): Promise<void> {
+        const patch = this.patch;
+        if (patch === null) return;
+        if (this.still.matches) { patch.eaten = 3; this.stale = true; return; }
+        const half = PATCH[0]!.length / 2 * this.grid.cellWidth / this.grid.unit;
+        await Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(Math.sign(rabbit.home) * (half + 0.45), this.clock))), wait(6000)]);
+        for (const rabbit of this.rabbits) rabbit.faceTowards(-Math.sign(rabbit.home));
+        for (let i = 0; i < 3; i++) {
+            for (const rabbit of this.rabbits) rabbit.start('nibble', this.clock);
+            await wait(450);
+            munch();
+            patch.eaten++;
+            await wait(650);
+        }
+        await Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(rabbit.home, this.clock))), wait(6000)]);
+    }
+
     /** It starts to rain: a few drops, then all of it. Resolves once it is raining properly. */
     async rain(): Promise<void> {
         this.rainSince = this.clock;
@@ -1051,7 +1086,7 @@ export class Characters {
         g.textBaseline = 'middle';
         g.textAlign = 'center';
 
-        const pond = this.maria.shown, nibbled = this.nibbled, carrots = this.carrots, stuck = this.stuck, post = this.post === null ? null : SIGN[this.post], rustle = { at: this.rustleX, since: clock - this.rustled };
+        const pond = this.maria.shown, nibbled = this.nibbled, carrots = this.carrots, stuck = this.stuck, patch = this.patch, post = this.post === null ? null : SIGN[this.post], rustle = { at: this.rustleX, since: clock - this.rustled };
         // With motion turned off the clock stands still, so the rain is all there at once.
         const wet = this.still.matches ? Number(this.rainSince < Infinity) : Math.max(0, Math.min(1, (clock - this.rainSince) / 1.8));
         const rabbits = this.rabbits.filter(rabbit => rabbit.act !== 'away');
@@ -1101,7 +1136,7 @@ export class Characters {
                 const k = 0.5 + 0.22 * wave;
                 if (wave > -0.35) put(wave > 1.1 ? '~' : wave > 0.3 ? '-' : '.', rgb(70 * k, 130 * k, 190 * k));
             } else {
-                if (carrot() || sign() || turnip() || drop()) continue;
+                if (carrot() || sign() || turnip() || strawberry() || drop()) continue;
                 // The ground: this letter is the new one's, or still the old one's.
                 const scene = scatter(column * 5.3 + row * 2.9 + 0.5) < this.blend ? this.scene : this.before;
                 const tall = scene === 'garden' ? 0.32 : 0.2;
@@ -1169,6 +1204,24 @@ export class Characters {
                     : TURNIP.indexOf(line!) < 6 ? rgb(190 * k, 105 * k, 175 * k) : rgb(238 * k, 232 * k, 220 * k));
                 return true;
             }
+            // The strawberries, a letter to a cell. An unripe berry on the big plants is an `o`; a ripe one is red
+            // and two letters high, and an eaten one is gone.
+            function strawberry(): boolean {
+                if (patch === null) return false;
+                const line = PATCH[PATCH.length - 1 - Math.floor(wy / (font / unit))];
+                const at = column - Math.floor(middle / cellWidth) + (PATCH[0]!.length - 1) / 2, letter = line?.[at];
+                if (letter === undefined || letter === ' ') return false;
+                if (letter !== 'r' && letter !== 'v') {
+                    const k = 0.8 + 0.2 * scatter(column * 2.3 + row * 5.1);
+                    put(letter, letter === 'o' ? rgb(190, 215, 130) : rgb(85 * k, 170 * k, 80 * k));
+                    return true;
+                }
+                // Which of the three this is, counted from the outside of its plant.
+                const berry = Math.min(at - 1, PATCH[0]!.length - 2 - at) / 4;
+                if (berry < patch.eaten || (letter === 'v' && !patch.ripe)) return false;
+                put(!patch.ripe ? 'o' : letter === 'r' ? '%' : 'V', patch.ripe ? rgb(228, 58, 62) : rgb(190, 215, 130));
+                return true;
+            }
             function grass(dusk: number): void {
                 // Grass in a light wind. It parts where a rabbit has just landed.
                 let parted = 0;
@@ -1205,6 +1258,7 @@ export class Characters {
                 const at = scatter(column * 1.7 + 0.3);
                 if (!isFlower(column)) return;
                 if (stuck !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= TURNIP[0]!.length / 2) return;     // none in the turnip
+                if (patch !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= PATCH[0]!.length / 2) return;     // or among the strawberries
                 const height = 0.45 + 0.9 * scatter(column * 2.9), sway = Math.sin(clock * 1.2 + column * 0.7) * 0.06;
                 // ★ The head is the row the stem ends in, half a row either side. A band thinner than a
                 // row missed some rows altogether, and those flowers were stems with no head.

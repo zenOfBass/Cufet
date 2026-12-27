@@ -32,6 +32,8 @@ export interface Reaction {
     lines: Line[];
     /** The attempt counts as done, after the lines are said. */
     done?: boolean;
+    /** Right so far, in an exercise that goes over several Runs: the next Run finds its files as this one left them. */
+    carriesOn?: boolean;
     /** Offer to put back the last program that had anything in it. */
     offerRestore?: boolean;
 }
@@ -120,6 +122,12 @@ export type Step =
          * task was to say it WHEN hops is more than three, and that was only in a bubble. Play-tested.
          */
         task?: string;
+        /**
+         * It takes several Runs of the player's program, one a morning, and a night passes between them.
+         * What a program wrote in a file is there on the next Run for as long as each attempt is right so
+         * far (`carriesOn`); after any other, the files are cleared and it is the first morning again.
+         */
+        overRuns?: true;
         /** Done when the program ran and this holds, and no reaction said otherwise. */
         done: (attempt: Attempt) => boolean;
         /** The hint ladder. Empty for a variation with no answer offered. */
@@ -180,6 +188,10 @@ export type Step =
     | { kind: 'turnip' }
     /** Both rabbits hop to the turnip and tug, four times, together. It comes out on the fourth. */
     | { kind: 'heave' }
+    /** A strawberry patch between the rabbits, its berries `green` or `ripe`. A small plant in the middle is always green. */
+    | { kind: 'strawberries'; are: 'green' | 'ripe' }
+    /** Both rabbits hop to the strawberries and eat every ripe one. */
+    | { kind: 'feast' }
     /** The map opens (tutorial/DESIGN.md, "The map"): the end of the way here. */
     | { kind: 'map' }
     /** The lesson's last step. The page offers the next lesson, when there is one. */

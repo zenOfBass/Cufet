@@ -319,6 +319,31 @@ export const ENTRIES = [
         example: { code: 'Define the (number or text) carrots as 4.\nIf carrots is a number, state carrots + 1.\nOtherwise, state "No number at all.".', says: ['5'] },
         page: 'is-a',
     },
+    // ── Files (the garden) ──────────────────────────────────────────────────────────────
+    {
+        id: 'file', name: 'File', kind: 'value',
+        means: 'Writing that the computer keeps, under a name of its own. It is still there when the program that wrote it is over, and any other program can read it. Anything done with a file can fail, so it goes in a `Try`.',
+        example: { code: 'Try to:\n    Write "Buy seeds." to the file "list.txt".\n    State read all from the file "list.txt".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.', says: ['Buy seeds.'] },
+        page: 'files-and-directories',
+    },
+    {
+        id: 'read-a-file', name: 'Read a file', kind: 'instruction',
+        means: '`read all` gives everything in a file as one text. `read all lines` gives a series, with a text for each line. If the file is not there, reading it fails.',
+        example: { code: 'Try to:\n    Write "beans\\npeas" to the file "seeds.txt".\n    For each seed in read all lines from the file "seeds.txt", repeat:\n        State "Plant the {seed}.".\n    Done.\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.', says: ['Plant the beans.', 'Plant the peas.'] },
+        page: 'files-and-directories',
+    },
+    {
+        id: 'write-and-append', name: 'Write and Append', kind: 'instruction',
+        means: '`Write` puts a text in a file and starts the file over, so what was in it is gone. `Append` adds a text to the end and keeps the rest. Both make the file if it is not there.',
+        example: { code: 'Try to:\n    Write "Buy seeds" to the file "list.txt".\n    Append " and string." to the file "list.txt".\n    State read all from the file "list.txt".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.', says: ['Buy seeds and string.'] },
+        page: 'files-and-directories',
+    },
+    {
+        id: 'new-line', name: 'New line', mark: '\\n', kind: 'mark',
+        means: 'Ends the line, inside a text. What comes after it starts on a new one.',
+        example: { code: 'State "One bean.\\nTwo beans.".', says: ['One bean.', 'Two beans.'] },
+        page: 'text',
+    },
 ] as const satisfies readonly Entry[];
 
 /** An entry's name in a lesson's `find` step: a misspelled one does not compile. */

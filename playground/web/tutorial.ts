@@ -25,6 +25,7 @@ import { unions } from './tutorial/unions';
 import { books } from './tutorial/books';
 import { failure } from './tutorial/failure';
 import { modules } from './tutorial/modules';
+import { files } from './tutorial/files';
 import { escapeHtml, inline } from './tutorial/bubble-text';
 import { records } from './tutorial/records';
 import { text } from './tutorial/text';
@@ -34,7 +35,7 @@ import { GardenMap } from './tutorial/map';
 import { doneSoFar, markDone } from './tutorial/map-rules';
 import { Speaker, speak } from './tutorial/voice';
 import type { Key } from './tutorial/voice';
-import { guessIsRight, outputLines, respond } from './tutorial/judge';
+import { guessIsRight, outputLines, respond, filesNamed, withoutFiles } from './tutorial/judge';
 import type { Attempt } from './tutorial/judge';
 import { headingOf, placeOf } from './tutorial/lesson';
 import type { Lesson, Line, Reaction, Step, Who } from './tutorial/lesson';
@@ -454,12 +455,29 @@ async function attemptShowingWork(code: string, keepBox = false): Promise<Attemp
         }
         outputBox.append(running);
     }, 200);
+    for (const file of filesNamed(code)) filesTouched.add(file);
     try {
         return await runtime.attempt(code);
     } finally {
         clearTimeout(timer);
         running.remove();
     }
+}
+
+/** Every file a program has named so far: they outlast the program that wrote them, and a lesson. */
+const filesTouched = new Set<string>();
+
+/** Start again with none of the files any program so far has written. */
+async function clearFiles(): Promise<void> {
+    if (filesTouched.size > 0) await runtime.attempt(withoutFiles(filesTouched));
+    filesTouched.clear();
+}
+
+/** A night goes by over the garden. */
+async function night(): Promise<void> {
+    if (stillness.matches) return;
+    const dark = { filter: 'brightness(0.12)' }, light = { filter: 'none' };
+    await stage.animate([light, { ...dark, offset: 0.35 }, { ...dark, offset: 0.6 }, light], { duration: 1500, easing: 'ease-in-out' }).finished;
 }
 
 /** Resolves on the next press of Run. */
@@ -773,11 +791,13 @@ class HintLadder {
  */
 async function untilDone(
     codeNow: () => string,
-    step: { done: (attempt: Attempt) => boolean; reactions: Reaction[]; hints: Line[][] },
+    step: { done: (attempt: Attempt) => boolean; reactions: Reaction[]; hints: Line[][]; overRuns?: true },
     restore: (code: string) => void,
 ): Promise<void> {
     const ladder = new HintLadder(step.hints);
     let lastWithCode = codeNow();
+    let run = 1;                  // only counted in an exercise that goes over several
+    if (step.overRuns) await clearFiles();
     lightRun(true);
     try {
         for (;;) {
@@ -785,7 +805,13 @@ async function untilDone(
             chain++;
             hideBubbles();
             runButton.disabled = true;
-            const attempt = await attemptShowingWork(codeNow());
+            if (run > 1) {
+                // Yesterday's answer goes first: today's can be the same words, and would look like nothing had happened.
+                outputBox.replaceChildren();
+                showGoal();
+                await night();
+            }
+            const attempt: Attempt = { ...await attemptShowingWork(codeNow()), ...(step.overRuns ? { run } : {}) };
             runButton.disabled = false;
             showAttempt(attempt);
             ladder.attempted();
@@ -796,6 +822,10 @@ async function untilDone(
             if (done) {
                 if (reaction) await say(reaction.lines);
                 return;
+            }
+            if (step.overRuns) {
+                if (reaction?.carriesOn) run++;
+                else { run = 1; await clearFiles(); }
             }
             const back = lastWithCode;
             void say(reaction?.lines ?? FALLBACK[attempt.outcome], reaction?.offerRestore
@@ -1015,6 +1045,8 @@ async function play(lesson: Lesson): Promise<void> {
             case 'rain': await characters.rain(); break;
             case 'turnip': characters.turnip(); break;
             case 'heave': await characters.heave(() => speaker.key('sweep', 'rabbit')); break;
+            case 'strawberries': characters.strawberries(step.are); break;
+            case 'feast': await characters.feast(() => speaker.key('delete', 'rabbit')); break;
             case 'map':
                 markDone(storage, placeOf(lesson));
                 await gardenMap.open();
@@ -1029,7 +1061,7 @@ async function play(lesson: Lesson): Promise<void> {
 
 const LESSONS: Lesson[] = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9];
 /** The garden's lessons, in no order: each is reached from the map. A place with none says it isn't written. */
-const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions, books, failure, modules];
+const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions, books, failure, modules, files];
 
 /**
  * The end of a lesson. With a lesson after it, a button goes on to it, and this resolves when it is

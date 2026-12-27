@@ -17,6 +17,18 @@ export interface Attempt {
     code: string;
     outcome: Outcome;
     output: string;
+    /** In an exercise that goes over several Runs (lesson.ts, `overRuns`): which Run this is, from 1. */
+    run?: number;
+}
+
+/** The files `code` names, so that an exercise can start again without them. */
+export function filesNamed(code: string): string[] {
+    return [...code.matchAll(/\bthe\s+file\s+"([^"{}\\\n]+)"|"([\w./ -]+\.\w+)"/gi)].map(m => (m[1] ?? m[2])!);
+}
+
+/** A program that removes `files`, whichever of them are there. Shared by the page and the test. */
+export function withoutFiles(files: Iterable<string>): string {
+    return [...files].map(file => `If the path "${file}" is a file:\n    Try to:\n        Remove the file "${file}".\n    Done.\n    In case of failure:\n        State the message of the failure.\n    Done.\nDone.`).join('\n');
 }
 
 /**

@@ -1,0 +1,442 @@
+// Files: a place in the garden, at dusk. The words are tutorial/garden-11-files-draft.md's; change them
+// there first, then here.
+//
+// ★ Reached from Failure, so it leans on `Try to:` and `In case of failure:`, and on nothing Failure's
+// story said. The rest is lessons 3 to 7: variables, `If`, and a series. `the number of` is new here.
+//
+// ★ The exercise goes over three Runs, one a morning, of the player's own program (`overRuns`). What it
+// says has to change though nobody changed it, and only a file can do that. So a program that forgets,
+// or that starts the file over, is not told so on the first morning: the second morning shows it.
+
+import { outputLines, sameWords, withoutTexts, words } from './judge';
+import type { Attempt } from './judge';
+import type { Lesson, Line } from './lesson';
+
+const grace = (text: string, answer?: string): Line => ({ who: 'grace', text, ...(answer ? { answer } : {}) });
+const hopper = (text: string, answer?: string): Line => ({ who: 'hopper', text, ...(answer ? { answer } : {}) });
+
+const refusedSaying = (a: Attempt, fragment: string) =>
+    a.outcome === 'refused' && a.output.includes(fragment);
+const saidLines = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output) : [];
+/** What it printed, as one line, words only. */
+const said = (a: Attempt) => saidLines(a).map(words).join(' / ');
+
+const IN_CASE = 'Done.\nIn case of failure:\n    State the message of the failure.\nDone.';
+const FORGETS = 'Define days as 0.\nThe days becomes days + 1.\nState "Day {days}.".';
+const GOAL = ['Day 3.', "They're ripe!"];
+
+const texts = (code: string) => code.match(/"(?:\\.|[^"\\\n])*"/g) ?? [];
+/** Which morning this is. */
+const morning = (a: Attempt) => a.run ?? 1;
+/** The days it said, in order. */
+const days = (a: Attempt) => (said(a).match(/\d+/g) ?? []).map(Number);
+/** It says they are ripe. "They're not ripe yet." doesn't. */
+const saysRipe = (a: Attempt) => saidLines(a).some(line => /\bripe\b/i.test(line) && !/\b(?:not|no|yet|until|when)\b|n['’]t\b/i.test(line));
+/** It said which morning this is, and more than the number. */
+const rightDay = (a: Attempt) => a.outcome === 'ran' && /[a-z]/.test(said(a)) && days(a)[0] === morning(a);
+const appends = (code: string) => /\bAppend\b/i.test(withoutTexts(code));
+const writes = (code: string) => /\bWrite\b/i.test(withoutTexts(code));
+const reads = (code: string) => /\bread\s+(?:all|a\s+line)\b/i.test(code);
+/** The day comes out of a file: it leaves something there, and reads what is there. */
+const usesAFile = (code: string) => (appends(code) || writes(code)) && reads(code);
+const asks = (code: string) => /\b(?:If|when|Judge)\b/i.test(withoutTexts(code));
+/** A day is typed into a text it always says: `State "Day 2.".`. One that only an `If` says is worked out. */
+const typedDay = (code: string) => [...code
+    .replace(/^([ \t]*)(?:If|Otherwise|When|Judge|In case)\b[^\n]*:[ \t]*\n[\s\S]*?^\1Done\./gim, '')
+    .matchAll(/^[ \t]*state\s+(?:"((?:\\.|[^"\\\n])*)"|(\d+))\s*\./gim)]
+    .some(m => m[2] !== undefined || /\d/.test(m[1]!.replace(/\{[^}]*\}/g, '')));
+/** The third morning, said as it should be, by a program that worked it out. */
+const thirdMorning = (a: Attempt) => morning(a) === 3 && usesAFile(a.code) && asks(a.code) && !typedDay(a.code);
+
+export const files: Lesson = {
+    place: 'files',
+    title: 'Files',
+    steps: [
+        // In the garden, at dusk.
+        { kind: 'ground', scene: 'garden' },
+        { kind: 'strawberries', are: 'green' },
+        { kind: 'enter', who: 'grace' },
+        { kind: 'enter', who: 'hopper' },
+        {
+            kind: 'say', lines: [
+                hopper('*Strawberries!* ...They\'re green.'),
+                grace("They'll be ripe on the third day. Good little rabbits never eat them green."),
+                hopper('Is it the third day?'),
+                grace("It's the first."),
+                hopper('...Is it *now?*'),
+                grace("I'll write a program to count for us. We'll run it once every morning, and it'll say which day it is."),
+            ],
+        },
+
+        // ── Beat 1: a program forgets ───────────────────────────────────────────────────────
+        { kind: 'write', who: 'grace', code: FORGETS },
+        { kind: 'player-run', nudge: [hopper('Good morning! Press Run!')] },
+        {
+            kind: 'say', lines: [
+                grace("Day 1. That's right."),
+                grace("Now pretend it's tomorrow, friend. We press Run again. What will it say?"),
+            ],
+        },
+        {
+            kind: 'predict',
+            options: ['`Day 1.`', '`Day 2.`', '`Day 0.`'],
+            correct: 0,
+            reactions: [
+                [hopper("*Still* day one?! It was day one *yesterday!*")],
+                [grace("It would have to remember that it ran before, and it doesn't.")],
+                [grace('It starts at 0, but the next line adds 1 before anything is said.')],
+            ],
+            after: [
+                grace('A variable only lasts as long as its program. The next time it runs, `days` starts all over, at 0.'),
+                hopper("Then we'll *never* get to the third day!"),
+                grace('Not unless we write it down somewhere that lasts.'),
+            ],
+        },
+
+        // ── Beat 2: a file stays ────────────────────────────────────────────────────────────
+        {
+            kind: 'write', who: 'grace',
+            code: `Try to:\n    Write "one morning" to the file "mornings.txt".\n${IN_CASE}`,
+        },
+        {
+            kind: 'say', lines: [
+                grace("A **file** is kept by the computer, not by the program. This one's called `mornings.txt`."),
+                grace("Things can go wrong with a file, so it goes in a `Try`."),
+            ],
+        },
+        { kind: 'player-run', nudge: [hopper("Let's see it! Press Run!")] },
+        {
+            kind: 'say', lines: [
+                hopper("It didn't say anything."),
+                grace("We didn't ask it to. It wrote in the file. Now that program's over, and here's another one."),
+            ],
+        },
+        {
+            kind: 'write', who: 'grace',
+            code: `Try to:\n    State read all from the file "mornings.txt".\n${IN_CASE}`,
+        },
+        { kind: 'say', lines: [grace('What will this one say?')] },
+        {
+            kind: 'predict',
+            options: ['`one morning`', "`the file 'mornings.txt' was not found`", '`mornings.txt`'],
+            correct: 0,
+            reactions: [
+                [hopper('It was still *there!*')],
+                [grace("That's what it says when there's no such file. But the first program made one, and it's still there.")],
+                [grace("That's only what the file is called. `read all from the file` gives you what's written in it.")],
+            ],
+            after: [
+                grace('The program was over, and the file stayed.'),
+            ],
+        },
+
+        { kind: 'find', entries: ['file', 'read-a-file'] },
+
+        // ── Beat 3: Write starts it over ────────────────────────────────────────────────────
+        { kind: 'say', lines: [hopper("So tomorrow I'll write down another one!")] },
+        {
+            kind: 'write', who: 'hopper',
+            code: `Try to:\n    Write "another morning" to the file "mornings.txt".\n    State read all from the file "mornings.txt".\n${IN_CASE}`,
+        },
+        { kind: 'say', lines: [hopper("What's in there now?")] },
+        {
+            kind: 'predict',
+            options: ['`another morning`', '`one morning`, then `another morning`', '`one morning`'],
+            correct: 0,
+            reactions: [
+                [hopper('Hey! Where did the first one *go?*')],
+                [grace("You'd think so! But `Write` starts the file over, so the first one is gone.")],
+                [grace("That's what was in there before. But `Write` starts the file over, so it's gone.")],
+            ],
+            after: [
+                grace("To keep what's there, and add to the end of it, the word is `Append`."),
+            ],
+        },
+
+        // ── Beat 4: Append, and a line for each ─────────────────────────────────────────────
+        {
+            kind: 'write', who: 'grace',
+            code: `Try to:\n    Write "one morning\\n" to the file "mornings.txt".\n    Append "another morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State the number of mornings.\n${IN_CASE}`,
+        },
+        {
+            kind: 'say', lines: [
+                grace('`\\n` ends the line, so the next thing we add gets a line of its own.'),
+                grace("`read all lines` gives you a series, with one text for every line. And `the number of` counts what's in a series."),
+                hopper('So what will it say?'),
+            ],
+        },
+        {
+            kind: 'predict',
+            options: ['`2`', '`1`', '`another morning`'],
+            correct: 0,
+            reactions: [
+                [hopper("Two mornings! That's *nearly* three!")],
+                [grace('`Write` puts one line in the file, and `Append` adds another after it. So there are two.')],
+                [grace("That's the last line in the file. But `the number of` counts the lines, and there are two.")],
+            ],
+            after: [],
+        },
+
+        { kind: 'find', entries: ['write-and-append', 'new-line'] },
+
+        // ── Beat 5: every morning (Make) ────────────────────────────────────────────────────
+        // ★ The rabbits need it: what the program says is when they can eat.
+        {
+            kind: 'say', lines: [
+                grace("Now you write the real one, friend. I've thrown Hopper's file away, so this is the first morning."),
+                grace("Press Run once every morning, and don't change a thing in between. If something goes wrong, I'll throw the file away again, and we'll go back to the first day."),
+                hopper('And on the third day, we *eat!*'),
+            ],
+        },
+        {
+            kind: 'exercise',
+            start: '',
+            overRuns: true,
+            task: 'Every Run is another morning. Say which day it is, like `Day 1.`, and on the third day, say that the strawberries are ripe. On that day:',
+            goal: GOAL,
+            done: a => sameWords(a, GOAL) && thirdMorning(a),
+            hints: [
+                [grace('Every morning, add one line to the file. Then count the lines, and that\'s which day it is.')],
+                [hopper('`Append "morning\\n" to the file "mornings.txt".` adds a line! Then read all the lines, and say `the number of` them.')],
+                [grace('Here it is. Type it yourself, and then run it three times:',
+                    `Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They're ripe!".\n${IN_CASE}`)],
+            ],
+            reactions: [
+                // Right so far, or not yet shown to be wrong
+                {
+                    case: 'the third day, in other words',
+                    when: a => !sameWords(a, GOAL) && thirdMorning(a) && saysRipe(a) && rightDay(a),
+                    lines: [hopper("It said *ripe!* It said it!")],
+                    done: true,
+                },
+                {
+                    case: 'the first morning, with no If',
+                    when: a => morning(a) === 1 && rightDay(a) && !saysRipe(a) && !asks(a.code),
+                    lines: [
+                        hopper('Day 1! And how will I know when they\'re *ripe?*'),
+                        grace("Good question. Have it say so on the third day. Then it's tomorrow: press Run again."),
+                    ],
+                    carriesOn: true,
+                },
+                {
+                    case: 'the first morning',
+                    when: a => morning(a) === 1 && rightDay(a) && !saysRipe(a),
+                    lines: [
+                        hopper('Day 1! Is it the third day *yet?*'),
+                        grace("Not yet, Hopper. When it's tomorrow morning, press Run again."),
+                    ],
+                    carriesOn: true,
+                },
+                {
+                    case: 'the second morning',
+                    when: a => morning(a) === 2 && rightDay(a) && !saysRipe(a) && !typedDay(a.code),
+                    lines: [
+                        hopper('Day 2! ...How about *now?*'),
+                        grace('One more morning. Press Run again.'),
+                    ],
+                    carriesOn: true,
+                },
+                // The same day again: what the first morning could not show
+                {
+                    case: 'the day typed in',
+                    when: a => a.outcome === 'ran' && typedDay(a.code) && (morning(a) > 1 || (days(a)[0]! > 1 && !saysRipe(a))),
+                    lines: [grace("You typed the day in yourself, so it can only ever say that one. Let the program count the lines in the file.")],
+                },
+                {
+                    case: 'still day one, with Write',
+                    when: a => morning(a) > 1 && days(a).includes(1) && writes(a.code) && !appends(a.code),
+                    lines: [
+                        hopper("It's *still* day one?!"),
+                        grace("`Write` starts the file over, so yesterday's line is gone. To add a line to the end, the word is `Append`."),
+                    ],
+                },
+                {
+                    case: 'still day one, with Write above Append',
+                    when: a => morning(a) > 1 && writes(a.code) && appends(a.code) && !rightDay(a),
+                    lines: [
+                        hopper("It's the same day *again?!*"),
+                        grace('The `Write` starts the file over every morning. Only `Append`, and yesterday\'s line will still be there.'),
+                    ],
+                },
+                {
+                    case: 'still day one, with a slash the wrong way',
+                    when: a => morning(a) > 1 && days(a).includes(1) && appends(a.code) && texts(a.code).some(text => text.includes('/n')),
+                    lines: [
+                        hopper("It's *still* day one?!"),
+                        grace('Your slash leans the wrong way, so both mornings are on one line. The one that ends a line is `\\n`.'),
+                    ],
+                },
+                {
+                    case: 'still day one, all on one line',
+                    when: a => morning(a) > 1 && days(a).includes(1) && appends(a.code) && !texts(a.code).some(text => text.includes('\\n')),
+                    lines: [
+                        hopper("It's *still* day one?!"),
+                        grace('Both mornings are on the same line, so it counts one. End what you add with `\\n`, and the next one gets a line of its own.'),
+                    ],
+                },
+                {
+                    case: 'still day one, with no file',
+                    when: a => morning(a) > 1 && days(a).includes(1) && !usesAFile(a.code),
+                    lines: [
+                        hopper("It's *still* day one?!"),
+                        grace("Your program forgets everything when it's over. Have it add a line to a file every morning, and count the lines."),
+                    ],
+                },
+                // Too soon, or never
+                {
+                    case: 'more than one morning at once',
+                    when: a => days(a).length > 0 && days(a)[0]! > morning(a) && (appends(a.code) || writes(a.code)) && !/\blength\s+of\b/i.test(a.code),
+                    lines: [
+                        hopper("That's too many! I've only slept *once* a night!"),
+                        grace('It should add one line each time it runs, and then count the lines.'),
+                    ],
+                },
+                {
+                    case: 'ripe on the wrong day',
+                    when: a => morning(a) < 3 && saysRipe(a),
+                    lines: [
+                        hopper('They\'re *RIPE!*'),
+                        grace("They're green, Hopper. It should only say that when the number of mornings is 3."),
+                    ],
+                },
+                {
+                    case: 'the third day, and it never said so',
+                    when: a => morning(a) === 3 && rightDay(a) && !saysRipe(a),
+                    lines: [
+                        hopper("It's the third day, and it didn't say they're *ripe!*"),
+                        grace("Add an `If` for that: `If the number of mornings is 3`. Then we'll start again from the first day, and see."),
+                    ],
+                },
+                {
+                    case: 'the letters counted',
+                    when: a => a.outcome === 'ran' && /\blength\s+of\b/i.test(a.code),
+                    lines: [grace("That counts the letters in the file. We want the lines: `read all lines from the file`, and then `the number of` them.")],
+                },
+                // The file isn't there, or there are two
+                {
+                    case: 'read before there is a file',
+                    when: a => a.outcome === 'ran' && a.output.includes('was not found') && new Set(a.code.match(/\bthe\s+file\s+"[^"]*"/gi)?.map(words)).size < 2,
+                    lines: [grace("On the first morning there's no file yet, so there's nothing to read. `Append` makes one if it isn't there. So add the line first, and then read.")],
+                },
+                {
+                    case: 'two different files',
+                    when: a => a.outcome === 'ran' && a.output.includes('was not found'),
+                    lines: [grace("You wrote in one file, and read another. Is one of their names spelled differently?")],
+                },
+                // Not handled, or not where it can be seen
+                {
+                    case: 'a file with no Try',
+                    when: a => refusedSaying(a, 'a file can fail — you must handle the failure'),
+                    lines: [grace("Things can go wrong with a file, so Cufet wants to know what to do then. Put it in a `Try to:`, with an `In case of failure:` after it.")],
+                },
+                {
+                    case: 'a file, and no In case',
+                    when: a => refusedSaying(a, "a 'Try' block must have at least one handler"),
+                    lines: [grace("After the `Try`'s `Done.` comes `In case of failure:`, with something to do and a `Done.` of its own.")],
+                },
+                {
+                    case: 'the mornings gone with the Try',
+                    when: a => refusedSaying(a, "inside a 'Try' whose failure"),
+                    lines: [grace("If the `Try` failed, that was never defined at all. Use it inside the `Try`, before its `Done.`")],
+                },
+                // The words for a file
+                {
+                    case: 'the file name with no quote marks',
+                    when: a => a.outcome === 'refused' && /\bthe\s+file\s+(?!called\b|named\b)[\w-]+\.\w+/i.test(withoutTexts(a.code)),
+                    lines: [hopper("The file's name goes in quote marks, too! `the file \"mornings.txt\"`.")],
+                },
+                {
+                    case: 'a name with no the file',
+                    when: a => refusedSaying(a, `expected 'the file "path"'`)
+                        || (a.outcome === 'refused' && /\b(?:to|from)\s+"[^"\n]*\.\w+"/i.test(a.code)),
+                    lines: [grace('Say that it\'s a file: `to the file "mornings.txt"`, or `from the file "mornings.txt"`.')],
+                },
+                {
+                    case: 'another word for Append',
+                    when: a => a.outcome === 'refused' && /^\s*(?:Add|Insert|Put|Save|Store)\b/im.test(withoutTexts(a.code)),
+                    lines: [hopper('For the end of a file, the word is `Append`!')],
+                },
+                {
+                    case: 'Append without to the file',
+                    when: a => a.outcome === 'refused' && /\b(?:Append|Write)\b/i.test(a.code) && a.output.includes("expected 'to'"),
+                    lines: [hopper('Say where it goes! `Append "morning\\n" to the file "mornings.txt".`')],
+                },
+                {
+                    case: 'a number put in a file',
+                    when: a => refusedSaying(a, 'you can only write text to a file'),
+                    lines: [grace('Only a text can go in a file. It doesn\'t matter what it says, as long as it\'s one line: `"morning\\n"`.')],
+                },
+                {
+                    case: 'the line end outside the quote marks',
+                    when: a => a.outcome === 'refused' && /\\n/.test(withoutTexts(a.code)),
+                    lines: [hopper('The `\\n` goes *inside* the quote marks, at the end!')],
+                },
+                {
+                    case: 'Read as an instruction',
+                    when: a => refusedSaying(a, "'Read' isn't a word Cufet knows to start a line with"),
+                    lines: [grace('Reading gives you something, so say what to keep it in: `Define mornings as read all lines from the file "mornings.txt".`')],
+                },
+                {
+                    case: 'read without all',
+                    when: a => a.outcome === 'refused' && /\bread\s+(?!all\b)/i.test(withoutTexts(a.code)),
+                    lines: [grace('The words are `read all lines from the file "mornings.txt"`.')],
+                },
+                {
+                    case: 'a Done missing',
+                    when: a => a.outcome === 'refused' && (a.code.match(/:[ \t]*$/gm) ?? []).length > (a.code.match(/^\s*Done\./gim) ?? []).length,
+                    lines: [grace('Everything that ends in a colon needs a `Done.` of its own: the `Try`, the `In case of failure`, and an `If` that has a colon.')],
+                },
+                // Counting
+                {
+                    case: 'the whole file counted',
+                    when: a => refusedSaying(a, "'the number of' works on series, not text"),
+                    lines: [grace("`read all` gives you the whole file as one text. To count, you want `read all lines`: that's a series, with a text for every line.")],
+                },
+                {
+                    case: 'the three in quote marks',
+                    when: a => a.outcome === 'refused' && /(?:\bis|=|\bthan)\s+"\d+"/i.test(a.code),
+                    lines: [hopper('With quote marks, that\'s a text! We want the number 3, so leave them off.')],
+                },
+                {
+                    case: 'the mornings compared with 3',
+                    when: a => refusedSaying(a, 'comparison requires matching types') || refusedSaying(a, 'compare a series of text'),
+                    lines: [grace("`mornings` is all of the lines. How many there are is `the number of mornings`.")],
+                },
+                {
+                    case: 'the mornings themselves',
+                    when: a => a.outcome === 'ran' && days(a).length === 0 && /\(.*\)/.test(a.output),
+                    lines: [grace("That's everything in the file. We want to know how many: `the number of mornings`.")],
+                },
+                {
+                    case: 'the words of the counting',
+                    when: a => saidLines(a).some(line => /\bthe number of\b|\{/.test(line)),
+                    lines: [hopper('It only said the words! What it should work out goes in curly brackets: `"Day {the number of mornings}."`.')],
+                },
+                {
+                    case: 'a number, and nothing else',
+                    when: a => a.outcome === 'ran' && days(a).length > 0 && !/[a-z]/.test(said(a)),
+                    lines: [hopper('One *what?* Say `Day` in front of it: `"Day {the number of mornings}."`!')],
+                },
+                {
+                    case: 'nothing said about the day',
+                    when: a => a.outcome === 'ran' && days(a).length === 0,
+                    lines: [grace("It has to say which day it is. Count the lines in the file, and put that in a sentence.")],
+                },
+            ],
+            success: [
+                hopper('It\'s the *third day!*'),
+                grace("And nobody had to remember it."),
+            ],
+        },
+        { kind: 'strawberries', are: 'ripe' },
+        { kind: 'feast' },
+        {
+            kind: 'say', lines: [
+                hopper('Are there any *more?*'),
+                grace("Only green ones. It's their first day."),
+                hopper('...Is it the third day yet?'),
+            ],
+        },
+        { kind: 'map' },
+    ],
+};
