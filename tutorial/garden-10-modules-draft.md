@@ -115,7 +115,7 @@ Pull hopper.
 Done.
 ```
 
-> **Grace:** Now there's a module for me, too. One pull can go inside another, and then we're both out.
+> **Grace:** Now there's a module for me, too. One pull can go inside another, and then you can use us both.
 >
 > **Hopper:** It's the third turn! Type what they'll say!
 
@@ -229,6 +229,9 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Grace's tug in Hopper's module | **Hopper:** That's *my* module! It's already got a `tug` in it. Grace needs one of her own. |
 | A module with fields | **Grace:** A module has no fields, so it doesn't need a `with`. It's just `Define object grace and module:`. |
 | A rabbit with a capital | **Hopper:** In a program, our names start *small!* It's `hopper`, and `grace`. |
+| A module named with a capital | **Grace:** Names start small, a module's too. And this one's mine, so it's `grace`. |
+| Grace's module inside Hopper's | **Hopper:** Hey, you've put Grace inside *my* module! Mine needs its last `Done.` before hers starts. |
+| A self in the module | **Grace:** There's no `self` in Cufet, and we don't need one. The turn is handed to my `tug`, so it's just `turn`: `Return turn * 2.` |
 | The module said another way | **Grace:** The words go in this order: `Define object grace and module:`. |
 | A module with no colon | **Grace:** That line ends with a colon, and what belongs to the module goes on the lines under it. |
 | An object that is no module | **Hopper:** That's an object, but it isn't a module yet! Put `and module` after its name: `Define object grace and module:`. |
@@ -250,7 +253,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | A name pulled in quote marks | **Hopper:** My name isn't something to say here, so it has no quote marks! `Pull hopper.` |
 | Another word for Pull | **Hopper:** The word is `Pull`! `Pull hopper.` |
 | A tug after the Done | **Grace:** One of us has gone back by then. Whatever asks for a `tug` goes before that module's `Done.` |
-| Pulled one after the other | **Grace:** What you define after a pull is gone at its `Done.` Put one pull inside the other, and we'll both be out at once. |
+| Pulled one after the other | **Grace:** What you define after a pull is gone at its `Done.` Put one pull inside the other, and you can use us both at once. |
 | Nothing by that name to pull | **Grace:** There's no module by that name. Check that it's spelled the same way in both places. |
 | Somebody not pulled | **Grace:** You can't use what's in a module until you pull it, and there are two of us. `Pull hopper.`, and then `Pull grace.` inside it. |
 | A pull or a loop without its Done | **Hopper:** Count the `Done.`s at the end! The loop needs one, and so does each pull. |
@@ -264,6 +267,8 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | A tug on no turn | **Hopper:** On *which* turn? It matters! `cast hopper's tug on (turn)`. |
 | A curly mark in hopper's | **Hopper:** That mark's the curly kind! Cufet needs the straight one: `hopper's`. |
 | And for adding | **Grace:** To add two numbers up, put a `+` between them. |
+| The tugs in quote marks | **Grace:** In quote marks they're words, and words can't be added up. Take the quote marks off, and the curly brackets too. |
+| Made new, and refused | **Grace:** You don't make a new one of a module. You pull it: `Pull grace.` |
 | All the turns at once | **Hopper:** That's all five turns at once! Go through `turns` with `For each`, and ask about one `turn`. |
 | No loop through the turns | **Grace:** There's no `turn` yet. The loop makes one each time round: `For each turn in turns, repeat:`. |
 | A hole round the sum | **Grace:** A hole only goes inside quote marks. A number doesn't need one, so leave the curly brackets off. |
@@ -271,12 +276,14 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Hopper's half changed | **Hopper:** Something's different up there! Put my module and the `turns` back the way they were, and write yours underneath. |
 | A module, and nobody pulled | **Grace:** That's my module! Now pull us both, and go through `turns`. |
 | Tugged, and never said | **Hopper:** We tugged and *tugged*, and nobody said how hard! It needs a `State`. |
+| Made new, and no module | **Grace:** That's an object, and I asked for a module: `Define object grace and module:`. Then you don't have to make a new one. You just pull it. |
 | Made new, and not pulled | **Grace:** That works, but there's only one of me! You don't have to make a module. Pull it: `Pull grace.` |
 | A module with another name | **Grace:** That's a good module! But it's mine, so call it `grace`. |
 | Grace's tug left loose | **Grace:** That's how I tug! But it isn't in anything, so nobody can tell it's mine. Put it in a module called `grace`. |
 | The tugs worked out by hand | **Grace:** Right numbers! But my half isn't anywhere. Write me a module called `grace`, with a `tug` in it, and ask for that. |
 | Not how Grace tugs | **Grace:** That isn't how I tug. It's two on the first turn, then four, then six. So my `tug` gives back `turn * 2`. |
 | Somebody never asked | **Grace:** Right numbers! But you did some of the tugging yourself. Ask for `hopper's tug` and `grace's tug`, and add those. |
+| Asked, and never used | **Hopper:** You asked us how hard we tug, and then you didn't *use* it! Add up what we gave you. |
 | One turn after another | **Grace:** Right numbers! But the next turnip might take *twenty* turns. Go through `turns` with `For each`, and it won't matter. |
 | Only the turn it comes out | **Hopper:** You found it already! But show us all the turns, so we can see it coming. |
 | Stopped at fourteen | **Hopper:** You stopped when it's out! That's clever. But say the last turn too, in case it hangs on. |

@@ -49,14 +49,30 @@ const tugsLikeGrace = (code: string) => {
 /** The player's own lines, without Grace's module. */
 const using = (code: string) => withoutWords(added(code)).replace(/\bDefine\s+object\s+grace\b[\s\S]*?\bDone\.(?:\s*Done\.)?/i, '');
 const loops = (code: string) => /(?:^|[.:])\s*(?:For\s+each|While|Repeat)\b/im.test(code);
-/** Pulled, and its `tug` cast, by its own name or the one it was given with `as`. */
-const asks = (code: string, who: 'hopper' | 'grace') => {
-    const own = using(code), [pulled, as] = new RegExp(`\\bPull\\s+(?:an?\\s+|the\\s+)?${who}(?:\\s+as\\s+([\\w-]+))?\\s*\\.`, 'i').exec(own) ?? [];
+/** How a rabbit's `tug` is cast, if it was pulled: by its own name, or the one it was given with `as`. */
+const castOf = (code: string, who: 'hopper' | 'grace') => {
+    const [pulled, as] = new RegExp(`\\bPull\\s+(?:an?\\s+|the\\s+)?${who}(?:\\s+as\\s+([\\w-]+))?\\s*\\.`, 'i').exec(using(code)) ?? [];
     const name = as ?? who;
-    return pulled !== undefined && new RegExp(`\\bcast\\s+(?:${name}'s\\s+tug\\b|tug\\s+on\\s*\\(\\s*${name}\\b)`, 'i').test(own);
+    return pulled === undefined ? null : new RegExp(`\\bcast\\s+(?:${name}'s\\s+tug\\b|tug\\s+on\\s*\\(\\s*${name}\\b)`, 'i');
+};
+const asks = (code: string, who: 'hopper' | 'grace') => castOf(code, who)?.test(using(code)) ?? false;
+/**
+ * What the `tug` gave back goes somewhere. A variable it is put in, or worked into, has to be used
+ * in its turn. Any other place it stands counts, so an unusual right answer is not refused.
+ */
+const uses = (code: string, who: 'hopper' | 'grace') => {
+    const cast = castOf(code, who);
+    const lines = using(code).split(/[.:](?=\s|$)/).map(line => {
+        const [, defined, value, changed, next] = /\bDefine\s+(?:[\w-]+\s+)*?([\w-]+)\s+as\b([\s\S]*)|([\w-]+)\s+becomes\b([\s\S]*)/i.exec(line) ?? [];
+        return { into: defined ?? changed, value: value ?? next ?? line };
+    });
+    const goesSomewhere = (what: RegExp, seen: string[]): boolean => lines.some(({ into, value }) =>
+        what.test(value) && (into === undefined || (!seen.includes(into)
+            && goesSomewhere(new RegExp(`(?<![\\w-])${into}(?![\\w-])`, 'i'), [...seen, into]))));
+    return cast !== null && goesSomewhere(cast, []);
 };
 /** Everything that was asked for, whatever it printed. */
-const didItAll = (a: Attempt) => asWritten(a.code) && tugsLikeGrace(a.code) && asks(a.code, 'hopper') && asks(a.code, 'grace') && loops(using(a.code));
+const didItAll = (a: Attempt) => asWritten(a.code) && tugsLikeGrace(a.code) && uses(a.code, 'hopper') && uses(a.code, 'grace') && loops(using(a.code));
 
 export const modules: Lesson = {
     place: 'modules',
@@ -134,7 +150,7 @@ export const modules: Lesson = {
         },
         {
             kind: 'say', lines: [
-                grace("Now there's a module for me, too. One pull can go inside another, and then we're both out."),
+                grace("Now there's a module for me, too. One pull can go inside another, and then you can use us both."),
                 hopper("It's the third turn! Type what they'll say!"),
             ],
         },
@@ -214,13 +230,29 @@ export const modules: Lesson = {
                 },
                 {
                     case: 'a module with fields',
-                    when: a => refusedSaying(a, "has fields, so it can't be pulled"),
+                    when: a => refusedSaying(a, "has fields, so it can't be pulled")
+                        || (a.outcome === 'refused' && /\bobject\s+grace\s+with\s*\(\s*[^\s)][^)]*\)\s*and\s+(?:an?\s+)?module\b/i.test(added(a.code))),
                     lines: [grace("A module has no fields, so it doesn't need a `with`. It's just `Define object grace and module:`.")],
                 },
                 {
                     case: 'a rabbit with a capital',
                     when: a => refusedSaying(a, 'starts with a capital letter') && /'(?:Hopper|Grace)' starts/.test(a.output),
                     lines: [hopper("In a program, our names start *small!* It's `hopper`, and `grace`.")],
+                },
+                {
+                    case: 'a module named with a capital',
+                    when: a => refusedSaying(a, 'starts with a capital letter') && /\bobject\s+[A-Z]/.test(added(a.code)),
+                    lines: [grace("Names start small, a module's too. And this one's mine, so it's `grace`.")],
+                },
+                {
+                    case: "Grace's module inside Hopper's",
+                    when: a => refusedSaying(a, "there is nothing named 'grace' to pull") && /\b10\s*-\s*turn\s*\.\s*Done\s*\.\s*Define\s+object\s+grace\b/i.test(a.code),
+                    lines: [hopper("Hey, you've put Grace inside *my* module! Mine needs its last `Done.` before hers starts.")],
+                },
+                {
+                    case: 'a self in the module',
+                    when: a => a.outcome === 'refused' && /\b(?:self|this)\b/i.test(withoutTexts(added(a.code))),
+                    lines: [grace("There's no `self` in Cufet, and we don't need one. The turn is handed to my `tug`, so it's just `turn`: `Return turn * 2.`")],
                 },
                 {
                     case: 'the module said another way',
@@ -331,7 +363,7 @@ export const modules: Lesson = {
                 {
                     case: 'pulled one after the other',
                     when: a => refusedSaying(a, 'inside a block that has ended'),
-                    lines: [grace("What you define after a pull is gone at its `Done.` Put one pull inside the other, and we'll both be out at once.")],
+                    lines: [grace("What you define after a pull is gone at its `Done.` Put one pull inside the other, and you can use us both at once.")],
                 },
                 {
                     case: 'nothing by that name to pull',
@@ -376,7 +408,7 @@ export const modules: Lesson = {
                 },
                 {
                     case: 'a tug with no on',
-                    when: a => a.outcome === 'refused' && /'s\s+tug\s*\(/i.test(using(a.code)),
+                    when: a => a.outcome === 'refused' && /'s\s+tug\s*(?:\b(?:with|for|at|to|of|given|from|in)\s*)?\(/i.test(using(a.code)),
                     lines: [grace("The turn goes after an `on`: `cast hopper's tug on (turn)`.")],
                 },
                 {
@@ -396,8 +428,18 @@ export const modules: Lesson = {
                 },
                 {
                     case: 'and for adding',
-                    when: a => refusedSaying(a, "'and' is a gate"),
+                    when: a => refusedSaying(a, "'and' is a gate") || (a.outcome === 'refused' && /\)\s*(?:plus|added\s+to)\b/i.test(using(a.code))),
                     lines: [grace('To add two numbers up, put a `+` between them.')],
+                },
+                {
+                    case: 'the tugs in quote marks',
+                    when: a => refusedSaying(a, 'arithmetic requires numbers on both sides') && /"[^"\n]*\{[^"\n]*'s\s+tug\b[^"\n]*"\s*\+|\+\s*"[^"\n]*\{[^"\n]*'s\s+tug\b/i.test(added(a.code)),
+                    lines: [grace("In quote marks they're words, and words can't be added up. Take the quote marks off, and the curly brackets too.")],
+                },
+                {
+                    case: 'made new, and refused',
+                    when: a => a.outcome === 'refused' && HEADER.test(added(a.code)) && /\bnew\s+(?:hopper|grace)\b/i.test(using(a.code)),
+                    lines: [grace("You don't make a new one of a module. You pull it: `Pull grace.`")],
                 },
                 {
                     case: 'all the turns at once',
@@ -436,6 +478,11 @@ export const modules: Lesson = {
                     lines: [hopper("We tugged and *tugged*, and nobody said how hard! It needs a `State`.")],
                 },
                 {
+                    case: 'made new, and no module',
+                    when: a => a.outcome === 'ran' && /\bnew\s+grace\b/i.test(using(a.code)) && !HEADER.test(added(a.code)),
+                    lines: [grace("That's an object, and I asked for a module: `Define object grace and module:`. Then you don't have to make a new one. You just pull it.")],
+                },
+                {
                     case: 'made new, and not pulled',
                     when: a => a.outcome === 'ran' && /\bnew\s+(?:hopper|grace)\b/i.test(using(a.code)),
                     lines: [grace("That works, but there's only one of me! You don't have to make a module. Pull it: `Pull grace.`")],
@@ -464,6 +511,11 @@ export const modules: Lesson = {
                     case: 'somebody never asked',
                     when: a => sameWords(a, GOAL) && !(asks(a.code, 'hopper') && asks(a.code, 'grace')),
                     lines: [grace("Right numbers! But you did some of the tugging yourself. Ask for `hopper's tug` and `grace's tug`, and add those.")],
+                },
+                {
+                    case: 'asked, and never used',
+                    when: a => sameWords(a, GOAL) && !(uses(a.code, 'hopper') && uses(a.code, 'grace')),
+                    lines: [hopper("You asked us how hard we tug, and then you didn't *use* it! Add up what we gave you.")],
                 },
                 {
                     case: 'one turn after another',
