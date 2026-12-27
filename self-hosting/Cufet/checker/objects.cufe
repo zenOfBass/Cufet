@@ -723,9 +723,19 @@ Pull a book on collections.
         Define earlier-recording as one's recording-stash.
         The one's recording-stash becomes "".
         If buries, the one's recording-stash becomes "{owner}'s {method-name}".
+        Define earlier-method as one's checking-method.
+        Define earlier-given as one's method-given.
+        Define given-here as a series of text.
+        For each parameter in (cast field-of on (method, 3))'s children, repeat:
+            Insert cast unquoted on (cast field-of on (parameter, 2)) into given-here.
+        Done.
+        The one's checking-method becomes method-name.
+        The one's method-given becomes given-here.
         Cast one's check-member-body on (owner, owner-row, cast field-of on (method, 3), at-row, true, returned,
             cast field-of on (method, 4), "{owner}'s {method-name}", false) or pass the failure off.
         The one's recording-stash becomes earlier-recording.
+        The one's checking-method becomes earlier-method.
+        The one's method-given becomes earlier-given.
         If cast is-nothing on (returned) is false:
             Define effective as returned.
             If returned's kind is "FailureType", the effective becomes cast field-of on (returned, 1).

@@ -1766,6 +1766,9 @@ public sealed partial class TypeChecker
     // defining. A module's dependencies come from the block it is USED in, not the one it is
     // written in, so an unresolved name here is not an error — it is a requirement on the caller.
     private string? _checkingModuleName;
+
+    /// <summary>The method whose body is being checked, or null.</summary>
+    private BindStatement? _checkingMethod;
     private readonly Dictionary<string, HashSet<string>> _moduleNeeds =
         new(StringComparer.OrdinalIgnoreCase);
 
@@ -2072,6 +2075,21 @@ public sealed partial class TypeChecker
                 vr.Line, vr.Column,
                 $"use '{vr.Name}' on its own",
                 $"Write 'one's {vr.Name}' — 'one' is the {owner.Name} the method was called on.");
+
+        // ★ `Return tug * 2.` inside `tug`, where the parameter was meant. A method's own name is not
+        // in scope in its body, so it read as undefined, and the advice was to make `tug` a module.
+        // Found by the user, playing the tutorial's lesson on modules (2026-12-27).
+        if (_checkingMethod is { } method && method.Name == vr.Name)
+        {
+            var given = string.Join(" and ", method.Parameters.Select(p => $"'{p.Name}'"));
+            throw TypeError(
+                $"'{vr.Name}' is the function this line is in, not a value",
+                null,
+                vr.Line, vr.Column,
+                $"use '{vr.Name}' as a value",
+                (method.Parameters.Count == 0 ? "" : $"It was given {given}, so check whether that is what you meant. ")
+              + $"To run '{vr.Name}' again, cast it: 'cast one's {vr.Name}{(method.Parameters.Count == 0 ? "" : " on (…)")}'.");
+        }
 
         if (!IsModuleName(vr.Name) && WordWithoutItsPhrase(vr) is { } noType)
             throw noType;

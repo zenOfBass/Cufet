@@ -242,6 +242,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | A tug that says no kind | **Grace:** Say what it gives back first, and then its name: `Bind number to tug`. |
 | A tug by another name | **Hopper:** Call it `tug`, the same as mine! It's in Grace's own module, so nobody will mix them up. |
 | A tug with no turn to go by | **Grace:** My `tug` has to be told which turn it is: `Bind number to tug, given (the number turn):`. |
+| The tug where the turn goes | **Grace:** Look inside my `tug`. It gives back the *turn*, times two: `Return turn * 2.` |
 | A tug that is no number | **Grace:** How hard I tug is a number, so it's `Bind number to tug`. |
 | A tug that gives nothing back | **Hopper:** It worked out the number, and then it kept it! A function hands it over with `Return`. |
 | Two in one pull | **Grace:** One at a time! `Pull hopper.` first, and then `Pull grace.` inside it. |

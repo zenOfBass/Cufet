@@ -371,6 +371,18 @@ Pull a book on collections.
                     Done.
                 Done.
             Done.
+            // `Return tug * 2.` inside `tug`, where the parameter was meant.
+            If name is one's checking-method:
+                Define handed as "".
+                For each parameter in one's method-given, repeat:
+                    If handed is not "", the handed becomes handed joined to " and ".
+                    The handed becomes handed joined to "'{parameter}'".
+                Done.
+                Define again as "To run '{name}' again, cast it: 'cast one's {name}'.".
+                If handed is not "", the again becomes "It was given {handed}, so check whether that is what you meant. To run '{name}' again, cast it: 'cast one's {name} on (…)'.".
+                Return a failure (cast refusal-of on ("'{name}' is the function this line is in, not a value", "",
+                    at-row, "use '{name}' as a value", again)).
+            Done.
             If cast one's is-module-name on (name) is false:
                 If cast needs-its-phrase on (name), return a failure (cast word-without-its-phrase on (name, at-row)).
                 Return a failure (cast refusal-of on ("'{name}' isn't defined",

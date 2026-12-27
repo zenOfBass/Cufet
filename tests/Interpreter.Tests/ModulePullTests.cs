@@ -258,6 +258,19 @@ public class ModulePullTests
         Assert.Contains("Pull a book on trigonometry.", ex.Message);   // the message names the fix
     }
 
+    [Theory]
+    [InlineData("Bind number to tug, given (the number turn), tug * 2.", "It was given 'turn', so check", "'cast one's tug on (…)'")]
+    [InlineData("Bind number to tug, given (the number turn, the number wind), tug * 2.", "It was given 'turn' and 'wind', so check", "'cast one's tug on (…)'")]
+    [InlineData("Bind number to tug, tug * 2.", "To run 'tug' again", "'cast one's tug'")]
+    public void AMethodsOwnNameAsAValue_IsToldWhatItWasGiven(string method, string says, string andSays)
+    {
+        // It said 'tug' isn't defined, and to declare it as a module.
+        var ex = Assert.Throws<TypeException>(() => Run($"Define object grace with module:\n    {method}\nDone."));
+        Assert.Contains("'tug' is the function this line is in, not a value", ex.Message);
+        Assert.Contains(says, ex.Message);
+        Assert.Contains(andSays, ex.Message);
+    }
+
     [Fact]
     public void AModule_IsRefusedByTheBookForm()
     {

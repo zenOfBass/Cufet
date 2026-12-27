@@ -117,6 +117,16 @@ public class CheckerParityTests(ITestOutputHelper output, CompiledCufetChecker c
     /// </summary>
     private static readonly string[] Judged =
     [
+        // A method's own name where a value goes (2026-12-27).
+        "Define object g with module:\n    Bind number to tug, given (the number turn):\n        Return tug * 2.\n    Done.\nDone.",
+        "Define object g with module:\n    Bind number to tug, given (the number turn, the number wind):\n        Return tug * 2.\n    Done.\nDone.",
+        "Define object g:\n    Bind number to tug:\n        State tug.\n        Return 2.\n    Done.\nDone.",
+        "Define object g.\nBind number to tug unto g, given (the number turn), tug.",
+        "Define object g:\n    Bind number to heave, 2.\n    Bind number to tug, given (the number turn), heave * 2.\nDone.",
+        "Define object g:\n    Bind number to tug, given (the number tug), tug * 2.\nDone.\nState cast (a new g)'s tug on (3).",
+        "Define object g with (the number tug):\n    Bind number to heave, tug * 2.\nDone.",
+        "Define object g:\n    Bind number to tug, given (the number turn):\n        If turn is less than 1, return 0.\n        Return cast one's tug on (turn - 1).\n    Done.\nDone.\nState cast (a new g)'s tug on (3).",
+        "Define object g:\n    Bind number to tug, given (the number turn), turn.\nDone.\nBind number to heave, given (the number turn), tug * 2.",
         // What an object says after its name: `with` or `as` starts it (2026-12-27).
         "Define object kit with module:\n    Bind number to one-more, given (the number n), n + 1.\nDone.\nPull kit.\n    State cast kit's one-more on (1).\nDone.",
         "Define interface greeter for { The text function greet }.\nDefine object kit with greeter and module:\n    Bind text to greet, \"hi\".\nDone.\nPull kit.\n    State cast kit's greet.\nDone.",

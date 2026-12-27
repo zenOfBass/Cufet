@@ -305,6 +305,12 @@ export const modules: Lesson = {
                     lines: [grace('My `tug` has to be told which turn it is: `Bind number to tug, given (the number turn):`.')],
                 },
                 {
+                    case: 'the tug where the turn goes',
+                    when: a => refusedSaying(a, "'tug' is the function this line is in")
+                        || (a.outcome === 'refused' && /\bReturn\s+(?:the\s+)?(?:2\s*\*\s*)?(?:the\s+)?tug\b/i.test(added(a.code))),
+                    lines: [grace("Look inside my `tug`. It gives back the *turn*, times two: `Return turn * 2.`")],
+                },
+                {
                     case: 'a tug that is no number',
                     when: a => refusedSaying(a, 'this function is declared') && hasHerObject(a.code),
                     lines: [grace("How hard I tug is a number, so it's `Bind number to tug`.")],

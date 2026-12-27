@@ -699,6 +699,7 @@ public sealed partial class TypeChecker
         var prevInFunction       = _inFunction;
         var prevReturnType       = _expectedReturnType;
         var prevFunctionLine     = _functionDeclarationLine;
+        var prevMethod           = _checkingMethod;
         var prevRabbitDepth      = _rabbitDepth;
         var prevHidden           = _hiddenTopLevelData;
         // ⚠ A body of its own, so its returns are measured against its own type and are not the
@@ -712,6 +713,7 @@ public sealed partial class TypeChecker
         _inFunction              = true;
         _expectedReturnType      = method.ReturnType;
         _functionDeclarationLine = method.Line;
+        _checkingMethod          = method;
         _rabbitDepth             = 0; // method bodies start outside any rabbit region
         var storeFrame = OpenStoreFrame(
             FindMethodInOtOrPromoted(objType, method.Name)?.Stores,
@@ -749,6 +751,7 @@ public sealed partial class TypeChecker
             _inFunction              = prevInFunction;
             _expectedReturnType      = prevReturnType;
             _functionDeclarationLine = prevFunctionLine;
+            _checkingMethod          = prevMethod;
             _rabbitDepth             = prevRabbitDepth;
             _hiddenTopLevelData      = prevHidden;
             _inferringLambdaReturn = prevInferring;
