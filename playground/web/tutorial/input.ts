@@ -63,8 +63,8 @@ export const input: Lesson = {
                 grace('Wait, Hopper. Somebody has to watch for the farmer.'),
                 hopper('*You* watch!'),
                 grace("I can't watch and eat. When I'm eating, all I can see is lettuce."),
-                hopper('Friend could watch!'),
-                grace('Friend *could* watch. Then we need a program that asks.'),
+                hopper('Our friend could watch!'),
+                grace('Our friend *could* watch. Then we need a program that asks.'),
             ],
         },
 
@@ -134,7 +134,7 @@ export const input: Lesson = {
         {
             kind: 'say', lines: [
                 grace('If you type `25`, then `answer` is a text, and `steps` is the number 25.'),
-                hopper('What if friend types `lots`?'),
+                hopper('What if our friend types `lots`?'),
             ],
         },
         {

@@ -20,9 +20,9 @@ A place in the garden, reached from Files on the map. Built 2026-12-27 at `?at=i
 >
 > **Grace:** I can't watch and eat. When I'm eating, all I can see is lettuce.
 >
-> **Hopper:** Friend could watch!
+> **Hopper:** Our friend could watch!
 >
-> **Grace:** Friend *could* watch. Then we need a program that asks.
+> **Grace:** Our friend *could* watch. Then we need a program that asks.
 
 ## Beat 1: it stops, and waits (run it, then Predict)
 
@@ -96,7 +96,7 @@ State steps.
 
 > **Grace:** If you type `25`, then `answer` is a text, and `steps` is the number 25.
 >
-> **Hopper:** What if friend types `lots`?
+> **Hopper:** What if our friend types `lots`?
 
 *The page answers it: `lots`.* Options: `0` (right); `lots`; `4`.
 
