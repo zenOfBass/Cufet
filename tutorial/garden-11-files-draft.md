@@ -168,11 +168,11 @@ Options: `2` (right); `1`; `another morning`.
 
 > **Grace:** Now you write the real one, friend. I've thrown Hopper's file away, so this is the first morning.
 >
-> **Grace:** Press Run once every morning, and don't change a thing in between. If something goes wrong, I'll throw the file away again, and we'll go back to the first day.
+> **Grace:** Press Run once every morning. It should know which day it is by itself. If it gets one wrong, I'll throw the file away again, and we'll go back to the first day.
 >
 > **Hopper:** And on the third day, we *eat!*
 
-*Task: "Every Run is another morning. Say which day it is, like `Day 1.`, and on the third day, say that the strawberries are ripe. On that day:" Done when it says this on the third Run, judged on the words only, by a program that writes in a file and reads it, asks which day it is, and has no day typed into what it always says. Every Run that is right so far leaves the files for the next one. After any other, they are cleared, and it is the first morning again:*
+*Task: "Every Run is another morning. Each time, say which day it is, like `Day 1.` on the first. On the third, say that the strawberries are ripe, too." Done when it says this on the third Run, judged on the words only, by a program that writes in a file and reads it, asks which day it is, and has no day typed into what it always says. Every Run that is right so far leaves the files for the next one. A program Cufet refuses never ran, so it is still the same morning. After any other, the files are cleared, and it is the first morning again. The output box says which morning it is:*
 
 ```output
 Day 3.
@@ -202,10 +202,11 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | When | The rabbits say |
 | --- | --- |
 | The third day, in other words (right, and is done) | **Hopper:** It said *ripe!* It said it! |
-| The first morning, with no If (right so far: the next Run is the next morning) | **Hopper:** Day 1! And how will I know when they're *ripe?* **Grace:** Good question. Have it say so on the third day. Then it's tomorrow: press Run again. |
+| The first morning, with no If (right so far: the next Run is the next morning) | **Hopper:** Day 1! And how will I know when they're *ripe?* **Grace:** Good question. Have it say so on the third day. And when it's tomorrow morning, press Run again. |
 | The first morning (right so far: the next Run is the next morning) | **Hopper:** Day 1! Is it the third day *yet?* **Grace:** Not yet, Hopper. When it's tomorrow morning, press Run again. |
 | The second morning (right so far: the next Run is the next morning) | **Hopper:** Day 2! ...How about *now?* **Grace:** One more morning. Press Run again. |
 | The day typed in | **Grace:** You typed the day in yourself, so it can only ever say that one. Let the program count the lines in the file. |
+| Every day said on the way | **Grace:** It counted right, but it said every day on the way. Put the `State` after the loop's `Done.`, and it'll only say the last one. |
 | Still day one, with Write | **Hopper:** It's *still* day one?! **Grace:** `Write` starts the file over, so yesterday's line is gone. To add a line to the end, the word is `Append`. |
 | Still day one, with Write above Append | **Hopper:** It's the same day *again?!* **Grace:** The `Write` starts the file over every morning. Only `Append`, and yesterday's line will still be there. |
 | Still day one, with a slash the wrong way | **Hopper:** It's *still* day one?! **Grace:** Your slash leans the wrong way, so both mornings are on one line. The one that ends a line is `\n`. |
@@ -213,13 +214,19 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Still day one, with no file | **Hopper:** It's *still* day one?! **Grace:** Your program forgets everything when it's over. Have it add a line to a file every morning, and count the lines. |
 | More than one morning at once | **Hopper:** That's too many! I've only slept *once* a night! **Grace:** It should add one line each time it runs, and then count the lines. |
 | Ripe on the wrong day | **Hopper:** They're *RIPE!* **Grace:** They're green, Hopper. It should only say that when the number of mornings is 3. |
+| The third day, and the If said no | **Hopper:** It's the third day, and it didn't say they're *ripe!* **Grace:** Your `If` said no. Look at what it asks: it should be true when the number of mornings is 3. |
 | The third day, and it never said so | **Hopper:** It's the third day, and it didn't say they're *ripe!* **Grace:** Add an `If` for that: `If the number of mornings is 3`. Then we'll start again from the first day, and see. |
+| Counted before adding | **Hopper:** That's one too *few!* I'm awake, so today counts! **Grace:** It counted the lines before it added today's. Add the line first, and then count. |
 | The letters counted | **Grace:** That counts the letters in the file. We want the lines: `read all lines from the file`, and then `the number of` them. |
 | Read before there is a file | **Grace:** On the first morning there's no file yet, so there's nothing to read. `Append` makes one if it isn't there. So add the line first, and then read. |
 | Two different files | **Grace:** You wrote in one file, and read another. Is one of their names spelled differently? |
+| Void for a file that is not there | **Grace:** A file that isn't there is a failure, not `void`. But `Append` makes the file if there isn't one. So add a line first, and then there's always something to read. |
+| But on failure, where a Try has it | **Grace:** Inside a `Try`, a failure goes to `In case of failure:`, so there's nothing left for `but on failure` to do. Take it out, or take that line out of the `Try`. |
+| Write with but on failure | **Grace:** `but on failure` gives a value to use instead, and adding to a file doesn't have one. Put that line in a `Try to:`, with an `In case of failure:` after it. |
 | A file with no Try | **Grace:** Things can go wrong with a file, so Cufet wants to know what to do then. Put it in a `Try to:`, with an `In case of failure:` after it. |
 | A file, and no In case | **Grace:** After the `Try`'s `Done.` comes `In case of failure:`, with something to do and a `Done.` of its own. |
 | The mornings gone with the Try | **Grace:** If the `Try` failed, that was never defined at all. Use it inside the `Try`, before its `Done.` |
+| A file opened first | **Hopper:** You don't have to open it first! `Append "morning\n" to the file "mornings.txt".` does it all! |
 | The file name with no quote marks | **Hopper:** The file's name goes in quote marks, too! `the file "mornings.txt"`. |
 | A name with no the file | **Grace:** Say that it's a file: `to the file "mornings.txt"`, or `from the file "mornings.txt"`. |
 | Another word for Append | **Hopper:** For the end of a file, the word is `Append`! |
@@ -229,6 +236,9 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Read as an instruction | **Grace:** Reading gives you something, so say what to keep it in: `Define mornings as read all lines from the file "mornings.txt".` |
 | Read without all | **Grace:** The words are `read all lines from the file "mornings.txt"`. |
 | A Done missing | **Grace:** Everything that ends in a colon needs a `Done.` of its own: the `Try`, the `In case of failure`, and an `If` that has a colon. |
+| Counted another way | **Hopper:** To count them, say `the number of mornings`! |
+| Plus and equals together | **Grace:** To add 1 to a variable, use `becomes`: `The days becomes days + 1.` But a variable starts over every morning. It's the lines in the file that you want to count. |
+| One added to a text | **Grace:** What comes out of a file is text, and you can't add 1 to that. Add a line to the file every morning, and count the lines. |
 | The whole file counted | **Grace:** `read all` gives you the whole file as one text. To count, you want `read all lines`: that's a series, with a text for every line. |
 | The three in quote marks | **Hopper:** With quote marks, that's a text! We want the number 3, so leave them off. |
 | The mornings compared with 3 | **Grace:** `mornings` is all of the lines. How many there are is `the number of mornings`. |

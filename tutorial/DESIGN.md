@@ -48,7 +48,7 @@ possibly a child.
   code, never the task: a bubble read too fast is gone, and a blank page with no goal on it left a
   play-tester with nothing to do. When the output alone isn't the whole task (say it *when* something
   is true), the box also keeps the task in a sentence, under "Your task:".
-- **A Make exercise can take several Runs** (Files). Each Run is one more morning, a night passes over the garden between them, and a file one Run wrote is there for the next. A Run that is right so far carries on. After any other, the files are cleared and it is the first morning again. A mistake that only the second morning can show is not pointed out on the first.
+- **A Make exercise can take several Runs** (Files). Each Run is one more morning, a night passes over the garden between them, and a file one Run wrote is there for the next. A Run that is right so far carries on, and a program Cufet refuses never ran, so it costs no morning. After any other, the files are cleared and it is the first morning again. The output box always says which morning it is. A mistake that only the second morning can show is not pointed out on the first.
 - **Parsons problems:** put given lines in order.
 - **How an exercise is judged follows its step:** the guess, the output, or whether the checker
   refuses it.

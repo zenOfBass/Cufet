@@ -35,7 +35,7 @@ import { GardenMap } from './tutorial/map';
 import { doneSoFar, markDone } from './tutorial/map-rules';
 import { Speaker, speak } from './tutorial/voice';
 import type { Key } from './tutorial/voice';
-import { guessIsRight, outputLines, respond, filesNamed, withoutFiles } from './tutorial/judge';
+import { guessIsRight, outputLines, respond, filesNamed, withoutFiles, runAfter } from './tutorial/judge';
 import type { Attempt } from './tutorial/judge';
 import { headingOf, placeOf } from './tutorial/lesson';
 import type { Lesson, Line, Reaction, Step, Who } from './tutorial/lesson';
@@ -372,6 +372,9 @@ let goal: string[] | null = null;
 /** The exercise's task in a sentence, while one is up: shown above the goal, kept just as long. */
 let task: string | null = null;
 
+/** In an exercise that goes over several Runs, which one it is: a label, its name, and the last one's. */
+let whichRun: { label: string; name: string; last: string } | null = null;
+
 function faint(text: string): HTMLElement {
     const label = document.createElement('p');
     label.className = 'faint';
@@ -393,6 +396,12 @@ function showGoal(result?: HTMLElement): void {
         sentence.innerHTML = inline(task);
         outputBox.append(faint('Your task:'), sentence);
     }
+    if (whichRun) {
+        const name = document.createElement('p');
+        name.className = 'task';
+        name.textContent = whichRun.name.charAt(0).toUpperCase() + whichRun.name.slice(1);
+        outputBox.append(faint(whichRun.label), name);
+    }
     if (!goal) {
         if (result) outputBox.append(faint('It said:'), result);
         return;
@@ -401,7 +410,7 @@ function showGoal(result?: HTMLElement): void {
     lines.className = 'goal';
     lines.textContent = goal.join('\n');
     const wanted = document.createElement('div');
-    wanted.append(faint('Make it say:'), lines);
+    wanted.append(faint(whichRun ? `Make it say, on ${whichRun.last}:` : 'Make it say:'), lines);
     const side = document.createElement('div');
     side.className = 'side-by-side';
     side.append(wanted);
@@ -791,13 +800,23 @@ class HintLadder {
  */
 async function untilDone(
     codeNow: () => string,
-    step: { done: (attempt: Attempt) => boolean; reactions: Reaction[]; hints: Line[][]; overRuns?: true },
+    step: { done: (attempt: Attempt) => boolean; reactions: Reaction[]; hints: Line[][]; overRuns?: string[] },
     restore: (code: string) => void,
 ): Promise<void> {
     const ladder = new HintLadder(step.hints);
     let lastWithCode = codeNow();
-    let run = 1;                  // only counted in an exercise that goes over several
-    if (step.overRuns) await clearFiles();
+    // Only in an exercise that goes over several Runs: which one this is, and the last a night came before.
+    const { overRuns } = step;
+    let run = 1, slept = 1;
+    const nameRun = (label: string): void => {
+        if (overRuns) whichRun = { label, name: overRuns[run - 1] ?? '', last: overRuns.at(-1) ?? '' };
+    };
+    if (overRuns) {
+        await clearFiles();
+        nameRun('Next Run:');
+        outputBox.replaceChildren();
+        showGoal();
+    }
     lightRun(true);
     try {
         for (;;) {
@@ -805,13 +824,15 @@ async function untilDone(
             chain++;
             hideBubbles();
             runButton.disabled = true;
-            if (run > 1) {
+            nameRun('This Run:');
+            if (run > slept) {
                 // Yesterday's answer goes first: today's can be the same words, and would look like nothing had happened.
                 outputBox.replaceChildren();
                 showGoal();
                 await night();
+                slept = run;
             }
-            const attempt: Attempt = { ...await attemptShowingWork(codeNow()), ...(step.overRuns ? { run } : {}) };
+            const attempt: Attempt = { ...await attemptShowingWork(codeNow()), ...(overRuns ? { run } : {}) };
             runButton.disabled = false;
             showAttempt(attempt);
             ladder.attempted();
@@ -823,9 +844,11 @@ async function untilDone(
                 if (reaction) await say(reaction.lines);
                 return;
             }
-            if (step.overRuns) {
-                if (reaction?.carriesOn) run++;
-                else { run = 1; await clearFiles(); }
+            if (overRuns) {
+                run = runAfter(run, attempt, reaction);
+                if (run === 1) { slept = 1; await clearFiles(); }
+                nameRun('Next Run:');
+                showAttempt(attempt);
             }
             const back = lastWithCode;
             void say(reaction?.lines ?? FALLBACK[attempt.outcome], reaction?.offerRestore
@@ -833,6 +856,7 @@ async function untilDone(
                 : {});
         }
     } finally {
+        whichRun = null;
         lightRun(false);
         ladder.close();
     }

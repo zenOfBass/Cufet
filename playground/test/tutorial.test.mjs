@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { failure } from './failure'; export { modules } from './modules'; export { files } from './files'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS, filesNamed, withoutFiles } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { failure } from './failure'; export { modules } from './modules'; export { files } from './files'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS, filesNamed, withoutFiles, runAfter } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -72,13 +72,23 @@ function play(step, code, wanted) {
         assert.ok(run < 10, `it never finishes:\n${code}`);
         const tried = { ...attempt(code), run };
         const got = lessons.respond(step, tried);
-        if (!got.reaction?.carriesOn || got.reaction.case === wanted) return { tried, got };
+        if (lessons.runAfter(run, tried, got.reaction) !== run + 1 || got.reaction.case === wanted) return { tried, got };
     }
 }
 
 // The programs from the drafts' "Reactions" tables, keyed by each reaction's `case`.
 const SAMPLES = {
     // Files (2026-12-27). Each is run morning after morning, for as long as it is right so far.
+    'every day said on the way': 'Try to:\n    Append "x\\n" to the file "days.txt".\n    Define n as 0.\n    For each line in read all lines from the file "days.txt", repeat:\n        The n becomes n + 1.\n        State "Day {n}.".\n    Done.\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the third day, and the If said no': 'Try to:\n    Append "x\\n" to the file "days.txt".\n    Define n as the number of read all lines from the file "days.txt".\n    State "Day {n}.".\n    If n is greater than 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'counted before adding': 'Define days as 0.\nTry to:\n    The days becomes the number of read all lines from the file "days.txt".\nDone.\nIn case of failure:\n    The days becomes 0.\nDone.\nTry to:\n    Append "x\\n" to the file "days.txt".\nDone.\nIn case of failure:\n    State "no".\nDone.\nState "Day {days}.".\nIf days is 3, state "They\'re ripe!".',
+    'void for a file that is not there': 'Try to:\n    Define old as read all from the file "count.txt" but void is "0".\n    Define days as old + 1.\n    Write "{days}" to the file "count.txt".\n    State "Day {days}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'but on failure, where a Try has it': 'Try to:\n    Define old as read all from the file "count.txt" but on failure "0".\n    Define days as old + 1.\n    Write "{days}" to the file "count.txt".\n    State "Day {days}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'Write with but on failure': 'Append "x\\n" to the file "days.txt" but on failure 0.',
+    'a file opened first': 'with open("days.txt") as f:\n    f.write("x")',
+    'counted another way': 'Try to:\n    Append "x\\n" to the file "days.txt".\n    Define mornings as read all lines from the file "days.txt".\n    State "Day {mornings.count}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'plus and equals together': 'Try to:\n    days += 1.\n    State "Day {n}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'one added to a text': 'Try to:\n    Append "x\\n" to the file "days.txt".\n    Define days as read all from the file "days.txt".\n    The days becomes days + 1.\n    State "Day {days}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     'the third day, in other words': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    If the number of mornings is 3, state "Day 3, and they\'re RIPE, yum!".\n    Otherwise, state "Day {the number of mornings}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     'the first morning, with no If': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     'the first morning': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
@@ -1106,6 +1116,17 @@ test('modules: the right numbers are not enough', () => {
         assert.deepEqual(tried.output.split('\n').filter(line => line.trim() !== ''), step.goal, `${rule}: this must print the goal, or it proves nothing`);
         assert.equal(lessons.respond(step, tried).done, false, `accepted without ${rule}`);
     }
+});
+
+test('files: a program that never ran costs no morning, and a wrong one goes back to the first', () => {
+    const { runAfter } = lessons;
+    assert.equal(runAfter(2, { outcome: 'ran' }, { carriesOn: true }), 3);
+    assert.equal(runAfter(2, { outcome: 'refused' }, undefined), 2);
+    assert.equal(runAfter(2, { outcome: 'empty' }, undefined), 2);
+    assert.equal(runAfter(2, { outcome: 'ran' }, { lines: [] }), 1);
+    assert.equal(runAfter(3, { outcome: 'timeout' }, undefined), 1);
+    const step = lessons.files.steps.find(s => s.overRuns);
+    assert.equal(step.overRuns.length, 3, 'the page names each morning');
 });
 
 // The same for Files: each of these prints the goal, on the morning given, and leaves one part out.

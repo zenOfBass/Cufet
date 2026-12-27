@@ -34,6 +34,8 @@ const days = (a: Attempt) => (said(a).match(/\d+/g) ?? []).map(Number);
 const saysRipe = (a: Attempt) => saidLines(a).some(line => /\bripe\b/i.test(line) && !/\b(?:not|no|yet|until|when)\b|n['’]t\b/i.test(line));
 /** It said which morning this is, and more than the number. */
 const rightDay = (a: Attempt) => a.outcome === 'ran' && /[a-z]/.test(said(a)) && days(a)[0] === morning(a);
+/** The last day it said is this one, whatever it said before it. */
+const rightLast = (a: Attempt) => a.outcome === 'ran' && days(a).at(-1) === morning(a);
 const appends = (code: string) => /\bAppend\b/i.test(withoutTexts(code));
 const writes = (code: string) => /\bWrite\b/i.test(withoutTexts(code));
 const reads = (code: string) => /\bread\s+(?:all|a\s+line)\b/i.test(code);
@@ -184,15 +186,15 @@ export const files: Lesson = {
         {
             kind: 'say', lines: [
                 grace("Now you write the real one, friend. I've thrown Hopper's file away, so this is the first morning."),
-                grace("Press Run once every morning, and don't change a thing in between. If something goes wrong, I'll throw the file away again, and we'll go back to the first day."),
+                grace("Press Run once every morning. It should know which day it is by itself. If it gets one wrong, I'll throw the file away again, and we'll go back to the first day."),
                 hopper('And on the third day, we *eat!*'),
             ],
         },
         {
             kind: 'exercise',
             start: '',
-            overRuns: true,
-            task: 'Every Run is another morning. Say which day it is, like `Day 1.`, and on the third day, say that the strawberries are ripe. On that day:',
+            overRuns: ['the first morning', 'the second morning', 'the third morning'],
+            task: 'Every Run is another morning. Each time, say which day it is, like `Day 1.` on the first. On the third, say that the strawberries are ripe, too.',
             goal: GOAL,
             done: a => sameWords(a, GOAL) && thirdMorning(a),
             hints: [
@@ -214,7 +216,7 @@ export const files: Lesson = {
                     when: a => morning(a) === 1 && rightDay(a) && !saysRipe(a) && !asks(a.code),
                     lines: [
                         hopper('Day 1! And how will I know when they\'re *ripe?*'),
-                        grace("Good question. Have it say so on the third day. Then it's tomorrow: press Run again."),
+                        grace("Good question. Have it say so on the third day. And when it's tomorrow morning, press Run again."),
                     ],
                     carriesOn: true,
                 },
@@ -239,8 +241,13 @@ export const files: Lesson = {
                 // The same day again: what the first morning could not show
                 {
                     case: 'the day typed in',
-                    when: a => a.outcome === 'ran' && typedDay(a.code) && (morning(a) > 1 || (days(a)[0]! > 1 && !saysRipe(a))),
+                    when: a => a.outcome === 'ran' && typedDay(a.code) && (morning(a) > 1 || days(a)[0]! > 1),
                     lines: [grace("You typed the day in yourself, so it can only ever say that one. Let the program count the lines in the file.")],
+                },
+                {
+                    case: 'every day said on the way',
+                    when: a => rightLast(a) && days(a).length > 1 && /\b(?:For\s+each|While|Repeat)\b/i.test(withoutTexts(a.code)),
+                    lines: [grace("It counted right, but it said every day on the way. Put the `State` after the loop's `Done.`, and it'll only say the last one.")],
                 },
                 {
                     case: 'still day one, with Write',
@@ -300,11 +307,27 @@ export const files: Lesson = {
                     ],
                 },
                 {
+                    case: 'the third day, and the If said no',
+                    when: a => morning(a) === 3 && rightDay(a) && !saysRipe(a) && /\bripe\b/i.test(a.code) && asks(a.code),
+                    lines: [
+                        hopper("It's the third day, and it didn't say they're *ripe!*"),
+                        grace("Your `If` said no. Look at what it asks: it should be true when the number of mornings is 3."),
+                    ],
+                },
+                {
                     case: 'the third day, and it never said so',
                     when: a => morning(a) === 3 && rightDay(a) && !saysRipe(a),
                     lines: [
                         hopper("It's the third day, and it didn't say they're *ripe!*"),
                         grace("Add an `If` for that: `If the number of mornings is 3`. Then we'll start again from the first day, and see."),
+                    ],
+                },
+                {
+                    case: 'counted before adding',
+                    when: a => usesAFile(a.code) && days(a)[0] === morning(a) - 1,
+                    lines: [
+                        hopper("That's one too *few!* I'm awake, so today counts!"),
+                        grace("It counted the lines before it added today's. Add the line first, and then count."),
                     ],
                 },
                 {
@@ -325,6 +348,21 @@ export const files: Lesson = {
                 },
                 // Not handled, or not where it can be seen
                 {
+                    case: 'void for a file that is not there',
+                    when: a => refusedSaying(a, "can never be void"),
+                    lines: [grace("A file that isn't there is a failure, not `void`. But `Append` makes the file if there isn't one. So add a line first, and then there's always something to read.")],
+                },
+                {
+                    case: 'but on failure, where a Try has it',
+                    when: a => refusedSaying(a, 'it can never fail'),
+                    lines: [grace("Inside a `Try`, a failure goes to `In case of failure:`, so there's nothing left for `but on failure` to do. Take it out, or take that line out of the `Try`.")],
+                },
+                {
+                    case: 'Write with but on failure',
+                    when: a => a.outcome === 'refused' && /^[ \t]*(?:Write|Append)\b[^\n]*\bbut\s+on\s+failure\b/im.test(a.code),
+                    lines: [grace("`but on failure` gives a value to use instead, and adding to a file doesn't have one. Put that line in a `Try to:`, with an `In case of failure:` after it.")],
+                },
+                {
                     case: 'a file with no Try',
                     when: a => refusedSaying(a, 'a file can fail — you must handle the failure'),
                     lines: [grace("Things can go wrong with a file, so Cufet wants to know what to do then. Put it in a `Try to:`, with an `In case of failure:` after it.")],
@@ -340,6 +378,11 @@ export const files: Lesson = {
                     lines: [grace("If the `Try` failed, that was never defined at all. Use it inside the `Try`, before its `Done.`")],
                 },
                 // The words for a file
+                {
+                    case: 'a file opened first',
+                    when: a => a.outcome === 'refused' && /\bopen\s*\(|\.(?:write|append|read\w*)\s*\(/i.test(withoutTexts(a.code)),
+                    lines: [hopper('You don\'t have to open it first! `Append "morning\\n" to the file "mornings.txt".` does it all!')],
+                },
                 {
                     case: 'the file name with no quote marks',
                     when: a => a.outcome === 'refused' && /\bthe\s+file\s+(?!called\b|named\b)[\w-]+\.\w+/i.test(withoutTexts(a.code)),
@@ -388,13 +431,28 @@ export const files: Lesson = {
                 },
                 // Counting
                 {
+                    case: 'counted another way',
+                    when: a => a.outcome === 'refused' && /\b(?:len|count)\s*\(|[a-z]\.(?:count|length|size|len)\b|['’]s\s+(?:count|length|size|number)\b/i.test(a.code),
+                    lines: [hopper('To count them, say `the number of mornings`!')],
+                },
+                {
+                    case: 'plus and equals together',
+                    when: a => a.outcome === 'refused' && /\+=|\+\+/.test(withoutTexts(a.code)),
+                    lines: [grace("To add 1 to a variable, use `becomes`: `The days becomes days + 1.` But a variable starts over every morning. It's the lines in the file that you want to count.")],
+                },
+                {
+                    case: 'one added to a text',
+                    when: a => refusedSaying(a, 'arithmetic requires numbers') && reads(a.code),
+                    lines: [grace("What comes out of a file is text, and you can't add 1 to that. Add a line to the file every morning, and count the lines.")],
+                },
+                {
                     case: 'the whole file counted',
                     when: a => refusedSaying(a, "'the number of' works on series, not text"),
                     lines: [grace("`read all` gives you the whole file as one text. To count, you want `read all lines`: that's a series, with a text for every line.")],
                 },
                 {
                     case: 'the three in quote marks',
-                    when: a => a.outcome === 'refused' && /(?:\bis|=|\bthan)\s+"\d+"/i.test(a.code),
+                    when: a => a.outcome === 'refused' && /(?:(?<!\bvoid\s)\bis|=|\bthan)\s+"\d+"/i.test(a.code),
                     lines: [hopper('With quote marks, that\'s a text! We want the number 3, so leave them off.')],
                 },
                 {

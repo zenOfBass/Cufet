@@ -125,9 +125,12 @@ export type Step =
         /**
          * It takes several Runs of the player's program, one a morning, and a night passes between them.
          * What a program wrote in a file is there on the next Run for as long as each attempt is right so
-         * far (`carriesOn`); after any other, the files are cleared and it is the first morning again.
+         * far (`carriesOn`). A program Cufet refuses never ran, so it is still the same morning. After any
+         * other, the files are cleared and it is the first morning again. These are the names of the
+         * mornings, in order: the output box says which one it is (play-tested: nothing did, and a tester
+         * sent back to the first didn't know).
          */
-        overRuns?: true;
+        overRuns?: string[];
         /** Done when the program ran and this holds, and no reaction said otherwise. */
         done: (attempt: Attempt) => boolean;
         /** The hint ladder. Empty for a variation with no answer offered. */

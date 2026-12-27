@@ -26,6 +26,15 @@ export function filesNamed(code: string): string[] {
     return [...code.matchAll(/\bthe\s+file\s+"([^"{}\\\n]+)"|"([\w./ -]+\.\w+)"/gi)].map(m => (m[1] ?? m[2])!);
 }
 
+/**
+ * Which Run comes after `run`, in an exercise that goes over several: the next one when `attempt` was right
+ * so far, the same one when it never ran, and otherwise the first again. Shared by the page and the test.
+ */
+export function runAfter(run: number, attempt: Attempt, reaction?: Reaction): number {
+    if (reaction?.carriesOn) return run + 1;
+    return attempt.outcome === 'refused' || attempt.outcome === 'empty' ? run : 1;
+}
+
 /** A program that removes `files`, whichever of them are there. Shared by the page and the test. */
 export function withoutFiles(files: Iterable<string>): string {
     return [...files].map(file => `If the path "${file}" is a file:\n    Try to:\n        Remove the file "${file}".\n    Done.\n    In case of failure:\n        State the message of the failure.\n    Done.\nDone.`).join('\n');
