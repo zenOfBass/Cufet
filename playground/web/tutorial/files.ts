@@ -17,6 +17,17 @@ const hopper = (text: string, answer?: string): Line => ({ who: 'hopper', text, 
 
 const refusedSaying = (a: Attempt, fragment: string) =>
     a.outcome === 'refused' && a.output.includes(fragment);
+/** Cufet refused it over a missing period: that is what to say, whatever else is in the program. */
+const wantsAPeriod = (a: Attempt) => a.output.includes('this line needs a period at the end');
+/**
+ * Refused, with `slip` in the line Cufet's message names. Not just anywhere: the user forgot a period, and
+ * was told about something in another line.
+ */
+const slipThere = (a: Attempt, slip: RegExp, keepTexts = false) => {
+    if (a.outcome !== 'refused' || wantsAPeriod(a)) return false;
+    const line = a.code.split('\n')[Number(/\bline (\d+)/i.exec(a.output)?.[1]) - 1] ?? '';
+    return slip.test(keepTexts ? line : withoutTexts(line));
+};
 const saidLines = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output) : [];
 /** What it printed, as one line, words only. */
 const said = (a: Attempt) => saidLines(a).map(words).join(' / ');
@@ -359,7 +370,7 @@ export const files: Lesson = {
                 },
                 {
                     case: 'Write with but on failure',
-                    when: a => a.outcome === 'refused' && /^[ \t]*(?:Write|Append)\b[^\n]*\bbut\s+on\s+failure\b/im.test(a.code),
+                    when: a => slipThere(a, /^[ \t]*(?:Write|Append)\b[^\n]*\bbut\s+on\s+failure\b/im, true),
                     lines: [grace("`but on failure` gives a value to use instead, and adding to a file doesn't have one. Put that line in a `Try to:`, with an `In case of failure:` after it.")],
                 },
                 {
@@ -380,28 +391,28 @@ export const files: Lesson = {
                 // The words for a file
                 {
                     case: 'a file opened first',
-                    when: a => a.outcome === 'refused' && /\bopen\s*\(|\.(?:write|append|read\w*)\s*\(/i.test(withoutTexts(a.code)),
+                    when: a => slipThere(a, /\bopen\s*\(|\.(?:write|append|read\w*)\s*\(/i),
                     lines: [hopper('You don\'t have to open it first! `Append "morning\\n" to the file "mornings.txt".` does it all!')],
                 },
                 {
                     case: 'the file name with no quote marks',
-                    when: a => a.outcome === 'refused' && /\bthe\s+file\s+(?!called\b|named\b)[\w-]+\.\w+/i.test(withoutTexts(a.code)),
+                    when: a => slipThere(a, /\bthe\s+file\s+(?!called\b|named\b)[\w-]+\.\w+/i),
                     lines: [hopper("The file's name goes in quote marks, too! `the file \"mornings.txt\"`.")],
                 },
                 {
                     case: 'a name with no the file',
                     when: a => refusedSaying(a, `expected 'the file "path"'`)
-                        || (a.outcome === 'refused' && /\b(?:to|from)\s+"[^"\n]*\.\w+"/i.test(a.code)),
+                        || (slipThere(a, /\b(?:to|from)\s+"[^"\n]*\.\w+"/i, true)),
                     lines: [grace('Say that it\'s a file: `to the file "mornings.txt"`, or `from the file "mornings.txt"`.')],
                 },
                 {
                     case: 'another word for Append',
-                    when: a => a.outcome === 'refused' && /^\s*(?:Add|Insert|Put|Save|Store)\b/im.test(withoutTexts(a.code)),
+                    when: a => slipThere(a, /^\s*(?:Add|Insert|Put|Save|Store)\b/im),
                     lines: [hopper('For the end of a file, the word is `Append`!')],
                 },
                 {
                     case: 'Append without to the file',
-                    when: a => a.outcome === 'refused' && /\b(?:Append|Write)\b/i.test(a.code) && a.output.includes("expected 'to'"),
+                    when: a => slipThere(a, /\b(?:Append|Write)\b/i, true) && a.output.includes("expected 'to'"),
                     lines: [hopper('Say where it goes! `Append "morning\\n" to the file "mornings.txt".`')],
                 },
                 {
@@ -411,7 +422,7 @@ export const files: Lesson = {
                 },
                 {
                     case: 'the line end outside the quote marks',
-                    when: a => a.outcome === 'refused' && /\\n/.test(withoutTexts(a.code)),
+                    when: a => slipThere(a, /\\n/),
                     lines: [hopper('The `\\n` goes *inside* the quote marks, at the end!')],
                 },
                 {
@@ -421,23 +432,23 @@ export const files: Lesson = {
                 },
                 {
                     case: 'read without all',
-                    when: a => a.outcome === 'refused' && /\bread\s+(?!all\b)/i.test(withoutTexts(a.code)),
+                    when: a => slipThere(a, /\bread\s+(?!all\b)/i),
                     lines: [grace('The words are `read all lines from the file "mornings.txt"`.')],
                 },
                 {
                     case: 'a Done missing',
-                    when: a => a.outcome === 'refused' && (a.code.match(/:[ \t]*$/gm) ?? []).length > (a.code.match(/^\s*Done\./gim) ?? []).length,
+                    when: a => a.outcome === 'refused' && !wantsAPeriod(a) && (a.code.match(/:[ \t]*$/gm) ?? []).length > (a.code.match(/^\s*Done\b/gim) ?? []).length,
                     lines: [grace('Everything that ends in a colon needs a `Done.` of its own: the `Try`, the `In case of failure`, and an `If` that has a colon.')],
                 },
                 // Counting
                 {
                     case: 'counted another way',
-                    when: a => a.outcome === 'refused' && /\b(?:len|count)\s*\(|[a-z]\.(?:count|length|size|len)\b|['’]s\s+(?:count|length|size|number)\b/i.test(a.code),
+                    when: a => slipThere(a, /\b(?:len|count)\s*\(|[a-z]\.(?:count|length|size|len)\b|['’]s\s+(?:count|length|size|number)\b/i, true),
                     lines: [hopper('To count them, say `the number of mornings`!')],
                 },
                 {
                     case: 'plus and equals together',
-                    when: a => a.outcome === 'refused' && /\+=|\+\+/.test(withoutTexts(a.code)),
+                    when: a => slipThere(a, /\+=|\+\+/),
                     lines: [grace("To add 1 to a variable, use `becomes`: `The days becomes days + 1.` But a variable starts over every morning. It's the lines in the file that you want to count.")],
                 },
                 {
@@ -452,7 +463,7 @@ export const files: Lesson = {
                 },
                 {
                     case: 'the three in quote marks',
-                    when: a => a.outcome === 'refused' && /(?:(?<!\bvoid\s)\bis|=|\bthan)\s+"\d+"/i.test(a.code),
+                    when: a => slipThere(a, /(?:(?<!\bvoid\s)\bis|=|\bthan)\s+"\d+"/i, true),
                     lines: [hopper('With quote marks, that\'s a text! We want the number 3, so leave them off.')],
                 },
                 {

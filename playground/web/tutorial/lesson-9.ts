@@ -174,7 +174,7 @@ export const lesson9: Lesson = {
                 },
                 {
                     case: 'but void is in the wrong place',
-                    when: a => a.outcome === 'refused' && /\bbut\b|\botherwise\b/i.test(a.code),
+                    when: a => a.outcome === 'refused' && !a.output.includes('this line needs a period at the end') && /\bbut\b|\botherwise\b/i.test(a.code),
                     lines: [grace("It's all one instruction: `State cast cheer on (2) but void is`, then the words, then the period.")],
                 },
             ],

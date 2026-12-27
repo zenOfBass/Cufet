@@ -1208,6 +1208,26 @@ for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'less
         });
     });
 
+    // Played by the user: Cufet said line 5 needed a period, and Grace talked about a missing `Done.`.
+    test(`${name}: when Cufet asks for a period, so do the rabbits`, () => {
+        const steps = lessons[name].steps.filter(s => s.kind === 'exercise' || s.kind === 'parsons');
+        let asked = 0;
+        steps.forEach((step, i) => {
+            if (step.kind === 'parsons') return;                    // its lines are given, periods and all
+            const lines = DONE[name][i][0].split('\n');
+            // Each line without its period, and each two lines together.
+            for (const [at, both] of lines.flatMap((_, at) => [[at, false], [at, true]])) {
+                const code = lines.map((line, k) => k === at || (both && k === at + 1) ? line.replace(/\.$/, '') : line).join('\n');
+                const tried = { ...attempt(code), run: 1 };
+                if (!tried.output.includes('this line needs a period at the end')) continue;
+                asked++;
+                const got = lessons.respond(step, tried).reaction?.case;
+                assert.match(got ?? 'nothing', /period/, `Cufet: ${tried.output.trim()}\n  the rabbits: "${got}", for:\n${code}`);
+            }
+        });
+        assert.ok(asked > 0 || steps.every(step => step.kind === 'parsons'), 'no program was refused over a period');
+    });
+
     test(`${name}: each prediction's right answer is what the program does`, () => {
         // ★ Every program that can be in the editor at this point. After an exercise that is ANY
         // of its right answers, and a rabbit's `append` goes on the end of each: lesson 3's
