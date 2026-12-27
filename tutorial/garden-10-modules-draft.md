@@ -264,7 +264,6 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | A tug with no cast | **Hopper:** A `tug` is a function, so it needs a `cast`: `cast hopper's tug on (turn)`! |
 | The tug of somebody | **Grace:** With a function, it's said the other way round: `cast hopper's tug on (turn)`. |
 | A tug with no on | **Grace:** The turn goes after an `on`: `cast hopper's tug on (turn)`. |
-| A turn with no brackets | **Grace:** The turn goes in round brackets: `cast hopper's tug on (turn)`. |
 | A tug on no turn | **Hopper:** On *which* turn? It matters! `cast hopper's tug on (turn)`. |
 | A curly mark in hopper's | **Hopper:** That mark's the curly kind! Cufet needs the straight one: `hopper's`. |
 | And for adding | **Grace:** To add two numbers up, put a `+` between them. |

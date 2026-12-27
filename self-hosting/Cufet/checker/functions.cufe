@@ -1067,7 +1067,7 @@ Pull a book on collections.
                         The fix becomes "Hand the failure to this function's caller — end the line '… or pass the failure off.' — or wrap the call in a 'Try to: / In case of failure:' block.".
                     Done.
                     Return a failure (cast one's not-handled on (display, "",
-                        at-row, "call a fallible function without handling the failure", fix)).
+                        at-row, "run it without saying what happens if it fails", fix)).
                 Done.
             Done.
             Return cast unknown-type.
@@ -1090,8 +1090,7 @@ Pull a book on collections.
             Done.
             If one's handled is false:
                 Return a failure (cast one's not-handled on (display, "",
-                    at-row, "use a fallible function's result without handling the failure",
-                    "Wrap the call in a 'Try to: / In case of failure:' block, use 'but on failure <default>', or use 'or pass the failure off'.")).
+                    at-row, "use what it gives back without saying what happens if it fails", cast one's ways-to-handle)).
             Done.
         Done.
         // What lives somewhere is the value a call that may fail gives when it works.

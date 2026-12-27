@@ -237,7 +237,7 @@ export const unions: Lesson = {
                 {
                     // Before 'doubled without asking': the two end with the same line of Cufet's.
                     case: 'in a hole without asking',
-                    when: a => refusedSaying(a, "'converted to text' doesn't work on (number or text)"),
+                    when: a => refusedSaying(a, "a (number or text) can't go in a hole"),
                     lines: [grace('A hole needs to know what kind it has, too. Ask before you use it: `If answer is a number`.')],
                 },
                 {

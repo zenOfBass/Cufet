@@ -615,7 +615,12 @@ Pull books on collections, and the c-language.
         // A chase's text is a copy: the chase lives on, apart from it.
         If kind is "chase", return call-of-one on ("cufet_chase_text", value).
         If kind is "bits", return cast c-bits-text on (value).
-        If cast element-of on (kind) is not "", return cast c-series-text on (kind, value, 0) or pass the failure off.
+        // A series: the text `State` prints for it, made by what prints it.
+        If cast element-of on (kind) is not "":
+            Define c-language shown-text, given (the c-language axiom type-c, the c-language axiom value, the c-language axiom written),
+                as [({ the type-c cf_tx = the value; cufet_text_begin(); the written; cufet_text_end(); })].
+            Return shown-text on (cast c-type on (kind), value, cast write-call on (kind, [cf_tx])).
+        Done.
         If cast is-scalar on (kind) is false, return a failure (cast not-built on ("a {kind} as text")).
         If kind is "number", return call-of-one on ("cufet_text_from_dec", value).
         If kind is "fact":
@@ -747,7 +752,7 @@ Pull books on collections, and the c-language.
     /// The runtime call that writes a value of a kind, without the line's end.
     Bind c-language axiom to write-call, given (the text kind, the c-language axiom value):
         If cast is-record on (kind), return call-of-one on ("{cast record-c-name on (kind)}_write", value).
-        If kind is "failure", return [fputs("<failure>", stdout)].
+        If kind is "failure", return [cufet_put("<failure>")].
         If kind is "chase":
             Define c-language chase-written, given (the c-language axiom value), as [cufet_write_text(cufet_chase_show(the value))].
             Return chase-written on (value).
@@ -755,20 +760,20 @@ Pull books on collections, and the c-language.
         If kind is "bits", return call-of-one on ("cufet_write_bits", value).
         If kind is "matrix", return call-of-one on ("cufet_mat_write", value).
         // An address prints as what it is, never as its value — two runs get different pointers.
-        If kind is "address", return [fputs("<address>", stdout)].
-        If kind starts with "axiom ", return [fputs("<axiom>", stdout)].
+        If kind is "address", return [cufet_put("<address>")].
+        If kind starts with "axiom ", return [cufet_put("<axiom>")].
         // A set prints as the collection it reads as — its elements in the order they went in,
         // spelled as a series is — not as the map it is stored as.
         If cast is-set on (kind):
             Define element-write as cast write-call on (cast set-element on (kind), [cf_sw->vals[cf_si]]).
             Define c-language set-written, given (the term map-c, the c-language axiom value, the c-language axiom element-write),
-                as [({ the map-c* cf_sw = the value; fputs("(", stdout); for (int cf_si = 0; cf_si < cf_sw->len; cf_si++) { if (cf_si > 0) fputs(", ", stdout); the element-write; } fputs(")", stdout); })].
+                as [({ the map-c* cf_sw = the value; cufet_put("("); for (int cf_si = 0; cf_si < cf_sw->len; cf_si++) { if (cf_si > 0) cufet_put(", "); the element-write; } cufet_put(")"); })].
             Return set-written on (cast map-c-name on (cast set-storage on (kind)), value, element-write).
         Done.
         // Printed as the object the prelude says it is — one with no fields — as the interpreter does.
-        If kind is "rabbit", return [fputs("rabbit()", stdout)].
-        If cast is-function on (kind), return [fputs("<function>", stdout)].
-        If kind is "exception", return [fputs("<exception>", stdout)].
+        If kind is "rabbit", return [cufet_put("rabbit()")].
+        If cast is-function on (kind), return [cufet_put("<function>")].
+        If kind is "exception", return [cufet_put("<exception>")].
         If cast is-map on (kind), return call-of-one on ("{cast map-c-name on (kind)}_write", value).
         If cast is-mapping on (kind), return call-of-one on ("{cast map-c-name on (cast mapping-map on (kind))}_pair_write", value).
         If cast is-voidable on (kind), return call-of-one on ("{cast voidable-c-name on (kind)}_write", value).

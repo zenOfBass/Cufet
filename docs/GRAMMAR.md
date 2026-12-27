@@ -602,7 +602,7 @@ Every form below works in a condition and in an expression, and each gives a `fa
 | `x <= y` | `x is y or less`, `x is not greater than y` | at most |
 
 - `=` is only equality. Assignment is `becomes`; a declaration is `Define … as`.
-- There is no `!=`, no `is equal to`, and no `is more than`; `is more than` is refused with a pointer to `is greater than`.
+- There is no `!=`. Every other way of saying these in words is refused with the one to write: `is equal to`, `is more than`, `is bigger than`, `is fewer than`, `is at least`, `is at most`, `is no more than`, `is greater than or equal to`, `is 2 or greater`, `is 2 or fewer`. None of their words is reserved, except those in the table.
 - `true` and `false` are `fact` values, usable wherever a `fact` is.
 - `not <fact>` negates; `x is true` and `x is false` compare.
 - REFERENCE teaches words in conditions and symbols in expressions. That is style; the checker accepts either in both places.
@@ -736,7 +736,7 @@ Pull a rabbit.                               ← a rabbit, which is a region
 Pull a rabbit as hopper.
 ```
 
-- A book is pulled `a book on <name>` or `books on <a>, … and <z>`; anything else is pulled by its name. A book pulled plainly, or anything else pulled as a book, is refused, and so is `Pull books on` naming one that is not a book. To pull both kinds, nest the pulls.
+- A book is pulled `a book on <name>` or `books on <a>, … and <z>`; anything else is pulled by its name. A book pulled plainly, or anything else pulled as a book, is refused, and so is `Pull books on` naming one that is not a book. Only books go several to a line: to pull two modules, two rabbits, or both kinds, nest the pulls.
 - The article before a module's name is noise: `Pull a greeting-kit.` is `Pull greeting-kit.`
 - Pulls nest. A `Bind` inside a `Pull` body is a top-level `Bind`.
 - A type a book introduces (`matrix`, `chase` and `set` from `collections`, `step` and `pin` from `blueprints`) is a type only inside that book's pull, wherever it is written: a declared type, a parameter's, a field's, an element's, a type test's (`is a matrix`, a judgment's `A matrix` arm). Outside, the word is an ordinary name, and writing it as a type is refused. A `step` or `pin` the program declares itself is its own; `matrix`, `chase` and `set` written as a type always mean the book's.
@@ -1142,7 +1142,7 @@ Define the (number or text) x as 42.      ← x may later hold text
 | A hole holds any expression | `"{count * 2}"`, `"{the length of s}"`, `"{item 2 of parts}"` |
 | Holes nest | `"outer {"inner {who}"}"` |
 | The value is converted to text | `"{count}"` |
-| What can be converted: | text, a number, a fact, bits, a chase, a series of those. Not a map, a record or an object |
+| What can be converted: | text, a number, a fact, bits, a chase, a record, an object, a map, a set, a matrix, and a series of any but a chase. Not a voidable, a union, a failure, an exception, a mapping or a function |
 | A literal brace is escaped | `\{` and `\}` |
 | An empty hole is refused | `"{}"` |
 

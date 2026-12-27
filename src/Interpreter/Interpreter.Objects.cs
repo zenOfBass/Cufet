@@ -8,7 +8,10 @@ public sealed partial class Interpreter
     {
         var target = EvaluateReceiver(pss.Target);
         if (target is not ObjectValue pssOv)
-            throw new RuntimeException($"Possessive assignment requires an object (line {pss.Line}).");
+        {
+            SetRecordField(target, pss.Member, pss.Value, pss.Line);   // `plan's row becomes 5`
+            return;
+        }
 
         // Route through setter if one exists and we're not already inside it (bypass).
         var setterDef = FindSetterInObjDefs(pssOv, pss.Member);
@@ -26,6 +29,19 @@ public sealed partial class Interpreter
         // `The h's current becomes x.` left the field and `x` one object here, while compiled it
         // was a copy. Unseen while the checker refused every object-typed field write.
         owner.NamedFields[fi] = (pss.Member, BindCopy(Evaluate(pss.Value)));
+    }
+
+    /// <remarks>⚠ Never inlined: `Execute` calls it, and a fatter `Execute` frame runs the browser's stack
+    /// out sooner.</remarks>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private void SetRecordField(object holder, string name, IExpression value, int line)
+    {
+        if (holder is not RecordValue record)
+            throw new RuntimeException($"Expected a record for field assignment on line {line}.");
+        var at = record.NamedFields.FindIndex(f => f.Name == name);
+        if (at < 0)
+            throw new RuntimeException($"This record has no field named '{name}' (line {line}).");
+        record.NamedFields[at] = (name, BindCopy(Evaluate(value)));
     }
 
     // ── Getter / setter dispatch ──────────────────────────────────────────────
@@ -265,9 +281,8 @@ public sealed partial class Interpreter
                     $"Book function '{bv.Name}'.'{pa.Member}' must be called with 'of' (line {pa.Line}).");
             throw new RuntimeException($"Book '{bv.Name}' has no member '{pa.Member}' (line {pa.Line}).");
         }
-        if (target is not ObjectValue ov)
-            throw new RuntimeException(
-                $"You're trying to access '{pa.Member}' on something that isn't an object (line {pa.Line}).");
+        // A record, a failure, an exception, a map's pair: `plan's row` is `the row of plan`.
+        if (target is not ObjectValue ov) return ReadNamed(pa.Member, pa.Line, target);
 
         // Dispatch getter before stored field — uniform access.
         var getter = FindGetterInObjDefs(ov, pa.Member);

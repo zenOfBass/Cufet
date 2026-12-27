@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Reading a part of a value: an object's field (`'s`, `the … of`), an item of a series by position, an entry of a map, a cell of a matrix.
+Reading a part of a value: a field (`'s`, `the … of`), an item of a series by position, an entry of a map, a cell of a matrix.
 
 ## Syntax
 
 ```
-<object>'s <field>
+<value>'s <field>
 the <field> of <value>
 item <n> of <series>
 the first of <series>   …   the tenth of <series>
@@ -22,9 +22,9 @@ the length of <text>
 
 ## Semantics
 
-**`'s`** reads an object's field, getter or method: `car's make`, `one's items`. It is for objects only; a record's field is `the make of car`.
+**`'s`** reads a field of anything that has named ones: an object, `car's make`; a record, `plan's row`; a failure or an exception, `the failure's message`; a map loop's pair, `pair's key`. On an object it also reaches a getter or a method, and on a book its members.
 
-**`the <field> of <value>`** reads a field of an object or a record, and chains: `the make of the spare of car`. `the length of`, `the size of`, `the rows of`, `the columns of`, `the width of` and `the key of` are decided by the type of what follows; on any other type the word is that value's field.
+**`the <field> of <value>`** reads the same fields, and chains: `the make of the spare of car`. `the length of`, `the size of`, `the rows of`, `the columns of` and `the width of` measure a value that has no fields, so they have no `'s` form; on any other type the word is that value's field.
 
 **`the <ordinal> of`** is always a position, `the first` through `the tenth`, and `the last`. A field named `first` is reached as `x's first`.
 
@@ -69,11 +69,11 @@ hatchback
 2021
 ```
 
-Refused: `'s` on a record.
+Refused: `'s` on a value with no fields. A text's length is `the length of word`.
 
 ```cufet-refused
-Define rec as a record with (the year 2021).
-State rec's year.
+Define word as "hello".
+State word's length.
 ```
 
 ## See also

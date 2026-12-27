@@ -186,7 +186,7 @@ after lunch
 | `(the first of answers) * 2`, asked about or not | `This value could be any of (number or text).` | **Grace:** Cufet can only keep track of a variable. Go through `answers` with `For each`, and ask about the variable it gives you. |
 | Doubles after the `Otherwise`, or outside the `If` | `arithmetic requires numbers on both sides.` | **Grace:** Cufet lets you double it only where it's sure to be a number: on the side of the `If` where the answer to `is a number` is yes. |
 | `answer * 2` with no `If` | `Check which it is first: 'If answer is a number:'.` | **Grace:** They aren't all numbers, so ask before you double: `If answer is a number`. |
-| `State "{answer} hops".`, with no `If` | `'converted to text' doesn't work on (number or text) values.`, and `Check which it is first` | **Grace:** A hole needs to know what kind it has, too. Ask before you use it: `If answer is a number`. |
+| `State "{answer} hops".`, with no `If` | `a (number or text) can't go in a hole`, and `Check which it is first` | **Grace:** A hole needs to know what kind it has, too. Ask before you use it: `If answer is a number`. |
 | `If answer is a number state …` | `Cufet needs a comma or a colon before 'state'` | **Grace:** A comma goes after the question, and one after `Otherwise`: `If answer is a number,` and then what to do. |
 | `answer * 2 joined to " hops"`, or `answer * 2 "hops"` | `you can only join text to text.`, or `expected '.', but found the text "hops".` | **Hopper:** Put it in a hole! `"{answer * 2} hops"`. |
 | Runs Grace's line as it is | Runs, and says nothing | **Hopper:** That's only what Grace wrote! Go through it, underneath. |

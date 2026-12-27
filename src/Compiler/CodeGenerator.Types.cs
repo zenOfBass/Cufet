@@ -357,7 +357,7 @@ static int cufet_str_code_point(const char* s) {
         // statically — there is nothing to carry at run time yet. When something needs the depth
         // (rabbit-scoped pointers), this is where it goes.
         runtime.AppendLine("typedef struct { const char* name; } cufet_rabbit;");
-        runtime.AppendLine("static void cufet_rabbit_write(cufet_rabbit r) { printf(\"<rabbit %s>\", r.name); }");
+        runtime.AppendLine("static void cufet_rabbit_write(cufet_rabbit r) { cufet_put(\"<rabbit \"); cufet_put(r.name); cufet_put(\">\"); }");
         runtime.AppendLine("static int cufet_rabbit_eq(cufet_rabbit a, cufet_rabbit b) { return strcmp(a.name, b.name) == 0; }");
         runtime.AppendLine();
         runtime.AppendLine("static void cufet_arena_push(void) {");
@@ -2130,30 +2130,30 @@ static int cufet_str_code_point(const char* s) {
             if (funcs.ContainsKey(cname)) continue;
             if (voidables.TryGetValue(cname, out var inner))
             {
-                sb.AppendLine($"static void {cname}_write({cname} v) {{ if (v.has) {WriteCall("v.val", inner)}; else printf(\"void\"); }}");
+                sb.AppendLine($"static void {cname}_write({cname} v) {{ if (v.has) {WriteCall("v.val", inner)}; else cufet_put(\"void\"); }}");
                 continue;
             }
             if (unions.TryGetValue(cname, out var uW))
             {
                 // A union value prints as its underlying value (the interpreter stores the raw value).
                 var arms = uW.Cases!.Select((c, k) => c is VoidType
-                    ? $"if (v.tag == {k}) {{ printf(\"void\"); return; }}"
+                    ? $"if (v.tag == {k}) {{ cufet_put(\"void\"); return; }}"
                     : $"if (v.tag == {k}) {{ {WriteCall($"v.val.c{k}", c)}; return; }}");
                 sb.AppendLine($"static void {cname}_write({cname} v) {{ {string.Join(" ", arms)} }}");
                 continue;
             }
             var (fields, prefix) = specs[cname];
             sb.AppendLine($"static void {cname}_write({cname} v) {{");
-            sb.AppendLine($"    printf(\"{prefix}(\");");
+            sb.AppendLine($"    cufet_put(\"{prefix}(\");");
             bool first = true;
             foreach (var fs in fields)
             {
-                if (!first) sb.AppendLine("    printf(\", \");");
+                if (!first) sb.AppendLine("    cufet_put(\", \");");
                 first = false;
-                if (fs.Label != null) sb.AppendLine($"    printf(\"{fs.Label}: \");");
+                if (fs.Label != null) sb.AppendLine($"    cufet_put(\"{fs.Label}: \");");
                 sb.AppendLine($"    {WriteCall($"v.{fs.CField}", fs.Type)};");
             }
-            sb.AppendLine("    printf(\")\");");
+            sb.AppendLine("    cufet_put(\")\");");
             sb.AppendLine("}");
         }
         sb.AppendLine();
@@ -2304,10 +2304,10 @@ static int cufet_str_code_point(const char* s) {
             // Writes as (e1, e2, ...) — no trailing newline, so it nests inside record/object fields.
             sb.AppendLine($"static void {name}_write({name}* s) {{");
             // ★ Met again inside itself — a node in its own kids — it prints `(…)` (cufet_walk).
-            sb.AppendLine($"    if (cufet_walk_at(s) >= 0) {{ printf(\"(\\xE2\\x80\\xA6)\"); return; }}");
-            sb.AppendLine($"    cufet_walk_push(s, NULL); printf(\"(\");");
-            sb.AppendLine($"    for (int i = 0; i < s->len; i++) {{ if (i > 0) printf(\", \"); {WriteCall("s->data[i]", elem)}; }}");
-            sb.AppendLine($"    printf(\")\"); cufet_walk_pop();");
+            sb.AppendLine($"    if (cufet_walk_at(s) >= 0) {{ cufet_put(\"(\\xE2\\x80\\xA6)\"); return; }}");
+            sb.AppendLine($"    cufet_walk_push(s, NULL); cufet_put(\"(\");");
+            sb.AppendLine($"    for (int i = 0; i < s->len; i++) {{ if (i > 0) cufet_put(\", \"); {WriteCall("s->data[i]", elem)}; }}");
+            sb.AppendLine($"    cufet_put(\")\"); cufet_walk_pop();");
             sb.AppendLine($"}}");
             // Element-wise, in-order value equality (series are ordered sequences — no canonicalization).
             // ★ Two series already being compared, met again inside themselves (a node in its own kids),
@@ -2380,20 +2380,20 @@ static int cufet_str_code_point(const char* s) {
             else
                 sb.AppendLine($"static int {name}_has_entry({name}* m, {kc} k) {{ return {name}_index(m, k) >= 0; }}");
             sb.AppendLine($"static void {name}_write({name}* m) {{");
-            sb.AppendLine($"    if (cufet_walk_at(m) >= 0) {{ printf(\"map {{\\xE2\\x80\\xA6}}\"); return; }}");
-            sb.AppendLine($"    cufet_walk_push(m, NULL); printf(\"map {{\");");
+            sb.AppendLine($"    if (cufet_walk_at(m) >= 0) {{ cufet_put(\"map {{\\xE2\\x80\\xA6}}\"); return; }}");
+            sb.AppendLine($"    cufet_walk_push(m, NULL); cufet_put(\"map {{\");");
             sb.AppendLine($"    for (int i = 0; i < m->len; i++) {{");
-            sb.AppendLine($"        if (i > 0) printf(\", \");");
-            sb.AppendLine($"        {WriteCall("m->keys[i]", k)}; printf(\": \"); {WriteCall("m->vals[i]", v)};");
+            sb.AppendLine($"        if (i > 0) cufet_put(\", \");");
+            sb.AppendLine($"        {WriteCall("m->keys[i]", k)}; cufet_put(\": \"); {WriteCall("m->vals[i]", v)};");
             sb.AppendLine($"    }}");
-            sb.AppendLine($"    printf(\"}}\"); cufet_walk_pop();");
+            sb.AppendLine($"    cufet_put(\"}}\"); cufet_walk_pop();");
             sb.AppendLine($"}}");
             // ★ A set printed as the collection it reads as — its elements in the order they went in,
             // spelled as a series is — not through the map it is stored as, which named each member twice.
             if (TypeSig(k) == TypeSig(v))
-                sb.AppendLine($"static void {name}_set_write({name}* m) {{ fputs(\"(\", stdout); "
-                            + $"for (int i = 0; i < m->len; i++) {{ if (i > 0) fputs(\", \", stdout); {WriteCall("m->vals[i]", v)}; }} "
-                            + $"fputs(\")\", stdout); }}");
+                sb.AppendLine($"static void {name}_set_write({name}* m) {{ cufet_put(\"(\"); "
+                            + $"for (int i = 0; i < m->len; i++) {{ if (i > 0) cufet_put(\", \"); {WriteCall("m->vals[i]", v)}; }} "
+                            + $"cufet_put(\")\"); }}");
         }
         sb.AppendLine();
     }

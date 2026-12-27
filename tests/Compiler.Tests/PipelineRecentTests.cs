@@ -29,7 +29,7 @@ public class PipelineRecentTests : PipelineTestBase
             Define nums as a series of number with (1, 2).
             State nums's nope.
             """));
-        Assert.Contains("requires an object", e.Message);
+        Assert.Contains("a series of numbers has no fields for 's to read", e.Message);
     }
 
     // ── Judge: narrowing again inside a grouped arm ──────────────────────

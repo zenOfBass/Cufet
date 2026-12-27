@@ -56,20 +56,20 @@ public sealed partial class TypeChecker
         {
             if (defaultType != null && !IsAssignable(f.Inner, defaultType))
                 throw TypeError(
-                    $"the default value is a {FormatType(defaultType)}, but the fallible holds {FormatTypePlural(f.Inner)}",
+                    $"the value after 'but on failure' is a {FormatType(defaultType)}, and a {FormatType(f.Inner)} belongs there",
                     null, ff.Line, ff.Column,
-                    $"use a {FormatType(defaultType)} as the default for a {FormatType(f.Inner)} or failure",
-                    $"The default after 'but on failure' must be a {FormatType(f.Inner)}.");
+                    $"use a {FormatType(defaultType)} in place of a {FormatType(f.Inner)}",
+                    $"Give a {FormatType(f.Inner)} to use when it fails.");
             return f.Inner;
         }
         if (fallibleType is FailureMarkerType)
             return defaultType; // always-failure: result is always the default
         if (fallibleType != null)
             throw TypeError(
-                $"'{FormatType(fallibleType)}' can never fail",
+                $"this is a {FormatType(fallibleType)}, and it can never fail",
                 null, ff.Line, ff.Column,
-                $"use 'but on failure' on a {FormatType(fallibleType)} value",
-                "Only fallible values (declared as 'T or failure') can fail. 'but on failure' is only needed for fallible values.");
+                $"use 'but on failure' on a {FormatType(fallibleType)}",
+                "Remove 'but on failure' and what comes after it.");
         return null;
     }
 
@@ -85,31 +85,45 @@ public sealed partial class TypeChecker
         if (fallibleType is FailureType f)
         {
             if (_expectedReturnType is not FailureType)
-                throw TypeError(
-                    "you can only propagate a failure from a function declared as fallible",
-                    null, fp.Line, fp.Column,
-                    "propagate a failure from a non-fallible function",
-                    "Declare this function's return type as 'T or failure' to allow propagation, or handle the failure with 'but on failure' or a Try block instead.");
+                throw NowhereToPassItOff(fp.Line, fp.Column);
             return f.Inner;
         }
         if (fallibleType is FailureMarkerType)
         {
             if (_expectedReturnType is not FailureType)
-                throw TypeError(
-                    "you can only propagate a failure from a function declared as fallible",
-                    null, fp.Line, fp.Column,
-                    "propagate a failure from a non-fallible function",
-                    "Declare this function's return type as 'T or failure' to allow propagation, or handle the failure with 'but on failure' or a Try block instead.");
+                throw NowhereToPassItOff(fp.Line, fp.Column);
             return null;
         }
         if (fallibleType != null)
             throw TypeError(
-                $"'{FormatType(fallibleType)}' can never fail — nothing to propagate",
+                $"this is a {FormatType(fallibleType)}, and it can never fail",
                 null, fp.Line, fp.Column,
-                $"propagate a failure from a {FormatType(fallibleType)} value",
-                "Only fallible values (declared as 'T or failure') can be propagated.");
+                $"pass off the failure of a {FormatType(fallibleType)}",
+                "Remove 'or pass the failure off'.");
         return null;
     }
+
+    /// <summary>`or pass the failure off` with nobody to pass it to: outside any function, or in one
+    /// that doesn't say it can fail. Shared by the expression and the statement.</summary>
+    private TypeException NowhereToPassItOff(int line, int column) =>
+        _inFunction
+            ? TypeError(
+                "'or pass the failure off' hands the failure to whoever called this function, and this function doesn't say it can fail",
+                null, line, column,
+                "pass a failure off from a function that can't fail",
+                "Say that it can: 'Bind number or failure to …' when it gives back a number, 'Bind void or failure to …' when it gives nothing back. "
+              + "Or deal with the failure here, with 'but on failure' or 'Try to:'.")
+            : TypeError(
+                "'or pass the failure off' hands the failure to whoever called the function it is in, and this line isn't in a function",
+                null, line, column,
+                "pass a failure off with no function around it",
+                "Deal with the failure here, with 'but on failure' or 'Try to:'.");
+
+    /// <summary>The ways to deal with a failure that work on this line, passing it off among them only
+    /// where there is a caller to pass it to.</summary>
+    private string WaysToHandle() =>
+        "Say what to use instead, with 'but on failure', or put the line inside 'Try to:', with 'In case of failure:' after it."
+      + (_expectedReturnType is FailureType ? " Or hand the failure to whoever called this function, with 'or pass the failure off'." : "");
 
     /// <summary>`Cast … or pass the failure off.` — the statement form of propagation.</summary>
     /// <remarks>
@@ -132,13 +146,7 @@ public sealed partial class TypeChecker
                 "pass a failure off from inside a Try",
                 "Remove 'or pass the failure off' — the Try handles it — or move the call out of the Try.");
         if (_expectedReturnType is not FailureType)
-            throw TypeError(
-                "you can only pass a failure off from a function that can fail",
-                null, cs.Line, cs.Column,
-                "pass a failure off from a function that cannot fail",
-                "Declare the function so it can fail — 'Bind void or failure to …' when it gives nothing "
-              + "back, 'Bind number or failure to …' when it does — or handle the failure here with a "
-              + "'Try to: / In case of failure:' block.");
+            throw NowhereToPassItOff(cs.Line, cs.Column);
     }
 
     // ── File I/O ─────────────────────────────────────────────────────────────

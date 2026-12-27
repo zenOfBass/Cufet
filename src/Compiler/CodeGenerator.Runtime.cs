@@ -870,9 +870,41 @@ typedef struct { unsigned long long value; char base; int width; } CufetBits;
 
 /* write_ = format inline (no newline), for nested printing inside records/objects/series.
    print_ = write_ + newline, for a top-level State. */
-static void cufet_write_number(CufetDec d) { char b[64]; cufet_format_number(b, sizeof(b), d); printf("%s", b); }
-static void cufet_write_fact(int b) { printf("%s", b ? "true" : "false"); }
-static void cufet_write_text(const char* s) { printf("%s", s); }
+/* Every write_ puts its letters here: onto the output, or into the text `converted to text` is making
+   of a record, an object, a series or a map. One set of functions says what a value looks like, so what
+   a hole holds and what `State` prints cannot differ.
+   ⚠ A write runs no code of the program's own, so one text is never begun inside another. Each thread
+   has 256 letters of its own; a longer text grows onto the heap, and gives it back when it is made. */
+static _Thread_local char cufet_made_own[256];
+static _Thread_local char* cufet_made = NULL;
+static _Thread_local size_t cufet_made_n = 0, cufet_made_cap = 0;
+static _Thread_local int cufet_making = 0;
+static void cufet_put(const char* s) {
+    if (!cufet_making) { fputs(s, stdout); return; }
+    size_t n = strlen(s);
+    if (cufet_made_n + n > cufet_made_cap) {
+        size_t cap = cufet_made_cap * 2;
+        while (cap < cufet_made_n + n) cap *= 2;
+        char* more = (char*)malloc(cap);
+        if (!more) { fprintf(stderr, "out of memory\n"); exit(1); }
+        memcpy(more, cufet_made, cufet_made_n);
+        if (cufet_made != cufet_made_own) free(cufet_made);
+        cufet_made = more; cufet_made_cap = cap;
+    }
+    memcpy(cufet_made + cufet_made_n, s, n);
+    cufet_made_n += n;
+}
+static void cufet_text_begin(void) { cufet_made = cufet_made_own; cufet_made_cap = sizeof(cufet_made_own); cufet_made_n = 0; cufet_making = 1; }
+static const char* cufet_text_end(void) {
+    char* s = (char*)cufet_arena_alloc(cufet_made_n + 1);
+    memcpy(s, cufet_made, cufet_made_n); s[cufet_made_n] = '\0';
+    if (cufet_made != cufet_made_own) free(cufet_made);
+    cufet_making = 0;
+    return s;
+}
+static void cufet_write_number(CufetDec d) { char b[64]; cufet_format_number(b, sizeof(b), d); cufet_put(b); }
+static void cufet_write_fact(int b) { cufet_put(b ? "true" : "false"); }
+static void cufet_write_text(const char* s) { cufet_put(s); }
 /* The series and maps a print or a heap free is inside, innermost last; and, for a deep copy, each
    with the copy being made of it. An object that holds itself through a series (a node put into its
    own kids) makes a cycle, and a walk that met a container it is already inside never ended: the
@@ -933,7 +965,7 @@ static void cufet_format_bits(char* buf, size_t bufsz, CufetBits x) {
     out[p] = '\0';
     snprintf(buf, bufsz, "%s", out);
 }
-static void cufet_write_bits(CufetBits x) { char b[80]; cufet_format_bits(b, sizeof(b), x); printf("%s", b); }
+static void cufet_write_bits(CufetBits x) { char b[80]; cufet_format_bits(b, sizeof(b), x); cufet_put(b); }
 static void cufet_print_number(CufetDec d) { cufet_write_number(d); cufet_nl(); }
 static void cufet_print_fact(int b) { cufet_write_fact(b); cufet_nl(); }
 static void cufet_print_text(const char* s) { cufet_write_text(s); cufet_nl(); }
@@ -3109,14 +3141,14 @@ static CufetMatrix* cufet_mat_transpose(CufetMatrix* a) {
 }
 /* matrix((1, 2), (3, 4)) — matches the interpreter's FormatMatrix exactly. */
 static void cufet_mat_write(CufetMatrix* m) {
-    printf("matrix(");
+    cufet_put("matrix(");
     for (int r = 0; r < m->rows; r++) {
-        if (r) printf(", ");
-        printf("(");
-        for (int c = 0; c < m->cols; c++) { if (c) printf(", "); cufet_write_number(m->data[r * m->cols + c]); }
-        printf(")");
+        if (r) cufet_put(", ");
+        cufet_put("(");
+        for (int c = 0; c < m->cols; c++) { if (c) cufet_put(", "); cufet_write_number(m->data[r * m->cols + c]); }
+        cufet_put(")");
     }
-    printf(")");
+    cufet_put(")");
 }
 
 """;

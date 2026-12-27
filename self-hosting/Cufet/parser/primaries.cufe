@@ -497,10 +497,6 @@ Pull a book on collections.
             Cast one's advance.
             Cast one's skip-noise.
             If cast one's peek-kind is not "LParen":
-                If callee's kind is not "VariableReference":
-                    Return a failure (cast one's refused on (cast-tok,
-                        "identifier — method name must be a plain identifier in 'Cast method on receiver'")).
-                Done.
                 Define receiver as cast one's postfix or pass the failure off.
                 Cast args's add on (receiver).
                 Return cast one's call-node on (callee, args, named, cast-tok).

@@ -20,7 +20,7 @@ Cast <function> on (…) or pass the failure off.
 
 **`<function>`** is anything that holds a function: its name, a variable holding a function value, an item of a series of functions, a field, or a method.
 
-**`on (…)`** gives the arguments in order, and is left out when there are none. A single argument may be written without brackets: `Cast describe on car.`
+**`on (…)`** gives the arguments in order, and is left out when there are none. A single argument may be written without brackets: `Cast describe on car.`, `cast hopper's tug on 3`.
 
 **As a value**, `cast f on (…)` gives what the function gives back, and may stand anywhere an expression does. A function that gives back nothing cannot be used as a value. **As a statement**, a value it gives back is dropped.
 

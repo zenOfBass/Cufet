@@ -50,6 +50,12 @@ How the language reads on the page.
 
 - **Possessive is always `'s`**, even after an *s* (`series's`): one rule, no exception.
 
+- **`'s` reads any field that has a name**, whatever holds it: an object, a record, a failure, an exception, a map loop's pair. `plan's row` and `the row of plan` are the same read. What `the … of` measures, `the length of word`, is no field, so it has one form, and the refusal of the other gives it.
+
+- **One wording per comparison.** `is at least 2` and its like are refused with the line to write, `is 2 or more`, not accepted beside it. A wording accepted at 1.0 can never be taken back; one refused with its fix costs a writer one try.
+
+- **A hole takes less than `State` prints.** `State` is for looking at a value; a text is kept, compared and shown to people. `"Row {plan}."` nearly always forgot the field, so a record, an object, a map, a set or a matrix is refused there, and the refusal gives the line to write. How one prints stays free to change.
+
 - **`Increment` and `Decrement` name the target once.** 35% of the `becomes` statements in `examples/` were `X becomes X + …`, and naming the target twice is where a typo hides. The target must be a name or a possessive chain, since the rewrite evaluates it twice. Not "increase": a keyword can never be a name, and "increase" is an everyday noun.
 
 - **A comma takes one thing inline; a colon opens a block.** One rule for every body. A body whose header declares its type (`Bind number to …`) may drop `Return`; a task's header declares nothing, so a task keeps it. `Try` and a function with no name keep the block: a handler is the part least worth compressing, and a function with no name sits in argument lists, where a comma already separates.

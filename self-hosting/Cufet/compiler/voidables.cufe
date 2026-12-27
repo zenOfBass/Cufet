@@ -37,7 +37,7 @@ Pull books on collections, and the c-language.
             as [typedef struct { int has; the held value; } the type-c;
 static the type-c the some(the held v) { the type-c o; memset(&o, 0, sizeof o); o.has = 1; o.value = v; return o; }
 static the type-c the none(void) { the type-c o; memset(&o, 0, sizeof o); return o; }
-static void the writer(the type-c o) { if (o.has) { the written; } else fputs("void", stdout); }
+static void the writer(the type-c o) { if (o.has) { the written; } else cufet_put("void"); }
 static int the equal(the type-c a, the type-c b) { if (a.has != b.has) return 0; if (!a.has) return 1; return the same; }
 
 ].

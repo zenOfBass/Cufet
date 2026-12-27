@@ -282,7 +282,7 @@ export const COMMON_SLIPS: Reaction[] = [
     },
     {
         case: 'more than',
-        when: a => refused(a, "'is more than' isn't a comparison") || refused(a, "before 'more'"),
+        when: a => /Write 'is greater than /.test(a.output) && a.outcome === 'refused' || refused(a, "before 'more'"),
         lines: [{ who: 'grace', text: "Cufet's words for that are `is greater than`." }],
     },
     {
@@ -292,7 +292,7 @@ export const COMMON_SLIPS: Reaction[] = [
     },
     {
         case: 'another way to compare',
-        when: a => a.outcome === 'refused' && /(?:before|found the name) '(?:least|most)'|expected a value, but found the word 'or'/.test(a.output),
+        when: a => a.outcome === 'refused' && /Cufet doesn't say '(?:is|or) |(?:before|found the name) '(?:least|most)'|expected a value, but found the word 'or'/.test(a.output),
         lines: [{ who: 'grace', text: "Cufet doesn't know that way of asking. It knows `is greater than`, and `is less than`." }],
     },
     {

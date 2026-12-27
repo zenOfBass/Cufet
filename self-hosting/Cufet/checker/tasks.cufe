@@ -149,8 +149,7 @@ Pull a book on collections.
             If one's in-try, return cast field-of on (result, 1).
             If one's handled is false:
                 Return a failure (cast one's not-handled on ("this task", " at the await site",
-                    at-row, "use a fallible task's result without handling the failure",
-                    "Wrap with 'but on failure <default>', use a 'Try to:' block, or 'or pass the failure off'.")).
+                    at-row, "use what it gives back without saying what happens if it fails", cast one's ways-to-handle)).
             Done.
         Done.
         Return result.

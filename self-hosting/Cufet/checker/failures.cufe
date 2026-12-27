@@ -65,18 +65,18 @@ Pull a book on collections.
             If cast is-none on (fallback) is false and cast assignable on (inner, fallback) is false:
                 If cast beyond-types on (fallback) or cast beyond-types on (inner), return a failure (cast not-judged on ("a default of another kind")).
                 Return a failure (cast refusal-of on (
-                    "the default value is a {cast type-words on (fallback)}, but the fallible holds {cast plural-words on (inner)}", "",
-                    at-row, "use a {cast type-words on (fallback)} as the default for a {cast type-words on (inner)} or failure",
-                    "The default after 'but on failure' must be a {cast type-words on (inner)}.")).
+                    "the value after 'but on failure' is a {cast type-words on (fallback)}, and a {cast type-words on (inner)} belongs there", "",
+                    at-row, "use a {cast type-words on (fallback)} in place of a {cast type-words on (inner)}",
+                    "Give a {cast type-words on (inner)} to use when it fails.")).
             Done.
             Return inner.
         Done.
         If fallible's kind is "FailureMarkerType", return fallback.
         If cast is-none on (fallible) is false:
             If cast beyond-types on (fallible), return a failure (cast not-judged on ("'but on failure' on a {fallible's kind}")).
-            Return a failure (cast refusal-of on ("'{cast type-words on (fallible)}' can never fail", "", at-row,
-                "use 'but on failure' on a {cast type-words on (fallible)} value",
-                "Only fallible values (declared as 'T or failure') can fail. 'but on failure' is only needed for fallible values.")).
+            Return a failure (cast refusal-of on ("this is a {cast type-words on (fallible)}, and it can never fail", "", at-row,
+                "use 'but on failure' on a {cast type-words on (fallible)}",
+                "Remove 'but on failure' and what comes after it.")).
         Done.
         Return fallible.
     Done.
@@ -87,20 +87,39 @@ Pull a book on collections.
         Define kind as fallible's kind.
         If kind is "FailureType" or kind is "FailureMarkerType":
             If cast is-failure-type on (cast one's expected-return) is false:
-                Return a failure (cast refusal-of on ("you can only propagate a failure from a function declared as fallible", "",
-                    at-row, "propagate a failure from a non-fallible function",
-                    "Declare this function's return type as 'T or failure' to allow propagation, or handle the failure with 'but on failure' or a Try block instead.")).
+                Return a failure (cast one's nowhere-to-pass-it-off on (at-row)).
             Done.
             If kind is "FailureType", return cast field-of on (fallible, 1).
             Return cast unknown-type.
         Done.
         If cast is-none on (fallible) is false:
             If cast beyond-types on (fallible), return a failure (cast not-judged on ("passing off a {kind}")).
-            Return a failure (cast refusal-of on ("'{cast type-words on (fallible)}' can never fail — nothing to propagate", "", at-row,
-                "propagate a failure from a {cast type-words on (fallible)} value",
-                "Only fallible values (declared as 'T or failure') can be propagated.")).
+            Return a failure (cast refusal-of on ("this is a {cast type-words on (fallible)}, and it can never fail", "", at-row,
+                "pass off the failure of a {cast type-words on (fallible)}",
+                "Remove 'or pass the failure off'.")).
         Done.
         Return fallible.
+    Done.
+
+    /// `or pass the failure off` with nobody to pass it to: outside any function, or in one that doesn't
+    /// say it can fail. `NowhereToPassItOff`.
+    Bind text to nowhere-to-pass-it-off unto checker, given (the number at-row):
+        If one's in-function:
+            Return cast refusal-of on ("'or pass the failure off' hands the failure to whoever called this function, and this function doesn't say it can fail", "",
+                at-row, "pass a failure off from a function that can't fail",
+                "Say that it can: 'Bind number or failure to …' when it gives back a number, 'Bind void or failure to …' when it gives nothing back. Or deal with the failure here, with 'but on failure' or 'Try to:'.").
+        Done.
+        Return cast refusal-of on ("'or pass the failure off' hands the failure to whoever called the function it is in, and this line isn't in a function", "",
+            at-row, "pass a failure off with no function around it",
+            "Deal with the failure here, with 'but on failure' or 'Try to:'.").
+    Done.
+
+    /// The ways to deal with a failure that work on this line, passing it off among them only where
+    /// there is a caller to pass it to. `WaysToHandle`.
+    Bind text to ways-to-handle unto checker:
+        Define ways as "Say what to use instead, with 'but on failure', or put the line inside 'Try to:', with 'In case of failure:' after it.".
+        If cast is-failure-type on (cast one's expected-return) is false, return ways.
+        Return "{ways} Or hand the failure to whoever called this function, with 'or pass the failure off'.".
     Done.
 
     /// What the function being checked gives back — `none` outside one, or for `void`.
@@ -129,9 +148,7 @@ Pull a book on collections.
                 "Remove 'or pass the failure off' — the Try handles it — or move the call out of the Try.")).
         Done.
         If cast is-failure-type on (cast one's expected-return) is false:
-            Return a failure (cast refusal-of on ("you can only pass a failure off from a function that can fail", "",
-                at-row, "pass a failure off from a function that cannot fail",
-                "Declare the function so it can fail — 'Bind void or failure to …' when it gives nothing back, 'Bind number or failure to …' when it does — or handle the failure here with a 'Try to: / In case of failure:' block.")).
+            Return a failure (cast one's nowhere-to-pass-it-off on (at-row)).
         Done.
     Done.
 

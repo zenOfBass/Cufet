@@ -8,12 +8,17 @@ public sealed partial class TypeChecker
     {
         var targetType = InferType(stmt.Target);
         if (targetType == null) return;
+        if (targetType is RecordType record)
+        {
+            CheckRecordFieldSet(record, stmt.Member, stmt.Target, stmt.Value, stmt.Line, stmt.Column, depth => stmt.EscapeToDepth = depth);
+            return;
+        }
         if (targetType is not ObjectType ot)
             throw TypeError(
-                $"possessive assignment requires an object, but got a {FormatType(targetType)}",
+                $"a {FormatType(targetType)} has no field that can be changed",
                 null, stmt.Line, stmt.Column,
                 $"set '{stmt.Member}' on a {FormatType(targetType)}",
-                "Only objects support possessive field assignment (alice's field becomes X).");
+                "Only an object's fields and a record's can be given a new value.");
 
         // ★ Checked BEFORE the setter branch, deliberately. A setter is infallible and
         // transform-only, so one guarding a permanent field could not reject the write — only
@@ -1225,12 +1230,40 @@ public sealed partial class TypeChecker
                 return InferBookPossessiveAccess(poss, bt);
         }
 
+        // ★ One rule (2026-12-27): `'s` reads a field of anything that has named ones — `plan's row` is
+        // `the row of plan`, and `the failure's message` is `the message of the failure`. It was for
+        // objects and books alone, and a record's field named `first` could not be read at all.
+        if (targetType is RecordType or MappingType or FailureMarkerType or ExceptionMarkerType)
+        {
+            var held = InferNamedField(targetType, poss.Member, poss.Line, poss.Column);
+            if (calledHere)
+                throw TypeError(
+                    held is FunctionType
+                        ? $"'{poss.Member}' is a field that holds a function, not a method"
+                        : $"'{poss.Member}' is a {FormatType(held)}, not a method",
+                    null, poss.Line, poss.Column,
+                    $"call '{FormatExpr(poss)}' as a method",
+                    held is FunctionType
+                        ? $"Read the field and call what it holds: 'cast the {poss.Member} of {FormatExpr(poss.Target)} on (…)'."
+                        : "Only a function can be cast.");
+            if (targetType is RecordType) _possessiveDepthCache[poss] = LivesAt(poss.Target);
+            return held;
+        }
+
+        // What `the … of` measures is no field, so it stays one form.
         if (targetType is not ObjectType ot)
             throw TypeError(
-                $"possessive access ('s) requires an object, but got a {FormatType(targetType)}",
+                $"a {FormatType(targetType)} has no fields for 's to read",
                 null, poss.Line, poss.Column,
                 $"use 's on a {FormatType(targetType)}",
-                "Only objects and books support the possessive 's syntax.");
+                (targetType, poss.Member) switch
+                {
+                    (TextType, "length") or (MapType, "size") or (BitsType, "width") or (MatrixType, "rows" or "columns")
+                        => $"Write 'the {poss.Member} of {FormatExpr(poss.Target)}'.",
+                    (SeriesType, "length" or "size") => $"Write 'the number of {FormatExpr(poss.Target)}'.",
+                    (SeriesType, "first" or "last")  => $"Write 'the {poss.Member} of {FormatExpr(poss.Target)}'.",
+                    _ => "Only objects, records and books have fields and members to name.",
+                });
 
         // ★★ A MODULE HANDS OUT WHAT ITS INTERFACE DECLARES, and nothing else.
         //

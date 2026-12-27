@@ -129,8 +129,8 @@ Pull books on collections, the c-language, and cufet.
         Define type-c as cast record-c-name on (kind).
         Define c-language field-held, given (the c-language axiom fields, the c-language axiom held-c, the term member),
             as [the fields the held-c the member; ].
-        Define c-language comma-written, given (the c-language axiom writes), as [the writes fputs(", ", stdout); ].
-        Define c-language field-named, given (the c-language axiom writes, the text label), as [the writes fputs(the label, stdout); ].
+        Define c-language comma-written, given (the c-language axiom writes), as [the writes cufet_put(", "); ].
+        Define c-language field-named, given (the c-language axiom writes, the text label), as [the writes cufet_put(the label); ].
         Define c-language value-written, given (the c-language axiom writes, the c-language axiom written), as [the writes the written; ].
         Define c-language test-added, given (the c-language axiom tests, the c-language axiom same), as [the tests && the same].
         Define fields as cast no-c.
@@ -151,7 +151,7 @@ Pull books on collections, the c-language, and cufet.
         If the number of cast record-parts on (kind) is 0, the fields becomes c-verbatim on ([char cf_nothing; ]).
         Define c-language record-written, given (the c-language axiom fields, the term type-c, the term writer, the c-language axiom writes, the term equal, the c-language axiom tests),
             as [typedef struct { the fields } the type-c;
-static void the writer(the type-c r) { fputs("record(", stdout); the writes fputs(")", stdout); }
+static void the writer(the type-c r) { cufet_put("record("); the writes cufet_put(")"); }
 static int the equal(the type-c a, the type-c b) { return the tests; }
 
 ].

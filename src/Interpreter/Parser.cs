@@ -2696,6 +2696,7 @@ public sealed class Parser
                 name = Consume(TokenType.Identifier).Lexeme;
                 SkipNoise();
             }
+            RefuseASecondPull("Pull a rabbit" + (name is null ? "" : $" as {name}"), null);
             Consume(TokenType.Dot);
             _rabbitDepth++;
             var body = ParsePullBody(); // consumes Done.
@@ -2740,6 +2741,7 @@ public sealed class Parser
             Consume(TokenType.On);   // consume 'on'
             SkipNoise();
             var entry = ParsePullBookEntry();
+            RefuseASecondPull($"Pull a book on {PulledAs(entry)}", PulledAs(entry));
             Consume(TokenType.Dot);
             var bookBody = ParsePullBodyFor([entry]); // consumes Done.
             return new PullStatement([entry], bookBody, line, col, ViaBookForm: true);
@@ -2756,9 +2758,43 @@ public sealed class Parser
         // is how a book is pulled; this form is for a writer's own module. `Pull math.` used to be
         // swallowed here, and was never a decision.
         var moduleEntry = ParsePullBookEntry();
+        RefuseASecondPull($"Pull {PulledAs(moduleEntry)}", null);
         Consume(TokenType.Dot);
         var moduleBody = ParsePullBody();
         return new PullStatement([moduleEntry], moduleBody, line, col);
+    }
+
+    private static string PulledAs((string Name, string Local) entry) =>
+        entry.Name == entry.Local ? entry.Name : $"{entry.Name} as {entry.Local}";
+
+    /// <summary>`Pull hopper, and grace.` — a second thing on a pull that takes one, refused with the lines
+    /// to write. `book` is the book's own words when the first is a book.</summary>
+    /// <remarks>★ Books alone go several to a line, and the comma said only "expected '.'"
+    /// (2026-12-27). ⚠ PROVISIONAL: the feature waits for a program that needs it (ROADMAP).</remarks>
+    private void RefuseASecondPull(string first, string? book)
+    {
+        if (Peek().Type is not (TokenType.Comma or TokenType.And)) return;
+        var spot = Peek();
+        int at = _pos;
+        void Pass() { while (_tokens[at].Type is TokenType.Comma or TokenType.And or TokenType.Article) at++; }
+        Pass();
+        bool aBook = _tokens[at].Type == TokenType.Identifier && _tokens[at + 1].Type == TokenType.On
+            && _tokens[at].Lexeme.Equals("book", StringComparison.OrdinalIgnoreCase);
+        if (aBook) at += 2;
+        if (_tokens[at].Type == TokenType.Identifier && IsRabbitModeWord(_tokens[at].Lexeme) && IsRabbitWord(_tokens[at + 1])) at++;
+        bool aRabbit = IsRabbitWord(_tokens[at]);
+        if (!aRabbit && _tokens[at].Type != TokenType.Identifier) return;
+        string second = aRabbit ? "a rabbit" : _tokens[at].Lexeme;
+        if (_tokens[at + 1].Type == TokenType.As)
+        {
+            at += 2;
+            Pass();
+            if (_tokens[at].Type == TokenType.Identifier) second += $" as {_tokens[at].Lexeme}";
+        }
+        throw new ParseException(spot.Line, spot.Column, book is not null && !aRabbit
+            ? $"to pull more than one book on a line, write 'books': 'Pull books on {book}, and {second}.'"
+            : "only books are pulled several at a time. Put the second pull inside the first: "
+            + $"'{first}.', then 'Pull {(aBook ? "a book on " : "")}{second}.' on the next line, each with a 'Done.' of its own.");
     }
 
     // Parses one book entry in a Pull statement: <name> [as <local>]
@@ -3012,8 +3048,81 @@ public sealed class Parser
         return ParseWordComparison(left, isLine, isCol);
     }
 
+    /// <summary>The value that comes next, to show in a line to write: its own words when it is one word
+    /// and nothing follows it, `…` when it is longer.</summary>
+    private string ShownAhead(int past)
+    {
+        int at = _pos + past;
+        if (at + 1 >= _tokens.Count) return "…";
+        var ends = _tokens[at + 1].Type is TokenType.Comma or TokenType.Colon or TokenType.Dot or TokenType.RParen
+            or TokenType.And or TokenType.Or or TokenType.Xor or TokenType.When or TokenType.InterpolHoleClose;
+        return !ends ? "…" : _tokens[at].Type switch
+        {
+            TokenType.Number or TokenType.Identifier => _tokens[at].Lexeme,
+            TokenType.String                         => $"\"{_tokens[at].Lexeme}\"",
+            _                                        => "…",
+        };
+    }
+
+    /// <summary>`is at least 2`, `is more than 2`: a comparison said in words Cufet doesn't use, refused with
+    /// the line to write. Null when what comes next is not one.</summary>
+    /// <remarks>★ Refused rather than accepted (ruled 2026-12-27): each already has a symbol and a wording,
+    /// and one accepted by 1.0 could never be taken back. None of these words is reserved, and none of the
+    /// phrases could mean anything else: a name is never followed by another name, or by `than`.</remarks>
+    private ParseException? AnotherWayToCompare(bool negated)
+    {
+        var tok = Peek();
+        string Word(int past) => _pos + past < _tokens.Count && _tokens[_pos + past].Type is TokenType.Identifier
+            or TokenType.More or TokenType.Less or TokenType.Greater ? _tokens[_pos + past].Lexeme.ToLowerInvariant() : "";
+        bool Is(int past, TokenType type) => _pos + past < _tokens.Count && _tokens[_pos + past].Type == type;
+
+        int length;
+        TokenType means;
+        if (Word(0) == "at" && Word(1) is "least" or "most")
+            (length, means) = (2, Word(1) == "least" ? TokenType.Gte : TokenType.Lte);
+        else if (Word(0) is "greater" or "less" && Is(1, TokenType.Than) && Is(2, TokenType.Or) && Word(3) == "equal" && Is(4, TokenType.To))
+            (length, means) = (5, Word(0) == "greater" ? TokenType.Gte : TokenType.Lte);
+        else if (Word(0) == "equal" && Is(1, TokenType.To) && !negated)   // `is not equal to` is Cufet
+            (length, means) = (2, TokenType.Equal);
+        else if (Word(0) == "no" && SizeWord(Word(1)) is { } than && Is(2, TokenType.Than) && !negated)
+            (length, means) = (3, than == TokenType.Gt ? TokenType.Lte : TokenType.Gte);
+        else if (tok.Type is not (TokenType.Greater or TokenType.Less) && SizeWord(Word(0)) is { } size
+                 && (Is(1, TokenType.Than) || tok.Type == TokenType.More))
+            (length, means) = (Is(1, TokenType.Than) ? 2 : 1, size);
+        else return null;
+
+        if (negated)
+            means = means switch
+            {
+                TokenType.Gt => TokenType.Lte, TokenType.Lte => TokenType.Gt,
+                TokenType.Lt => TokenType.Gte, _             => TokenType.Lt,
+            };
+        var said = string.Join(" ", Enumerable.Range(0, length).Select(i => _tokens[_pos + i].Lexeme));
+        return new ParseException(tok.Line, tok.Column,
+            $"Cufet doesn't say 'is {(negated ? "not " : "")}{said}'. Write '{CompareWith(means, ShownAhead(length))}'.");
+    }
+
+    /// <summary>Which way a word for a size compares, before `than` or after `or`; null for any other word.</summary>
+    internal static TokenType? SizeWord(string word) => word switch
+    {
+        "more" or "greater" or "bigger" or "larger" or "higher" => TokenType.Gt,
+        "less" or "fewer" or "smaller" or "lower"               => TokenType.Lt,
+        _                                                       => null,
+    };
+
+    /// <summary>A comparison the way Cufet writes it in words.</summary>
+    internal static string CompareWith(TokenType means, string value) => means switch
+    {
+        TokenType.Gt  => $"is greater than {value}",
+        TokenType.Lt  => $"is less than {value}",
+        TokenType.Gte => $"is {value} or more",
+        TokenType.Lte => $"is {value} or less",
+        _             => $"is {value}",
+    };
+
     private IExpression ParseWordComparison(IExpression left, int isLine, int isCol)
     {
+        if (AnotherWayToCompare(false) is { } said) throw said;
         switch (Peek().Type)
         {
             case TokenType.Not:
@@ -3022,6 +3131,7 @@ public sealed class Parser
                 var line = lineTok.Line;
                 var col = lineTok.Column;
                 SkipNoise();
+                if (AnotherWayToCompare(true) is { } saidNot) throw saidNot;
                 // 'is not greater than' → <=
                 if (Peek().Type == TokenType.Greater)
                 {
@@ -3071,20 +3181,21 @@ public sealed class Parser
                 SkipNoise();
                 return new BinaryExpression(left, TokenType.Lt, ParseJoinedTo(), line, col);
             }
-            case TokenType.More:
-            {
-                var moreTok = Advance();
-                throw new ParseException(moreTok.Line, moreTok.Column,
-                    "'is more than' isn't a comparison Cufet recognizes — did you mean 'is greater than'? " +
-                    "For example: 'While count is greater than 0, repeat:'.");
-            }
             default:
             {
                 // "is expr" or "is expr or more/less"
                 // Peek past 'or' before consuming: if followed by more/less it's a comparison
                 // tail; otherwise it's logical-or and we leave it for ParseLogicalOr to handle.
+                int from = _pos;
                 var right = ParseJoinedTo();
+                string value = _pos == from + 1 && _tokens[from].Type is TokenType.Number or TokenType.Identifier
+                    ? _tokens[from].Lexeme : "…";
                 SkipNoise();
+                // ⚠ `greater` alone: it is reserved, where `fewer` could be a fact of the program's own, and
+                // is left to the checker, which knows (TypeChecker.OrASizeWord).
+                if (Peek().Type == TokenType.Or && PeekAfterCurrent() == TokenType.Greater)
+                    throw new ParseException(_tokens[_pos + 1].Line, _tokens[_pos + 1].Column,
+                        $"Cufet doesn't say 'or greater'. Write '{CompareWith(TokenType.Gte, value)}'.");
                 if (Peek().Type == TokenType.Or &&
                     PeekAfterCurrent() is TokenType.More or TokenType.Less)
                 {
@@ -3134,12 +3245,18 @@ public sealed class Parser
                 SkipNoise();
                 Consume(TokenType.Failure);
                 SkipNoise();
+                if (Peek().Type == TokenType.Is)
+                    throw new ParseException(Peek().Line, Peek().Column,
+                        $"'but on failure' has no 'is' after it, just the value to use instead: 'but on failure {ShownAhead(1)}'.");
                 left = new FailureFallback(left, ParseExprOr(), line, col);
                 return ParseWhenSuffix(left);
             }
             Consume(TokenType.Void);
             SkipNoise();
-            Consume(TokenType.Is);
+            if (Peek().Type != TokenType.Is)
+                throw new ParseException(Peek().Line, Peek().Column,
+                    $"'but void' needs 'is' after it, and then the value to use instead: 'but void is {ShownAhead(0)}'.");
+            Advance();
             SkipNoise();
             left = new ButVoidDefault(left, ParseExprOr(), line, col);
             return ParseWhenSuffix(left);
@@ -5615,10 +5732,7 @@ public sealed class Parser
 
             if (Peek().Type != TokenType.LParen)
             {
-                // No-paren form: Cast greet on alice — normalizes to CastExpression with one arg.
-                if (funcExpr is not VariableReference)
-                    throw new ParseException(line, col,
-                        "identifier — method name must be a plain identifier in 'Cast method on receiver'");
+                // No brackets: `cast greet on alice`, `cast hopper's tug on 3` — one argument, as given.
                 var receiver = ParsePostfix();
                 return new CastExpression(funcExpr, new IExpression[] { receiver }, line, col);
             }

@@ -143,10 +143,8 @@ Hopper: row 4, 10 hops.
 | `(row 3, hops 10)`, no `the` | `expected ')', but found the number 3.` | **Grace:** Each part starts with `the`: `the row 3`. |
 | `a record (…)`, no `with` | `expected 'with', but found the mark '('.` | **Grace:** It's `a record with`, and then its parts in round brackets. |
 | Curly brackets | `expected '(', but found the mark '{'.` | **Grace:** A record takes round brackets: `a record with (the row 3, the hops 10)`. |
-| `plan's row` | `possessive access ('s) requires an object, but got a record …` | **Grace:** A record's parts are read with `the … of`: `the row of mine`. |
 | `Define mine as a copy of plan.` | `reading a field needs 'the' in front: 'the copy of …'.` | **Grace:** Storing it already makes the copy. It's just `Define mine as plan.` |
 | `Copy plan into mine.` | `Line 2, column 1: 'Copy' isn't a word Cufet knows to start a line with.` | **Grace:** To copy my plan, give the copy a name: `Define mine as plan.` |
-| `The mine's row becomes 4.` | `possessive assignment requires an object, but got a record …` | **Grace:** A record's parts are changed with `of`: `The row of mine becomes 4.` |
 | `Define the row of mine as 4.` | `Line 3, column 16: expected 'as', but found the word 'of'.` | **Grace:** `mine` has a row already, so there's nothing to define. To change it, use `becomes`: `The row of mine becomes 4.` |
 | `row of plan`, no `the` | `reading a field needs 'the' in front: 'the row of …'.` | **Hopper:** It needs its `the`! `the row of plan`. |
 | `{row of plan}` in a hole | `reading a field needs 'the' in front: 'the row of …'.` | **Hopper:** It needs its `the`, in the holes too! `{the row of plan}`. |

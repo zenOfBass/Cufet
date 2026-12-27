@@ -418,11 +418,6 @@ export const modules: Lesson = {
                     lines: [grace("The turn goes after an `on`: `cast hopper's tug on (turn)`.")],
                 },
                 {
-                    case: 'a turn with no brackets',
-                    when: a => a.outcome === 'refused' && /'s\s+tug\s+on\s+(?!\()/i.test(using(a.code)),
-                    lines: [grace("The turn goes in round brackets: `cast hopper's tug on (turn)`.")],
-                },
-                {
                     case: 'a tug on no turn',
                     when: a => refusedSaying(a, 'but was given 0'),
                     lines: [hopper("On *which* turn? It matters! `cast hopper's tug on (turn)`.")],

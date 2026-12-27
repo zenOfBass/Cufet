@@ -229,7 +229,7 @@ export const objects: Lesson = {
                 },
                 {
                     case: 'the whole carrot',
-                    when: a => a.outcome === 'ran' && outputLines(a.output).some(line => line.startsWith('carrot(')),
+                    when: a => a.outcome === 'ran' && outputLines(a.output).some(line => line.includes('carrot(')),
                     lines: [hopper("That's the whole carrot! Now say it in a sentence, with two holes.")],
                 },
                 {
@@ -254,7 +254,7 @@ export const objects: Lesson = {
                 },
                 {
                     case: 'carrots as records',
-                    when: a => /\brecord\s+with\b/i.test(a.code) && !describesACarrot(a.code) && (sameWords(a, CARROTS) || refusedSaying(a, 'but got a record')),
+                    when: a => /\brecord\s+with\b/i.test(a.code) && !describesACarrot(a.code) && sameWords(a, CARROTS),
                     lines: [grace("That keeps each carrot's two things together. But Cufet still doesn't know what a *carrot* is. Start with `Define object carrot`.")],
                 },
                 {

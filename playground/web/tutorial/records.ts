@@ -2,7 +2,7 @@
 // tutorial/garden-4-records-draft.md's; change them there first, then here.
 //
 // ★ Records can be reached straight from lesson 9, before Objects, so nothing here leans on objects
-// or on `'s`. A player who did Objects first may reach for `'s` all the same: there is a reaction.
+// or on `'s`. A player who did Objects first may reach for `'s` all the same, and it works.
 
 import { outputLines, plainly, sameWords, typesOut, words } from './judge';
 import type { Attempt } from './judge';
@@ -24,7 +24,7 @@ const PLANS = ['Grace: row 3, 10 hops.', 'Hopper: row 4, 10 hops.'];
 const makesARecord = (code: string) => /\brecord\s+with\b/i.test(code);
 const copiesThePlan = (code: string) => /\bDefine\s+mine\s+as\s+plan\s*\./i.test(plainly(code));
 /** Grace's own plan is changed. Swapping the names over then prints the right words (play-tested). */
-const changesGraces = (code: string) => /\b(?:row|hops)\s+of\s+plan\s+becomes\b/i.test(plainly(code));
+const changesGraces = (code: string) => /\b(?:(?:row|hops)\s+of\s+plan|plan's\s+(?:row|hops))\s+becomes\b/i.test(plainly(code));
 
 export const records: Lesson = {
     place: 'records',
@@ -150,11 +150,6 @@ export const records: Lesson = {
                     lines: [grace('A record takes round brackets: `a record with (the row 3, the hops 10)`.')],
                 },
                 {
-                    case: "'s on a record",
-                    when: a => refusedSaying(a, "possessive access ('s) requires an object, but got a record"),
-                    lines: [grace("A record's parts are read with `the … of`: `the row of mine`.")],
-                },
-                {
                     case: 'Copy into',
                     when: a => a.outcome === 'refused' && /^\s*Copy\b/im.test(a.code),
                     lines: [grace('To copy my plan, give the copy a name: `Define mine as plan.`')],
@@ -175,11 +170,6 @@ export const records: Lesson = {
                     case: 'of without the',
                     when: a => refusedSaying(a, "reading a field needs 'the' in front"),
                     lines: [hopper("It needs its `the`! `the row of plan`.")],
-                },
-                {
-                    case: '\'s to change the row',
-                    when: a => refusedSaying(a, 'possessive assignment requires an object'),
-                    lines: [grace('A record\'s parts are changed with `of`: `The row of mine becomes 4.`')],
                 },
                 {
                     case: 'Define for a part',

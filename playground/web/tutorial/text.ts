@@ -192,7 +192,7 @@ export const text: Lesson = {
                 },
                 {
                     case: "a piece with 's",
-                    when: a => refusedSaying(a, "possessive access ('s)"),
+                    when: a => refusedSaying(a, "has no fields for 's to read"),
                     lines: [grace('Ask for a piece by its place: `the first of pieces`.')],
                 },
                 {

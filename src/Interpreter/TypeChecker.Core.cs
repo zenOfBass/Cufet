@@ -2027,7 +2027,10 @@ public sealed partial class TypeChecker
                     "A name lasts until the 'Done.' of the block it was defined in, and no further",
                     vr.Line, vr.Column,
                     $"use '{vr.Name}' after that block's 'Done.'",
-                    $"Use it before the 'Done.', or define it before the block begins so it outlasts it.");
+                    // A failure and an exception are Cufet's to define, not the writer's.
+                    vr.Name is "the failure" or "the exception"
+                        ? $"Use it before that 'Done.': {vr.Name} is known only inside the handler that caught it."
+                        : "Use it before the 'Done.', or define it before the block begins so it outlasts it.");
 
             if (NotAProjectYet(vr.Name, vr.Line, vr.Column, $"use '{vr.Name}' here") is { } besideIt)
                 throw besideIt;
@@ -3557,7 +3560,7 @@ public sealed partial class TypeChecker
                     else if (!_inTryBlock && funcType.ReturnType is FailureType)
                         throw NotHandled(
                             displayName, cs.Line, cs.Column,
-                            $"call a fallible function without handling the failure",
+                            "run it without saying what happens if it fails",
                             _expectedReturnType is FailureType
                                 ? "Hand the failure to this function's caller — end the line '… or pass the failure off.' — "
                                   + "or wrap the call in a 'Try to: / In case of failure:' block."
@@ -4733,8 +4736,27 @@ public sealed partial class TypeChecker
                   ?? "Make sure the value you're negating is a number.");
     }
 
+    /// <summary>`hops is 2 or fewer`: read as `hops is 2`, or a fact named `fewer`. Refused with the line to
+    /// write when no such name is in scope; the parser refuses the rest (AnotherWayToCompare).</summary>
+    private void OrASizeWord(BinaryExpression bin)
+    {
+        if (bin is not { Op: TokenType.Or, Right: VariableReference { Name: var word } wrote }
+            || Parser.SizeWord(word) is not { } size || TryLookup(word, out _)) return;
+        var compared = bin.Left;
+        while (compared is BinaryExpression { Op: TokenType.And, Right: var last }) compared = last;
+        if (compared is not BinaryExpression { Op: TokenType.Equal, Right: var value }) return;
+        var shown = FormatExpr(value);
+        if (shown.Contains("<expression>")) shown = "…";
+        throw TypeError(
+            $"Cufet doesn't say 'or {word}' in a comparison",
+            null, wrote.Line, wrote.Column,
+            $"compare with 'or {word}'",
+            $"Write '{Parser.CompareWith(size == TokenType.Gt ? TokenType.Gte : TokenType.Lte, shown)}'.");
+    }
+
     private CufetType? InferBinary(BinaryExpression bin)
     {
+        OrASizeWord(bin);
         var left  = InferType(bin.Left);
         // ★ The right side of an `and` runs only once the left is true, so it is checked knowing
         // what the left proved: `held is not void and held is greater than 3`.
@@ -5442,6 +5464,17 @@ public sealed partial class TypeChecker
             vr.Line, vr.Column,
             "take a delivery without its channel",
             "Write 'the delivery from orders', naming the channel."),
+        "the failure" => TypeError("there is no failure here to speak of",
+            "'the failure' means the one that was just caught, so it is known only inside 'In case of failure:'",
+            vr.Line, vr.Column,
+            "use 'the failure' where none has been caught",
+            "Put this line inside 'In case of failure:', under the 'Try to:' that catches it. "
+          + "To make a failure, say what went wrong: 'Return a failure \"…\".'"),
+        "the exception" => TypeError("there is no exception here to speak of",
+            "'the exception' means the one that was just caught, so it is known only inside 'In case of exception:'",
+            vr.Line, vr.Column,
+            "use 'the exception' where none has been caught",
+            "Put this line inside 'In case of exception:', under the 'Try to:' that catches it."),
         "entry" => TypeError("an entry needs a key and a map",
             "An entry is written 'the entry for <key> in <map>', and is what the map holds for that key",
             vr.Line, vr.Column,
@@ -5650,6 +5683,8 @@ public sealed partial class TypeChecker
         ExceptionMarkerType                  => "exceptions",
         BookType bt                          => $"book '{bt.Name}' values",
         MatrixType                           => "matrices",
+        ChaseType                            => "chases",
+        AddressType                          => "addresses",
         ChannelType ct                       => $"channels of {FormatTypePlural(ct.ElementType)}",
         TaskHandleType tht                   => tht.ResultType != null ? $"task handles (result: {FormatTypePlural(tht.ResultType)})" : "void task handles",
         UnionType { Cases: null }            => "open union values",

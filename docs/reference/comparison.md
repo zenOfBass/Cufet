@@ -25,7 +25,7 @@ Comparisons ask whether two values are equal, or which is larger, and give a `fa
 
 **`x is the <name>`** compares with the value of that variable, as `x is <name>` does. **`x is a <type>`** is a type test, not a comparison (see `is a`).
 
-**Not written**: `!=`, `is equal to`, and `is more than`, which is refused with a pointer to `is greater than`.
+**Not written**: `!=`, and the other ways English has of comparing: `is equal to`, `is more than`, `is at least`, `is at most`, `is no more than`, `or greater`, `or fewer`. Each is refused with the line to write: `is at least 2` with `is 2 or more`.
 
 **Precedence**: comparisons bind tighter than `and`, `xor` and `or`, and looser than arithmetic.
 

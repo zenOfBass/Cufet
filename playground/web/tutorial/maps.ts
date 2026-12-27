@@ -272,7 +272,7 @@ export const maps: Lesson = {
                 },
                 {
                     case: 'but void with no is',
-                    when: a => refusedSaying(a, "expected 'is', but found the text"),
+                    when: a => refusedSaying(a, "'but void' needs 'is' after it"),
                     lines: [grace('It\'s `but void is`, with "is".')],
                 },
                 {

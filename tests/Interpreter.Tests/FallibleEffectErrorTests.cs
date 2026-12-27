@@ -120,13 +120,13 @@ public class FallibleEffectErrorTests
     }
 
     [Theory]
-    [InlineData("Bind void to go:\n    Cast check on (1) or pass the failure off.\nDone.")]
-    [InlineData("Cast check on (1) or pass the failure off.")]
-    public void PassingOff_FromWhereNothingCanFail_SaysHowToDeclareIt(string source)
+    [InlineData("Bind void to go:\n    Cast check on (1) or pass the failure off.\nDone.", "this function doesn't say it can fail", "'Bind void or failure to …'")]
+    [InlineData("Cast check on (1) or pass the failure off.", "this line isn't in a function", "Deal with the failure here, with 'but on failure' or 'Try to:'.")]
+    public void PassingOff_FromWhereNothingCanFail_SaysWhatToDo(string source, string why, string fix)
     {
         var ex = CheckFails(source);
-        Assert.Contains("you can only pass a failure off from a function that can fail", ex.Message);
-        Assert.Contains("'Bind void or failure to …'", ex.Message);
+        Assert.Contains(why, ex.Message);
+        Assert.Contains(fix, ex.Message);
     }
 
     [Fact]

@@ -52,7 +52,8 @@ Pull books on collections, and the c-language.
     Bind text or failure to possessive-kind-of unto emitter, given (the node expression):
         Define held as cast one's kind-of on (cast field-of on (expression, 1)) or pass the failure off.
         Define object-name as cast object-of on (held).
-        If object-name is "", return a failure (cast not-built on ("'s on a {held}")).
+        // Anything else with named fields is read as `the <field> of` it is.
+        If object-name is "", return cast one's map-kind-of on (cast as-named-access on (expression)) or pass the failure off.
         // Not a field: a getter.
         Define getter as the entry for "{object-name}'s getter {cast unquoted on (cast field-of on (expression, 2))}" in one's methods.
         If getter is not void, return cast one's kind-of-type on (cast field-of on (getter, 2)) or pass the failure off.
@@ -63,6 +64,7 @@ Pull books on collections, and the c-language.
         Cast one's possessive-kind-of on (expression) or pass the failure off.
         Define target as cast field-of on (expression, 1).
         Define object-name as cast object-of on (cast one's kind-of on (target) or pass the failure off).
+        If object-name is "", return cast one's c-map-of on (cast as-named-access on (expression)) or pass the failure off.
         Define member as cast unquoted on (cast field-of on (expression, 2)).
         If (the entry for "{object-name}'s getter {member}" in one's methods) is not void:
             // A getter may change the object it reads, so it is handed its address, as a method is.
@@ -268,7 +270,11 @@ Pull books on collections, and the c-language.
         Define target as cast field-of on (statement, 1).
         Define held as cast one's kind-of on (target) or pass the failure off.
         Define object-name as cast object-of on (held).
-        If object-name is "", return a failure (cast not-built on ("setting a field of a {held}")).
+        If object-name is "":
+            Cast one's emit-record-set on (cast made on ("RecordNamedSetStatement", a series with (
+                cast field-of on (statement, 2), target, cast field-of on (statement, 3)))) or pass the failure off.
+            Return.
+        Done.
         Define field as cast unquoted on (cast field-of on (statement, 2)).
         Define target-c as cast one's c-settable on (target) or pass the failure off.
         // A setter takes the write — except `one`'s own field, written inside that field's setter.
@@ -348,9 +354,9 @@ Pull books on collections, and the c-language.
     Bind text or failure to c-object unto emitter, given (the text object-name):
         Define definition as the entry for object-name in one's objects but void is cast listed.
         Define type-c as cast c-struct-name on (object-name).
-        Define c-language comma-written, given (the c-language axiom writes), as [the writes fputs(", ", stdout); ].
+        Define c-language comma-written, given (the c-language axiom writes), as [the writes cufet_put(", "); ].
         Define c-language field-written, given (the c-language axiom writes, the text label, the c-language axiom written),
-            as [the writes fputs(the label, stdout); the written; ].
+            as [the writes cufet_put(the label); the written; ].
         Define c-language test-added, given (the c-language axiom tests, the c-language axiom same), as [the tests && the same].
         Define writes as cast no-c.
         Define tests as cast no-c.
@@ -370,7 +376,7 @@ Pull books on collections, and the c-language.
         // ⚠ Printed by the name its author wrote: a type a module carries is `point in shapes` to the
         // compiler and `point` to whoever reads the output, as C#'s `DisplayName` has it.
         Define c-language object-written, given (the term writer, the term type-c, the text label, the c-language axiom writes, the term equal, the c-language axiom tests),
-            as [static void the writer(the type-c v) { fputs(the label, stdout); the writes fputs(")", stdout); }
+            as [static void the writer(the type-c v) { cufet_put(the label); the writes cufet_put(")"); }
 static int the equal(the type-c a, the type-c b) { (void)a; (void)b; return the tests; }
 
 ].

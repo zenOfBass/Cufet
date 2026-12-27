@@ -15,7 +15,9 @@ A hole, `{…}` inside a quoted text, holds an expression whose value is convert
 
 **Any expression** may be in a hole: `"{count * 2 + 1}"`, `"{item 2 of parts}"`, `"{the length of s}"`, a call.
 
-**What converts** is what `converted to text` takes: text, a number, a fact, bits, a chase, or a series of those. A map, a record or an object does not, and a series of a union does not either, though `State` prints one.
+**What converts** is what `converted to text` takes: text, a number, a fact, bits, a chase, or a series of any of those but a chase.
+
+**What doesn't**: a record or an object, whose fields go in instead, `{plan's row}`; a map, a set or a matrix, which `State` prints on a line of its own; a value that might be void, or a union, until it is narrowed; a failure or an exception, whose message goes in instead, `{the failure's message}`; a map loop's pair, whose key and value do; and a function.
 
 **Holes nest**: a text inside a hole may have holes of its own, `"outer {"inner {who}"}"`.
 

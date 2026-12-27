@@ -229,7 +229,6 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | The failure gone with its block | **Grace:** The failure's gone after that `Done.` Ask for its message while you're still inside `In case of failure:`. |
 | The minutes gone with the Try | **Grace:** If the `Try` failed, that was never defined at all. Say it inside the `Try`, as soon as you have it. |
 | The failure itself | **Hopper:** That's the whole failure! You only want its words: `the message of the failure`. |
-| The failure's message | **Grace:** With a failure, it's said the other way round: `the message of the failure`. |
 | Message with no the | **Grace:** It needs a `the` in front: `the message of the failure`. |
 | The message of nothing | **Hopper:** The message of *what?* Say all of it: `the message of the failure`! |
 | Another word for message | **Grace:** The words in a failure are called its `message`: `the message of the failure`. |

@@ -170,10 +170,10 @@ Pull books on collections, and the c-language.
             as [static void the map-c-remove(the map-c* m, the key-c k, int line) { int i = the map-c-index(m, k); if (i < 0) cufet_raise(cufet_msgf("Key not found in map on line %d.", line)); if (i < m->len - 1) { memmove(&m->keys[i], &m->keys[i + 1], (size_t)(m->len - 1 - i) * sizeof(the key-c)); memmove(&m->vals[i], &m->vals[i + 1], (size_t)(m->len - 1 - i) * sizeof(the held-c)); } m->len--; }].
         Insert "{map-c-remove-form on ("{map-c}_remove", map-c, key-c, "{map-c}_index", held-c)}\n" into out.
         Define c-language map-c-write-form, given (the term map-c-write, the term map-c, the c-language axiom write-call, the c-language axiom write-call-2),
-            as [static void the map-c-write(the map-c* m) { fputs("map {", stdout); for (int i = 0; i < m->len; i++) { if (i > 0) fputs(", ", stdout); the write-call; fputs(": ", stdout); the write-call-2; } fputs("}", stdout); }].
+            as [static void the map-c-write(the map-c* m) { if (cufet_walk_at(m) >= 0) { cufet_put("map {\xE2\x80\xA6}"); return; } cufet_walk_push(m, NULL); cufet_put("map {"); for (int i = 0; i < m->len; i++) { if (i > 0) cufet_put(", "); the write-call; cufet_put(": "); the write-call-2; } cufet_put("}"); cufet_walk_pop(); }].
         Insert "{map-c-write-form on ("{map-c}_write", map-c, cast write-call on (key-kind, [m->keys[i]]), cast write-call on (held, [m->vals[i]]))}\n" into out.
         Define c-language map-c-pair-write-form, given (the term map-c-pair-write, the term map-c-pair, the c-language axiom write-call, the c-language axiom write-call-2),
-            as [static void the map-c-pair-write(the map-c-pair p) { fputs("mapping(", stdout); the write-call; fputs(": ", stdout); the write-call-2; fputs(")", stdout); }].
+            as [static void the map-c-pair-write(the map-c-pair p) { cufet_put("mapping("); the write-call; cufet_put(": "); the write-call-2; cufet_put(")"); }].
         Insert "{map-c-pair-write-form on ("{map-c}_pair_write", "{map-c}_pair", cast write-call on (key-kind, [p.key]), cast write-call on (held, [p.value]))}\n" into out.
         Define c-language map-c-pair-eq-form, given (the term map-c-pair-eq, the term map-c-pair, the c-language axiom c-equal, the c-language axiom c-equal-2),
             as [static int the map-c-pair-eq(the map-c-pair a, the map-c-pair b) { return the c-equal && the c-equal-2; }].
@@ -234,6 +234,11 @@ Pull books on collections, and the c-language.
     /// `the <field> of <object>` as the `<object>'s <field>` it means.
     Bind node to as-possessive, given (the node expression):
         Return cast made on ("PossessiveAccess", a series with (cast field-of on (expression, 2), cast field-of on (expression, 1))).
+    Done.
+
+    /// `<value>'s <field>` as the `the <field> of <value>` it means, for a value that is no object.
+    Bind node to as-named-access, given (the node expression):
+        Return cast made on ("RecordNamedAccess", a series with (cast field-of on (expression, 2), cast field-of on (expression, 1))).
     Done.
 
     /// A map expression as C.

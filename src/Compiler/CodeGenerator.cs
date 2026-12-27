@@ -1672,17 +1672,17 @@ public sealed partial class CodeGenerator
         // a blank line where the interpreter printed the buffer. The oracle caught it.
         ChaseType => $"cufet_write_text(cufet_chase_show({valExpr}))",
         // A union's `void` case, narrowed (`A void, state it.`): its value is a placeholder byte.
-        VoidType => $"((void)({valExpr}), printf(\"void\"))",
-        FunctionType => $"printf(\"<function>\")",   // matches the interpreter's Format for a FunctionValue
+        VoidType => $"((void)({valExpr}), cufet_put(\"void\"))",
+        FunctionType => $"cufet_put(\"<function>\")",   // matches the interpreter's Format for a FunctionValue
         AxiomType source when TypeChecker.IsSourceValue(source) => $"cufet_write_text({valExpr})",
-        AxiomType    => $"printf(\"<axiom>\")",      // and the same for the other kind of callable
+        AxiomType    => $"cufet_put(\"<axiom>\")",      // and the same for the other kind of callable
         // ★ Never the pointer itself — see the interpreter's Format. Two backends are two
         // processes, so a printed handle could not agree between them however correct both were.
-        AddressType => $"printf(\"<address>\")",
+        AddressType => $"cufet_put(\"<address>\")",
         // Opaque like the callables above, and for the same reason: what is worth reading is
         // reached by name (`the message of the failure`). Matches the interpreter's Format.
-        FailureMarkerType   => $"printf(\"<failure>\")",
-        ExceptionMarkerType => $"printf(\"<exception>\")",
+        FailureMarkerType   => $"cufet_put(\"<failure>\")",
+        ExceptionMarkerType => $"cufet_put(\"<exception>\")",
         UnionType uwo when uwo.Cases == null => $"{OpenUnionStruct}_write({valExpr})",
         UnionType uw when uw.Cases != null => $"{RegisterUnionStruct(uw)}_write({valExpr})",   // prints as the underlying value
         _ => throw new CompilerException(

@@ -1,5 +1,5 @@
 /*  Types, in words — what the parser and the checker both say about a type: `number`,
-    `series of numbers`, `stack of number`, `(number or text) values`.
+    `series of numbers`, `stack of number`, `(number or text) values`. And comparisons: `is 2 or more`.
 
     ★ Shared, so it sits in `Cufet/` itself, where both folders see it by its plain name.
 */
@@ -90,6 +90,8 @@ Pull a book on collections.
             "FactType", return "facts".
             "VoidType", return "void values".
             "MatrixType", return "matrices".
+            "ChaseType", return "chases".
+            "AddressType", return "addresses".
             "FailureMarkerType", return "failures".
             "MappingType", return "mappings".
             "ExceptionMarkerType", return "exceptions".
@@ -232,5 +234,23 @@ Pull a book on collections.
             Insert " of {cast type-words on (argument)}" into out.
         Done.
         Return out converted to text.
+    Done.
+
+    // ── Comparisons, in words ─────────────────────────────────────────────
+
+    /// Which way a word for a size compares, before `than` or after `or`; "" for any other word.
+    Bind text to size-word, given (the text word):
+        If word is "more" or word is "greater" or word is "bigger" or word is "larger" or word is "higher", return "Gt".
+        If word is "less" or word is "fewer" or word is "smaller" or word is "lower", return "Lt".
+        Return "".
+    Done.
+
+    /// A comparison the way Cufet writes it in words.
+    Bind text to compare-with, given (the text means, the text value):
+        If means is "Gt", return "is greater than {value}".
+        If means is "Lt", return "is less than {value}".
+        If means is "Gte", return "is {value} or more".
+        If means is "Lte", return "is {value} or less".
+        Return "is {value}".
     Done.
 Done.

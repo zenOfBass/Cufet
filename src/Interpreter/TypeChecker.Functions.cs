@@ -1046,8 +1046,8 @@ public sealed partial class TypeChecker
         if (funcType.ReturnType is FailureType && !_inFailureHandledContext)
             throw NotHandled(
                 displayName, cast.Line, cast.Column,
-                "use a fallible function's result without handling the failure",
-                "Wrap the call in a 'Try to: / In case of failure:' block, use 'but on failure <default>', or use 'or pass the failure off'.");
+                "use what it gives back without saying what happens if it fails",
+                WaysToHandle());
 
         // ★ A function that may fail gives its value through `T or failure`: what lives somewhere is
         // the T. Judged by the wrapper, a fallible call's result had no depth, and `but on failure` or

@@ -12,7 +12,7 @@ public sealed partial class TypeChecker
         // A voidable on either side: say void. Its advice used to be `converted to text`, which
         // refused a voidable in turn — the fix led straight to a second refusal.
         foreach (var (side, type) in new[] { (tj.Left, left), (tj.Right, right) })
-            if (type is VoidableType { Inner: var inner } && IsTextConvertible(inner))
+            if (type is VoidableType { Inner: var inner } && ConvertsToText(inner))
                 throw VoidableMisuse(
                     side,
                     "only text that is there can be joined",
@@ -45,62 +45,88 @@ public sealed partial class TypeChecker
         return CufetType.Text;
     }
 
-    private static bool IsTextConvertible(CufetType type) =>
-        type == CufetType.Number || type == CufetType.Fact || type == CufetType.Text
-        || type == CufetType.Bits || type is ChaseType;
-
-    /// <summary>Everything `converted to text` takes — what InferTextConvert lets through.</summary>
+    /// <summary>Everything `converted to text` takes, and so a hole.</summary>
+    /// <remarks>
+    /// ★ Narrower than what `State` prints, on purpose (2026-12-27; a record, an object, a map, a set and a
+    /// matrix were let in for a day and taken out). `State` is for looking at a value, and a text is kept
+    /// and compared: `"Row {plan}."` nearly always forgot the field, and letting it through would make how
+    /// a record prints something programs rely on. The refusal says what to write (NoTextFix).
+    /// </remarks>
     private static bool ConvertsToText(CufetType type) =>
-        IsTextConvertible(type) || IsSeriesTextConvertible(type)
-        || type is AxiomType source && IsSourceValue(source);
+        // ★★ A chase converts by an explicit COPY, and this is the whole reason the type pays for
+        // itself: you build in the buffer, and cross to `text` once at the end. The buffer lives on
+        // afterwards, independent — not consumed, and not a view, because a `text` that changed
+        // under you would break the one thing `text` promises.
+        type is ChaseType
+        // ★ Source converts to its TEXT — the one step that makes text of it (DESIGN *An axiom's
+        // text as a value*). Until here it is code, and can fill a code hole.
+        || type is AxiomType source && IsSourceValue(source)
+        || ConvertsAsShown(type);
+
+    /// <summary>Converts to exactly the text `State` prints for it.</summary>
+    /// <remarks>Not a chase, nor a series of them: a chase prints as its letters, `(h, i)`, and converts
+    /// to its text, `hi`, so the two would disagree.</remarks>
+    private static bool ConvertsAsShown(CufetType type) => type switch
+    {
+        NumberType or FactType or TextType or BitsType => true,
+        SeriesType { ElementType: var element } => ConvertsAsShown(element),
+        _ => false,
+    };
 
     /// <summary>
     /// The fix line for a value `converted to text` would refuse; null for one it takes.
     /// </summary>
     /// <remarks>
     /// ★ A join used to offer `converted to text` for ANY value that wasn't text, so a record was
-    /// sent to a second refusal (found by the user, playing the Records lesson). A record in a
-    /// variable is shown one of its fields, written the way that works. A union one of whose cases
+    /// sent to a second refusal (found by the user, playing the Records lesson). A record or an object in
+    /// a variable is shown one of its fields, written the way that works. A union one of whose cases
     /// does convert is told how to find out which case it holds, as a sum is.
     /// </remarks>
-    private static string? NoTextFix(IExpression expr, CufetType type, bool inHole = false)
+    private string? NoTextFix(IExpression expr, CufetType type, bool inHole = false)
     {
         if (ConvertsToText(type)) return null;
-        if (expr is VariableReference { Name: var name } && type is RecordType record)
-            foreach (var (field, fieldType) in record.NamedFields)
+        // Its message is a text already, so it goes anywhere text does.
+        if (type is FailureMarkerType or ExceptionMarkerType)
+        {
+            string read = $"the message of the {FormatType(type)}";
+            return $"Use its message, which is text: '{(inHole ? $"{{{read}}}" : read)}'.";
+        }
+        if (type is MappingType)
+            return "Use its key or its value: 'the key of …' or 'the value of …'.";
+        if (type is UnionType { Cases: { } cases } && cases.FirstOrDefault(ConvertsToText) is { } shownCase)
+            return UnionNarrowingFix(expr, type, shownCase);
+        // ⚠ Not a module that keeps to an interface: its fields can't be read from outside.
+        var fields = type switch
+        {
+            RecordType record => record.NamedFields,
+            ObjectType ot when HandsOutOnly(ot) is null => GetAllNamedFields(ot),
+            _ => [],
+        };
+        if (expr is VariableReference { Name: var name })
+            foreach (var (field, fieldType) in fields)
                 if (ConvertsToText(fieldType))
                 {
-                    string read = $"the {field} of {name}";
+                    string read = $"{name}'s {field}";
                     string shown = inHole ? $"{{{read}}}"
                         : fieldType == CufetType.Text ? read
                         : $"{read} converted to text";
-                    return $"A record has no text of its own. Use one of its fields: '{shown}'.";
+                    return $"{(type is RecordType ? "A record" : "An object")} has no text of its own. Use one of its fields: '{shown}'.";
                 }
-        if (type is UnionType { Cases: { } cases } && cases.FirstOrDefault(ConvertsToText) is { } shownCase)
-            return UnionNarrowingFix(expr, type, shownCase);
-        return "Only numbers, facts, bits, a chase and a series of numbers, facts, texts or bits can be converted to text.";
+        if (type is RecordType or ObjectType or InterfaceType or MapType or SetType or MatrixType or SeriesType
+            or UnionType or VoidableType)
+        {
+            string said = FormatExpr(expr);
+            return $"It has no text of its own, but 'State' prints it: 'State {(said.Contains("<expression>") ? "…" : said)}.'";
+        }
+        return $"There is no text to show for a {FormatType(type)}.";
     }
 
     private CufetType InferTextConvert(TextConvert tc)
     {
         var operand = InferType(tc.Value);
         if (operand == null) return CufetType.Text;
-        // A bits value converts to the text it displays as — "0xFF", prefix and all.
-        if (operand == CufetType.Number || operand == CufetType.Fact || operand == CufetType.Text
-            || operand == CufetType.Bits)
-            return CufetType.Text;
-        // ★★ A chase converts by an explicit COPY, and this is the whole reason the type pays for
-        // itself: you build in the buffer, and cross to `text` once at the end. The buffer lives on
-        // afterwards, independent — not consumed, and not a view, because a `text` that changed
-        // under you would break the one thing `text` promises.
-        if (operand is ChaseType) return CufetType.Text;
-        // ★ Source converts to its TEXT — the one step that makes text of it (DESIGN *An axiom's
-        // text as a value*). Until here it is code, and can fill a code hole.
-        if (operand is AxiomType source && IsSourceValue(source)) return CufetType.Text;
-        // A series converts to the text `State` prints for it. Not a series of chases: a chase
-        // prints as its letters but converts to its text, so the two would disagree.
-        if (IsSeriesTextConvertible(operand)) return CufetType.Text;
-        if (operand is VoidableType { Inner: var inner } && IsTextConvertible(inner))
+        if (ConvertsToText(operand)) return CufetType.Text;
+        if (operand is VoidableType { Inner: var inner } && ConvertsToText(inner))
             throw VoidableMisuse(
                 tc.Value,
                 "void has no text to convert to",
@@ -109,18 +135,16 @@ public sealed partial class TypeChecker
                 tc.IsHole ? $"'{{{Defaulted(tc.Value, inner)}}}'"
                           : $"'({Defaulted(tc.Value, inner)}) converted to text'",
                 tc.Line, tc.Column);
+        // ⚠ In a hole nobody wrote `converted to text`, so the refusal doesn't speak of it.
         throw TypeError(
-            $"'converted to text' doesn't work on {FormatTypePlural(operand)}",
+            tc.IsHole ? $"a {FormatType(operand)} can't go in a hole"
+                      : $"'converted to text' doesn't work on {FormatTypePlural(operand)}",
             null,
             tc.Line, tc.Column,
-            $"convert a {FormatType(operand)} to text",
+            tc.IsHole ? $"put a {FormatType(operand)} in a hole"
+                      : $"convert a {FormatType(operand)} to text",
             NoTextFix(tc.Value, operand, tc.IsHole)!);
     }
-
-    private static bool IsSeriesTextConvertible(CufetType type) =>
-        type is SeriesType { ElementType: var element }
-        && (element == CufetType.Number || element == CufetType.Fact || element == CufetType.Text
-            || element == CufetType.Bits || IsSeriesTextConvertible(element));
 
     private CufetType InferNumberConvert(NumberConvert nc)
     {

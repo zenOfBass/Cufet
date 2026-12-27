@@ -86,9 +86,9 @@ Pull a book on collections.
             at-row, "access field '{name}'", fix)).
     Done.
 
-    /// `the <field> of <record> becomes …`.
-    Bind void or failure to check-record-set unto checker, given (the node shape, the node statement):
-        Define name as cast unquoted on (cast field-of on (statement, 1)).
+    /// A record's field given a new value, however it was named: `the row of plan becomes 5`, or
+    /// `plan's row becomes 5`.
+    Bind void or failure to check-record-set unto checker, given (the node shape, the text name, the node record-said, the node statement):
         Define at-row as cast number-of on (cast field-of on (statement, 4)).
         Define wanted as cast record-field-type on (shape, name).
         If wanted is void:
@@ -115,13 +115,13 @@ Pull a book on collections.
                 at-row, "set field '{name}' to a {cast type-words on (value-type)}",
                 "Field '{name}' has type {cast type-words on (wanted)}.")).
         Done.
-        Cast one's check-region-store on (value, value-type, cast one's container-depth on (cast field-of on (statement, 2)), at-row,
+        Cast one's check-region-store on (value, value-type, cast one's container-depth on (record-said), at-row,
             "set field '{name}' to a value from a shorter-lived region") or pass the failure off.
-        Cast one's note-store on (value, value-type, cast field-of on (statement, 2), at-row, "").
-        Cast one's note-floor-store on (value, value-type, cast field-of on (statement, 2), "", at-row,
+        Cast one's note-store on (value, value-type, record-said, at-row, "").
+        Cast one's note-floor-store on (value, value-type, record-said, "", at-row,
             "set field '{name}' to a value from a shorter-lived region").
-        Cast one's note-escape on (statement, ":EscapeToDepth", value, value-type, cast one's container-depth on (cast field-of on (statement, 2))).
-        Cast one's note-home-copy on (statement, ":EscapeToDepth", value, value-type, cast field-of on (statement, 2)).
+        Cast one's note-escape on (statement, ":EscapeToDepth", value, value-type, cast one's container-depth on (record-said)).
+        Cast one's note-home-copy on (statement, ":EscapeToDepth", value, value-type, record-said).
     Done.
 
     /// `item N of <record>` — its Nth positional field; a position that is not written out is

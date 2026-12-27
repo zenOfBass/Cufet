@@ -65,7 +65,7 @@ public class CompilerParityTests(ITestOutputHelper output, CompiledCufetCompiler
     : PipelineTestBase, IClassFixture<CompiledCufetCompiler>, IClassFixture<CompiledCufetChecker>
 {
     /// <summary>How many hand-written programs must build and print alike. Raised as it grows; never lowered.</summary>
-    private const int BuiltFloor = 651;
+    private const int BuiltFloor = 677;
 
     private static string[] PreludeArgs =>
         ["--prelude", Path.Combine(RepoRoot, "src", "Interpreter", "Prelude").Replace('\\', '/')];
@@ -75,6 +75,35 @@ public class CompilerParityTests(ITestOutputHelper output, CompiledCufetCompiler
     /// </summary>
     private static readonly string[] Built =
     [
+        // `'s` on records, pairs, failures and exceptions, `cast` without brackets, and series in a hole (2026-12-27).
+        "Define plan as a record with (the f a function given (the number n): Return n + 1. Done, the b 0xFF, the t true, the x 1.50, the m a map with (\"a\": 1), the xs a series with (\"a, b\")).\nState plan.\nState plan's m.\nInsert \"c\" into plan's xs.\nState \"{plan's xs} and {plan's x}\".",
+        "Bind text to said, given (the number n):\n    State \"working {n}\".\n    Return \"{a series with (n, n)}\".\nDone.\nState \"{a series with (cast said on (1), \"{a series with (2, 3)}\")}\".",
+        "Define plan as a record with (the row 3, the who \"gr\").\nState plan's row.\nState plan's who joined to \"!\".",
+        "Define plan as a record with (the row 3, the who \"gr\").\nplan's row becomes 5.\nIncrement plan's row by 2.\nState plan.\nDefine other as plan.\nother's row becomes 1.\nState plan's row.",
+        "Define r as a record with (1, the first 7, the last 2).\nState r's first.\nState r's last.\nState the first of r.",
+        "Bind number or failure to dig, given (the text spot):\n    If spot is \"wall\", return a failure \"stones\".\n    Return 20.\nDone.\nTry to:\n    State cast dig on (\"wall\").\nDone.\nIn case of failure:\n    State the failure's message.\nDone.\n",
+        "Bind number or failure to dig, given (the text spot):\n    If spot is \"wall\", return a failure \"stones\".\n    Return 20.\nDone.\nTry to:\n    State cast dig on (\"wall\").\nDone.\nIn case of failure:\n    State the failure's category but void is \"none\".\nDone.\n",
+        "Try to:\n    State 1 / 0.\nDone.\nIn case of exception:\n    State the exception's message.\n    Suppress the exception.\nDone.",
+        "Define m as a map with (\"a\": 1, \"b\": 2).\nFor each pair in m, repeat:\n    State pair's key.\n    State pair's value.\nDone.",
+        "Define r as a record with (the xs a series with (1, 2), the inner a record with (the deep 4)).\nInsert 3 into r's xs.\nState r's xs.\nState r's inner's deep.\nThe deep of r's inner becomes 9.\nState r.",
+        "Define rs as a series with (a record with (the n 1), a record with (the n 2)).\nFor each r in rs, repeat:\n    State r's n.\nDone.\nState (item 1 of rs)'s n.",
+        "Define object hopper with module:\n    Bind number to tug, given (the number turn):\n        Return turn * 2.\n    Done.\nDone.\nDefine object grace with module:\n    Bind number to nap, given (the number turn):\n        Return turn * 2.\n    Done.\nDone.\nPull hopper.\n    State cast hopper's tug on 3.\n    State cast hopper's tug on 3 + 1.\nDone.",
+        "Define object box with (the number n):\n    Bind number to add, given (the number k):\n        Return one's n + k.\n    Done.\nDone.\nDefine b as a new box { the n 4 }.\nDefine k as 5.\nState cast b's add on k.\nState cast add on (b, 1).",
+        "Define at as 3.\nDefine no as 3.\nDefine fewer as true.\nIf at is no, state \"a\".\nIf at is 2 or fewer, state \"b\".",
+        "Define n as 1.\nDefine garden as a map with (\"wall\": 3).\nState the entry for \"gate\" in garden but void is 0.",
+        "Bind number or failure to dig, given (the text spot):\n    If spot is \"wall\", return a failure \"stones\".\n    Return 20.\nDone.\nState cast dig on (\"wall\") but on failure 0.",
+        "Define plan as a record with (the row 3, the who \"gr\").\nState plan.\nState \"a {plan's row} b\" joined to plan's row converted to text.",
+        "Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste \"crunchy\" }.\nState lunch.\nState a series with (lunch, lunch).",
+        "Define m as a map with (\"a\": 1, \"b\": 2).\nState m.\nDefine e as a map from text to number.\nState e.",
+        "Define s as a series with (1, 2).\nState \"{s}\".\nDefine t as a series with (a series with (\"x\", \"y\"), a series with (\"z\")).\nState \"{t}\".\nDefine u as a series of number.\nState \"{u}\".",
+        "Pull a book on collections.\n    Define m as a matrix with ((1, 2), (3, 4)).\n    State m.\n    Define s as a set of number with (3, 1, 3).\n    State s.\nDone.",
+        "Define plan as a record with (the f a function given (the number n): Return n + 1. Done, the v void, the b 0xFF, the t true, the x 1.50).\nState plan.",
+        "Define long as a series of number.\nDefine n as 0.\nWhile n is less than 300, repeat:\n    Insert 12345 into long.\n    Increment n by 1.\nDone.\nState the length of \"{long}\".\nState \"{long}\" is \"{long}\".",
+        "Define object node with (the number v, the series of node kids).\nDefine n as a new node { the v 1, the kids a series of node }.\nInsert n into n's kids.\nState n.",
+        "Define interface shown for the text function name-it.\nDefine object cat with (the number age) and shown:\n    Bind text to name-it:\n        Return \"cat\".\n    Done.\nDone.\nBind text to show, given (the shown s):\n    State s.\n    Return \"shown\".\nDone.\nDefine c as a new cat { the age 3 }.\nState cast show on (c).",
+        "Pull a book on collections.\n    Define r as a record with (the s a set of number with (1, 2), the m a matrix with ((1, 2)), the xs a series with (\"a, b\")).\n    State r.\n    Define c as a chase.\n    Insert \"hi\" into c.\n    State \"{c}\".\n    Define q as a record with (the c c).\n    State q.\nDone.",
+        "Bind number or failure to dig, given (the text spot):\n    If spot is \"wall\", return a failure \"stones\".\n    Return 20.\nDone.\nTry to:\n    State cast dig on (\"wall\").\nDone.\nIn case of failure:\n    State \"{the failure's message}\".\nDone.\n",
+        "Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste \"crunchy\" }.\nBind text to show, given (the carrot c):\n    Return \"<{c's size}, {c's taste}>\".\nDone.\nState cast show on (lunch).\nDefine many as a series of text.\nFor each n in a series with (1, 2, 3), repeat:\n    lunch's size becomes n.\n    Insert \"{lunch's size}\" into many.\nDone.\nState many.",
         // Places that are not there, values not held, answers too large (2026-12-25).
         .. PipelineLimitsTests.Programs,
         // A new value for a narrowed name, which reads the name as the test left it (2026-12-25).

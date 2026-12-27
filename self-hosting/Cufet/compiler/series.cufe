@@ -98,8 +98,9 @@ Pull books on collections, and the c-language.
         Define c-language series-type-eq-form, given (the term series-type-eq, the term series-type, the c-language axiom c-equal),
             as [static int the series-type-eq(the series-type* a, the series-type* b) { if (a->len != b->len) return 0; for (int i = 0; i < a->len; i++) if (!the c-equal) return 0; return 1; }].
         Insert "{series-type-eq-form on ("{series-type}_eq", series-type, cast c-equal on (element, [a->data[i]], [b->data[i]]))}\n" into out.
+        // Met again inside itself — a node in its own kids — it prints `(…)`.
         Define c-language series-type-write-form, given (the term series-type-write, the term series-type, the c-language axiom written),
-            as [static void the series-type-write(the series-type* s) { fputs("(", stdout); for (int i = 0; i < s->len; i++) { if (i > 0) fputs(", ", stdout); the written; } fputs(")", stdout); }].
+            as [static void the series-type-write(the series-type* s) { if (cufet_walk_at(s) >= 0) { cufet_put("(\xE2\x80\xA6)"); return; } cufet_walk_push(s, NULL); cufet_put("("); for (int i = 0; i < s->len; i++) { if (i > 0) cufet_put(", "); the written; } cufet_put(")"); cufet_walk_pop(); }].
         Insert "{series-type-write-form on ("{series-type}_write", series-type, written)}\n" into out.
         Return out converted to text.
     Done.
@@ -116,36 +117,6 @@ Pull books on collections, and the c-language.
         Insert "    int more = 1;\n    for (CufetDec n = from; more && cufet_cmp(n, to) <= 0; more = cufet_range_next(&n, step)) cser_number_append(s, n);\n" into out.
         Insert "    return s;\n{cast c-close}\n\n" into out.
         Return out converted to text.
-    Done.
-
-    /// A series, already as C, as the text `State` prints for it: each element's text, measured,
-    /// then copied into one arena string. A series of series nests by depth, which keeps the inner
-    /// names from shadowing the outer ones they read.
-    Bind c-language axiom or failure to c-series-text, given (the text kind, the c-language axiom value, the number depth):
-        Define element as cast element-of on (kind).
-        Define c-language item-held, given (the term held-series, the term index), as [(the held-series)->data[the index]].
-        Define at as item-held on ("cf_ts{depth}", "cf_ti{depth}").
-        Define piece as cast no-c.
-        If cast element-of on (element) is not "":
-            The piece becomes cast c-series-text on (element, at, depth + 1) or pass the failure off.
-        Done.
-        Otherwise if element is "number" or element is "fact" or element is "text" or element is "bits":
-            The piece becomes cast c-text-from on (element, at) or pass the failure off.
-        Done.
-        Otherwise:
-            Return a failure (cast not-built on ("a series of {element} as text")).
-        Done.
-        Define c-language series-shown, given (the term series-c, the term held, the c-language axiom value, the term count,
-                the term pieces, the term size, the term index, the c-language axiom piece, the term out, the term cursor, the term length),
-            as [({ the series-c* the held = the value; int the count = (the held)->len;
-char** the pieces = (char**)cufet_arena_alloc((size_t)(the count > 0 ? the count : 1) * sizeof(char*)); size_t the size = 2;
-for (int the index = 0; the index < the count; the index++) { the pieces[the index] = the piece; the size += strlen(the pieces[the index]) + (the index > 0 ? 2 : 0); }
-char* the out = (char*)cufet_arena_alloc(the size + 1); char* the cursor = the out; *the cursor++ = '(';
-for (int the index = 0; the index < the count; the index++) { if (the index > 0) { *the cursor++ = ','; *the cursor++ = ' '; }
-size_t the length = strlen(the pieces[the index]); memcpy(the cursor, the pieces[the index], the length); the cursor += the length; }
-*the cursor++ = ')'; *the cursor = 0; the out; })].
-        Return series-shown on (cast series-c-name on (element), "cf_ts{depth}", value, "cf_tn{depth}", "cf_tp{depth}", "cf_tl{depth}",
-            "cf_ti{depth}", piece, "cf_to{depth}", "cf_tw{depth}", "cf_tk{depth}").
     Done.
 
     /// What a refusal calls the series or chase it reaches into: its name, or the field of something

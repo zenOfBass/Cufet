@@ -128,7 +128,7 @@ Define sign as "Do not feed the rabbits.".
 | `split by not` | `expected a value, but found the word 'not'` | **Hopper:** What you cut at is text, so it needs quote marks: `"not "`! |
 | `Remove "not " from sign.` | `sign is a text, not a series, chase or map` | **Grace:** The sign is one long text, and `Remove` can't take a word out of that. Cut it at `"not "`, and join the pieces. |
 | `the first of sign` | `sign is a text, not a series` | **Grace:** The sign is still one long text. Cut it into pieces first: `sign split by "not "`. |
-| `pieces's first` | `possessive access ('s) requires an object` | **Grace:** Ask for a piece by its place: `the first of pieces`. |
+| `pieces's first` | `a series of text has no fields for 's to read` | **Grace:** Ask for a piece by its place: `the first of pieces`. |
 | `+` between the pieces | `arithmetic requires numbers on both sides` | **Grace:** `+` is for numbers. To put two texts together, use `joined to`. |
 | `and` between the pieces | `'and' needs both sides to be the same kind of thing` | **Grace:** `and` doesn't put texts together. `joined to` does. |
 | `join … to …` | Refused | **Hopper:** It's `joined to`, and it goes in the middle! One piece, `joined to`, the other piece. |

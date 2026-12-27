@@ -24,20 +24,7 @@ The compiler written in Cufet is done: it builds every program in `examples/` an
 
 ## Easier to read than to write
 
-Found while writing and play-testing the tutorial: places where two phrases mean the same thing in English and only one of them is Cufet. Each gets one of two answers before 1.0: the other phrase works too, or its refusal gives the line to write instead.
-
-- **`'s` and `the … of …`.** Both read an object's field: `lunch's size`, `the size of lunch`. A record and a failure take only the second, so `plan's row` and `the failure's message` are refused, and the refusal doesn't give the form that works. A record's field named `first` can't be read by name at all: `the first of r` asks for a position, and the way round that, `r's first`, is for objects only. *Open:* whether `'s` reaches every value with named fields.
-
-- **Comparisons in words.** `is greater than 2`, `is not less than 2` and `is 2 or more` work. `is more than 2`, `is at least 2`, `is at most 2`, `is 2 or greater` and `is greater than or equal to 2` don't, and only the first of those is told what to write. *Open:* which of them to accept.
-
-- **What a hole takes.** `State plan.` prints a record, an object, a map or a failure, and `"{plan}"` is refused. The refusal is about `converted to text`, which nobody wrote, and only a record's says what to put in the hole instead. *Open:* whether a hole takes whatever `State` prints.
-
-- **The two stand-ins.** `but void is 0` needs its `is`, and `but on failure 0` can't have one. Each refuses the other's form without saying so.
-
-- **Refusals about a failure.** "Propagate" and "fallible" are the compiler's words. `the failure` used outside its handler is told to write `Define the failure as <value>.`, which is the wrong advice.
-
-- **Asking a module.** `cast f on 3` works, and `cast hopper's tug on 3` is refused until the 3 has brackets, with a message about a "receiver". *Open:* whether it works.
-- **Pulling several modules on one line.** `Pull books on math, and chance.` pulls two books; `Pull hopper, and grace.` and `Pull a rabbit as anna, and a rabbit as ben.` are refused at the comma. *First, the message:* it says "expected '.', but found the mark ','", and should say that only books are pulled several at a time, and to put the second pull inside the first. *The feature waits for a program that needs it:* of 181 pulls in the examples, the tools and Cufet's own source, none puts a module or a rabbit directly inside another. If it is built, it is one rule for everything pulled by name, since a rabbit is a module: every rabbit on the line takes tasks, and their shared `Done.` waits for all the tasks before it frees anything. Nesting alone does not give that, because an outer rabbit cannot be given a task inside an inner one's block.
+- **Pulling several modules on one line.** `Pull books on math, and chance.` pulls two books; `Pull hopper, and grace.` and `Pull a rabbit as anna, and a rabbit as ben.` are refused, with the two lines to write. *It waits for a program that needs it:* of 181 pulls in the examples, the tools and Cufet's own source, none puts a module or a rabbit directly inside another. If it is built, it is one rule for everything pulled by name, since a rabbit is a module: every rabbit on the line takes tasks, and their shared `Done.` waits for all the tasks before it frees anything. Nesting alone does not give that, because an outer rabbit cannot be given a task inside an inner one's block.
 
 ## Cufet in languages other than English
 

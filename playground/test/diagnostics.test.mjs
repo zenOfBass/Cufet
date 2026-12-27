@@ -115,3 +115,20 @@ State cast down on (100000).
     assert.equal(runtime.Run('State "alive".').trim(), 'alive',
         'the runtime stopped answering after a deep recursion — it was killed rather than refused');
 });
+
+// A function whose loops nest puts many frames between one call and the next. Whether the reserve
+// covered them turned on where the last call landed, so this starts the same program at ten depths:
+// enough to cover every landing place within one call.
+test('nested loops are refused wherever the last call lands', () => {
+    const sudoku = readFileSync(new URL('../../examples/algorithms/sudoku.cufe', import.meta.url), 'utf8')
+        .replaceAll('\r', '');
+    const at = sudoku.lastIndexOf('Cast play.');
+    assert.ok(at > 0, 'sudoku.cufe no longer ends by calling play');
+
+    let call = 'Cast play.';
+    for (let depth = 0; depth < 10; depth++) {
+        const output = runtime.Run(sudoku.slice(0, at) + call + sudoku.slice(at + 'Cast play.'.length));
+        assert.match(output, /ran out of stack \(line \d+\)/, `started ${depth} blocks in`);
+        call = `If 1 is 1:\n${call}\nDone.`;
+    }
+});

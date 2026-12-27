@@ -11,8 +11,8 @@ A failure is an expected bad outcome that a function promises it may give: a fil
 void or failure
 a failure "<message>"
 a failure "<message>" of category "<category>"
-the message of <failure>
-the category of <failure>
+the message of <failure>        <failure>'s message
+the category of <failure>       <failure>'s category
 ```
 
 ## Semantics

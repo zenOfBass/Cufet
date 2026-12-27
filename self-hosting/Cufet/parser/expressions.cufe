@@ -49,13 +49,21 @@ Pull a book on collections.
                 Cast one's skip-noise.
                 Cast one's consume on ("Failure") or pass the failure off.
                 Cast one's skip-noise.
+                If cast one's peek-kind is "Is":
+                    Return a failure (cast one's refused on (cast one's peek,
+                        "'but on failure' has no 'is' after it, just the value to use instead: 'but on failure {cast one's shown-ahead on (1)}'.")).
+                Done.
                 Define fallback as cast one's expr-or or pass the failure off.
                 Return cast one's when-suffix on (cast placed on ("FailureFallback", a series with (left, fallback), but-tok))
                     or pass the failure off.
             Done.
             Cast one's consume on ("Void") or pass the failure off.
             Cast one's skip-noise.
-            Cast one's consume on ("Is") or pass the failure off.
+            If cast one's peek-kind is not "Is":
+                Return a failure (cast one's refused on (cast one's peek,
+                    "'but void' needs 'is' after it, and then the value to use instead: 'but void is {cast one's shown-ahead on (0)}'.")).
+            Done.
+            Cast one's advance.
             Cast one's skip-noise.
             Define fallback as cast one's expr-or or pass the failure off.
             Return cast one's when-suffix on (cast placed on ("ButVoidDefault", a series with (left, fallback), but-tok))
@@ -187,11 +195,96 @@ Pull a book on collections.
         Return cast one's word-comparison on (left, is-tok) or pass the failure off.
     Done.
 
+    /// The value that comes next, to show in a line to write: its own words when it is one word and
+    /// nothing follows it, `…` when it is longer. `ShownAhead`.
+    Bind text to shown-ahead unto parser, given (the number past):
+        Define here as cast one's token-at on (one's at + past).
+        Define following as cast one's token-at on (one's at + past + 1).
+        Define next-kind as following's kind.
+        Define ends as next-kind is "Comma" or next-kind is "Colon" or next-kind is "Dot" or next-kind is "RParen"
+            or next-kind is "And" or next-kind is "Or" or next-kind is "Xor" or next-kind is "When" or next-kind is "InterpolHoleClose".
+        If ends is false, return "…".
+        If here's kind is "Number" or here's kind is "Identifier", return here's lexeme.
+        If here's kind is "String", return "\"{here's lexeme}\"".
+        Return "…".
+    Done.
+
+    /// The word `past` tokens on, in small letters; "" for a token that is not one.
+    Bind text to small-word-at unto parser, given (the number past):
+        Define here as cast one's token-at on (one's at + past).
+        Define kind as here's kind.
+        If kind is "Identifier" or kind is "More" or kind is "Less" or kind is "Greater", return here's lexeme in lowercase.
+        Return "".
+    Done.
+
+    Bind text to kind-at unto parser, given (the number past):
+        Define here as cast one's token-at on (one's at + past).
+        Return here's kind.
+    Done.
+
+    /// `is at least 2`, `is more than 2`: a comparison said in words Cufet doesn't use, refused with the
+    /// line to write (ruled 2026-12-27). "" when what comes next is not one. `AnotherWayToCompare`.
+    Bind text to another-way-to-compare unto parser, given (the fact negated):
+        Define first-word as cast one's small-word-at on (0).
+        Define second-word as cast one's small-word-at on (1).
+        Define than-next as cast one's kind-at on (1) is "Than".
+        Define to-next as cast one's kind-at on (1) is "To".
+        Define kind as cast one's peek-kind.
+        Define size as cast size-word on (first-word).
+        Define length as 0.
+        Define means as "".
+        If first-word is "at" and (second-word is "least" or second-word is "most"):
+            The length becomes 2.
+            The means becomes "Gte" when second-word is "least", otherwise "Lte".
+        Done.
+        Otherwise if (first-word is "greater" or first-word is "less") and than-next and cast one's kind-at on (2) is "Or"
+                and cast one's small-word-at on (3) is "equal" and cast one's kind-at on (4) is "To":
+            The length becomes 5.
+            The means becomes "Gte" when first-word is "greater", otherwise "Lte".
+        Done.
+        // `is not equal to` is Cufet.
+        Otherwise if first-word is "equal" and to-next and negated is false:
+            The length becomes 2.
+            The means becomes "Equal".
+        Done.
+        Otherwise if first-word is "no" and cast size-word on (second-word) is not "" and cast one's kind-at on (2) is "Than" and negated is false:
+            The length becomes 3.
+            The means becomes "Lte" when cast size-word on (second-word) is "Gt", otherwise "Gte".
+        Done.
+        Otherwise if kind is not "Greater" and kind is not "Less" and size is not "" and (than-next or kind is "More"):
+            The length becomes 2 when than-next, otherwise 1.
+            The means becomes size.
+        Done.
+        Otherwise:
+            Return "".
+        Done.
+        If negated:
+            If means is "Gt", the means becomes "Lte".
+            Otherwise if means is "Lte", the means becomes "Gt".
+            Otherwise if means is "Lt", the means becomes "Gte".
+            Otherwise, the means becomes "Lt".
+        Done.
+        Define said as "not" when negated, otherwise "".
+        Define past as 0.
+        While past is less than length, repeat:
+            Define word-tok as cast one's token-at on (one's at + past).
+            If said is not "", the said becomes "{said} ".
+            The said becomes "{said}{word-tok's lexeme}".
+            Increment past by 1.
+        Done.
+        Return cast one's refused on (cast one's peek,
+            "Cufet doesn't say 'is {said}'. Write '{cast compare-with on (means, cast one's shown-ahead on (length))}'.").
+    Done.
+
     Bind node or failure to word-comparison unto parser, given (the node left, the token is-tok):
+        Define another-way as cast one's another-way-to-compare on (false).
+        If another-way is not "", return a failure (another-way).
         Define kind as cast one's peek-kind.
         If kind is "Not":
             Define not-tok as cast one's advance.
             Cast one's skip-noise.
+            Define another-way-not as cast one's another-way-to-compare on (true).
+            If another-way-not is not "", return a failure (another-way-not).
             If cast one's peek-kind is "Greater":
                 Cast one's advance.
                 Cast one's skip-noise.
@@ -226,15 +319,19 @@ Pull a book on collections.
             Define op as "Gt" when kind is "Greater", otherwise "Lt".
             Return cast binary on (left, op, right, word-tok).
         Done.
-        If kind is "More":
-            Define more-tok as cast one's advance.
-            Return a failure (cast one's refused on (more-tok,
-                "'is more than' isn't a comparison Cufet recognizes — did you mean 'is greater than'? "
-                joined to "For example: 'While count is greater than 0, repeat:'.")).
-        Done.
+        Define first-at as one's at.
+        Define first-tok as cast one's peek.
         Define right as cast one's joined-to or pass the failure off.
+        Define value as "…".
+        If one's at is first-at + 1 and (first-tok's kind is "Number" or first-tok's kind is "Identifier"), the value becomes first-tok's lexeme.
         Cast one's skip-noise.
         Define beyond as cast one's kind-after.
+        // ⚠ `greater` alone: it is reserved, where `fewer` could be a fact of the program's own, and is
+        // left to the checker, which knows (`or-a-size-word`).
+        If cast one's peek-kind is "Or" and beyond is "Greater":
+            Return a failure (cast one's refused on (cast one's token-at on (one's at + 1),
+                "Cufet doesn't say 'or greater'. Write '{cast compare-with on ("Gte", value)}'.")).
+        Done.
         If cast one's peek-kind is "Or" and (beyond is "More" or beyond is "Less"):
             Cast one's consume on ("Or") or pass the failure off.
             Cast one's skip-noise.

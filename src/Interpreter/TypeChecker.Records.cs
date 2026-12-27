@@ -52,32 +52,41 @@ public sealed partial class TypeChecker
                 $"set a named field on a {FormatType(recordType)}",
                 "Only records and objects have named fields.");
 
-        var field = rt.NamedFields.FirstOrDefault(f => f.Name == stmt.FieldName);
+        CheckRecordFieldSet(rt, stmt.FieldName, stmt.Record, stmt.Value, stmt.Line, stmt.Column, depth => stmt.EscapeToDepth = depth);
+    }
+
+    /// <summary>A record's field given a new value, however it was named: `the row of plan becomes 5`, or
+    /// `plan's row becomes 5`.</summary>
+    private void CheckRecordFieldSet(RecordType rt, string fieldName, IExpression record, IExpression value,
+                                     int line, int col, Action<int?> setEscape)
+    {
+        var field = rt.NamedFields.FirstOrDefault(f => f.Name == fieldName);
         if (field == default)
         {
             var hint = rt.NamedFields.Count > 0
                 ? $"Available named fields: {string.Join(", ", rt.NamedFields.Select(f => f.Name))}."
                 : "This record has no named fields.";
             throw TypeError(
-                $"this record has no field named '{stmt.FieldName}'",
-                null, stmt.Line, stmt.Column,
-                $"set field '{stmt.FieldName}'",
+                $"this record has no field named '{fieldName}'",
+                null, line, col,
+                $"set field '{fieldName}'",
                 hint);
         }
 
-        var valueType = InferType(stmt.Value);
+        var valueType = InferType(value);
         if (valueType != null && !IsAssignable(field.Type, valueType))
             throw TypeError(
-                $"field '{stmt.FieldName}' holds a {FormatType(field.Type)}, not a {FormatType(valueType)}",
-                null, stmt.Line, stmt.Column,
-                $"set field '{stmt.FieldName}' to a {FormatType(valueType)}",
-                $"Field '{stmt.FieldName}' has type {FormatType(field.Type)}.");
+                $"field '{fieldName}' holds a {FormatType(field.Type)}, not a {FormatType(valueType)}",
+                null, line, col,
+                $"set field '{fieldName}' to a {FormatType(valueType)}",
+                $"Field '{fieldName}' has type {FormatType(field.Type)}.");
 
         // Region invariant: field value cannot outlive the record's rabbit region.
-        CheckRegionStore(stmt.Value, valueType, stmt.Record, stmt.Line, stmt.Column,
-            $"set field '{stmt.FieldName}' to a value from a shorter-lived region");
-        stmt.EscapeToDepth = EscapeDepthFor(stmt.Value, valueType, ContainerDepthOf(stmt.Record));
-        NoteHomeCopy(stmt.Record, stmt.Value, valueType, stmt.EscapeToDepth, depth => stmt.EscapeToDepth = depth);
+        CheckRegionStore(value, valueType, record, line, col,
+            $"set field '{fieldName}' to a value from a shorter-lived region");
+        var escapesTo = EscapeDepthFor(value, valueType, ContainerDepthOf(record));
+        setEscape(escapesTo);
+        NoteHomeCopy(record, value, valueType, escapesTo, setEscape);
     }
 
     private RecordType InferRecordLiteral(RecordLiteral lit)
@@ -122,19 +131,12 @@ public sealed partial class TypeChecker
         var recordType = InferType(rna.Record);
         if (recordType == null) return null;
 
-        // Map iteration variable: "the key of mapping" / "the value of mapping".
-        if (recordType is MappingType mt)
+        if (recordType is MappingType or ExceptionMarkerType or FailureMarkerType or RecordType)
         {
-            return rna.FieldName switch
-            {
-                "key"   => mt.KeyType,
-                "value" => mt.ValueType,
-                _ => throw TypeError(
-                    $"a mapping only has 'key' and 'value' fields",
-                    null, rna.Line, rna.Column,
-                    $"access field '{rna.FieldName}' on a mapping",
-                    "Use 'the key of mapping' or 'the value of mapping'.")
-            };
+            var held = InferNamedField(recordType, rna.FieldName, rna.Line, rna.Column);
+            // A field of a record lives no deeper than the record: a copy of one shares what it holds.
+            if (recordType is RecordType) _rnaDepthCache[rna] = LivesAt(rna.Record);
+            return held;
         }
 
         // A matrix exposes 'rows' and 'columns' as counts. These are ordinary named access, not
@@ -152,35 +154,6 @@ public sealed partial class TypeChecker
                     $"access field '{rna.FieldName}' on a matrix",
                     "Use 'the rows of m' or 'the columns of m'. For an element, use " +
                     "'the item at (row, column) of m'.")
-            };
-        }
-
-        // Exception values expose only 'message' (text).
-        if (recordType is ExceptionMarkerType)
-        {
-            return rna.FieldName switch
-            {
-                "message" => CufetType.Text,
-                _ => throw TypeError(
-                    "an exception only has a 'message' field",
-                    null, rna.Line, rna.Column,
-                    $"access field '{rna.FieldName}' on an exception",
-                    "Use 'the message of the exception'.")
-            };
-        }
-
-        // Failure values expose 'message' (text) and 'category' (voidable text).
-        if (recordType is FailureMarkerType)
-        {
-            return rna.FieldName switch
-            {
-                "message"  => CufetType.Text,
-                "category" => new VoidableType(CufetType.Text),
-                _ => throw TypeError(
-                    "a failure only has 'message' and 'category' fields",
-                    null, rna.Line, rna.Column,
-                    $"access field '{rna.FieldName}' on a failure",
-                    "Use 'the message of the failure' or 'the category of the failure'.")
             };
         }
 
@@ -270,18 +243,68 @@ public sealed partial class TypeChecker
                 $"get the size of a {FormatType(recordType)}",
                 "For series, use 'the number of'. For text, use 'the length of'.");
 
-        if (recordType is not RecordType rt)
-            throw TypeError(
-                $"you're trying to access field '{rna.FieldName}' on something that isn't a record or object",
-                null, rna.Line, rna.Column,
-                $"access a named field of a {FormatType(recordType)}",
-                "Only records and objects have named fields.");
+        throw TypeError(
+            $"you're trying to access field '{rna.FieldName}' on something that isn't a record or object",
+            null, rna.Line, rna.Column,
+            $"access a named field of a {FormatType(recordType)}",
+            "Only records and objects have named fields.");
+    }
 
-        var field = rt.NamedFields.FirstOrDefault(f => f.Name == rna.FieldName);
+    /// <summary>A named field of a value that is not an object: a record's own, a mapping's `key` and
+    /// `value`, a failure's `message` and `category`, an exception's `message`.</summary>
+    /// <remarks>Reached by both forms, `the row of plan` and `plan's row`, so the two cannot differ.</remarks>
+    private CufetType InferNamedField(CufetType holder, string fieldName, int line, int col)
+    {
+        // Map iteration variable: "the key of mapping" / "the value of mapping".
+        if (holder is MappingType mt)
+        {
+            return fieldName switch
+            {
+                "key"   => mt.KeyType,
+                "value" => mt.ValueType,
+                _ => throw TypeError(
+                    $"a mapping only has 'key' and 'value' fields",
+                    null, line, col,
+                    $"access field '{fieldName}' on a mapping",
+                    "Use 'the key of mapping' or 'the value of mapping'.")
+            };
+        }
+
+        // Exception values expose only 'message' (text).
+        if (holder is ExceptionMarkerType)
+        {
+            return fieldName switch
+            {
+                "message" => CufetType.Text,
+                _ => throw TypeError(
+                    "an exception only has a 'message' field",
+                    null, line, col,
+                    $"access field '{fieldName}' on an exception",
+                    "Use 'the message of the exception'.")
+            };
+        }
+
+        // Failure values expose 'message' (text) and 'category' (voidable text).
+        if (holder is FailureMarkerType)
+        {
+            return fieldName switch
+            {
+                "message"  => CufetType.Text,
+                "category" => new VoidableType(CufetType.Text),
+                _ => throw TypeError(
+                    "a failure only has 'message' and 'category' fields",
+                    null, line, col,
+                    $"access field '{fieldName}' on a failure",
+                    "Use 'the message of the failure' or 'the category of the failure'.")
+            };
+        }
+
+        var rt = (RecordType)holder;
+        var field = rt.NamedFields.FirstOrDefault(f => f.Name == fieldName);
         if (field == default)
         {
             var suggestion = rt.NamedFields
-                .Select(f => (f.Name, dist: Levenshtein(f.Name, rna.FieldName)))
+                .Select(f => (f.Name, dist: Levenshtein(f.Name, fieldName)))
                 .Where(p => p.dist <= 2)
                 .OrderBy(p => p.dist)
                 .Select(p => p.Name)
@@ -293,14 +316,12 @@ public sealed partial class TypeChecker
                 ? $"Did you mean '{suggestion}'?{available}"
                 : available;
             throw TypeError(
-                $"this record has no field named '{rna.FieldName}'",
-                null, rna.Line, rna.Column,
-                $"access field '{rna.FieldName}'",
+                $"this record has no field named '{fieldName}'",
+                null, line, col,
+                $"access field '{fieldName}'",
                 fix);
         }
 
-        // A field of a record lives no deeper than the record: a copy of one shares what it holds.
-        _rnaDepthCache[rna] = LivesAt(rna.Record);
         return field.Type;
     }
 

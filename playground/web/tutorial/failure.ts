@@ -49,7 +49,7 @@ const added = (code: string) => asWritten(code)
 const withoutWords = (code: string) => code.replace(/"[^"\n]*"/g, text => ` ${(text.match(/\{[^}]*\}/g) ?? []).join(' ')} `);
 const loops = (code: string) => /(?:^|[.:])\s*(?:For\s+each|While|Repeat)\b/im.test(code);
 const tries = (code: string) => /^\s*Try\s+to\b/im.test(code);
-const asksWhy = (code: string) => /\bmessage\s+of\b/i.test(withoutWords(code));
+const asksWhy = (code: string) => /\bmessage\s+of\b|\bfailure's\s+message\b/i.test(withoutWords(code));
 /** A place, its minutes or its reason is typed into what the player wrote: they did the work. */
 const workedOutByHand = (code: string) =>
     /\b20\b|\b(?:stones|roots|somebody|wall|gate|oak|hedge)\b/i.test(added(code));
@@ -244,17 +244,17 @@ export const failure: Lesson = {
                 },
                 {
                     case: 'passed off to nobody',
-                    when: a => refusedSaying(a, 'you can only propagate a failure from'),
+                    when: a => refusedSaying(a, "'or pass the failure off' hands the failure to whoever called"),
                     lines: [grace("There's nobody out here to pass it to. Deal with it yourself, with `Try to:` and `In case of failure:`.")],
                 },
                 {
                     case: 'words to stand in for a number',
-                    when: a => refusedSaying(a, 'the default value is a text, but the fallible holds numbers'),
+                    when: a => refusedSaying(a, "the value after 'but on failure' is a text"),
                     lines: [grace("`dig` gives back a number, so only a number can stand in for it. And we'd still lose the reason! Use `Try to:` and `In case of failure:`.")],
                 },
                 {
                     case: 'the reason asked for without a Try',
-                    when: a => refusedSaying(a, "'the failure' isn't defined") || (refusedSaying(a, "'failure' isn't defined") && !tries(a.code)),
+                    when: a => refusedSaying(a, 'there is no failure here to speak of') || (refusedSaying(a, "'failure' isn't defined") && !tries(a.code)),
                     lines: [grace("There's only a failure to ask about inside `In case of failure:`, and that comes after a `Try to:`.")],
                 },
                 // The shape of the Try
@@ -327,13 +327,8 @@ export const failure: Lesson = {
                 // Getting the reason out
                 {
                     case: 'the failure itself',
-                    when: a => refusedSaying(a, "doesn't work on failures") || saidLines(a).some(line => line.includes('<failure>')),
+                    when: a => refusedSaying(a, "a failure can't go in a hole") || refusedSaying(a, "doesn't work on failures") || saidLines(a).some(line => line.includes('<failure>')),
                     lines: [hopper("That's the whole failure! You only want its words: `the message of the failure`.")],
-                },
-                {
-                    case: "the failure's message",
-                    when: a => refusedSaying(a, "possessive access ('s) requires an object, but got a failure"),
-                    lines: [grace("With a failure, it's said the other way round: `the message of the failure`.")],
                 },
                 {
                     case: 'message with no the',

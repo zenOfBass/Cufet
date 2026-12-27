@@ -23,7 +23,7 @@ Pull <module> as <name>.
 
 **A module** is an object that says `with module`, and is pulled by its name; an article before it changes nothing. A module may own a region, by saying `region`, and then its `Done.` closes it, as a rabbit's does.
 
-**The spelling must match the kind.** A book pulled plainly, or a module pulled as a book, is refused, and the refusal gives the right spelling. `Pull books on` naming one that is not a book is refused. To pull both kinds, nest the pulls.
+**The spelling must match the kind.** A book pulled plainly, or a module pulled as a book, is refused, and the refusal gives the right spelling. `Pull books on` naming one that is not a book is refused. Only books go several to a line. To pull two modules, two rabbits, or both kinds, nest the pulls.
 
 **Members** are reached with `'s`: `math's pi`, `cast collections's maximum of (scores)`. `as <name>` renames it inside the block. A module's object types, carried in its body, are in scope by their short names for the block.
 

@@ -736,6 +736,11 @@ public sealed partial class Interpreter
     /// call and the next. Calls are also where a line number is already in hand.
     /// </para>
     /// <para>
+    /// ⚠ And once on the way into each LOOP (2026-12-27). The reserve did not in fact cover a function
+    /// whose loops nest three deep: whether sudoku got its refusal or killed the page turned on where
+    /// the last call happened to land, and an unrelated edit moved it. Asked on entry, not per turn.
+    /// </para>
+    /// <para>
     /// ⚠ Not a total guarantee. A single enormous expression could exhaust the rest between
     /// checks, and recursion that never passes through a call site is not seen at all. It covers
     /// the shape real programs actually have.
@@ -748,6 +753,13 @@ public sealed partial class Interpreter
                 $"{subject} ran out of stack (line {line}). How deep a program can go depends on "
                 + "where it runs, and this is as far as it could go here — a browser allows far "
                 + "less room than a terminal does.");
+
+    /// <remarks>Never inlined: it is called from `Execute`, whose frame must stay small.</remarks>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void RefuseALoopTooDeep(int line)
+    {
+        if (OutOfStack("This loop", line) is { } tooDeep) throw tooDeep;
+    }
 
     private RuntimeException TooDeep(string subject, int line) =>
         new($"{subject} went deeper than {_maxCallDepth} calls (line {line}).");
@@ -1149,6 +1161,7 @@ public sealed partial class Interpreter
 
             case WhileStatement ws:
             {
+                RefuseALoopTooDeep(ws.Line);
                 while (true)
                 {
                     var condVal = Evaluate(ws.Condition);
@@ -1168,6 +1181,7 @@ public sealed partial class Interpreter
 
             case RepeatUntilStatement ru:
             {
+                RefuseALoopTooDeep(ru.Line);
                 while (true)
                 {
                     EnterScope();
@@ -1395,12 +1409,7 @@ public sealed partial class Interpreter
                     owner.NamedFields[fi] = (rnss.FieldName, BindCopy(Evaluate(rnss.Value)));
                     break;
                 }
-                if (recordVal is not RecordValue rv)
-                    throw new RuntimeException($"Expected a record for field assignment on line {rnss.Line}.");
-                var fieldIdx = rv.NamedFields.FindIndex(f => f.Name == rnss.FieldName);
-                if (fieldIdx < 0)
-                    throw new RuntimeException($"This record has no field named '{rnss.FieldName}' (line {rnss.Line}).");
-                rv.NamedFields[fieldIdx] = (rnss.FieldName, BindCopy(Evaluate(rnss.Value)));
+                SetRecordField(recordVal, rnss.FieldName, rnss.Value, rnss.Line);
                 break;
             }
 
@@ -1556,6 +1565,7 @@ public sealed partial class Interpreter
 
             case ForEachStatement fe:
             {
+                RefuseALoopTooDeep(fe.Line);
                 var seriesVal = Evaluate(fe.Series);
                 string iterKey = fe.IteratorName ?? "it";
                 string? collectionDisplay = fe.Series is VariableReference dvr ? $"'{dvr.Name}'" : null;
@@ -2035,7 +2045,7 @@ public sealed partial class Interpreter
                 var (target, stored) = EvaluatePlace(rna.Record);
                 // A getter may change what it reads, so it is handed a copy as a method is.
                 bool gets = target is ObjectValue ov && FindGetterInObjDefs(ov, rna.FieldName) != null;
-                return (ReadNamed(rna, gets && !stored ? BindCopy(target) : target), stored && !gets);
+                return (ReadNamed(rna.FieldName, rna.Line, gets && !stored ? BindCopy(target) : target), stored && !gets);
             }
             case PossessiveAccess pa:
             {
@@ -2111,86 +2121,86 @@ public sealed partial class Interpreter
         return bv with { Width = stated };
     }
 
-    private object ReadNamed(RecordNamedAccess rna, object target)
+    private object ReadNamed(string field, int line, object target)
     {
         // The width a bits value already carries — see TypeChecker.Records for why this is not a
         // keyword. Every bits value has one; it is what drives the leading zeros when it prints.
-        if (target is BitsValue bw && rna.FieldName == "width")
+        if (target is BitsValue bw && field == "width")
             return (decimal)bw.Width;
 
         if (target is MappingValue mv)
         {
-            return rna.FieldName switch
+            return field switch
             {
                 "key"   => mv.Key,
                 "value" => mv.Value,
                 _ => throw new RuntimeException(
-                    $"A mapping only has 'key' and 'value' fields (line {rna.Line}).")
+                    $"A mapping only has 'key' and 'value' fields (line {line}).")
             };
         }
 
         // `the length of <text>` — code POINTS, not storage units, which is why this goes
         // through `TextPositions` rather than counting characters. See the chase/code-point work.
-        if (target is string txt && rna.FieldName == "length")
+        if (target is string txt && field == "length")
             return (decimal)TextPositions.Length(txt);
 
         // `the size of <map>`. The checker has already refused a set here, by name.
-        if (target is Dictionary<object, object> dict && rna.FieldName == "size")
+        if (target is Dictionary<object, object> dict && field == "size")
             return (decimal)dict.Count;
 
         // 'the rows of m' / 'the columns of m' — the same named-access shape a record uses,
         // resolved by the target's type rather than by reserving the two words.
         if (target is MatrixValue mxv)
         {
-            return rna.FieldName switch
+            return field switch
             {
                 "rows"    => (object)(decimal)mxv.Rows,
                 "columns" => (object)(decimal)mxv.Cols,
                 _ => throw new RuntimeException(
-                    $"A matrix only has 'rows' and 'columns' (line {rna.Line}).")
+                    $"A matrix only has 'rows' and 'columns' (line {line}).")
             };
         }
 
         if (target is ObjectValue ov)
         {
             // Dispatch getter before stored field — uniform access.
-            var getter = FindGetterInObjDefs(ov, rna.FieldName);
-            if (getter != null) return ExecuteGetterMethod(ov, getter, rna.Line);
+            var getter = FindGetterInObjDefs(ov, field);
+            if (getter != null) return ExecuteGetterMethod(ov, getter, line);
 
-            if (TryFindNamedFieldValue(ov, rna.FieldName, out var found)) return found;
+            if (TryFindNamedFieldValue(ov, field, out var found)) return found;
             throw new RuntimeException(
-                $"Object of type '{ov.TypeName}' has no field or getter named '{rna.FieldName}' (line {rna.Line}).");
+                $"Object of type '{ov.TypeName}' has no field or getter named '{field}' (line {line}).");
         }
 
         if (target is FailureValue fv)
         {
-            return rna.FieldName switch
+            return field switch
             {
                 "message"  => (object)fv.Message,
                 "category" => fv.Category != null ? (object)fv.Category : VoidValue.Instance,
                 _ => throw new RuntimeException(
-                    $"A failure only has 'message' and 'category' fields (line {rna.Line}).")
+                    $"A failure only has 'message' and 'category' fields (line {line}).")
             };
         }
 
         if (target is ExceptionValue ev)
         {
-            return rna.FieldName switch
+            return field switch
             {
                 "message" => (object)ev.Message,
                 _ => throw new RuntimeException(
-                    $"An exception only has a 'message' field (line {rna.Line}).")
+                    $"An exception only has a 'message' field (line {line}).")
             };
         }
 
         if (target is not RecordValue rv)
             throw new RuntimeException(
-                $"You're trying to access field '{rna.FieldName}' on something that isn't a record (line {rna.Line}).");
-        var field = rv.NamedFields.FirstOrDefault(f => f.Name == rna.FieldName);
-        if (field == default)
+                $"You're trying to access field '{field}' on something that isn't a record (line {line}).");
+        var held = rv.NamedFields.FirstOrDefault(f => f.Name == field);
+        if (held == default)
             throw new RuntimeException(
-                $"This record has no field named '{rna.FieldName}' (line {rna.Line}).");
-        return field.Value;
+                $"This record has no field named '{field}' (line {line}).");
+        return held.Value;
     }
 
     private object EvaluateTextJoin(TextJoin tj)

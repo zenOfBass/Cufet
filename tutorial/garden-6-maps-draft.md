@@ -172,7 +172,7 @@ in row three
 | `In garden, "peas" becomes …` | `Line 6, column 12: expected 'entry', but found the text "peas".` | **Grace:** Say it in full: `the entry for "peas"`. |
 | `the entry for peas` | `'peas' isn't defined.` and more | **Hopper:** The keys are text! Quote marks: `"peas"`. |
 | `becomes by the gate` | `Line 6, column 41: expected a value, but found the word 'by'.` | **Hopper:** `"by the gate"` is text. Quote marks! |
-| `garden's snack`, `the snack of garden`, `the entry of snack`, `garden[snack]`, `garden.get(snack)` and the like | `possessive access ('s) requires an object, but got a map from text to text.` and more | **Hopper:** It's `the entry for snack in garden`! The key first, and then the map. |
+| `garden's snack`, `the snack of garden`, `the entry of snack`, `garden[snack]`, `garden.get(snack)` and the like | `a map from text to text has no fields for 's to read` and more | **Hopper:** It's `the entry for snack in garden`! The key first, and then the map. |
 | `the entry for snack but void is "nowhere"`, and no map | `Line 8, column 52: expected 'in', but found the mark '.'.` | **Grace:** And which map is it in? `the entry for snack in garden`. |
 | `The entry for snack in garden but void is "nowhere".`, with no `State` | `Line 8, column 15: expected 'becomes', but found the word 'for'.` | **Hopper:** You asked, but nobody's saying it! `State` goes in front. |
 | `State the entry for snack in garden. but void is "nowhere".` | `Line 8, column 42: expected an instruction (like 'State …' or 'Define …'), but found the word 'but'.` | **Grace:** The period ends the line, so `but void is` was left outside. Move the period to the very end. |

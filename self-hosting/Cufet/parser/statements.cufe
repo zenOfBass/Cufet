@@ -1596,6 +1596,58 @@ Pull a book on collections.
         Return next-tok's kind is "On".
     Done.
 
+    /// An entry the way it was written: `math`, `math as m`. `PulledAs`.
+    Bind text to pulled-as, given (the node entry):
+        Define name as cast unquoted on (item 1 of entry's children).
+        Define local as cast unquoted on (item 2 of entry's children).
+        If name is local, return name.
+        Return "{name} as {local}".
+    Done.
+
+    /// `Pull hopper, and grace.` — a second thing on a pull that takes one, refused with the lines to
+    /// write. `book` is the book's own words when the first is a book, "" otherwise. `RefuseASecondPull`.
+    /// ⚠ PROVISIONAL: pulling several waits for a program that needs it (ROADMAP).
+    Bind void or failure to refuse-a-second-pull unto parser, given (the text first-pull, the text book):
+        If cast one's peek-kind is not "Comma" and cast one's peek-kind is not "And", return.
+        Define spot as cast one's past-joining on (one's at).
+        Define here as cast one's token-at on (spot).
+        Define next-tok as cast one's token-at on (spot + 1).
+        Define a-book as here's kind is "Identifier" and next-tok's kind is "On" and cast spelled on (here, "book").
+        If a-book, increment spot by 2.
+        Define mode-tok as cast one's token-at on (spot).
+        If mode-tok's kind is "Identifier" and (cast spelled on (mode-tok, "automatic") or cast spelled on (mode-tok, "sequential") or cast spelled on (mode-tok, "parallel"))
+                and cast spelled on (cast one's token-at on (spot + 1), "rabbit"):
+            Increment spot by 1.
+        Done.
+        Define pulled as cast one's token-at on (spot).
+        If pulled's kind is not "Identifier", return.
+        Define a-rabbit as cast spelled on (pulled, "rabbit").
+        Define second-pull as "a rabbit" when a-rabbit, otherwise pulled's lexeme.
+        Define as-tok as cast one's token-at on (spot + 1).
+        If as-tok's kind is "As":
+            Define local-tok as cast one's token-at on (cast one's past-joining on (spot + 2)).
+            If local-tok's kind is "Identifier", the second-pull becomes "{second-pull} as {local-tok's lexeme}".
+        Done.
+        If book is not "" and a-rabbit is false:
+            Return a failure (cast one's refused on (cast one's peek,
+                "to pull more than one book on a line, write 'books': 'Pull books on {book}, and {second-pull}.'")).
+        Done.
+        Define on-book as "a book on " when a-book, otherwise "".
+        Return a failure (cast one's refused on (cast one's peek,
+            "only books are pulled several at a time. Put the second pull inside the first: '{first-pull}.', then 'Pull {on-book}{second-pull}.' on the next line, each with a 'Done.' of its own.")).
+    Done.
+
+    /// Where the first token past any commas, `and`s and articles sits, looking from `spot`.
+    Bind number to past-joining unto parser, given (the number spot):
+        Define found as spot.
+        Define here as cast one's token-at on (found).
+        While here's kind is "Comma" or here's kind is "And" or here's kind is "Article", repeat:
+            Increment found by 1.
+            The here becomes cast one's token-at on (found).
+        Done.
+        Return found.
+    Done.
+
     /// One pulled entry: `<name> [as <local>]`, as a pair.
     Bind node or failure to pull-entry unto parser:
         Define book-tok as cast one's consume on ("Identifier") or pass the failure off.
@@ -1658,13 +1710,18 @@ Pull a book on collections.
             Cast one's advance.
             Cast one's skip-noise.
             Define name as cast nothing.
+            Define local-name as "".
             If cast one's peek-kind is "As":
                 Cast one's advance.
                 Cast one's skip-noise.
                 Define name-tok as cast one's consume on ("Identifier") or pass the failure off.
                 The name becomes cast quoted on (name-tok's lexeme).
+                The local-name becomes name-tok's lexeme.
                 Cast one's skip-noise.
             Done.
+            Define first-pull as "Pull a rabbit".
+            If local-name is not "", the first-pull becomes "Pull a rabbit as {local-name}".
+            Cast one's refuse-a-second-pull on (first-pull, "") or pass the failure off.
             Cast one's consume on ("Dot") or pass the failure off.
             Increment one's rabbit-depth by 1.
             Define body as cast one's pull-body on (cast listed) or pass the failure off.
@@ -1701,11 +1758,13 @@ Pull a book on collections.
             Cast one's skip-noise.
             Define entry as cast one's pull-entry or pass the failure off.
             Cast books's add on (entry).
+            Cast one's refuse-a-second-pull on ("Pull a book on {cast pulled-as on (entry)}", cast pulled-as on (entry)) or pass the failure off.
             The via-book becomes true.
         Done.
         Otherwise:
             Define entry as cast one's pull-entry or pass the failure off.
             Cast books's add on (entry).
+            Cast one's refuse-a-second-pull on ("Pull {cast pulled-as on (entry)}", "") or pass the failure off.
         Done.
         Cast one's consume on ("Dot") or pass the failure off.
         Define body as cast listed.

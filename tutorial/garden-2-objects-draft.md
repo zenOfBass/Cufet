@@ -240,7 +240,7 @@ Dinner is 4 long, and soft.
 | Mixes them up: lunch four long, or soft | Runs, prints `Lunch is 4 long, and soft.` or the like | **Hopper:** No, no, lunch is the *crunchy* one! See, they swapped in your head too. |
 | The sentences typed out, with no holes | Prints the right sentences, but isn't done | **Grace:** Right sentences! But you filled them in yourself. Leave holes, and let the carrots do it: `{lunch's size}`. |
 | Four variables, and no object | Prints the right sentences, but isn't done | **Grace:** Right sentences! But that's four loose things, the way they were in Hopper's head. Put each carrot's together. |
-| Two records, and no object | Prints the right sentences, but isn't done; or, with `lunch's size`, `possessive access ('s) requires an object, but got a record …` | **Grace:** That keeps each carrot's two things together. But Cufet still doesn't know what a *carrot* is. Start with `Define object carrot`. |
+| Two records, and no object | Prints the right sentences, but isn't done | **Grace:** That keeps each carrot's two things together. But Cufet still doesn't know what a *carrot* is. Start with `Define object carrot`. |
 
 ## Before it ends
 

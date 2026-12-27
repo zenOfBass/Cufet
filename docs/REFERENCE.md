@@ -662,7 +662,7 @@ Both sides must be text.
 ```cufet-fragment
 State "Player: " joined to score converted to text.     → "Player: 95"
 ```
-It takes a number, fact, bits, a chase, or a series of those or of texts (a series becomes what `State` prints, `(1, 2, 3)`). It binds tighter than `joined to`, and to the result of a named access: `the value of person converted to text` converts the value.
+It takes a number, fact, bits, a chase, or a series of those or of texts, but not of chases (a series becomes what `State` prints, `(1, 2, 3)`). It binds tighter than `joined to`, and to the result of a named access: `the value of person converted to text` converts the value.
 
 **Interpolation**, `{…}` inside a text literal, holds any expression and converts its value for you:
 
@@ -681,7 +681,7 @@ State "an element: {item 2 of parts}".
 State "even a nested string: {"inner {who}"}".
 ```
 
-- A hole takes what `converted to text` takes. That is narrower than `State`: a series of `(number or text)` prints, but cannot go in a hole.
+- A hole takes what `converted to text` takes. That is narrower than `State`: a record, an object, a map, a set, a matrix or a union prints, but cannot go in a hole. Put a field there instead, `{plan's row}`, or a failure's message, `{the message of the failure}`.
 - `\{` and `\}` write a literal brace. An empty hole, `{}`, is refused.
 - It works anywhere a text does, not only in `State`: `"logs/{who}.txt"`.
 
@@ -902,12 +902,14 @@ Fields by position come first, named ones (with `the`) after.
 ```cufet-fragment
 State the first of car.             ← by position: "hatchback"
 State the make of car.              ← by name: "Honda"
+State car's make.                   ← the same field
 State the make of the spare of car. ← nested
 The make of car becomes "Toyota".
 The first of car becomes "coupe".
 ```
 
 - A field can only be set to its own type.
+- `car's make becomes "Toyota".` sets a field too. A field named `first` is reached as `car's first`, since `the first of car` is a position.
 - A record is copied when stored: `Define truck as car.` makes a separate record.
 - Two records are equal when every field is, named fields by name and the rest by position. Records of different shapes cannot be compared.
 
@@ -2185,7 +2187,7 @@ Done.
 | `exit-code` | `number` | the process exit code |
 
 - It is `result or failure`. Failing to start the program (not found, not permitted) is a failure, with category `"not-found"`, `"permission-denied"` or `"io-error"`; a program that runs and exits nonzero is an ordinary result.
-- The fields are read as `the output of result`; `result's output` is refused, because it is a record.
+- It is a record, so its fields are read as `the output of result` or `result's output`.
 - Each argument goes to the program as it is. No shell is involved, so nothing in an argument is ever run as a command.
 - `with arguments` also takes a `series of text`, for a list only known when the program runs: `run "git" with arguments argv`. An empty series launches the program with none. `with arguments (argv)`, in brackets, is a list of one argument, and is refused.
 

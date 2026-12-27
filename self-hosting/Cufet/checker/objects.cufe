@@ -1016,10 +1016,31 @@ Pull a book on collections.
             Return a failure (cast refusal-of on ("interface '{interface-name}' has no method named '{member}'", "",
                 at-row, "use 's to access '{member}' through interface '{interface-name}'", fix)).
         Done.
+        // ★ One rule (2026-12-27): `'s` reads a field of anything that has named ones — `plan's row` is
+        // `the row of plan`, and `the failure's message` is `the message of the failure`.
+        If cast has-named-fields on (target):
+            Define owner-said as cast field-of on (said, 1).
+            Define held as cast one's named-field on (target, member, at-row) or pass the failure off.
+            If called-here:
+                Define is-callable as (cast one's resolved on (held))'s kind is "FunctionType".
+                Define what as "'{member}' is a {cast type-words on (held)}, not a method".
+                Define fix as "Only a function can be cast.".
+                If is-callable:
+                    The what becomes "'{member}' is a field that holds a function, not a method".
+                    The fix becomes "Read the field and call what it holds: 'cast the {member} of {cast expression-words on (owner-said)} on (…)'.".
+                Done.
+                Return a failure (cast refusal-of on (what, "", at-row, "call '{cast expression-words on (said)}' as a method", fix)).
+            Done.
+            If target's kind is "RecordType":
+                In one's member-depths, the entry for cast node-place on (said, 3) becomes cast one's lives-at on (owner-said).
+            Done.
+            Return held.
+        Done.
         If target's kind is not "ObjectType":
             If cast beyond-types on (target), return a failure (cast not-judged on ("'s on a {target's kind}")).
-            Return a failure (cast refusal-of on ("possessive access ('s) requires an object, but got a {cast type-words on (target)}", "",
-                at-row, "use 's on a {cast type-words on (target)}", "Only objects and books support the possessive 's syntax.")).
+            Return a failure (cast refusal-of on ("a {cast type-words on (target)} has no fields for 's to read", "",
+                at-row, "use 's on a {cast type-words on (target)}",
+                cast no-fields-fix on (target, member, cast expression-words on (cast field-of on (said, 1))))).
         Done.
         Define owner as cast unquoted on (cast field-of on (target, 1)).
         If cast one's definition-of on (owner) is void, return a failure (cast not-judged on ("'s on a '{owner}'")).
@@ -1068,6 +1089,51 @@ Pull a book on collections.
             at-row, "access '{member}' on a {owner}", fix)).
     Done.
 
+    /// What to write in place of `'s` on something with no fields: what `the … of` measures is no field,
+    /// so it stays one form.
+    Bind text to no-fields-fix, given (the node target, the text member, the text shown):
+        Define kind as target's kind.
+        Define measured as (kind is "TextType" and member is "length") or (kind is "MapType" and member is "size")
+            or (kind is "BitsType" and member is "width") or (kind is "MatrixType" and (member is "rows" or member is "columns"))
+            or (kind is "SeriesType" and (member is "first" or member is "last")).
+        If measured, return "Write 'the {member} of {shown}'.".
+        If kind is "SeriesType" and (member is "length" or member is "size"), return "Write 'the number of {shown}'.".
+        Return "Only objects, records and books have fields and members to name.".
+    Done.
+
+    /// Values that are not objects but do have fields with names.
+    Bind fact to has-named-fields, given (the node shape):
+        Define kind as shape's kind.
+        Return kind is "RecordType" or kind is "MappingType" or kind is "FailureMarkerType" or kind is "ExceptionMarkerType".
+    Done.
+
+    /// A named field of a value that is not an object: a record's own, a mapping's `key` and `value`, a
+    /// failure's `message` and `category`, an exception's `message`. Reached by both forms, `the row of
+    /// plan` and `plan's row`, so the two cannot differ. `InferNamedField`.
+    Bind node or failure to named-field unto checker, given (the node holder, the text field, the number at-row):
+        Judge holder's kind, where it is:
+            "MappingType":
+                If field is "key", return cast field-of on (holder, 1).
+                If field is "value", return cast field-of on (holder, 2).
+                Return a failure (cast refusal-of on ("a mapping only has 'key' and 'value' fields", "",
+                    at-row, "access field '{field}' on a mapping", "Use 'the key of mapping' or 'the value of mapping'.")).
+            Done.
+            "ExceptionMarkerType":
+                If field is "message", return cast plain-type on ("TextType").
+                Return a failure (cast refusal-of on ("an exception only has a 'message' field", "",
+                    at-row, "access field '{field}' on an exception", "Use 'the message of the exception'.")).
+            Done.
+            "FailureMarkerType":
+                If field is "message", return cast plain-type on ("TextType").
+                If field is "category", return cast wrapped on ("VoidableType", cast plain-type on ("TextType")).
+                Return a failure (cast refusal-of on ("a failure only has 'message' and 'category' fields", "",
+                    at-row, "access field '{field}' on a failure",
+                    "Use 'the message of the failure' or 'the category of the failure'.")).
+            Done.
+            Otherwise, return cast record-field-access on (holder, field, at-row) or pass the failure off.
+        Done.
+    Done.
+
     /// `the <field> of <value>` — an object's field, a text's length, a map's size, a bits' width.
     Bind node or failure to infer-named-access unto checker, given (the node said):
         Define field as cast unquoted on (cast field-of on (said, 1)).
@@ -1099,24 +1165,7 @@ Pull a book on collections.
                 Return a failure (cast refusal-of on ("'{owner}' has no field or getter named '{field}'", "",
                     at-row, "access field '{field}'", fix)).
             Done.
-            "MappingType":
-                If field is "key", return cast field-of on (target, 1).
-                If field is "value", return cast field-of on (target, 2).
-                Return a failure (cast refusal-of on ("a mapping only has 'key' and 'value' fields", "",
-                    at-row, "access field '{field}' on a mapping", "Use 'the key of mapping' or 'the value of mapping'.")).
-            Done.
-            "ExceptionMarkerType":
-                If field is "message", return cast plain-type on ("TextType").
-                Return a failure (cast refusal-of on ("an exception only has a 'message' field", "",
-                    at-row, "access field '{field}' on an exception", "Use 'the message of the exception'.")).
-            Done.
-            "FailureMarkerType":
-                If field is "message", return cast plain-type on ("TextType").
-                If field is "category", return cast wrapped on ("VoidableType", cast plain-type on ("TextType")).
-                Return a failure (cast refusal-of on ("a failure only has 'message' and 'category' fields", "",
-                    at-row, "access field '{field}' on a failure",
-                    "Use 'the message of the failure' or 'the category of the failure'.")).
-            Done.
+            "MappingType" or "ExceptionMarkerType" or "FailureMarkerType", return cast one's named-field on (target, field, at-row) or pass the failure off.
             Otherwise:
                 // ⚠ Before the map's `size`: a set is stored as a map and reads like a collection.
                 If kind is "SetType" and field is "size":
@@ -1135,7 +1184,7 @@ Pull a book on collections.
                     Return a failure (cast not-judged on ("the {field} of a {kind}")).
                 Done.
                 If kind is "RecordType":
-                    Define record-field as cast record-field-access on (target, field, at-row) or pass the failure off.
+                    Define record-field as cast one's named-field on (target, field, at-row) or pass the failure off.
                     // A field of a record lives no deeper than the record: a copy of one shares what it holds.
                     In one's member-depths, the entry for cast node-place on (said, 3) becomes cast one's lives-at on (reached).
                     Return record-field.
@@ -1233,11 +1282,15 @@ Pull a book on collections.
         Define at-row as cast number-of on (cast field-of on (statement, 4)).
         Define target as cast one's infer on (cast field-of on (statement, 1)) or pass the failure off.
         If cast is-none on (target), return.
+        If target's kind is "RecordType":
+            Cast one's check-record-set on (target, member, cast field-of on (statement, 1), statement) or pass the failure off.
+            Return.
+        Done.
         If target's kind is not "ObjectType":
             If cast beyond-types on (target), return a failure (cast not-judged on ("'s on a {target's kind}")).
-            Return a failure (cast refusal-of on ("possessive assignment requires an object, but got a {cast type-words on (target)}", "",
+            Return a failure (cast refusal-of on ("a {cast type-words on (target)} has no field that can be changed", "",
                 at-row, "set '{member}' on a {cast type-words on (target)}",
-                "Only objects support possessive field assignment (alice's field becomes X).")).
+                "Only an object's fields and a record's can be given a new value.")).
         Done.
         Define owner as cast unquoted on (cast field-of on (target, 1)).
         If cast one's definition-of on (owner) is void, return a failure (cast not-judged on ("'s on a '{owner}'")).
@@ -1302,7 +1355,7 @@ Pull a book on collections.
             Return.
         Done.
         If target's kind is "RecordType":
-            Cast one's check-record-set on (target, statement) or pass the failure off.
+            Cast one's check-record-set on (target, field, cast field-of on (statement, 2), statement) or pass the failure off.
             Return.
         Done.
         If cast beyond-types on (target):

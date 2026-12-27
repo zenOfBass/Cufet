@@ -71,8 +71,8 @@ public sealed partial class TypeChecker
         if (tht.ResultType is FailureType && !_inFailureHandledContext)
             throw NotHandled(
                 "this task", are.Line, are.Column,
-                "use a fallible task's result without handling the failure",
-                "Wrap with 'but on failure <default>', use a 'Try to:' block, or 'or pass the failure off'.",
+                "use what it gives back without saying what happens if it fails",
+                WaysToHandle(),
                 " at the await site");
 
         return tht.ResultType;
