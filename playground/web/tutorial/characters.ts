@@ -699,6 +699,17 @@ const BUSH = ["   ,&&&&&,   ", " ,&&&&&&&&&, ", "(&&&&\\|/&&&&)", "`&'  \\|/  '&
 const BRANCHES = [0, 6, 12];
 const BERRIES = { left: [2, 0, 3], right: [1, 4, 2] } as const;
 const berriesOn = (side: 'left' | 'right') => BERRIES[side].reduce<number>((sum, n) => sum + n, 0);
+/** What comes down the water, seven letters wide, row by row from the top; and the boot once somebody has bitten it. */
+const AFLOAT = {
+    pear: ['   \\   ', '  ,@,  ', '  @@@  ', ' (@@@) '],
+    apple: ['   \\,  ', ' ,@@@, ', ' @@@@@ ', " '@@@' "],
+    boot: [' |##|  ', ' |##|  ', " |##'-.", ' (====)'],
+    bitten: [' |##|  ', ' |##|  ', " |##'  ", ' (=/   '],
+};
+type Afloat = keyof typeof AFLOAT;
+const AFLOAT_INK: Record<Afloat, readonly [number, number, number]> = { pear: [205, 215, 85], apple: [225, 65, 60], boot: [165, 115, 75], bitten: [165, 115, 75] };
+/** How many things there is room for on the bank, and how many letters each of them has. */
+const BANK = 3, APART = 9;
 /** What a patch is drawn from. */
 const rowsOf = (patch: { of: 'strawberries' | 'lettuce' }) => patch.of === 'lettuce' ? LETTUCE : PATCH;
 /** How long one heave takes, and how many bring the turnip up. */
@@ -752,6 +763,12 @@ export class Characters {
     private counted: { left: number; right: number } | null = null;
     /** What was picked, in a row in the middle of the strip: null where something has been taken away. */
     private picked: { row: (Picked | null)[]; inBasket: number } | null = null;
+    /** The water along the front: when it came down from the left, and when it was shut off (Infinity: not yet); or null for none. */
+    private water: { since: number; shut: number } | null = null;
+    /** What is in the water: when it came by the left edge, and where it is taken out (null: it goes by). */
+    private readonly afloat: { thing: Afloat; since: number; until: number | null }[] = [];
+    /** What was taken out of the water, on the bank in the middle of the strip, from the left. */
+    private readonly bank: (Afloat | null)[] = [];
     /** When the sun last set off over the garden, with the moon after it, on the way to the next morning. */
     private skySince = -Infinity;
     /** When it started to rain, or Infinity while it is dry. */
@@ -853,6 +870,8 @@ export class Characters {
         this.bushes = null;
         this.counted = null;
         this.picked = null;
+        this.water = null;
+        this.afloat.length = this.bank.length = 0;
         this.rainSince = Infinity;
         this.stale = true;
         if (!this.still.matches) await wait(1200);
@@ -1153,6 +1172,7 @@ export class Characters {
     async feast(munch: () => void, heads = 6): Promise<void> {
         if (this.picked !== null) return this.eatFromBasket(munch);
         if (this.bushes !== null) return this.eatRaspberries(munch);
+        if (this.bank.length > 0) return this.eatFromBank(munch);
         const patch = this.patch;
         if (patch === null) return;
         const sideOf = (rabbit: Rabbit) => rabbit.home < 0 ? 'left' as const : 'right' as const;
@@ -1174,6 +1194,85 @@ export class Characters {
             for (const rabbit of eating) patch.eaten[sideOf(rabbit)]++;
             await wait(650);
         }
+        await Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(rabbit.home, this.clock))), wait(6000)]);
+    }
+
+    /** The water comes down from the left, along the front of the garden. */
+    async runWater(): Promise<void> {
+        this.water = { since: this.still.matches ? -Infinity : this.clock, shut: Infinity };
+        this.stale = true;
+        if (!this.still.matches) await wait(900);
+    }
+
+    /** How fast the water runs: from one edge to the middle in the same time on any page. */
+    private flow(): number { return (this.grid.middle / this.grid.unit + 1) / 2.4; }
+
+    /** Where something in the water is by now, and where the `i`th thing on the bank is. */
+    private driftedTo(since: number): number { return -this.grid.middle / this.grid.unit - 1 + (this.clock - since) * this.flow(); }
+    private bankAt(i: number): number { return (i - (BANK - 1) / 2) * APART * this.grid.cellWidth / this.grid.unit; }
+
+    /**
+     * A third rabbit hops along the water and out of sight, up to where it comes from. ★ Then `things` come down
+     * it, in that order. The first `caught` are taken out on to the bank, and the others go by. `closed` shuts
+     * the water off behind the last of them: it is what was in it already that still gets here. `tick` is
+     * called as each is taken out.
+     */
+    async float(things: readonly Afloat[], caught: number, closed: boolean, tick: () => void): Promise<void> {
+        const first = this.bank.length + caught > BANK ? this.bank.length = 0 : this.bank.length;
+        if (this.still.matches) {
+            this.bank.push(...things.slice(0, caught));
+            if (closed && this.water) this.water.shut = -Infinity;
+            this.stale = true;
+            return;
+        }
+        const helper = this.helper, edge = this.grid.middle / this.grid.unit + 1.3;
+        helper.x = edge;
+        await Promise.race([helper.hopTo(-edge, this.clock, 2.2), wait(7000)]);
+        helper.start('away', this.clock);
+        await wait(500);
+        await Promise.all(things.map(async (thing, i) => {
+            await wait(i * 1100);
+            const there = { thing, since: this.clock, until: i < caught ? this.bankAt(first + i) : null }, out = there.until ?? edge;
+            this.afloat.push(there);
+            if (closed && i === things.length - 1) void wait(500).then(() => { if (this.water) this.water.shut = this.clock; });
+            // ⚠ The other way out is for a hidden tab, which stops the clock.
+            for (let i = 0; i < 200 && this.driftedTo(there.since) < out; i++) await wait(40);
+            this.afloat.splice(this.afloat.indexOf(there), 1);
+            if (there.until !== null) { this.bank[first + i] = thing; tick(); }
+        }));
+        // Long enough to see that nothing else comes, and for the last of the water to go.
+        await wait(closed ? 2600 : 900);
+    }
+
+    /** Hopper hops to the first thing on the bank and has a bite of it. The rest of it stays there. */
+    async taste(munch: () => void): Promise<void> {
+        const bitten = () => { if (this.bank[0] === 'boot') this.bank[0] = 'bitten'; this.stale = true; };
+        if (this.still.matches) return bitten();
+        const rabbit = this.hopper, inwards = -Math.sign(rabbit.home), beside = 3.5 * this.grid.cellWidth / this.grid.unit + 0.45;
+        await Promise.race([rabbit.hopTo(this.bankAt(0) - inwards * beside, this.clock), wait(6000)]);
+        rabbit.faceTowards(inwards);
+        rabbit.start('nibble', this.clock);
+        await wait(550);
+        munch();
+        bitten();
+        await wait(1100);
+        await Promise.race([rabbit.hopTo(rabbit.home, this.clock), wait(6000)]);
+    }
+
+    /** Both rabbits hop to what is on the bank and eat it, from the outside in. */
+    private async eatFromBank(munch: () => void): Promise<void> {
+        const bank = this.bank;
+        if (this.still.matches) { bank.length = 0; this.stale = true; return; }
+        const beside = 3.5 * this.grid.cellWidth / this.grid.unit + 0.45, last = bank.length - 1;
+        await Promise.race([Promise.all([this.hopper.hopTo(this.bankAt(0) - beside, this.clock), this.grace.hopTo(this.bankAt(last) + beside, this.clock)]), wait(6000)]);
+        for (let left = 0, right = last; left <= right; left++, right--) {
+            for (const rabbit of this.rabbits) { rabbit.faceTowards(-Math.sign(rabbit.home)); rabbit.start('nibble', this.clock); }
+            await wait(450);
+            munch();
+            bank[left] = bank[right] = null;
+            await wait(650);
+        }
+        bank.length = 0;
         await Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(rabbit.home, this.clock))), wait(6000)]);
     }
 
@@ -1294,6 +1393,10 @@ export class Characters {
         const pond = this.maria.shown, nibbled = this.nibbled, carrots = this.carrots, stuck = this.stuck, patch = this.patch, picked = this.picked, bushes = this.bushes, counted = this.counted, bushAt = this.bushAt(), post = this.post === null ? null : SIGN[this.post], rustle = { at: this.rustleX, since: clock - this.rustled };
         // With motion turned off the clock stands still, so the rain is all there at once.
         const wet = this.still.matches ? Number(this.rainSince < Infinity) : Math.max(0, Math.min(1, (clock - this.rainSince) / 1.8));
+        const water = this.water, bank = this.bank, rowUp = font / unit, afloat = this.afloat.map(({ thing, since }) => ({ thing, at: Math.round((this.driftedTo(since) * unit + middle) / cellWidth) }));
+        const banked = bank.map((thing, i) => ({ thing, at: Math.round((this.bankAt(i) * unit + middle) / cellWidth) }));
+        // How far down from the left it runs by now, and how far down it has run dry.
+        const wetTo = water ? (clock - water.since) * this.flow() * 1.6 : 0, dryTo = water ? (clock - water.shut) * this.flow() * 0.9 : 0;
         // The helper last, so that it passes behind the other two.
         const rabbits = [...this.rabbits, this.helper].filter(rabbit => rabbit.act !== 'away');
         const there = pond > 0 ? [this.maria, ...rabbits] : rabbits;
@@ -1329,6 +1432,8 @@ export class Characters {
             };
             // Whether this cell is one of those where Maria and her pond have arrived.
             const arrived = scatter(column * 3.7 + row * 11.3) < pond;
+            // The water runs along the front of everything, and what is in it is in front of everybody's feet.
+            if (water !== null && (drifting() || flowing())) continue;
             const set = byHand.get(`${column},${row}`);
             if (set && (arrived || !set.frog)) {
                 if (set.letter !== ' ') put(set.letter, set.color);
@@ -1351,7 +1456,7 @@ export class Characters {
                 red += seen.color[0]; green += seen.color[1]; blue += seen.color[2];
             }
             // The helper is behind what was picked, and the other two are in front of it.
-            if (filled && theirs === 0 && pickings()) continue;
+            if (filled && theirs === 0 && (pickings() || onTheBank())) continue;
             if (filled) {
                 const letter = inks.nearest(want), k = (0.42 + 0.75 * light / filled) / filled;
                 if (letter !== ' ') put(letter, rgb(red * k, green * k, blue * k));
@@ -1360,7 +1465,7 @@ export class Characters {
                 const k = 0.5 + 0.22 * wave;
                 if (wave > -0.35) put(wave > 1.1 ? '~' : wave > 0.3 ? '-' : '.', rgb(70 * k, 130 * k, 190 * k));
             } else {
-                if (carrot() || sign() || turnip() || strawberry() || lettuce() || raspberry() || pickings() || drop()) continue;
+                if (carrot() || sign() || turnip() || strawberry() || lettuce() || raspberry() || pickings() || onTheBank() || drop()) continue;
                 // The ground: this letter is the new one's, or still the old one's.
                 const scene = scatter(column * 5.3 + row * 2.9 + 0.5) < this.blend ? this.scene : this.before;
                 const tall = scene === 'garden' ? 0.32 : 0.2;
@@ -1516,6 +1621,35 @@ export class Characters {
                 put(letter, rgb(r * k, g * k, b * k));
                 return true;
             }
+            // The water, two rows of it below the ground, or its stony bed where it hasn't come yet or has run dry.
+            function flowing(): boolean {
+                if (wy >= 0) return false;
+                const from = wx + middle / unit;
+                if (from > wetTo || from < dryTo) {
+                    if (scatter(column * 4.1 + row * 7.7) > 0.45) put(scatter(column * 8.3 + row) > 0.8 ? 'o' : '.', rgb(92, 80, 66));
+                    return true;
+                }
+                const wave = Math.sin(wx * 2.4 - clock * 4.2 + row * 2.1) + 0.8 * Math.sin(wx * 5.3 - clock * 6.1 + row * 4.3);
+                const k = 0.75 + 0.2 * wave;
+                put(wave > 0.9 ? '~' : wave > -0.3 ? '-' : '.', rgb(75 * k, 140 * k, 205 * k));
+                return true;
+            }
+            /** A letter of something seven wide with its middle at column `at`, `up` rows from its foot. */
+            function pieceOf(thing: Afloat, at: number, up: number): boolean {
+                const letter = AFLOAT[thing][3 - up]?.[column - at + 3];
+                if (letter === undefined || letter === ' ') return false;
+                const k = 0.85 + 0.15 * scatter((column - at) * 2.3 + up * 5.1), [r, g, b] = /[\\]/.test(letter) || (letter === ',' && up === 3) ? [125, 150, 75] : AFLOAT_INK[thing];
+                put(letter, rgb(r * k, g * k, b * k));
+                return true;
+            }
+            // What is in the water floats with its foot under it.
+            function drifting(): boolean {
+                const up = Math.floor(wy / rowUp) + 2;
+                return up > 0 && afloat.some(({ thing, at }) => pieceOf(thing, at, up));
+            }
+            function onTheBank(): boolean {
+                return wy >= 0 && banked.some(({ thing, at }) => thing !== null && pieceOf(thing, at, Math.floor(wy / rowUp)));
+            }
             function grass(dusk: number): void {
                 // Grass in a light wind. It parts where a rabbit has just landed.
                 let parted = 0;
@@ -1555,6 +1689,7 @@ export class Characters {
                 if (patch !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= rowsOf(patch)[0]!.length / 2 + 1) return;     // or among the strawberries, or the lettuces
                 if (picked !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= picked.row.length * 4 + 1) return;     // or in the pile
                 if (bushes !== null && Math.abs(Math.abs(column - Math.floor(middle / cellWidth)) - bushAt) <= 8) return;     // or in a bush
+                if (water !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= BANK * APART / 2 + 1) return;     // or where things come out of the water
                 const height = 0.45 + 0.9 * scatter(column * 2.9), sway = Math.sin(clock * 1.2 + column * 0.7) * 0.06;
                 // ★ The head is the row the stem ends in, half a row either side. A band thinner than a
                 // row missed some rows altogether, and those flowers were stems with no head.

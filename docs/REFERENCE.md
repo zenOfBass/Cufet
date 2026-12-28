@@ -2471,6 +2471,7 @@ Done.
 ```
 
 - An unnamed task's result is dropped; it is still joined at `Done.`.
+- A rabbit left early, by a `Return`, a `Stop`, a `Skip`, a failure or an exception, waits for its tasks first too.
 - A task may be awaited more than once, and by other tasks, each getting its own copy. The body runs once.
 - A task can only await one started before it, so tasks cannot wait on each other in a circle.
 - For now, a task's name is used only in `the awaited result of`, and a named task cannot give back a function.
@@ -2542,6 +2543,7 @@ Done.
 
 - Closing twice is harmless; sending after a close is an error when it runs.
 - A waiting delivery wakes when a value arrives, when the channel closes, or when the program is interrupted.
+- When nothing is left running that could send one, a waiting delivery stops with an exception, and so does an automatic rabbit. It means a `Close` is missing, or that tasks are waiting for each other.
 - A channel can be made anywhere, and lasts as long as a series made in the same place. One made at the top of the program can collect what a rabbit's tasks send and be read after its `Done.`, and a function can make one and give it back:
 
 ```cufet

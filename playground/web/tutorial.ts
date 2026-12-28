@@ -29,6 +29,7 @@ import { files } from './tutorial/files';
 import { input } from './tutorial/input';
 import { rabbits as rabbitsLesson } from './tutorial/rabbits';
 import { tasks } from './tutorial/tasks';
+import { channels } from './tutorial/channels';
 import { escapeHtml, inline } from './tutorial/bubble-text';
 import { records } from './tutorial/records';
 import { text } from './tutorial/text';
@@ -1155,6 +1156,9 @@ async function playSteps(steps: Step[], lesson: Lesson): Promise<void> {
             case 'raspberries': characters.raspberries(); break;
             case 'count': await characters.countBerries(step.bushes); break;
             case 'tidy': await characters.tidy(step.pile, step.kept ?? 0, () => speaker.key('delete', 'rabbit')); break;
+            case 'stream': await characters.runWater(); break;
+            case 'float': await characters.float(step.things, step.caught, step.closed ?? false, () => speaker.key('delete', 'rabbit')); break;
+            case 'taste': await characters.taste(() => speaker.key('delete', 'rabbit')); break;
             case 'either': await playSteps(lastRun && step.when(lastRun) ? step.then : step.otherwise, lesson); break;
             case 'feast': await characters.feast(() => speaker.key('delete', 'rabbit'), lastRun ? step.heads?.(lastRun) : undefined); break;
             case 'map':
@@ -1171,7 +1175,7 @@ async function playSteps(steps: Step[], lesson: Lesson): Promise<void> {
 
 const LESSONS: Lesson[] = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9];
 /** The garden's lessons, in no order: each is reached from the map. A place with none says it isn't written. */
-const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions, books, failure, modules, files, input, rabbitsLesson, tasks];
+const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions, books, failure, modules, files, input, rabbitsLesson, tasks, channels];
 
 /**
  * The end of a lesson. With a lesson after it, a button goes on to it, and this resolves when it is

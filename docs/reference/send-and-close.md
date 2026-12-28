@@ -16,7 +16,7 @@ Close <channel>.
 
 **`Send`** puts a copy of the value at the back of the channel. The value must fit the channel's type. Sending after a close stops the program.
 
-**`the delivery from <channel>`** takes the value at the front, as a `voidable T`, waiting until there is one. It is `void` once the channel is closed and empty. A waiting delivery wakes when a value arrives, when the channel closes, or when the program is interrupted.
+**`the delivery from <channel>`** takes the value at the front, as a `voidable T`, waiting until there is one. It is `void` once the channel is closed and empty. A waiting delivery wakes when a value arrives, when the channel closes, or when the program is interrupted. When nothing is left running that could send one, it stops with an exception: a `Close` is missing, or tasks are waiting for each other.
 
 **`Close`** marks the channel closed. Closing twice is harmless. Every task waiting on it wakes, and each gets `void` once the channel is empty.
 

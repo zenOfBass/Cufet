@@ -18,8 +18,9 @@ namespace Cufet.Interpreter;
 //                       pump has nothing to do until a task is spawned.
 //   Enqueue(unit)     — a task body, queued to start on the next turn (ExecuteLaunchTask).
 //   JoinTasks(tasks)  — the rabbit's `Done.`, which is where spawned tasks are joined.
-//   DrainUntil(cond)  — pump until something becomes true (a channel receive waiting on a
-//                       delivery, or on the interrupt flag).
+//   DrainUntil(wait)  — pump until something becomes true (a channel receive waiting on a
+//                       delivery, or on the interrupt flag), or until nothing is left that
+//                       could make it true (Waiting, below).
 //   DrainOne()        — give other units exactly one turn (a yield, and pipe stages).
 //   YieldAsync()      — the yield point itself.
 //   RunAll(units)     — test support only; the interpreter never calls it.
@@ -31,6 +32,37 @@ namespace Cufet.Interpreter;
 // class's whole job; deciding what a set flag means is not.
 internal sealed class CufetScheduler : SynchronizationContext
 {
+    /// <summary>One wait that is under way, innermost last in <see cref="_waits"/>.</summary>
+    /// <remarks>
+    /// ★ A task that waits runs the others INSIDE its wait, so the waits nest and only the innermost
+    /// can go on. When it runs out of tasks to run, one of two things is true. Either every wait is
+    /// for something nobody is left to do: then each wait on a channel stops with its message, as
+    /// each compiled one does (cufet_wait_check), all of them at once, so that closing a channel on
+    /// the way out changes nobody's answer. Or one of the outer waits could go on, but is underneath:
+    /// that is this scheduler's limit rather than the program's mistake, and the message says so.
+    /// </remarks>
+    internal sealed class Waiting
+    {
+        /// <summary>Whether it could go on now.</summary>
+        public required Func<bool> Ready;
+        /// <summary>What to say when nothing can end it; null for a wait that is not on a channel,
+        /// which ends when the task it waits for does.</summary>
+        public string? NeverComes;
+        /// <summary>What to say when only this scheduler's turns are in the way.</summary>
+        public string? OutOfTurns;
+        /// <summary>The task that is waiting, and the task it waits for. Null where there is none.</summary>
+        public object? By, On;
+        internal bool GaveUp;
+    }
+    private readonly List<Waiting> _waits = [];
+
+    /// <summary>Set once the turns ran out. The whole program ends then: see OutOfTurnsUnwind.</summary>
+    private string? _outOfTurns;
+
+    /// <summary>Unwinds the program when its tasks can no longer take turns. Not a
+    /// <see cref="RuntimeException"/>, so no `Try` in a task that was let in catches it.</summary>
+    internal sealed class OutOfTurnsUnwind(string message) : Exception(message) { }
+
     // Continuations waiting to run. Nothing posts to this from another thread today — the
     // scheduler is single-threaded and Post is only ever reached from the unit that yielded —
     // so the concurrent queue is insurance rather than a requirement. It stays because the
@@ -111,7 +143,7 @@ internal sealed class CufetScheduler : SynchronizationContext
     internal void JoinTasks(Task[] tasks, Interpreter.TaskHandle?[] handles)
     {
         if (tasks.Length == 0) return;
-        Drain(tasks);
+        FinishTasks(tasks);
 
         // ★★ EVERY fault, in SPAWN order — not the first one, and not completion order.
         //
@@ -142,6 +174,15 @@ internal sealed class CufetScheduler : SynchronizationContext
         throw new RuntimeException(
             $"{faults.Count} tasks failed." + string.Concat(
                 faults.Select(f => "\n  " + f.Message)));
+    }
+
+    /// <summary>Runs every task to its end and reports nothing — a rabbit left by an exception, which
+    /// is what the program hears about.</summary>
+    internal void FinishTasks(Task[] tasks)
+    {
+        _waits.Add(new Waiting { Ready = () => AllDone(tasks) });
+        try { Drain(tasks); }
+        finally { _waits.RemoveAt(_waits.Count - 1); }
     }
 
     // Run N async units concurrently to completion on the calling thread. Units interleave at
@@ -183,7 +224,7 @@ internal sealed class CufetScheduler : SynchronizationContext
         while (!AllDone(tasks))
         {
             if (_ready.TryDequeue(out var work))
-                work();
+                RunOne(work);
             else
                 throw new InvalidOperationException(
                     "CufetScheduler: all units are suspended with no continuations queued " +
@@ -196,22 +237,67 @@ internal sealed class CufetScheduler : SynchronizationContext
     // blocking the current flow. Called by a yield, and by a pipe stage handing its output on.
     internal void DrainOne()
     {
-        if (_ready.TryDequeue(out var work))
-            work();
+        if (!_ready.TryDequeue(out var work)) return;
+        // Whoever gave up this turn could always go on.
+        _waits.Add(new Waiting { Ready = () => true });
+        try { RunOne(work); }
+        finally { _waits.RemoveAt(_waits.Count - 1); }
     }
 
-    // Pump the ready queue until condition is met.
+    // Pump the ready queue until what this waits for has happened.
     // Re-entrant-safe: single-threaded, so a nested drain is just queue pumping.
-    internal void DrainUntil(Func<bool> condition)
+    internal void DrainUntil(Waiting wait)
     {
-        while (!condition())
+        _waits.Add(wait);
+        try
         {
-            if (!_ready.TryDequeue(out var work))
-                throw new InvalidOperationException(
-                    "CufetScheduler: channel deadlock — a task is waiting for delivery but no " +
-                    "running or queued tasks will send to this channel.");
-            work();
+            while (true)
+            {
+                // ★ Before Ready: a wait that was told nothing is coming says so, even if another
+                // task closed the channel on its own way out since.
+                if (wait.GaveUp) throw new RuntimeException(wait.NeverComes!);
+                if (wait.Ready()) return;
+                if (_ready.TryDequeue(out var work)) RunOne(work);
+                else DeadEnd(wait);
+            }
         }
+        finally { _waits.RemoveAt(_waits.Count - 1); }
+    }
+
+    private void RunOne(Action work)
+    {
+        work();
+        if (_outOfTurns != null) throw new OutOfTurnsUnwind(_outOfTurns);
+    }
+
+    // Nothing is left to run, and the innermost wait still has nothing. See Waiting.
+    private void DeadEnd(Waiting innermost)
+    {
+        foreach (var w in _waits)
+            if (w != innermost && (w.GaveUp || w.Ready()))
+            {
+                _outOfTurns = StuckOn(innermost).OutOfTurns;
+                throw new OutOfTurnsUnwind(_outOfTurns!);
+            }
+
+        foreach (var w in _waits)
+            if (w.NeverComes != null) w.GaveUp = true;
+
+        // One that waits for a task ends with that task's exception. The task is underneath and can't
+        // raise it first, so this says it for it.
+        if (innermost.NeverComes == null)
+            throw new RuntimeException(StuckOn(innermost).NeverComes!);
+    }
+
+    // The wait on a channel that this one is held up by: itself, or the one the task it waits for is
+    // in. A task can only wait for one started before it, so this always ends.
+    private Waiting StuckOn(Waiting wait)
+    {
+        while (wait.NeverComes == null)
+            wait = _waits.FindLast(w => w.By != null && w.By == wait.On)
+                ?? throw new InvalidOperationException(
+                    "CufetScheduler: a task's result is waited for, and that task is neither running nor waiting.");
+        return wait;
     }
 
     private static bool AllDone(Task[] tasks)

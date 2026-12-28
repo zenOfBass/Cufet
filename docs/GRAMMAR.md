@@ -1341,5 +1341,5 @@ Everything below is the interpreter's. Compiled, each task is a thread of its ow
 
 - `Yield.` runs one queued task to its next stop, then returns to the task that yielded. That task is not put back in the queue.
 - Workers sharing one channel do not share its work: the first to be unblocked takes everything (30 and 0, not 15 and 15). Compiled, the work spreads, in no fixed split. A program meant for both should depend only on totals.
-- A producer that yields while a later task blocks on another channel can end in `channel deadlock — a task is waiting for delivery but no running or queued tasks will send.`
+- Tasks can't talk back and forth. A task that waits runs the others inside its wait, so the last one to wait has to go on first. A program that sends a task one thing, waits for the answer and then sends another stops, with a message that says its tasks take turns and that a built program's don't.
 - Closing a channel wakes every task blocked on it; each gets `void`.

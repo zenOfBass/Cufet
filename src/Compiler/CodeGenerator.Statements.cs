@@ -636,7 +636,7 @@ public sealed partial class CodeGenerator
                 _usesConcurrency = true;
                 string v = EmitExpr(os.Value);
                 FlushPreEmits(sb, indent);
-                sb.AppendLine($"{indent}cufet_chan_send(cufet_pipe_out, {ChanHeapEnv(oe)}({v}));");
+                sb.AppendLine($"{indent}cufet_chan_send(cufet_pipe_out, {ChanHeapEnv(oe)}({v}), NULL, 0);");
                 break;
             }
 
@@ -688,23 +688,12 @@ public sealed partial class CodeGenerator
                 sb.AppendLine($"{indent}{{");
                 if (_usesConcurrency)
                 {
-                    sb.AppendLine($"{inner}pthread_t cf_thr{n}[CUFET_TASK_MAX]; int cf_nthr{n} = 0;");
-                    sb.AppendLine($"{inner}cufet_chan* cf_chan{n}[CUFET_TASK_MAX]; int cf_nchan{n} = 0;");
-                    // cf_rbox[k] = slot k's result box (named tasks; NULL for fire-and-forget). The box
-                    // owns the result envelope and knows how to free it deeply, so the teardown below
-                    // reclaims a never-awaited result the same way an awaited one is reclaimed.
-                    //
-                    // There is no longer a cf_jflag: with awaits reading boxes instead of joining,
-                    // the teardown joins EVERY task unconditionally, which is both simpler and the
-                    // only thing that stays correct once several tasks may await the same task.
-                    sb.AppendLine($"{inner}cufet_rbox* cf_rbox{n}[CUFET_TASK_MAX] = {{0}};");
-                    // One slot per task, in spawn order — a worker writes its unhandled fault here
-                    // instead of calling exit(), and the join below reports whatever is in it.
-                    sb.AppendLine($"{inner}char* cf_fault{n}[CUFET_TASK_MAX] = {{0}};");
-                    sb.AppendLine($"{inner}(void)cf_thr{n}; (void)cf_chan{n}; (void)cf_rbox{n};");
+                    // The rabbit's arena depth: what its tasks and channels are recorded under, and so
+                    // how they are found however it is left (cufet_task).
+                    sb.AppendLine($"{inner}int cf_region{n} = cufet_arena_top; (void)cf_region{n};");
                     // An automatic rabbit's offered tasks: the channel each waits on, and which task.
                     if (prs.Mode == "automatic")
-                        sb.AppendLine($"{inner}cufet_chan* cf_altch{n}[CUFET_TASK_MAX]; int cf_altid{n}[CUFET_TASK_MAX]; int cf_nalt{n} = 0;");
+                        sb.AppendLine($"{inner}cufet_chan* cf_altch{n}[CUFET_ALT_MAX]; int cf_altid{n}[CUFET_ALT_MAX]; int cf_nalt{n} = 0;");
                     _rabbitCtx.Add(n);
                     _rabbitCtxMode[n] = prs.Mode;
                 }
@@ -744,7 +733,7 @@ public sealed partial class CodeGenerator
                                 s => rabbitSnap = s, deferUnmakerRun: true);  // created here can dangle
                 // ★ An automatic rabbit chooses here, at its `Done.` — still at its own depth and
                 // with its own names in scope, since the chosen body runs as its own code.
-                if (prs.Mode == "automatic" && _usesConcurrency) EmitOfferedChoice(sb, n, inner);
+                if (prs.Mode == "automatic" && _usesConcurrency) EmitOfferedChoice(sb, n, prs.Line, inner);
                 _rabbitDepth--;
                 // The caller now owes the run on every path reaching the end of the block — except
                 // when the body always exits, where EmitScopedBlock would have skipped it too.
@@ -758,28 +747,17 @@ public sealed partial class CodeGenerator
                 if (_usesConcurrency)
                 {
                     _rabbitCtx.RemoveAt(_rabbitCtx.Count - 1);
-                    // Structured join: reap EVERY task — no exceptions now, because no await joins.
-                    // Then free each result box, which frees the envelope through its own freeenv, so
-                    // a reference-typed result's nested heap goes too whether it was awaited N times
-                    // or never. Freeing after the join is what makes it safe: no task can still be
-                    // publishing, and no awaiter can still be reading, once every thread has been
-                    // reaped and this is the only thread left in the rabbit.
-                    // A sequential rabbit's tasks each joined the one before, so joining the last
-                    // reaps them all — and joining any thread twice is undefined.
-                    sb.AppendLine(prs.Mode == "sequential"
-                        ? $"{inner}if (cf_nthr{n} > 0) pthread_join(cf_thr{n}[cf_nthr{n} - 1], NULL);"
-                        : $"{inner}for (int cf_ji = 0; cf_ji < cf_nthr{n}; cf_ji++) pthread_join(cf_thr{n}[cf_ji], NULL);");
-                    // ★ AFTER every thread is reaped and BEFORE the boxes are freed: the rabbit is the
-                    // supervisor, and this is the point where it has the whole picture and nothing is
-                    // still running. Raising here is what makes the body's output complete first.
-                    sb.AppendLine($"{inner}cufet_raise_task_faults(cf_fault{n}, cf_rbox{n}, cf_nthr{n});");
+                    // Structured join: reap EVERY task — no exceptions, because no await joins — and
+                    // raise what went unhandled, now that the body's output is complete and nothing
+                    // is still running.
+                    sb.AppendLine($"{inner}cufet_tasks_done(cf_region{n});");
                     // ★ HERE is where the rabbit's own scope closes — after every task is reaped,
                     // matching the interpreter's JoinTasks-then-ExitScope. A fault raised on the
                     // line above never reaches this, and does not need to: cufet_raise runs the
                     // pending unmakers itself on the way out.
                     if (owesUnmakerRun) sb.AppendLine($"{inner}cufet_run_unmakers_to({rabbitSnap});");
-                    sb.AppendLine($"{inner}for (int cf_bi = 0; cf_bi < cf_nthr{n}; cf_bi++) cufet_rbox_free(cf_rbox{n}[cf_bi]);");
-                    sb.AppendLine($"{inner}for (int cf_ci = 0; cf_ci < cf_nchan{n}; cf_ci++) cufet_chan_free_if_live(cf_chan{n}[cf_ci]);");
+                    // Then its boxes, whose results nobody can still be reading, and its channels.
+                    sb.AppendLine($"{inner}cufet_tasks_over(cf_region{n});");
                     // INT.1 — the join above is the one place this thread parks for an unbounded
                     // time, and pthread_join is not a checkpoint. An interrupt delivered while
                     // tasks were running unwinds THEM (their own pads), but this thread would sail
@@ -809,7 +787,7 @@ public sealed partial class CodeGenerator
                 FlushPreEmits(sb, indent);
                 string ch = EmitExpr(snd.Channel);
                 FlushPreEmits(sb, indent);
-                sb.AppendLine($"{indent}cufet_chan_send({ch}, {ChanHeapEnv(se)}({val}));");
+                sb.AppendLine($"{indent}cufet_chan_send({ch}, {ChanHeapEnv(se)}({val}), {ChannelName(snd.Channel)}, {snd.Line});");
                 break;
             }
 
@@ -1811,8 +1789,6 @@ public sealed partial class CodeGenerator
             // to read after the longjmp without volatile (C11 7.13.2.1 clobbers only locals
             // MODIFIED between setjmp and longjmp).
             sb.AppendLine($"{inner}int cf_xf{id} = cufet_nfiles;");
-            if (_usesConcurrency)
-                sb.AppendLine($"{inner}int cf_xc{id} = cufet_nlive;");
             sb.AppendLine($"{inner}int cf_xa{id} = cufet_arena_top;");
             // ★ And where allocations were going. A store that escapes a rabbit sets that for its own
             // length, and a raise from inside one jumped past the line that puts it back: whatever
@@ -1875,11 +1851,10 @@ public sealed partial class CodeGenerator
             sb.AppendLine($"{inner}{catchL}:;");
             sb.AppendLine($"{inner}cufet_exc_top--;");
             sb.AppendLine($"{inner}{xmsg} = cufet_exc_msg;");
-            // ★ Runtime cleanup: close files / free channels / pop arenas the longjmp jumped past
-            // (the 9B close-on-all-paths discipline, extended to nonlocal jumps via the registries).
+            // ★ Runtime cleanup: close files / pop arenas the longjmp jumped past (the 9B
+            // close-on-all-paths discipline, extended to nonlocal jumps via the registries). The tasks
+            // and channels of the rabbits it left went before the jump (cufet_tasks_drop).
             sb.AppendLine($"{inner}cufet_close_files_from(cf_xf{id});");
-            if (_usesConcurrency)
-                sb.AppendLine($"{inner}cufet_free_chans_from(cf_xc{id});");
             sb.AppendLine($"{inner}while (cufet_arena_top > cf_xa{id}) cufet_arena_pop();");
             sb.AppendLine($"{inner}cufet_alloc_override = cf_xo{id};");
             var savedExcH = _currentExcHandler;
@@ -3634,7 +3609,7 @@ public sealed partial class CodeGenerator
         string inner = indent + "    ";
         int id = _freshId++;
         sb.AppendLine($"{indent}for (;;) {{");
-        sb.AppendLine($"{inner}void* cf_pe{id} = NULL; int cf_ph{id} = cufet_chan_recv(cufet_pipe_in, &cf_pe{id});");
+        sb.AppendLine($"{inner}void* cf_pe{id} = NULL; int cf_ph{id} = cufet_chan_take(cufet_pipe_in, &cf_pe{id}, 1);");
         sb.AppendLine($"{inner}if (cf_ph{id} < 0) {{ cufet_checkpoint(); break; }}");   // interrupted while blocked
         sb.AppendLine($"{inner}if (cf_ph{id} == 0) break;");                            // stream closed → done
         sb.AppendLine($"{inner}{ec} {it} = {ChanArenaCopy(elem)}(cf_pe{id}); {ChanFreeEnv(elem)}(cf_pe{id});");
@@ -3708,18 +3683,18 @@ public sealed partial class CodeGenerator
         {
             var chElem = stageIn[j + 1] ?? TNumber;
             RegisterChanElem(chElem, isTop: true);
-            sb.AppendLine($"{inner}cf_pch{id}[{j}] = cufet_chan_new({ChanFreeEnv(chElem)});");
+            sb.AppendLine($"{inner}cf_pch{id}[{j}] = cufet_chan_make({ChanFreeEnv(chElem)});");
         }
-        sb.AppendLine($"{inner}pthread_t cf_pth{id}[{n}];");
         for (int i = 0; i < n; i++)
         {
             string inCh  = i == 0     ? "NULL" : $"cf_pch{id}[{i - 1}]";
             string outCh = i == n - 1 ? "NULL" : $"cf_pch{id}[{i}]";
             sb.AppendLine($"{inner}{{ cufet_pipe_arg* cf_pa = (cufet_pipe_arg*)malloc(sizeof(cufet_pipe_arg));");
             sb.AppendLine($"{inner}  cf_pa->in = {inCh}; cf_pa->out = {outCh}; cf_pa->fn = {stageVars[i]}.fn; cf_pa->env = {stageVars[i]}.env;");
-            sb.AppendLine($"{inner}  pthread_create(&cf_pth{id}[{i}], NULL, cufet_pipe_stage, cf_pa); }}");
+            sb.AppendLine($"{inner}  cufet_task_start(cufet_arena_top + 1, cufet_pipe_stage, cf_pa, NULL, 0, 1); }}");
         }
-        sb.AppendLine($"{inner}for (int cf_pj = 0; cf_pj < {n}; cf_pj++) pthread_join(cf_pth{id}[cf_pj], NULL);");
+        // Recorded one deeper than the rabbit it is in, whose own tasks this does not wait for.
+        sb.AppendLine($"{inner}cufet_tasks_join(cufet_arena_top + 1); cufet_tasks_free(cufet_arena_top + 1);");
         sb.AppendLine($"{inner}for (int cf_pf = 0; cf_pf < {n - 1}; cf_pf++) cufet_chan_free(cf_pch{id}[cf_pf]);");
         sb.AppendLine($"{indent}}}");
     }

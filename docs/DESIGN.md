@@ -260,7 +260,9 @@ The two arcs where soundness was the whole problem.
 
 - **Tasks pass messages; they don't share memory.** Shared mutable state would break the region rule, since arenas are per thread and an alias across tasks is a use after free once compiled. Values are deep-copied at a channel and at a task's capture.
 
-- **Concurrency is structured: a task can't outlive the rabbit that started it.** Tasks join at the rabbit's `Done.`, through exceptions too. So a task is a scope with a name, and the depth rules already keep its values in; nothing new had to be proved.
+- **Concurrency is structured: a task can't outlive the rabbit that started it.** Tasks join at the rabbit's `Done.`, and before any other way out of it, an exception included. So a task is a scope with a name, and the depth rules already keep its values in; nothing new had to be proved.
+
+- **A wait that nothing can end is an exception.** When every task is waiting and none of the waits can end, each wait on a channel stops, all at the same moment, so what one of them closes on its way out changes nobody's answer. A wait for a task's result, or for a rabbit's tasks, ends when the task does, so it says nothing of its own. It is an exception and not a failure, since it is a mistake in the program and not something that can go wrong.
 
 - **A task may not change what it captured.** The interpreter hands a task its enclosing variables live, so a silent copy would disagree with it. Sharing is unsound, since a series grown in a task would grow into the task's arena. And the pattern is a data race. So it's refused, with the message pointing at channels. A function a task captured is held to the same: it is copied with what it captured, so a change through it would be lost too, and a task may not use one that changes what it captured. Reading through one, or using what it gives back, is allowed.
 

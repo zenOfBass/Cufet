@@ -497,10 +497,18 @@ public class PipelineChannelTests : PipelineTestBase
         // cooperative interpreter can't truly do). A delivered SIGINT wakes the blocked wait, unwinds
         // to a clean exit (130), and the interrupt teardown frees the channel + arenas. Prints its
         // pre-wait line, never the post-wait line.
+        // ★ The task goes on running, so something could still be sent. With nobody left to send, the wait
+        // ends by itself with an exception (PipelineDeadEndTests), before any SIGINT.
         var (code, output) = CompileAndInterrupt("""
             State "waiting".
             Pull a rabbit.
                 Define ch as a channel of number.
+                Have rabbit start a task:
+                    While 1 is 1, repeat:
+                        Yield.
+                    Done.
+                    Send 1 through ch.
+                Done.
                 Define v as the delivery from ch.
                 State "got it".
             Done.
@@ -540,12 +548,19 @@ public class PipelineChannelTests : PipelineTestBase
     {
         // Previously the interrupted recv returned -1, the no-op checkpoint let it fall through as
         // "stream closed", and the task carried on as though it had been handed a value.
+        // ★ The second task goes on running, so the first one's wait is not a dead end.
         var (code, output) = CompileAndInterrupt("""
             Pull a rabbit.
                 Define work as a channel of number.
                 Have rabbit start a task:
                     Define job as the delivery from work.
                     State "got something".
+                Done.
+                Have rabbit start a task:
+                    While 1 is 1, repeat:
+                        Yield.
+                    Done.
+                    Send 1 through work.
                 Done.
             Done.
             State "finished".

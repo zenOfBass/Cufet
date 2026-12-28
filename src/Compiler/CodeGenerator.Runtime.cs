@@ -388,6 +388,12 @@ static const char* cufet_msgf(const char* fmt, ...) {
    NULL everywhere else, where a raise has no worker to be on and print-and-exit is the whole
    story. */
 static int (*cufet_worker_fault_fn)(const char*) = NULL;
+/* Where this thread writes an unhandled fault instead of ending the process: its task's record
+   (cufet_task). NULL on the main thread and in a pipe's stage, which print and exit. */
+static _Thread_local char** cufet_fault_slot = NULL;
+/* Every rabbit of this thread's opened above arena `level` is being left by an exception: its tasks
+   are waited for, then its boxes and channels go. In the concurrency runtime, below. */
+static void cufet_tasks_drop(int level);
 
 static void cufet_raise(const char* msg) {
     if (cufet_exc_top >= 0) {
@@ -405,6 +411,11 @@ static void cufet_raise(const char* msg) {
             msg = b;
         }
         cufet_exc_msg = msg;
+        /* ★ BEFORE the jump, while the stack the tasks' rabbits are on is still there, and before the
+           unmakers, as at a rabbit's Done. The catch freed their channels and ran on beside them, and
+           a task still waiting on one read freed memory: a crash in one run of three (2026-12-28).
+           After the copy above, since the message may be one of theirs. */
+        cufet_tasks_drop(cufet_exc_arena[cufet_exc_top]);
         cufet_run_unmakers_to(cufet_exc_um[cufet_exc_top]);
         CUFET_OUT_RELEASE_ALL();   /* the jump skips any cufet_out_unlock between here and the Try */
         longjmp(cufet_exc_bufs[cufet_exc_top], 1);
@@ -416,6 +427,12 @@ static void cufet_raise(const char* msg) {
        temp file, releases a lock). The registry is _Thread_local, so a dying worker runs only its
        own; `to(0)` is this thread's whole pending set, which is what unwinding to the top means.
        Free when unused — cufet_num stays 0. Files need no equivalent: exit() flushes them. */
+    if (cufet_fault_slot) {
+        /* A task that fails takes the rabbits it opened with it, their tasks first. */
+        size_t n = strlen(msg) + 1;
+        msg = (const char*)memcpy(cufet_arena_alloc_at(0, n), msg, n);
+        cufet_tasks_drop(0);
+    }
     cufet_run_unmakers_to(0);
     /* ★★ A worker does NOT end the process here. exit() from a task thread kills the main
        thread wherever it happens to be, so a rabbit body still printing loses however much of
@@ -3225,7 +3242,10 @@ static void cufet_install_sigint(void) {
 /* Cooperative interrupt checkpoint: if an interrupt is pending and this thread has a landing pad,
    unwind to it. No-op if no pad (a raw task thread) — its caller handles the -1 recv sentinel. */
 static void cufet_checkpoint(void) {
-    if (cufet_interrupted && cufet_pad_set) { CUFET_OUT_RELEASE_ALL(); siglongjmp(cufet_thread_top, 1); }
+    if (cufet_interrupted && cufet_pad_set) {
+        if (cufet_fault_slot) cufet_tasks_drop(0);   /* a task's own tasks see the interrupt too */
+        CUFET_OUT_RELEASE_ALL(); siglongjmp(cufet_thread_top, 1);
+    }
 }
 #else
 /* mingw: no sigaction and no signal mask, so Ctrl-C keeps its default (terminate) and the
@@ -3249,12 +3269,7 @@ static void cufet_install_sigint(void) {}
 static void cufet_checkpoint(void) {}
 #endif
 
-/* ── A task fault travels to its rabbit, not to exit() ───────────────────────────────────────
-   Where this thread writes an unhandled fault instead of ending the process. NULL on the main
-   thread, which is what keeps today's behavior there: print and exit. A worker points it at its
-   own slot in its rabbit's table before running the body. */
-static _Thread_local char** cufet_fault_slot = NULL;
-
+/* ── A task fault travels to its rabbit, not to exit() (cufet_fault_slot) ──────────────────── */
 static int cufet_worker_fault(const char* msg) {
     if (!cufet_fault_slot || !cufet_pad_set) return 0;   /* main thread, or no pad: caller exits */
     /* ⚠ malloc, not the arena. The message was built in this thread's arena, which the epilogue
@@ -3284,9 +3299,11 @@ static int cufet_worker_fault(const char* msg) {
 #if defined(__unix__) || defined(__APPLE__) || defined(__MINGW32__)
 #include <pthread.h>
 #include <time.h>
-#define CUFET_TASK_MAX 4096
+#define CUFET_ALT_MAX 4096
 typedef struct cufet_chan_node { void* val; unsigned long long stamp; struct cufet_chan_node* next; } cufet_chan_node;
-typedef struct { pthread_mutex_t m; pthread_cond_t c; cufet_chan_node* head; cufet_chan_node* tail; int closed; unsigned long long closed_stamp; void (*freeval)(void*); } cufet_chan;
+/* `mine` and `arena`: a channel made in a rabbit is on the list of the thread that opened it, with
+   that rabbit's arena depth, and goes when the rabbit does. */
+typedef struct cufet_chan { pthread_mutex_t m; pthread_cond_t c; cufet_chan_node* head; cufet_chan_node* tail; int closed; unsigned long long closed_stamp; void (*freeval)(void*); struct cufet_chan* mine; int arena; } cufet_chan;
 /* ★ Every send and every close takes the next number from one counter, so an automatic rabbit can
    tell which of several channels holds what was sent FIRST. And every send and close bumps one
    generation and wakes whoever is choosing — that is how a wait on several channels at once
@@ -3297,48 +3314,6 @@ static pthread_cond_t cufet_sel_c = PTHREAD_COND_INITIALIZER;
 static unsigned long long cufet_sel_gen = 0;
 static void cufet_sel_notify(void) {
     pthread_mutex_lock(&cufet_sel_m); cufet_sel_gen++; pthread_cond_broadcast(&cufet_sel_c); pthread_mutex_unlock(&cufet_sel_m);
-}
-/* Live-channel registry — so an interrupt unwind (CONC.E) can free channels the longjmp jumped past.
-   A normal cufet_chan_free unregisters; the interrupt teardown frees whatever is still registered. */
-static cufet_chan* cufet_live_chans[CUFET_TASK_MAX];
-static int cufet_nlive = 0;
-static pthread_mutex_t cufet_live_m = PTHREAD_MUTEX_INITIALIZER;
-static cufet_chan* cufet_chan_new(void (*freeval)(void*)) {
-    cufet_chan* ch = (cufet_chan*)malloc(sizeof(cufet_chan));
-    pthread_mutex_init(&ch->m, NULL); pthread_cond_init(&ch->c, NULL);
-    ch->head = ch->tail = NULL; ch->closed = 0; ch->freeval = freeval;
-    pthread_mutex_lock(&cufet_live_m); if (cufet_nlive < CUFET_TASK_MAX) cufet_live_chans[cufet_nlive++] = ch; pthread_mutex_unlock(&cufet_live_m);
-    return ch;
-}
-/* Enqueues a heap envelope (already a self-contained deep copy of the element — no arena pointers). */
-static void cufet_chan_send(cufet_chan* ch, void* env) {
-    cufet_chan_node* n = (cufet_chan_node*)malloc(sizeof(cufet_chan_node));
-    n->val = env; n->next = NULL;
-    pthread_mutex_lock(&ch->m);
-    n->stamp = __atomic_add_fetch(&cufet_chan_stamp, 1, __ATOMIC_SEQ_CST);
-    if (ch->tail) ch->tail->next = n; else ch->head = n; ch->tail = n;
-    pthread_cond_signal(&ch->c); pthread_mutex_unlock(&ch->m);
-    cufet_sel_notify();
-}
-/* Blocking receive → 1 with *out set to the heap envelope if a value is available, 0 if the channel
-   is empty-and-closed (→ Cufet void), -1 if a SIGINT arrived while blocked (CONC.E — the caller runs
-   a checkpoint). The wait is a 50ms timed-wait loop so a blocked worker re-checks the interrupt flag
-   (true-preemptive: a real pthread_cond_wait can be woken by a signal). Frees the node (not the
-   envelope — the caller arena-copies from it, then frees it via cchan_<T>_freeenv). */
-static int cufet_chan_recv(cufet_chan* ch, void** out) {
-    pthread_mutex_lock(&ch->m);
-    while (!ch->head && !ch->closed) {
-        if (cufet_interrupted) { pthread_mutex_unlock(&ch->m); return -1; }
-        struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
-        ts.tv_nsec += 50000000L; if (ts.tv_nsec >= 1000000000L) { ts.tv_sec++; ts.tv_nsec -= 1000000000L; }
-        pthread_cond_timedwait(&ch->c, &ch->m, &ts);
-    }
-    if (ch->head) {
-        cufet_chan_node* n = ch->head; ch->head = n->next; if (!ch->head) ch->tail = NULL;
-        pthread_mutex_unlock(&ch->m);
-        *out = n->val; free(n); return 1;
-    }
-    pthread_mutex_unlock(&ch->m); return 0;
 }
 /* ── A named task's result box ───────────────────────────────────────────────
    The task publishes its result envelope here exactly once; any number of awaiters — the rabbit
@@ -3367,6 +3342,169 @@ typedef struct {
        Done. reports only faults nobody claimed. */
     int    read;
 } cufet_rbox;
+
+/* ── A task ──────────────────────────────────────────────────────────────────
+   One started, from its start until its rabbit is done with it. Kept in a record of its own, on a
+   list of the thread that started it, newest first. ★ It was four arrays in the rabbit's C frame,
+   and a rabbit left early leaves its frame while its tasks run: they wrote their faults there. */
+typedef struct cufet_task {
+    struct cufet_task* older;     /* the one this thread started before it */
+    struct cufet_task* after;     /* a sequential rabbit's: the one to wait for first */
+    int    arena;                 /* its rabbit's arena depth */
+    int    ended;                 /* under cufet_wait_m */
+    int    joined;                /* its owner's alone */
+    pthread_t thr;
+    char*  fault;                 /* its unhandled exception, malloc'd */
+    cufet_rbox* box;              /* a named task's; NULL for one nobody can await */
+    int    stage;                 /* a pipe's stage, whose fault ends the program */
+    void* (*fn)(void*);
+    void*  arg;
+} cufet_task;
+static _Thread_local cufet_task* cufet_kids = NULL;
+static _Thread_local cufet_chan* cufet_mine = NULL;
+
+/* ── Waiting for what never comes ────────────────────────────────────────────
+   Every wait for another task is on one list while it lasts. When every thread there is has a wait
+   on it, and not one of those waits could end, none ever will: each wait on a CHANNEL then stops
+   with an exception that says so. The others are for a task to end, and end once it has. It hung
+   (2026-12-28), and the interpreter had its own answer, a .NET one; Interpreter.Scheduler.cs,
+   Waiting, is this rule there.
+
+   ★ Looked at only by a wait that has gone 50ms without waking, so a program that is getting on
+   pays nothing but the listing, and only when it does have to wait.
+   ★ Exact, though the waits are looked at one by one: joining the list needs cufet_wait_m, which the
+   look holds, so a thread found waiting and not `over` has been waiting since before it began.
+   ⚠ `over` is set under the channel's own lock, with the take: between taking the last item and
+   leaving the list, a thread is running and its channel looks empty.
+   ⚠ Lock order: cufet_wait_m, then a channel's or a box's. Nobody joins the list holding one. */
+typedef struct cufet_wait {
+    struct cufet_wait* next;
+    cufet_chan** chs; int nchs;   /* for a delivery from one of these; */
+    int quiet;                    /*   a pipe stage's input, which a stage's ending closes */
+    cufet_rbox* box;              /* or for a task's result; */
+    cufet_task* prev;             /* or for the task before; */
+    cufet_task* kids; int arena;  /* or for this thread's own tasks, from this depth up */
+    int over; int stuck;
+} cufet_wait;
+static pthread_mutex_t cufet_wait_m = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t cufet_ended_c = PTHREAD_COND_INITIALIZER;
+static cufet_wait* cufet_waits = NULL;
+static int cufet_nwaits = 0, cufet_nthreads = 1;
+static void cufet_wait_on(cufet_wait* w) {
+    pthread_mutex_lock(&cufet_wait_m);
+    w->next = cufet_waits; cufet_waits = w; cufet_nwaits++;
+    pthread_mutex_unlock(&cufet_wait_m);
+}
+static void cufet_wait_off(cufet_wait* w) {
+    pthread_mutex_lock(&cufet_wait_m);
+    cufet_wait** at = &cufet_waits;
+    while (*at != w) at = &(*at)->next;
+    *at = w->next; cufet_nwaits--;
+    pthread_mutex_unlock(&cufet_wait_m);
+}
+static int cufet_wait_can_end(cufet_wait* w) {   /* cufet_wait_m held */
+    if (__atomic_load_n(&w->stuck, __ATOMIC_SEQ_CST)) return 1;   /* told already, and about to go on */
+    for (int i = 0; i < w->nchs; i++) {
+        pthread_mutex_lock(&w->chs[i]->m);
+        int can = w->chs[i]->head || w->chs[i]->closed || __atomic_load_n(&w->over, __ATOMIC_SEQ_CST);
+        pthread_mutex_unlock(&w->chs[i]->m);
+        if (can) return 1;
+    }
+    if (w->nchs) return 0;
+    if (w->box) { pthread_mutex_lock(&w->box->m); int done = w->box->done; pthread_mutex_unlock(&w->box->m); return done; }
+    if (w->prev) return w->prev->ended;
+    for (cufet_task* t = w->kids; t && t->arena >= w->arena; t = t->older) if (!t->ended) return 0;
+    return 1;
+}
+static void cufet_wait_check(void) {
+    pthread_mutex_lock(&cufet_wait_m);
+    /* ★ Not after an interrupt: that ends every task that runs, so the last wait to notice it would look
+       like a dead end. The flag is read under the lock, and a task that it ended has taken it since. */
+    int dead = !cufet_interrupted && cufet_nwaits == cufet_nthreads;
+    for (cufet_wait* w = cufet_waits; dead && w; w = w->next) if (cufet_wait_can_end(w)) dead = 0;
+    /* All at once, so that a channel closed by one on its way out changes nobody's answer. */
+    if (dead) for (cufet_wait* w = cufet_waits; w; w = w->next)
+        if (w->nchs && !w->quiet) __atomic_store_n(&w->stuck, 1, __ATOMIC_SEQ_CST);
+    pthread_mutex_unlock(&cufet_wait_m);
+}
+/* One 50ms sleep on a condition: 1 when it was slept through. Never longer, so that a waiting thread
+   sees an interrupt (CONC.E) and takes its turn at the look above. */
+static int cufet_wait_nap(pthread_cond_t* c, pthread_mutex_t* m) {
+    struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
+    ts.tv_nsec += 50000000L; if (ts.tv_nsec >= 1000000000L) { ts.tv_sec++; ts.tv_nsec -= 1000000000L; }
+    return pthread_cond_timedwait(c, m, &ts) != 0;
+}
+
+static cufet_chan* cufet_chan_make(void (*freeval)(void*)) {
+    cufet_chan* ch = (cufet_chan*)calloc(1, sizeof(cufet_chan));
+    pthread_mutex_init(&ch->m, NULL); pthread_cond_init(&ch->c, NULL);
+    ch->freeval = freeval;
+    return ch;
+}
+/* A channel made in the rabbit whose arena is `arena`. */
+static cufet_chan* cufet_chan_new(void (*freeval)(void*), int arena) {
+    cufet_chan* ch = cufet_chan_make(freeval);
+    ch->arena = arena; ch->mine = cufet_mine; cufet_mine = ch;
+    return ch;
+}
+/* Enqueues a heap envelope (already a self-contained deep copy of the element — no arena pointers).
+   `name` is the channel as the program calls it, or NULL. Interpreter.Channels.cs has the message. */
+static void cufet_chan_send(cufet_chan* ch, void* env, const char* name, int line) {
+    pthread_mutex_lock(&ch->m);
+    if (ch->closed) {
+        pthread_mutex_unlock(&ch->m);
+        if (ch->freeval) ch->freeval(env);
+        if (name) cufet_raise(cufet_msgf("'%s' is closed, so nothing more can be sent through it on line %d. 'Close %s.' goes after the last 'Send'.", name, line, name));
+        cufet_raise(cufet_msgf("This channel is closed, so nothing more can be sent through it on line %d. 'Close' goes after the last 'Send'.", line));
+    }
+    cufet_chan_node* n = (cufet_chan_node*)malloc(sizeof(cufet_chan_node));
+    n->val = env; n->next = NULL;
+    n->stamp = __atomic_add_fetch(&cufet_chan_stamp, 1, __ATOMIC_SEQ_CST);
+    if (ch->tail) ch->tail->next = n; else ch->head = n; ch->tail = n;
+    pthread_cond_signal(&ch->c); pthread_mutex_unlock(&ch->m);
+    cufet_sel_notify();
+}
+/* Blocking receive → 1 with *out set to the heap envelope if a value is available, 0 if the channel
+   is empty-and-closed (→ Cufet void), -1 if a SIGINT arrived while blocked (CONC.E — the caller runs
+   a checkpoint), -2 if nothing will ever come (cufet_wait). Frees the node (not the envelope — the
+   caller arena-copies from it, then frees it via cchan_<T>_freeenv). */
+static int cufet_chan_take(cufet_chan* ch, void** out, int quiet) {
+    cufet_wait w; memset(&w, 0, sizeof w);
+    w.chs = &ch; w.nchs = 1; w.quiet = quiet;
+    int listed = 0, got = 0;
+    pthread_mutex_lock(&ch->m);
+    while (!ch->head && !ch->closed && !__atomic_load_n(&w.stuck, __ATOMIC_SEQ_CST)) {
+        if (cufet_interrupted) { got = -1; break; }
+        if (!listed) {
+            pthread_mutex_unlock(&ch->m); cufet_wait_on(&w); listed = 1; pthread_mutex_lock(&ch->m);
+            continue;
+        }
+        if (cufet_wait_nap(&ch->c, &ch->m)) { pthread_mutex_unlock(&ch->m); cufet_wait_check(); pthread_mutex_lock(&ch->m); }
+    }
+    cufet_chan_node* n = NULL;
+    if (__atomic_load_n(&w.stuck, __ATOMIC_SEQ_CST)) got = -2;
+    else if (got == 0 && ch->head) {
+        n = ch->head; ch->head = n->next; if (!ch->head) ch->tail = NULL;
+        got = 1;
+    }
+    __atomic_store_n(&w.over, 1, __ATOMIC_SEQ_CST);
+    pthread_mutex_unlock(&ch->m);
+    if (listed) cufet_wait_off(&w);
+    if (n) { *out = n->val; free(n); }
+    return got;
+}
+/* `the delivery from <channel>`. The messages are Interpreter.Channels.cs's too. */
+static void cufet_never_comes(const char* name, int line) {
+    if (name) cufet_raise(cufet_msgf("The delivery from '%s' on line %d will never come: nothing else is still running that could send one. "
+        "Write 'Close %s.' after the last 'Send', and a delivery is void once '%s' is empty.", name, line, name, name));
+    cufet_raise(cufet_msgf("The delivery on line %d will never come: nothing else is still running that could send one. "
+        "Close the channel after the last 'Send', and a delivery is void once it's empty.", line));
+}
+static int cufet_chan_recv(cufet_chan* ch, void** out, const char* name, int line) {
+    int got = cufet_chan_take(ch, out, 0);
+    if (got == -2) cufet_never_comes(name, line);
+    return got;
+}
 
 static cufet_rbox* cufet_rbox_new(void (*freeenv)(void*)) {
     cufet_rbox* b = (cufet_rbox*)malloc(sizeof(cufet_rbox));
@@ -3402,18 +3540,23 @@ static void cufet_rbox_publish(cufet_rbox* b, void* env) {
     pthread_mutex_unlock(&b->m);
 }
 /* Returns the envelope, still owned by the box. Waits on a 50ms poll for the same reason
-   cufet_chan_recv does: a thread blocked in an untimed wait cannot notice SIGINT, and INT.1
+   cufet_chan_take does: a thread blocked in an untimed wait cannot notice SIGINT, and INT.1
    made every blocking point interruptible. NULL means abandoned — the caller checkpoints. */
 static void* cufet_rbox_await(cufet_rbox* b) {
+    cufet_wait w; memset(&w, 0, sizeof w);
+    w.box = b;
+    int listed = 0; void* e = NULL;
     pthread_mutex_lock(&b->m);
-    while (!b->done) {
-        if (cufet_interrupted) { pthread_mutex_unlock(&b->m); return NULL; }
-        struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
-        ts.tv_nsec += 50000000L; if (ts.tv_nsec >= 1000000000L) { ts.tv_sec++; ts.tv_nsec -= 1000000000L; }
-        pthread_cond_timedwait(&b->c, &b->m, &ts);
+    while (!b->done && !cufet_interrupted) {
+        if (!listed) {
+            pthread_mutex_unlock(&b->m); cufet_wait_on(&w); listed = 1; pthread_mutex_lock(&b->m);
+            continue;
+        }
+        if (cufet_wait_nap(&b->c, &b->m)) { pthread_mutex_unlock(&b->m); cufet_wait_check(); pthread_mutex_lock(&b->m); }
     }
-    void* e = b->env;
+    if (b->done) e = b->env;
     pthread_mutex_unlock(&b->m);
+    if (listed) cufet_wait_off(&w);
     return e;
 }
 static void cufet_rbox_free(cufet_rbox* b) {
@@ -3423,32 +3566,6 @@ static void cufet_rbox_free(cufet_rbox* b) {
     pthread_mutex_destroy(&b->m);
     pthread_cond_destroy(&b->c);
     free(b);
-}
-/* The rabbit's Done. — every task fault it collected, in SPAWN order.
-   ★★ Spawn order, never completion order. Compiled tasks fail in whatever order the scheduler
-   gives and interpreted ones in cooperative order, so reporting them as they arrive would make
-   the same program print different text on each backend — a nondeterministic MESSAGE, which is
-   worse than the nondeterministic truncation it replaced because it looks deliberate. The slot
-   index is the spawn index, and both backends agree on it.
-   ★ One fault reads exactly as it did before: the common case gains no ceremony. */
-static void cufet_raise_task_faults(char** slots, cufet_rbox** boxes, int n) {
-    /* ★★ READING A RESULT TAKES OWNERSHIP OF THE FAILURE. A task whose box an awaiter read is
-       that awaiter's business — the type system makes them deal with it — so reporting it here
-       too would announce every handled failure twice. A fire-and-forget task has no box and so
-       is never claimed, which is why yesterday's behavior falls out of the same rule rather
-       than being a second one. */
-    for (int i = 0; i < n; i++) if (boxes[i] && boxes[i]->read) slots[i] = NULL;
-    int count = 0;
-    for (int i = 0; i < n; i++) if (slots[i]) count++;
-    if (count == 0) return;
-    if (count == 1) for (int i = 0; i < n; i++) if (slots[i]) cufet_raise(slots[i]);
-    size_t need = 32;
-    for (int i = 0; i < n; i++) if (slots[i]) need += strlen(slots[i]) + 4;
-    char* b = (char*)cufet_arena_alloc(need);
-    int off = snprintf(b, need, "%d tasks failed.", count);
-    for (int i = 0; i < n; i++)
-        if (slots[i]) off += snprintf(b + off, need - (size_t)off, "\n  %s", slots[i]);
-    cufet_raise(b);
 }
 
 static void cufet_chan_close(cufet_chan* ch) {
@@ -3463,9 +3580,14 @@ static void cufet_chan_close(cufet_chan* ch) {
    a SIGINT arrived while waiting (the caller checkpoints). Two entries naming the same channel see
    the same item, and the strict `<` gives it to the one written first.
    ⚠ The pick and the take are two steps, so another receiver can take the item in between; the
-   take re-checks the stamp and the loop simply looks again. */
-static int cufet_chan_select(cufet_chan** chs, int n, void** out, int* has) {
-    for (;;) {
+   take re-checks the stamp and the loop simply looks again.
+   ⚠ And `stuck` is read again at the take: once every wait is told, whoever wakes first closes
+   channels as it leaves, and this one must not take that for an answer. */
+static int cufet_chan_select(cufet_chan** chs, int n, void** out, int* has, int line) {
+    cufet_wait w; memset(&w, 0, sizeof w);
+    w.chs = chs; w.nchs = n;
+    int listed = 0, got = -1;
+    while (!cufet_interrupted && !__atomic_load_n(&w.stuck, __ATOMIC_SEQ_CST)) {
         pthread_mutex_lock(&cufet_sel_m); unsigned long long gen = cufet_sel_gen; pthread_mutex_unlock(&cufet_sel_m);
         int best = -1; unsigned long long bstamp = 0;
         for (int i = 0; i < n; i++) {
@@ -3477,74 +3599,172 @@ static int cufet_chan_select(cufet_chan** chs, int n, void** out, int* has) {
             if (ready && (best < 0 || s < bstamp)) { best = i; bstamp = s; }
         }
         if (best >= 0) {
-            cufet_chan* ch = chs[best];
+            cufet_chan* ch = chs[best]; cufet_chan_node* nd = NULL; int taken = 0;
             pthread_mutex_lock(&ch->m);
+            if (__atomic_load_n(&w.stuck, __ATOMIC_SEQ_CST)) { pthread_mutex_unlock(&ch->m); break; }
             if (ch->head && ch->head->stamp == bstamp) {
-                cufet_chan_node* nd = ch->head; ch->head = nd->next; if (!ch->head) ch->tail = NULL;
-                pthread_mutex_unlock(&ch->m);
-                *out = nd->val; *has = 1; free(nd); return best;
+                nd = ch->head; ch->head = nd->next; if (!ch->head) ch->tail = NULL;
+                taken = 1;
             }
-            if (!ch->head && ch->closed && ch->closed_stamp == bstamp) {
-                pthread_mutex_unlock(&ch->m);
-                *out = NULL; *has = 0; return best;
-            }
+            else if (!ch->head && ch->closed && ch->closed_stamp == bstamp) taken = 1;
+            if (taken) __atomic_store_n(&w.over, 1, __ATOMIC_SEQ_CST);
             pthread_mutex_unlock(&ch->m);
-            continue;
+            if (!taken) continue;
+            *out = nd ? nd->val : NULL; *has = nd != NULL;
+            free(nd); got = best;
+            break;
         }
-        if (cufet_interrupted) return -1;
+        if (!listed) { cufet_wait_on(&w); listed = 1; continue; }
+        int slept = 0;
         pthread_mutex_lock(&cufet_sel_m);
-        if (cufet_sel_gen == gen) {
-            struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
-            ts.tv_nsec += 50000000L; if (ts.tv_nsec >= 1000000000L) { ts.tv_sec++; ts.tv_nsec -= 1000000000L; }
-            pthread_cond_timedwait(&cufet_sel_c, &cufet_sel_m, &ts);
-        }
+        if (cufet_sel_gen == gen) slept = cufet_wait_nap(&cufet_sel_c, &cufet_sel_m);
         pthread_mutex_unlock(&cufet_sel_m);
+        if (slept) cufet_wait_check();
     }
+    int stuck = got < 0 && __atomic_load_n(&w.stuck, __ATOMIC_SEQ_CST);
+    if (listed) cufet_wait_off(&w);
+    if (stuck) cufet_raise(cufet_msgf("The automatic rabbit on line %d is waiting for a delivery that will never come: nothing else is still running "
+        "that could send one. Close a channel after the last 'Send', and its task gets void once it's empty.", line));
+    return got;
 }
 
 static void cufet_chan_free(cufet_chan* ch) {   /* frees un-received envelopes (teardown/close-with-pending) */
-    pthread_mutex_lock(&cufet_live_m);
-    for (int i = 0; i < cufet_nlive; i++) if (cufet_live_chans[i] == ch) { cufet_live_chans[i] = cufet_live_chans[--cufet_nlive]; break; }
-    pthread_mutex_unlock(&cufet_live_m);
     cufet_chan_node* n = ch->head; while (n) { cufet_chan_node* x = n->next; if (ch->freeval) ch->freeval(n->val); free(n); n = x; }
     pthread_mutex_destroy(&ch->m); pthread_cond_destroy(&ch->c); free(ch);
 }
 /* A channel made outside any rabbit (ruled 2026-11-30): it lives as long as the arena current where
    it was made, as a series made there does, and goes when that arena is popped (cufet_arena_on_pop).
-   NOT in the live registry: an exception unwind pops arenas, and that is what frees it — a registry
-   entry as well would let the unwind free it first and the pop free it again. */
+   NOT on this thread's list: an exception unwind pops arenas, and that is what frees it — on the list
+   as well, the unwind would free it first and the pop free it again. */
 static void cufet_chan_fin(void* p) { cufet_chan_free((cufet_chan*)p); }
 static cufet_chan* cufet_chan_new_in_arena(void (*freeval)(void*)) {
-    cufet_chan* ch = (cufet_chan*)malloc(sizeof(cufet_chan));
-    pthread_mutex_init(&ch->m, NULL); pthread_cond_init(&ch->c, NULL);
-    ch->head = ch->tail = NULL; ch->closed = 0; ch->freeval = freeval;
+    cufet_chan* ch = cufet_chan_make(freeval);
     cufet_arena_on_pop(cufet_arena_here(), cufet_chan_fin, ch);
     return ch;
 }
-/* Interrupt-teardown helper: free every still-live channel (the unwind longjmp'd past their frees). */
-static void cufet_free_all_chans(void) {
-    pthread_mutex_lock(&cufet_live_m);
-    while (cufet_nlive > 0) {
-        cufet_chan* ch = cufet_live_chans[--cufet_nlive];
-        cufet_chan_node* n = ch->head; while (n) { cufet_chan_node* x = n->next; if (ch->freeval) ch->freeval(n->val); free(n); n = x; }
-        pthread_mutex_destroy(&ch->m); pthread_cond_destroy(&ch->c); free(ch);
+/* The channels of this thread's rabbits above arena `level`: freed, or, when a value leaves with the
+   jump, handed to the arena it lands in, since the value may be one of them. */
+static void cufet_chans_leave(int level, int keep) {
+    while (cufet_mine && cufet_mine->arena > level) {
+        cufet_chan* ch = cufet_mine; cufet_mine = ch->mine;
+        if (keep) cufet_arena_on_pop(cufet_arenas[level], cufet_chan_fin, ch);
+        else cufet_chan_free(ch);
     }
-    pthread_mutex_unlock(&cufet_live_m);
 }
-/* Exception-unwind helper (E-prime): free channels registered AFTER a Try-entry snapshot — the
-   longjmp jumped past their rabbit teardown. Freeing from the top preserves snapshot indexing
-   (cufet_chan_free swap-removes; removing the last entry is a plain pop). */
-static void cufet_free_chans_from(int n) {
-    while (cufet_nlive > n) cufet_chan_free(cufet_live_chans[cufet_nlive - 1]);
+/* Interrupt-teardown helper: the unwind longjmp'd past the frees of this thread's channels. */
+static void cufet_free_all_chans(void) { cufet_chans_leave(-1, 0); }
+
+/* ── Starting tasks, and waiting for them ───────────────────────────────────── */
+static void* cufet_task_main(void* p) {
+    cufet_task* t = (cufet_task*)p;
+    if (t->after) {
+        cufet_wait w; memset(&w, 0, sizeof w);
+        w.prev = t->after;
+        cufet_wait_on(&w);
+        pthread_mutex_lock(&cufet_wait_m);
+        while (!t->after->ended) pthread_cond_wait(&cufet_ended_c, &cufet_wait_m);
+        pthread_mutex_unlock(&cufet_wait_m);
+        cufet_wait_off(&w);
+    }
+    if (!t->stage) cufet_fault_slot = &t->fault;
+    t->fn(t->arg);
+    pthread_mutex_lock(&cufet_wait_m);
+    t->ended = 1; cufet_nthreads--;
+    pthread_cond_broadcast(&cufet_ended_c);
+    pthread_mutex_unlock(&cufet_wait_m);
+    return NULL;
 }
-/* Rabbit teardown after a caught exception may see channels ALREADY freed at the catch — free
-   only if still registered (idempotent teardown; no double-free). */
-static void cufet_chan_free_if_live(cufet_chan* ch) {
-    pthread_mutex_lock(&cufet_live_m);
-    int live = 0;
-    for (int i = 0; i < cufet_nlive; i++) if (cufet_live_chans[i] == ch) { live = 1; break; }
-    pthread_mutex_unlock(&cufet_live_m);
-    if (live) cufet_chan_free(ch);
+static void cufet_task_start(int arena, void* (*fn)(void*), void* arg, cufet_rbox* box, int sequential, int stage) {
+    cufet_task* t = (cufet_task*)calloc(1, sizeof(cufet_task));
+    t->arena = arena; t->fn = fn; t->arg = arg; t->box = box; t->stage = stage;
+    if (sequential && cufet_kids && cufet_kids->arena == arena) t->after = cufet_kids;
+    /* Counted before it exists: the look must never find it missing and call the rest a dead end. */
+    pthread_mutex_lock(&cufet_wait_m); cufet_nthreads++; pthread_mutex_unlock(&cufet_wait_m);
+    if (pthread_create(&t->thr, NULL, cufet_task_main, t) != 0) {
+        fflush(stdout);
+        fprintf(stderr, "The system wouldn't start another task: too many are running at once.\n");
+        exit(1);
+    }
+    t->older = cufet_kids; cufet_kids = t;
+}
+/* Waits for this thread's tasks from arena `arena` up. Joining one twice is undefined. */
+static void cufet_tasks_join(int arena) {
+    if (!cufet_kids || cufet_kids->arena < arena) return;
+    cufet_wait w; memset(&w, 0, sizeof w);
+    w.kids = cufet_kids; w.arena = arena;
+    cufet_wait_on(&w);
+    for (cufet_task* t = cufet_kids; t && t->arena >= arena; t = t->older)
+        if (!t->joined) { pthread_join(t->thr, NULL); t->joined = 1; }
+    cufet_wait_off(&w);
+}
+static void cufet_tasks_free(int arena) {
+    while (cufet_kids && cufet_kids->arena >= arena) {
+        cufet_task* t = cufet_kids; cufet_kids = t->older;
+        if (t->box) cufet_rbox_free(t->box); else free(t->fault);   /* a box owns its task's fault */
+        free(t);
+    }
+}
+/* Every task fault a rabbit collected, in SPAWN order, once all its tasks are joined; NULL for none.
+   ★★ Spawn order, never completion order. Compiled tasks fail in whatever order the scheduler
+   gives and interpreted ones in cooperative order, so reporting them as they arrive would make
+   the same program print different text on each backend — a nondeterministic MESSAGE, which is
+   worse than the nondeterministic truncation it replaced because it looks deliberate.
+   ★★ READING A RESULT TAKES OWNERSHIP OF THE FAILURE. A task whose box an awaiter read is
+   that awaiter's business — the type system makes them deal with it — so reporting it here
+   too would announce every handled failure twice. A fire-and-forget task has no box and so
+   is never claimed.
+   ★ One fault reads exactly as it did before: the common case gains no ceremony. */
+static const char* cufet_tasks_faults(int arena) {
+    int count = 0; size_t need = 32; const char* only = NULL;
+    for (cufet_task* t = cufet_kids; t && t->arena >= arena; t = t->older)
+        if (t->fault && !(t->box && t->box->read)) { count++; need += strlen(t->fault) + 4; only = t->fault; }
+    if (count <= 1) return only;
+    char* b = (char*)cufet_arena_alloc(need);
+    /* The list is newest first, so written from the back. */
+    size_t at = need - 1; b[at] = 0;
+    for (cufet_task* t = cufet_kids; t && t->arena >= arena; t = t->older)
+        if (t->fault && !(t->box && t->box->read)) {
+            size_t n = strlen(t->fault);
+            at -= n; memcpy(b + at, t->fault, n);
+            at -= 3; memcpy(b + at, "\n  ", 3);
+        }
+    char head[32]; int hn = snprintf(head, sizeof head, "%d tasks failed.", count);
+    memmove(b + hn, b + at, need - at);
+    memcpy(b, head, (size_t)hn);
+    return b;
+}
+/* A rabbit's Done.: every task joined, then what went unhandled raised. The rabbit is the supervisor,
+   and this is the point where it has the whole picture and nothing is still running. */
+static void cufet_tasks_done(int arena) {
+    cufet_tasks_join(arena);
+    const char* faults = cufet_tasks_faults(arena);
+    if (faults) cufet_raise(faults);
+}
+/* And after that, once its own names are unmade: its boxes and channels. */
+static void cufet_tasks_over(int arena) {
+    cufet_tasks_free(arena);
+    cufet_chans_leave(arena - 1, 0);
+}
+/* A jump out of this thread's rabbits above arena `level`: `Return`, `Stop`, `Skip` or a failure. Each
+   ends as it would have at its Done., the innermost first. `keep`: see cufet_chans_leave. */
+static void cufet_tasks_leave(int level, int keep) {
+    while (cufet_kids && cufet_kids->arena > level) {
+        int arena = cufet_kids->arena;
+        cufet_tasks_join(arena);
+        const char* faults = cufet_tasks_faults(arena);
+        if (faults) {
+            /* Raised where the rabbit ends, so past any `Try` still open inside it. */
+            while (cufet_exc_top >= 0 && cufet_exc_arena[cufet_exc_top] >= arena) cufet_exc_top--;
+            cufet_raise(faults);
+        }
+        cufet_tasks_free(arena);
+    }
+    cufet_chans_leave(level, keep);
+}
+static void cufet_tasks_drop(int level) {
+    cufet_tasks_join(level + 1);
+    cufet_tasks_free(level + 1);
+    cufet_chans_leave(level, 0);
 }
 /* Task pipes (CONC.D): each stage runs as its own thread connected by channels. `output <v>` and
    `for each … from the input` inside a stage read these THREAD-LOCAL implicit channels — mirroring
@@ -3575,6 +3795,8 @@ static void* cufet_pipe_stage(void* argp) {
     free(a);
     return NULL;
 }
+#else
+static void cufet_tasks_drop(int level) { (void)level; }
 #endif
 
 """;

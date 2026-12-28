@@ -113,10 +113,10 @@ Pull books on collections, and the c-language.
     Done.
 
     /// What every way out of a block undoes, in order.
-    Bind c-language axiom to c-all-leaving, given (the c-language axiom unmakers, the c-language axiom frames, the c-language axiom rabbits, the c-language axiom files):
-        Define c-language all-left, given (the c-language axiom unmakers, the c-language axiom frames, the c-language axiom rabbits, the c-language axiom files),
-            as [the unmakers the frames the rabbits the files].
-        Return all-left on (unmakers, frames, rabbits, files).
+    Bind c-language axiom to c-all-leaving, given (the c-language axiom tasks, the c-language axiom unmakers, the c-language axiom frames, the c-language axiom rabbits, the c-language axiom files):
+        Define c-language all-left, given (the c-language axiom tasks, the c-language axiom unmakers, the c-language axiom frames, the c-language axiom rabbits, the c-language axiom files),
+            as [the tasks the unmakers the frames the rabbits the files].
+        Return all-left on (tasks, unmakers, frames, rabbits, files).
     Done.
 
     /// What a failable call's block ends on: its value, or nothing when it has none.
@@ -148,6 +148,7 @@ Pull books on collections, and the c-language.
         Define c-language jumped, given (the term type-c, the c-language axiom written, the term failure-name, the c-language axiom leaving, the term handler, the c-language axiom value),
             as [({ the type-c cf_r = the written; if (!cf_r.ok) { the failure-name = cf_r.failure; the leaving goto the handler; } the value; })].
         Define leaving as cast c-all-leaving on (
+            cast one's c-leaving-tasks on (the entry for "%try-rabbit" in one's kinds but void is "0"),
             cast one's c-leaving-unmakers on (the entry for "%try-um" in one's kinds but void is ""),
             cast one's c-leaving on (the entry for "%try-exc" in one's kinds but void is "0"),
             cast one's c-leaving-rabbits on (the entry for "%try-rabbit" in one's kinds but void is "0"),
@@ -164,7 +165,7 @@ Pull books on collections, and the c-language.
         If cast is-failable on (outer) is false, return a failure (cast not-built on ("passing a failure off from where nothing can fail")).
         Define c-language passed-off, given (the term type-c, the c-language axiom written, the c-language axiom leaving, the term fail, the c-language axiom value),
             as [({ the type-c cf_r = the written; if (!cf_r.ok) { the leaving cufet_alloc_override = cf_fo; return the fail(cf_r.failure); } the value; })].
-        Define leaving as cast c-all-leaving on (cast one's c-leaving-unmakers on ("0"), cast one's c-leaving on ("0"),
+        Define leaving as cast c-all-leaving on (cast one's c-leaving-tasks on ("0"), cast one's c-leaving-unmakers on ("0"), cast one's c-leaving on ("0"),
             cast one's c-leaving-rabbits on ("0"), cast one's c-leaving-files on ("0")).
         Return passed-off on (cast failable-c-name on (kind), written, leaving, "{cast failable-c-name on (outer)}_fail", cast c-unwrapped-value on (kind)).
     Done.
@@ -415,7 +416,7 @@ Pull books on collections, and the c-language.
         If cast one's current-try is not "":
             Define c-language failable-name-piped-form, given (the term failable-c-name, the c-language axiom piped-c, the term current-try-cf-failure, the c-language axiom leaving, the term current-try-cf-try, the c-language axiom shown),
                 as [{ the failable-c-name cf_pr = the piped-c; if (!cf_pr.ok) { the current-try-cf-failure = cf_pr.failure; the leaving goto the current-try-cf-try; } the shown }].
-            Cast one's put on (failable-name-piped-form on (cast failable-c-name on (kind), piped-c, "cf_failure_{cast one's current-try}", cast c-all-leaving on (cast one's c-leaving-unmakers on (the entry for "%try-um" in one's kinds but void is ""), cast one's c-leaving on (the entry for "%try-exc" in one's kinds but void is "0"), cast one's c-leaving-rabbits on (the entry for "%try-rabbit" in one's kinds but void is "0"), cast one's c-leaving-files on (the entry for "%try-files" in one's kinds but void is "0")), "cf_try_{cast one's current-try}", shown)).
+            Cast one's put on (failable-name-piped-form on (cast failable-c-name on (kind), piped-c, "cf_failure_{cast one's current-try}", cast c-all-leaving on (cast one's c-leaving-tasks on (the entry for "%try-rabbit" in one's kinds but void is "0"), cast one's c-leaving-unmakers on (the entry for "%try-um" in one's kinds but void is ""), cast one's c-leaving on (the entry for "%try-exc" in one's kinds but void is "0"), cast one's c-leaving-rabbits on (the entry for "%try-rabbit" in one's kinds but void is "0"), cast one's c-leaving-files on (the entry for "%try-files" in one's kinds but void is "0")), "cf_try_{cast one's current-try}", shown)).
             Return.
         Done.
         Define c-language failable-name-piped-form-2, given (the term failable-c-name, the c-language axiom piped-c, the c-language axiom shown),
@@ -457,7 +458,7 @@ Pull books on collections, and the c-language.
     /// that, so a fault in it is still caught.
     Bind c-language axiom to c-return unto emitter, given (the c-language axiom value):
         Define c-language override-put-back, given (the c-language axiom leaving), as [the leaving cufet_alloc_override = cf_fo; ].
-        Define leaving as override-put-back on (cast c-all-leaving on (cast one's c-leaving-unmakers on ("0"), cast one's c-leaving on ("0"),
+        Define leaving as override-put-back on (cast c-all-leaving on (cast one's c-leaving-tasks on ("0"), cast one's c-leaving-unmakers on ("0"), cast one's c-leaving on ("0"),
             cast one's c-leaving-rabbits on ("0"), cast one's c-leaving-files on ("0"))).
         Define c-language left-empty, given (the c-language axiom leaving), as [{ the leaving return; }].
         If cast is-no-c on (value), return left-empty on (leaving).
@@ -470,6 +471,7 @@ Pull books on collections, and the c-language.
     /// `Stop` or `Skip` — closing the exception `Try`s opened inside the loop it leaves.
     Bind c-language axiom to c-loop-jump unto emitter, given (the c-language axiom jump):
         Define leaving as cast c-all-leaving on (
+            cast one's c-leaving-tasks on (the entry for "%loop-rabbit" in one's kinds but void is "0"),
             cast one's c-leaving-unmakers on (the entry for "%loop-um" in one's kinds but void is ""),
             cast one's c-leaving on (the entry for "%loop-exc" in one's kinds but void is "0"),
             cast one's c-leaving-rabbits on (the entry for "%loop-rabbit" in one's kinds but void is "0"),

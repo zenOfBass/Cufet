@@ -223,9 +223,19 @@ export type Step =
     | { kind: 'raspberries' }
     /** A third rabbit hops in between the bushes, counts the berries on each of these, all at once, and goes. */
     | { kind: 'count'; bushes: ('left' | 'right')[] }
+    /** Water runs along the front of the garden, from the left. If it was shut off, it comes back. */
+    | { kind: 'stream' }
+    /**
+     * A third rabbit goes up along the water, out of sight, and these things come down it, in this order. The
+     * first `caught` of them are taken out in the middle, and the others go by. With `closed`, the water is
+     * shut off behind the last of them.
+     */
+    | { kind: 'float'; things: ('pear' | 'apple' | 'boot')[]; caught: number; closed?: true }
+    /** Hopper hops to the first thing that was taken out of the water, and has a bite of it. */
+    | { kind: 'taste' }
     /** One way or the other, by what the last program the player ran printed. */
     | { kind: 'either'; when: (last: Attempt) => boolean; then: Step[]; otherwise: Step[] }
-    /** Both rabbits hop to the strawberries, the lettuces, the basket or the bush on the right, and eat every ripe one. */
+    /** Both rabbits hop to the strawberries, the lettuces, the basket, the bush on the right or what came out of the water, and eat every ripe one. */
     | { kind: 'feast'; heads?: (last: Attempt) => number }
     /** The rest of the day and the night go by, over the garden, and it is the next morning. */
     | { kind: 'night' }

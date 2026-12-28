@@ -614,6 +614,7 @@ public sealed partial class Interpreter
 
         EnterScope();
         bool finished = false;
+        if (trySt.ExceptionHandler != null) _catching++;
         try
         {
             foreach (var s in trySt.Body)
@@ -630,6 +631,7 @@ public sealed partial class Interpreter
         }
         finally
         {
+            if (trySt.ExceptionHandler != null) _catching--;
             // A body that ran to its end hands what it made to the enclosing block when the checker
             // keeps those names (TypeChecker.KeepsBodyNames) — unmade there, as if written there.
             if (finished && TypeChecker.KeepsBodyNames(trySt)) ExitScopeIntoEnclosing();

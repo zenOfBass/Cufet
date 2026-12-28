@@ -14,16 +14,20 @@ public sealed partial class Interpreter
 
         // Yield cooperatively until the task's C# Task is complete.
         // If already done (completed task or double-await), returns immediately.
+        // ★ Read BEFORE the wait, and so before anything it can throw, because a fault is exactly the
+        // case that matters: the awaiter is taking this failure whether it handles it or lets it
+        // travel, and either way the rabbit's join must not announce it again.
+        handle.WasRead = true;
         if (!task.IsCompleted)
         {
-            _scheduler!.DrainUntil(() => task.IsCompleted || _interruptRequested);
+            _scheduler!.DrainUntil(new CufetScheduler.Waiting
+            {
+                Ready = () => task.IsCompleted || _interruptRequested,
+                By    = _runningTask,
+                On    = handle,
+            });
             if (_interruptRequested) throw new InterruptUnwind();
         }
-
-        // ★ Read BEFORE the rethrow below, because a fault is exactly the case that matters: the
-        // awaiter is taking this failure whether it handles it or lets it travel, and either way
-        // the rabbit's join must not announce it again.
-        handle.WasRead = true;
 
         // Re-throw any RuntimeException (or other fault) from the task body.
         // ReturnException is caught in RunTaskBody and stored on the handle — not faulted.

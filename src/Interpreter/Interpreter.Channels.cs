@@ -28,19 +28,48 @@ public sealed partial class Interpreter
     private void ExecuteSendStatement(SendStatement ss)
     {
         var chan = (ChannelValue)Evaluate(ss.Channel);
-        if (chan.IsClosed)
-            throw new RuntimeException(
-                $"Send through a closed channel on line {ss.Line}. " +
-                "'Close ch.' signals no more values — sending after closing is a logic error.");
-        chan.Enqueue(DeepCopyForChannel(Evaluate(ss.Value)), ++_channelStamp);
+        var value = DeepCopyForChannel(Evaluate(ss.Value));
+        if (chan.IsClosed) throw new RuntimeException(SentAfterClose(NameOf(ss.Channel), ss.Line));
+        chan.Enqueue(value, ++_channelStamp);
     }
+
+    // The channel's name for a message, or null when it is not a plain variable.
+    // ★ The first three messages are the compiled program's words too: cufet_chan_send,
+    // cufet_never_comes and cufet_none_comes in CodeGenerator.Runtime.cs.
+    private static string? NameOf(IExpression channel) => (channel as VariableReference)?.Name;
+
+    private static string SentAfterClose(string? name, int line) => name != null
+        ? $"'{name}' is closed, so nothing more can be sent through it on line {line}. 'Close {name}.' goes after the last 'Send'."
+        : $"This channel is closed, so nothing more can be sent through it on line {line}. 'Close' goes after the last 'Send'.";
+
+    private static string NeverComes(string? name, int line) => name != null
+        ? $"The delivery from '{name}' on line {line} will never come: nothing else is still running that could send one. " +
+          $"Write 'Close {name}.' after the last 'Send', and a delivery is void once '{name}' is empty."
+        : $"The delivery on line {line} will never come: nothing else is still running that could send one. " +
+          "Close the channel after the last 'Send', and a delivery is void once it's empty.";
+
+    private static string NoneComes(int line) =>
+        $"The automatic rabbit on line {line} is waiting for a delivery that will never come: nothing else is still running " +
+        "that could send one. Close a channel after the last 'Send', and its task gets void once it's empty.";
+
+    // The interpreter's alone: what waits is let in by something that could go on, and can't until it does.
+    private static string OutOfTurns(string? name, int line) =>
+        $"The delivery {(name != null ? $"from '{name}' " : "")}on line {line} hasn't come, and the rest of this program can't go on until it does. " +
+        "Run without being built, a program's tasks take turns, and the last one to wait has to go on first. " +
+        "Built with 'cufet build', they all run at the same time.";
 
     private object EvaluateDeliveryExpression(DeliveryExpression de)
     {
         var chan = (ChannelValue)Evaluate(de.Channel);
         if (chan.HasValue) return chan.Dequeue();
         if (chan.IsClosed) return VoidValue.Instance;
-        _scheduler!.DrainUntil(() => chan.HasValue || chan.IsClosed || _interruptRequested);
+        _scheduler!.DrainUntil(new CufetScheduler.Waiting
+        {
+            Ready      = () => chan.HasValue || chan.IsClosed || _interruptRequested,
+            NeverComes = NeverComes(NameOf(de.Channel), de.Line),
+            OutOfTurns = OutOfTurns(NameOf(de.Channel), de.Line),
+            By         = _runningTask,
+        });
         if (_interruptRequested) throw new InterruptUnwind();
         return chan.HasValue ? chan.Dequeue() : (object)VoidValue.Instance;
     }

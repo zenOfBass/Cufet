@@ -929,6 +929,11 @@ public sealed partial class Interpreter
             // only because it could not be reached without a `Yield.` or a blocking call.
             WasInterrupted = true;
         }
+        catch (CufetScheduler.OutOfTurnsUnwind e)
+        {
+            // Uncatchable on the way here, and an ordinary message to whoever ran the program.
+            throw new RuntimeException(e.Message);
+        }
         finally { _scheduler = null; }
     }
 

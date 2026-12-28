@@ -64,10 +64,30 @@ public sealed partial class Interpreter
             Scope[prs.Name] = new RabbitValue(prs.Name);
         try
         {
-            foreach (var s in prs.Body)
-                Execute(s);
+            try
+            {
+                foreach (var s in prs.Body)
+                    Execute(s);
+            }
+            // ★ Left early, a rabbit waits for its tasks all the same (DESIGN, *Concurrency is
+            // structured*). They were dropped unrun here, and ran on in the compiled program with
+            // their rabbit's memory gone, which could crash it (2026-12-28).
+            catch (RuntimeException) when (myTasks.Count > 0)
+            {
+                // The exception is what the program hears about, so their own go unsaid. One nothing
+                // catches ends the program where it is, and there is nothing to finish for.
+                if (_catching > 0 || _taskBodyDepth > 0) _scheduler!.FinishTasks([.. myTasks]);
+                throw;
+            }
+            catch (Exception e) when (myTasks.Count > 0
+                                      && e is ReturnException or StopException or SkipException
+                                              or FailureUnwind or SuppressSignal)
+            {
+                _scheduler!.JoinTasks([.. myTasks], [.. myHandles]);
+                throw;
+            }
             if (myMode.Alternatives.Count > 0)
-                StartChosenAlternative(myMode, myTasks, myHandles);
+                StartChosenAlternative(myMode, prs.Line);
             // Join all spawned tasks before releasing the scope. This is the structured
             // guarantee: tasks cannot outlive their rabbit. The scope is still open here,
             // so task bodies can access rabbit-local variables.
@@ -142,7 +162,7 @@ public sealed partial class Interpreter
     // ★ Two tasks waiting on the same channel see the same item; the one written first takes it.
     // ★★ The chosen task runs HERE, on the rabbit's own flow, as an Occam ALT's branch does: nothing
     // runs beside it, so it is ordinary code and may change the names around it.
-    private void StartChosenAlternative(RabbitMode mode, List<Task> tasks, List<TaskHandle?> handles)
+    private void StartChosenAlternative(RabbitMode mode, int line)
     {
         var alternatives = mode.Alternatives;
         int Chosen()
@@ -154,7 +174,13 @@ public sealed partial class Interpreter
         }
         if (Chosen() < 0)
         {
-            _scheduler!.DrainUntil(() => Chosen() >= 0 || _interruptRequested);
+            _scheduler!.DrainUntil(new CufetScheduler.Waiting
+            {
+                Ready      = () => Chosen() >= 0 || _interruptRequested,
+                NeverComes = NoneComes(line),
+                OutOfTurns = OutOfTurns(null, line),
+                By         = _runningTask,
+            });
             if (_interruptRequested) throw new InterruptUnwind();
         }
         var (channel, binder, body) = alternatives[Chosen()];
@@ -172,6 +198,9 @@ public sealed partial class Interpreter
     {
         EnterScope();
         _taskBodyDepth++;
+        // An automatic rabbit's chosen task runs as part of whatever pulled the rabbit.
+        var before = _runningTask;
+        if (delivery == null) _runningTask = handle;
         if (captured != null)
             foreach (var (name, value) in captured) Scope[name] = value;
         if (delivery is { } d) Scope[d.Name] = d.Value;
@@ -193,9 +222,8 @@ public sealed partial class Interpreter
         {
             // ★ A task that fails closes every channel it captured, as if it had written `Close`.
             // Whoever waits on one then gets void, as from any closed channel, and reaches the
-            // rabbit's `Done.`, where this fault is reported. Left open, the wait could never end:
-            // the scheduler gave up with a .NET "channel deadlock" and the task's own message was
-            // lost, and compiled the program hung (2026-11-19, found by fuzz_cufet.py; DESIGN,
+            // rabbit's `Done.`, where this fault is reported. Left open, the wait could never end,
+            // and the task's own message was lost behind it (2026-11-19, found by fuzz_cufet.py; DESIGN,
             // *What 1.0 promises*).
             if (captured != null)
                 foreach (var value in captured.Values)
@@ -205,6 +233,7 @@ public sealed partial class Interpreter
         finally
         {
             _taskBodyDepth--;
+            _runningTask = before;
             ExitScope();
         }
     }
@@ -212,4 +241,11 @@ public sealed partial class Interpreter
     // How many task bodies are running, innermost-first. Task bodies nest like calls — another
     // task only ever runs inside a drain this one started — so a counter is enough.
     private int _taskBodyDepth;
+
+    // The named task whose body is running, so that a wait for its result can be matched with what
+    // it is itself waiting for (CufetScheduler.Waiting). Null outside one, and in an unnamed task.
+    private TaskHandle? _runningTask;
+
+    // How many `Try`s with `In case of exception` are open: whether an exception will be caught.
+    private int _catching;
 }

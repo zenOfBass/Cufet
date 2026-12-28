@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { failure } from './failure'; export { modules } from './modules'; export { files } from './files'; export { input } from './input'; export { rabbits } from './rabbits'; export { tasks } from './tasks'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS, filesNamed, withoutFiles, runAfter } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { failure } from './failure'; export { modules } from './modules'; export { files } from './files'; export { input } from './input'; export { rabbits } from './rabbits'; export { tasks } from './tasks'; export { channels } from './channels'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS, filesNamed, withoutFiles, runAfter } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -102,6 +102,37 @@ function play(step, code, wanted) {
 
 // The programs from the drafts' "Reactions" tables, keyed by each reaction's `case`.
 const SAMPLES = {
+    // Channels (2026-12-28).
+    'another word for Close': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Shut the water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'a Close with a word too many': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close the channel water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'closed before the last Send': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Close water.\n        Send "a pear" through water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'a loop over the water': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    For each thing in water, repeat:\n        State thing.\n    Done.\nDone.',
+    'a loop that counts': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    Repeat 3 times:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'a Define in the loop': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        Define arrival as the delivery from water.\n    Done.\nDone.',
+    'another word for void': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not nothing, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'a loop with no question about arrival': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'an until at the top': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    Repeat until arrival is void:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'something else sent': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Send "an apple" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'the first thing said twice': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    State arrival.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'a hole that might be void': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State "{arrival}!".\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'the whole channel': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes water.\n    Done.\nDone.',
+    'another way to ask for a delivery': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the next delivery.\n    Done.\nDone.',
+    'asked for when the water has gone': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\nDone.\nWhile arrival is not void, repeat:\n    State arrival.\n    The arrival becomes the delivery from water.\nDone.',
+    'a loop or a rabbit with no Done': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\nDone.',
+    'things typed out': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    State "a boot".\n    State "an apple".\n    State "a pear".\nDone.',
+    'closed after the loop': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\n    Close water.\nDone.',
+    'never closed': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'the question the wrong way round': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'nothing said of what came': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n    Done.\n    Define arrival as the delivery from water.\nDone.',
+    'the first thing missed': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        The arrival becomes the delivery from water.\n        State arrival.\n    Done.\nDone.',
+    'a delivery asked for and not kept': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    State arrival.\n    While the delivery from water is not void, repeat:\n        State the delivery from water.\n    Done.\nDone.',
+    'void said at the end': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    State arrival.\n    State the delivery from water.\n    State the delivery from water.\n    State the delivery from water.\nDone.',
+    'only the first thing': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    If arrival is not void, state arrival.\nDone.',
+    'some of it left in the water': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    State arrival.\n    State the delivery from water.\nDone.',
+    'taken out one by one': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    State arrival.\n    State the delivery from water.\n    State the delivery from water.\nDone.',
+    'closed from down here': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n    Done.\n    Define arrival as the delivery from water.\n    Close water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'never asks if that is all': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    Define turn as 0.\n    While turn is less than 3, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n        The turn becomes turn + 1.\n    Done.\nDone.',
+    // End of Channels.
     // Files (2026-12-27). Each is run morning after morning, for as long as it is right so far.
     'every day said on the way': 'Try to:\n    Append "x\\n" to the file "days.txt".\n    Define n as 0.\n    For each line in read all lines from the file "days.txt", repeat:\n        The n becomes n + 1.\n        State "Day {n}.".\n    Done.\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     'the third day, and the If said no': 'Try to:\n    Append "x\\n" to the file "days.txt".\n    Define n as the number of read all lines from the file "days.txt".\n    State "Day {n}.".\n    If n is greater than 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
@@ -815,6 +846,20 @@ const SAMPLES = {
 
 // What finishes each exercise and Parsons problem, in the order they come in the lesson.
 const DONE = {
+    channels: [
+        [
+            'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+            'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    Repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    until arrival is void.\nDone.',
+            'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While true, repeat:\n        If arrival is void, stop.\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+            'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State "Here comes {arrival but void is ""}!".\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+            'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        If arrival is not void, state "It\'s {arrival}!".\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+            'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes a delivery from water.\n    Done.\nDone.\nState "That\'s all!".',
+            'Pull a rabbit.\n    Define the channel of text water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define the voidable text arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+            'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Repeat:\n        Define arrival as the delivery from water.\n        If arrival is void, stop.\n        State arrival.\n    until false.\nDone.',
+            'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close the water.\n    Done.\n    Define arrival as the delivery from water.\n    While the arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+            'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    Define basket as a series of text.\n    While arrival is not void, repeat:\n        Insert arrival but void is "" into basket.\n        The arrival becomes the delivery from water.\n    Done.\n    For each thing in basket, state thing.\nDone.',
+        ],
+    ],
     lesson1: [
         ['State "Hello, Grace!".', 'State "Hello, Grace.".'],
         ['State "Hello, Hopper!".'],
@@ -1459,6 +1504,53 @@ test('tasks: the berries on the bushes are the berries in the program', () => {
     assert.equal(counts, 2);
 });
 
+// The same for Channels: each of these says all three things and leaves one part of the task out.
+test('channels: the right words are not enough', () => {
+    const step = lessons.channels.steps.find(s => s.kind === 'exercise');
+    const sends = step.goal.map(thing => `Send "${thing}" through water.\n`).join(''), close = 'Close water.\n';
+    const head = 'Pull a rabbit.\nDefine water as a channel of text.\nHave rabbit start a task:\n', first = 'Define arrival as the delivery from water.\n';
+    const next = 'State arrival.\nThe arrival becomes the delivery from water.\n', loop = `While arrival is not void, repeat:\n${next}Done.\n`;
+    for (const [rule, body] of [
+        ['closing it in the task', `${sends}Done.\n${first}${close}${loop}`],
+        ['a loop', `${sends}${close}Done.\n${first}If arrival is not void, state arrival.\nState the delivery from water.\nState the delivery from water.\n`],
+        ['asking whether there is nothing left', `${sends}${close}Done.\n${first}Define turn as 0.\nWhile turn is less than 3, repeat:\n${next}The turn becomes turn + 1.\nDone.\n`],
+        ['saying what came', `${sends}${close}Done.\n${first}Define things as a series of text with ("a boot", "an apple", "a pear").\nFor each thing in things, state thing.\nWhile arrival is not void, repeat:\nThe arrival becomes the delivery from water.\nDone.\n`],
+    ]) {
+        const tried = attempt(`${head}${body}Done.`);
+        assert.deepEqual(linesOf(tried), step.goal, `${rule}: this must say the goal, or it proves nothing\n${tried.output}`);
+        assert.equal(lessons.respond(step, tried).done, false, `accepted without ${rule}`);
+    }
+});
+
+test('channels: what is started is part of the answer, and run as it is, it gets the reply that fits', () => {
+    const step = lessons.channels.steps.find(s => s.kind === 'exercise'), start = startOf(lessons.channels).split('\n');
+    const answer = step.hints.at(-1)[0].answer.split('\n');
+    const typed = answer.filter(line => !start.includes(line) || /^    Done\.$/.test(line));
+    assert.deepEqual(answer.filter(line => start.includes(line)).filter((line, i, all) => line !== '    Done.' || all.indexOf(line) === i), start, 'the answer goes on from what is started');
+    assert.equal(typed.length - 1, 5, 'how much there is to type');          // less the task's own Done
+    assert.equal(lessons.respond(step, attempt(start.join('\n'))).reaction?.case, 'nothing said of what came');
+});
+
+// What comes down the water on the stage is what the program on screen sends, in that order; what is taken
+// out is what it says; and the water runs dry when the program closes it.
+test('channels: the things in the water are the things in the program', () => {
+    const { steps } = lessons.channels;
+    let code = '', floats = 0;
+    for (const at of steps) {
+        if (at.kind === 'write') code = at.code;
+        if (at.kind === 'exercise') code = at.hints.at(-1)[0].answer;
+        for (const float of [at, ...(at.then ?? [])].filter(step => step.kind === 'float')) {
+            floats++;
+            const sent = [...code.matchAll(/Send "an? (\w+)"/g)].map(m => m[1]);
+            assert.deepEqual(float.things, sent, code);
+            assert.equal(float.closed === true, /Close water/.test(code), code);
+            assert.deepEqual(linesOf(attempt(code)).slice(0, float.caught).map(line => line.replace(/^an? /, '')), sent.slice(0, float.caught));
+            assert.equal(linesOf(attempt(code)).filter(line => /^an? \w+$/.test(line)).length, float.caught, code);
+        }
+    }
+    assert.equal(floats, 4);
+});
+
 // The same for Reading input: each of these says the right thing when the answer is 2.
 test('input: the right words are not enough', () => {
     const step = lessons.input.steps.find(s => s.kind === 'exercise');
@@ -1545,7 +1637,7 @@ test('the bubbles: code is shown exactly as it is written', () => {
     assert.ok(checked > 500, `only ${checked} lines were checked`);
 });
 
-for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions', 'books', 'failure', 'modules', 'files', 'input', 'rabbits', 'tasks']) {
+for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions', 'books', 'failure', 'modules', 'files', 'input', 'rabbits', 'tasks', 'channels']) {
     test(`${name}: every reaction is what its sample gets`, () => {
         for (const step of lessons[name].steps) {
             if (step.kind !== 'exercise' && step.kind !== 'parsons') continue;

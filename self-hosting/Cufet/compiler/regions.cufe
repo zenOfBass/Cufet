@@ -270,7 +270,7 @@ Pull books on collections, and the c-language.
         Done.
         In one's kinds, the entry for "%rabbit" becomes "{cast one's rabbits-open + 1}".
         In one's kinds, the entry for "%rabbits" becomes "{the entry for "%rabbits" in one's kinds but void is ""},{label}".
-        // A rabbit in a program that starts tasks keeps their slots, and joins them at its `Done`.
+        // A rabbit in a program that starts tasks joins them at its `Done`.
         Define keeps-tasks as statement's kind is "PullRabbitStatement" and (the entry for "%tasks" in one's inferred) is not void.
         // How its tasks compose: "automatic", "sequential", or "" for all at once.
         Define mode as "".
@@ -278,7 +278,7 @@ Pull books on collections, and the c-language.
             If cast is-nothing on (cast field-of on (statement, 5)) is false, the mode becomes cast unquoted on (cast field-of on (statement, 5)).
         Done.
         If keeps-tasks:
-            Cast one's put on (cast c-task-slots on (label)).
+            Cast one's put on (cast c-task-region on (label)).
             If mode is "automatic":
                 Cast one's put on (cast c-offered-slots on (label)).
                 // Each task it offers is known by its place, so its `Have` line can say which it is.
@@ -304,7 +304,7 @@ Pull books on collections, and the c-language.
         // ★ An automatic rabbit chooses here, at its `Done` — with its own names still in scope,
         // since the chosen body runs as its own code.
         If keeps-tasks and mode is "automatic", cast one's emit-offered-choice on (statement, label) or pass the failure off.
-        If keeps-tasks, cast one's line on (cast c-task-teardown on (label, mode)).
+        If keeps-tasks, cast one's line on (cast c-task-teardown on (label)).
         // Unmade after its tasks are joined: they may still be reading what it made.
         Cast one's closing-scope on (begun).
         The one's indent becomes outer.
@@ -316,6 +316,15 @@ Pull books on collections, and the c-language.
         Otherwise:
             Cast one's put on ([cufet_arena_pop();]).
         Done.
+    Done.
+
+    /// The C that waits for the tasks of the rabbits opened since `depth`, and keeps their channels
+    /// with what else they hold — or "".
+    Bind c-language axiom to c-leaving-tasks unto emitter, given (the text depth):
+        Define left as cast one's rabbits-open - (depth converted to number but void is 0).
+        If left is less than 1 or (the entry for "%tasks" in one's inferred) is void, return [].
+        Define c-language tasks-left, given (the number left), as [cufet_tasks_leave(cufet_arena_top - the left, 1); ].
+        Return tasks-left on (left).
     Done.
 
     /// The C that leaves the rabbits opened since `depth`, keeping what they hold — or "".

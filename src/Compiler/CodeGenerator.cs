@@ -345,6 +345,13 @@ public sealed partial class CodeGenerator
         return k > 0 ? string.Concat(Enumerable.Repeat(merge ? "cufet_arena_merge_down(); " : "cufet_arena_pop(); ", k)) : "";
     }
 
+    // The tasks of the rabbits a jump to `toDepth` leaves, waited for, and their channels freed (or
+    // kept with the arenas, when a value leaves with the jump). "" where no rabbit is left.
+    private string TasksLeaveStmt(int toDepth, bool keep) =>
+        _usesConcurrency && _rabbitDepth > toDepth
+            ? $"cufet_tasks_leave(cufet_arena_top - {_rabbitDepth - toDepth}, {(keep ? 1 : 0)}); "
+            : "";
+
     // `lvalue = cufet_arena_str_at(<dest>, lvalue); ` — moves an arena-templated failure string out
     // to the arena the jump lands in. Emitted only when arena levels are actually being unwound.
     private string ArenaStrCopyTo(int toDepth, params string[] lvalues) =>
@@ -452,10 +459,12 @@ public sealed partial class CodeGenerator
 
     // ── One ownership story: every nonlocal exit releases the same four things ─────────────────
     //
-    // ★★ There are FOUR kinds of thing a jump out of a block has to release — unmakers, open
-    // files, exception pads, rabbit arenas — and they are always released in that order. That is
-    // not four rules: it is one rule with four parts, and it used to be written out longhand at
-    // every jump site. Nine sites, four parts each, nothing checking they agreed.
+    // ★★ There are FIVE kinds of thing a jump out of a block has to release — a rabbit's tasks,
+    // unmakers, open files, exception pads, rabbit arenas — and they are always released in that
+    // order. That is not five rules: it is one rule with five parts, and it used to be written out
+    // longhand at every jump site. Nine sites, four parts each, nothing checking they agreed. (The
+    // tasks were in none of them, so a rabbit left early left its tasks running on its dead frame,
+    // 2026-12-28.)
     //
     // They did not agree. `FailureGotoBody`'s own comment records the first time — "three of the
     // four were already out of step when arenas were added" — and it fixed that for FAILURE gotos
@@ -484,13 +493,16 @@ public sealed partial class CodeGenerator
     /// The releases a jump to <paramref name="point"/> must make, in the one correct order.
     /// </summary>
     /// <remarks>
-    /// ⚠ The ORDER is load-bearing and is why this is one function. Unmakers run first, because a
+    /// ⚠ The ORDER is load-bearing and is why this is one function. Tasks are waited for first, as at
+    /// a rabbit's `Done.`, since a task may be using all the rest; and a fault of theirs is raised
+    /// there, before any `Try` the rabbit is in is uninstalled. Unmakers run next, because a
     /// destructor body is Cufet code that may still read what the later steps free. Arenas go last,
     /// for the same reason. <paramref name="mergeArenas"/> is for a return whose VALUE points into
     /// a region being left — it merges outward instead of popping. See ReturnCarriesArenaData.
     /// </remarks>
     private string UnwindTo(CleanupPoint point, bool mergeArenas = false) =>
-        UnmakerRunStmt(point.UnmakerSnap)
+        TasksLeaveStmt(point.RabbitDepth, mergeArenas)
+      + UnmakerRunStmt(point.UnmakerSnap)
       + FileCleanupStmts(point.FileDepth)
       + ExcPopStmts(point.ExcDepth)
       + ArenaPopStmts(point.RabbitDepth, mergeArenas);
@@ -538,7 +550,7 @@ public sealed partial class CodeGenerator
     private readonly HashSet<string> _closureOps = new();
     private readonly StringBuilder _taskFns = new();
     private int _taskCounter;
-    private readonly List<string> _rabbitCtx = new();   // suffix N of cf_thr{N}/cf_chan{N} per open rabbit
+    private readonly List<string> _rabbitCtx = new();   // suffix N of cf_region{N} per open rabbit
     // The mode each open rabbit was pulled with ("automatic", "sequential", or null), by suffix.
     private readonly Dictionary<string, string?> _rabbitCtxMode = new();
     // What each automatic rabbit was offered, by suffix: the task's id and its statement.
@@ -1765,9 +1777,14 @@ public sealed partial class CodeGenerator
         string ctx = _rabbitCtx[^1];
         int id = _freshId++;
         string tmp = $"cf_ch{id}";
-        _preEmits.Add($"cufet_chan* {tmp} = cufet_chan_new({ChanFreeEnv(cc.ElementType)}); cf_chan{ctx}[cf_nchan{ctx}++] = {tmp};");
+        _preEmits.Add($"cufet_chan* {tmp} = cufet_chan_new({ChanFreeEnv(cc.ElementType)}, cf_region{ctx});");
         return tmp;
     }
+
+    // The channel as the program calls it, for a message about it, or NULL when it is not a plain
+    // variable. Interpreter.NameOf is the same question.
+    private static string ChannelName(IExpression channel) =>
+        channel is VariableReference v ? $"\"{v.Name}\"" : "NULL";
 
     // `the delivery from ch` → voidable T: blocking receive; void when empty-and-closed. The received
     // heap envelope is deep-copied into this thread's arena, then freed (the A+B model, for any T).
@@ -1782,7 +1799,7 @@ public sealed partial class CodeGenerator
         int id = _freshId++;
         // recv → 1 (value), 0 (empty+closed → void), -1 (interrupted while blocked). On -1 run the
         // checkpoint: if this thread has a landing pad it unwinds; otherwise the interrupt reads as void.
-        _preEmits.Add($"void* cf_de{id} = NULL; int cf_dh{id} = cufet_chan_recv({ch}, &cf_de{id}); if (cf_dh{id} < 0) {{ cufet_checkpoint(); cf_dh{id} = 0; }}");
+        _preEmits.Add($"void* cf_de{id} = NULL; int cf_dh{id} = cufet_chan_recv({ch}, &cf_de{id}, {ChannelName(de.Channel)}, {de.Line}); if (cf_dh{id} < 0) {{ cufet_checkpoint(); cf_dh{id} = 0; }}");
         _preEmits.Add($"{ec} cf_dv{id} = {{0}}; if (cf_dh{id}) {{ cf_dv{id} = {ChanArenaCopy(elem)}(cf_de{id}); {ChanFreeEnv(elem)}(cf_de{id}); }}");
         // ★ A voidable void is void (ruled 2026-11-29, as the interpreter holds it): a delivered `void`
         // and a closed channel read the same. The receive still happens — it is what a signal waits on.
@@ -1794,13 +1811,13 @@ public sealed partial class CodeGenerator
     // then run THAT task's body here, on the rabbit's own thread — nothing runs beside it, so it is
     // ordinary code, as an Occam ALT's branch and a Go select's case are. Written once per offered
     // task, picked by the id its `Have` line recorded; a task offered from a loop is one case.
-    private void EmitOfferedChoice(StringBuilder sb, string n, string indent)
+    private void EmitOfferedChoice(StringBuilder sb, string n, int line, string indent)
     {
         if (!_offeredTasks.TryGetValue(n, out var offered) || offered.Count == 0) return;
         string inner = indent + "        ";
         sb.AppendLine($"{indent}if (cf_nalt{n} > 0) {{");
         sb.AppendLine($"{indent}    void* cf_sv{n} = NULL; int cf_sh{n} = 0;");
-        sb.AppendLine($"{indent}    int cf_sk{n} = cufet_chan_select(cf_altch{n}, cf_nalt{n}, &cf_sv{n}, &cf_sh{n});");
+        sb.AppendLine($"{indent}    int cf_sk{n} = cufet_chan_select(cf_altch{n}, cf_nalt{n}, &cf_sv{n}, &cf_sh{n}, {line});");
         sb.AppendLine($"{indent}    if (cf_sk{n} < 0) cufet_checkpoint();");
         sb.AppendLine($"{indent}    else switch (cf_altid{n}[cf_sk{n}]) {{");
         foreach (var (id, lts) in offered.DistinctBy(o => o.Id))
@@ -1933,8 +1950,7 @@ public sealed partial class CodeGenerator
 
         // Arg struct + thread function (accumulated; emitted before the bodies). cf_selfbox is where
         // a named task publishes its own result; it is unused by fire-and-forget tasks.
-        string head = sequential ? "int cf_hasprev; pthread_t cf_prev; " : "";
-        fn.AppendLine($"struct cufet_targ{tid} {{ {head}cufet_rbox* cf_selfbox; char** cf_faultslot; {string.Join(" ", caps.Select(c => $"{CapCType(c)} {MangleName(c)};"))} }};");
+        fn.AppendLine($"struct cufet_targ{tid} {{ cufet_rbox* cf_selfbox; {string.Join(" ", caps.Select(c => $"{CapCType(c)} {MangleName(c)};"))} }};");
 
         fn.AppendLine($"static void* cufet_task{tid}(void* argp) {{");
         // ⚠ Per thread, and this is why: a rabbit runs on its OWN stack, with its own bounds and
@@ -1944,13 +1960,10 @@ public sealed partial class CodeGenerator
         // — exactly the thing being fixed, hidden one level down.
         fn.AppendLine($"    cufet_watch_stack();");
         fn.AppendLine($"    struct cufet_targ{tid}* cf_a = (struct cufet_targ{tid}*)argp;");
-        if (sequential)
-            fn.AppendLine($"    if (cf_a->cf_hasprev) pthread_join(cf_a->cf_prev, NULL);");
         // The arena must exist before a bridged capture can be copied into it.
         fn.AppendLine($"    cufet_arena_push();");
-        // Before the body, and before the pad: an unhandled raise in here reports to the rabbit
-        // rather than ending the process. See cufet_worker_fault.
-        fn.AppendLine($"    cufet_fault_slot = cf_a->cf_faultslot;");
+        // An unhandled raise in here reports to the rabbit rather than ending the process:
+        // cufet_task_main has set cufet_fault_slot. See cufet_worker_fault.
         fn.AppendLine("    cufet_copy_fnenv = 1;");
         foreach (var c in caps)
         {
@@ -2039,7 +2052,7 @@ public sealed partial class CodeGenerator
         // which the landing pad's jump leaves untouched.
         var capturedChannels = caps.Where(c => _varTypes[c] is ChannelType).ToList();
         if (capturedChannels.Count > 0)
-            fn.AppendLine($"    if (*cf_a->cf_faultslot) {{ {string.Concat(capturedChannels.Select(c => $"cufet_chan_close(cf_a->{MangleName(c)}); "))}}}");
+            fn.AppendLine($"    if (*cufet_fault_slot) {{ {string.Concat(capturedChannels.Select(c => $"cufet_chan_close(cf_a->{MangleName(c)}); "))}}}");
         // ★ Publish nothing, but publish it. A task reaching here either fell off the end or was
         // abandoned at its landing pad by an interrupt, and in both cases it never published a
         // result — so any awaiter would wait forever. An empty publish wakes them with NULL, which
@@ -2049,7 +2062,7 @@ public sealed partial class CodeGenerator
         // because they are different questions: the awaiter asks "what happened to my result",
         // the rabbit asks "did anything go unclaimed". Set before the publish, so an awaiter
         // woken by it never sees the box without the reason.
-        fn.AppendLine($"    cufet_rbox_set_fault(cf_a->cf_selfbox, *cf_a->cf_faultslot);");
+        fn.AppendLine($"    cufet_rbox_set_fault(cf_a->cf_selfbox, *cufet_fault_slot);");
         fn.AppendLine($"    cufet_rbox_publish(cf_a->cf_selfbox, NULL);");
         fn.AppendLine($"    cufet_arena_pop();");
         fn.AppendLine($"    free(cf_a);");
@@ -2073,20 +2086,11 @@ public sealed partial class CodeGenerator
         foreach (var c in caps)
             sb.AppendLine($"{indent}  cf_a->{MangleName(c)} = {(Bridged(c) ? $"{ChanHeapEnv(_varTypes[c])}({(c == "one" ? "(*cv_one)" : MangleName(c))})" : MangleName(c))};");
         sb.AppendLine($"{indent}  cufet_copy_fnenv = 0;");
-        // The task publishes into its own box, so it needs a pointer to it; the rabbit records the
-        // same pointer per slot so the teardown can free it.
-        if (lts.Name != null && resultType != null)
-        {
-            sb.AppendLine($"{indent}  cf_a->cf_selfbox = {MangleName(lts.Name)};");
-            sb.AppendLine($"{indent}  cf_rbox{ctx}[cf_nthr{ctx}] = {MangleName(lts.Name)};");
-        }
-        else
-            // Fire-and-forget: malloc does not zero, and the unwind path publishes unconditionally.
-            sb.AppendLine($"{indent}  cf_a->cf_selfbox = NULL;");
-        sb.AppendLine($"{indent}  cf_a->cf_faultslot = &cf_fault{ctx}[cf_nthr{ctx}];");
-        if (sequential)
-            sb.AppendLine($"{indent}  cf_a->cf_hasprev = cf_nthr{ctx} > 0; if (cf_a->cf_hasprev) cf_a->cf_prev = cf_thr{ctx}[cf_nthr{ctx} - 1];");
-        sb.AppendLine($"{indent}  pthread_create(&cf_thr{ctx}[cf_nthr{ctx}++], NULL, cufet_task{tid}, cf_a); }}");
+        // The task publishes into its own box, so it needs a pointer to it; its record keeps the same
+        // pointer so the rabbit's teardown can free it. Fire-and-forget has none.
+        string box = lts.Name != null && resultType != null ? MangleName(lts.Name) : "NULL";
+        sb.AppendLine($"{indent}  cf_a->cf_selfbox = {box};");
+        sb.AppendLine($"{indent}  cufet_task_start(cf_region{ctx}, cufet_task{tid}, cf_a, {box}, {(sequential ? 1 : 0)}, 0); }}");
     }
 
     // A named task's C-identifier suffix (Cufet ids have no '_'; '-'→'_' keeps it valid).

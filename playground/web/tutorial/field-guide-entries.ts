@@ -383,6 +383,25 @@ export const ENTRIES = [
         example: { code: 'Pull a rabbit.\n    Have rabbit start a task as digger:\n        Return 3 + 3.\n    Done.\n    State the awaited result of digger.\nDone.', says: ['6'] },
         page: 'tasks',
     },
+    // ── Channels (the garden) ───────────────────────────────────────────────────────────
+    {
+        id: 'channel', name: 'Channel', kind: 'value',
+        means: 'A way for one task to pass things to another, or to the rest of the program. `Send` puts something in, and things come out in the order they went in. A channel carries one kind of value, as in `a channel of text`.',
+        example: { code: 'Define post as a channel of text.\nPull a rabbit.\n    Have rabbit start a task:\n        Send "a letter" through post.\n    Done.\n    State the delivery from post.\nDone.', says: ['a letter'] },
+        page: 'channel',
+    },
+    {
+        id: 'delivery', name: 'Delivery', kind: 'value',
+        means: 'The next thing to come out of a channel. If nothing is there yet, the program waits until something is. If nothing can ever come, it stops and says so.',
+        example: { code: 'Define post as a channel of number.\nSend 3 through post.\nSend 8 through post.\nState the delivery from post.\nState the delivery from post.', says: ['3', '8'] },
+        page: 'send-and-close',
+    },
+    {
+        id: 'close', name: 'Close', kind: 'instruction',
+        means: 'Says that nothing more is going into a channel. What is already in it still comes out. After that, every delivery is `void`.',
+        example: { code: 'Define post as a channel of text.\nSend "a letter" through post.\nClose post.\nState the delivery from post.\nState the delivery from post.', says: ['a letter', 'void'] },
+        page: 'send-and-close',
+    },
 ] as const satisfies readonly Entry[];
 
 /** An entry's name in a lesson's `find` step: a misspelled one does not compile. */
