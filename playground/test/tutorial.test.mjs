@@ -187,8 +187,8 @@ const SAMPLES = {
     'another way to wait': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as await left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
     'a word Cufet keeps': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define more as the awaited result of left.\n    If more is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
     'a task or a rabbit with no Done': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".',
-    'nobody sent': 'State "Right!".',
-    'only one sent': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\nDone.',
+    'no task': 'State "Right!".',
+    'only one task': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\nDone.',
     'both bushes said': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    State "Left!".\nDone.',
     'how many, and not which': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    State the awaited result of left.\n    State the awaited result of right.\nDone.',
     'nothing said about the bushes': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\nDone.',
@@ -1437,7 +1437,7 @@ test('tasks: what is started is part of the answer, and run as it is, it gets th
     const answer = step.hints.at(-1)[0].answer.split('\n');
     assert.deepEqual(answer.slice(0, start.length - 1), start.slice(0, -1), 'the answer goes on from what is started');
     assert.equal(answer.length - start.length, 6);
-    assert.equal(lessons.respond(step, attempt(start.join('\n'))).reaction?.case, 'only one sent');
+    assert.equal(lessons.respond(step, attempt(start.join('\n'))).reaction?.case, 'only one task');
 });
 
 // The bushes on the stage have the berries the programs count, and somebody goes to each bush a program sends a task to.
@@ -1448,15 +1448,15 @@ test('tasks: the berries on the bushes are the berries in the program', () => {
     assert.ok(step.hints.at(-1)[0].answer.includes(`Return ${left}.`));
     assert.ok(step.hints.at(-1)[0].answer.includes(`Return ${right}.`));
     assert.ok(step.task.includes('1, 4 and 2') && right === '1 + 4 + 2');
-    let code = '', scouts = 0;
+    let code = '', counts = 0;
     for (const at of steps) {
         if (at.kind === 'write') code = at.code;
-        for (const scout of at.then ?? []) {
-            scouts++;
-            assert.equal((code.match(/start a task/g) ?? []).length, scout.to.length, code);
+        for (const count of at.then ?? []) {
+            counts++;
+            assert.equal((code.match(/start a task/g) ?? []).length, count.bushes.length, code);
         }
     }
-    assert.equal(scouts, 2);
+    assert.equal(counts, 2);
 });
 
 // The same for Reading input: each of these says the right thing when the answer is 2.

@@ -221,8 +221,8 @@ export type Step =
     | { kind: 'tidy'; pile: ('pod' | 'bean' | 'stalk')[]; kept?: number }
     /** Two raspberry bushes, one on each side of the middle, with their berries on (`BERRIES` in characters.ts). */
     | { kind: 'raspberries' }
-    /** A third rabbit hops in and sends a little one to each bush in `to`, all at once; it waits for them, and they go. */
-    | { kind: 'scout'; to: ('left' | 'right')[] }
+    /** A third rabbit hops in between the bushes, counts the berries on each of these, all at once, and goes. */
+    | { kind: 'count'; bushes: ('left' | 'right')[] }
     /** One way or the other, by what the last program the player ran printed. */
     | { kind: 'either'; when: (last: Attempt) => boolean; then: Step[]; otherwise: Step[] }
     /** Both rabbits hop to the strawberries, the lettuces, the basket or the bush on the right, and eat every ripe one. */
