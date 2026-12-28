@@ -1062,4 +1062,26 @@ public class PipelineTaskTests : PipelineTestBase
         Assert.Contains("There's no item 1", e.Message);
         AssertFaultOracle(src);
     }
+    // What comes after the task or the channel is said of the result or the delivery (2026-12-27).
+    [LinuxFact]
+    public void AResultAndADelivery_ComparedAndAddedTo_WithoutParentheses()
+    {
+        const string src = """
+            Define wire as a channel of number.
+            Pull a rabbit.
+                Have rabbit start a task as left, return 5.
+                Have rabbit start a task as right, return 7.
+                If the awaited result of left is less than the awaited result of right, state "right".
+                State the awaited result of left + the awaited result of right.
+                Send the awaited result of left through wire.
+                Send 9 through wire.
+                Close wire.
+            Done.
+            State the delivery from wire but void is 0.
+            While the delivery from wire is not void, state "one more".
+            State the delivery from wire but void is 0.
+            """;
+        Assert.Equal("right\n12\n5\none more\n0", InterpretRaw(src).Replace("\r\n", "\n").Trim());
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
+    }
 }

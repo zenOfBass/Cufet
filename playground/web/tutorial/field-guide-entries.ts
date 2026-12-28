@@ -370,6 +370,19 @@ export const ENTRIES = [
         example: { code: 'State "25" converted to number but void is 0.\nState "lots" converted to number but void is 0.', says: ['25', '0'] },
         page: 'converted-to',
     },
+    // ── Tasks (the garden) ──────────────────────────────────────────────────────────────
+    {
+        id: 'task', name: 'Task', kind: 'instruction',
+        means: 'A block that runs beside the rest of the program. A rabbit starts it, and does not wait for it, so which of them goes first cannot be counted on. The rabbit\'s `Done.` waits until every task it started is over. A task cannot change a variable from outside it.',
+        example: { code: 'Pull a rabbit.\n    Have rabbit start a task:\n        State "Digging.".\n    Done.\nDone.\nState "All done.".', says: ['Digging.', 'All done.'] },
+        page: 'tasks',
+    },
+    {
+        id: 'awaited-result', name: 'Awaited result', kind: 'value',
+        means: 'What a task gives back with `Return`. The task needs a name to ask for it by, as in `start a task as digger`. If the task is not over yet, the program waits there until it is.',
+        example: { code: 'Pull a rabbit.\n    Have rabbit start a task as digger:\n        Return 3 + 3.\n    Done.\n    State the awaited result of digger.\nDone.', says: ['6'] },
+        page: 'tasks',
+    },
 ] as const satisfies readonly Entry[];
 
 /** An entry's name in a lesson's `find` step: a misspelled one does not compile. */

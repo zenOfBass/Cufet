@@ -49,6 +49,7 @@ const FUR = {
     hopper: { fur: [214, 166, 120], pale: [250, 232, 210] },
     grace: { fur: [176, 186, 206], pale: [244, 246, 255] },
     helper: { fur: [150, 108, 80], pale: [205, 175, 150] },
+    little: { fur: [176, 130, 98], pale: [225, 198, 172] },
 } as const;
 const PINK: Color = [240, 140, 140];
 const GREEN: Color = [112, 158, 84];
@@ -72,6 +73,7 @@ const EYES = {
     hopper: { forward: 0.377, height: 0.317, noseBelow: 1 },
     grace: { forward: 0.43, height: 0.188, noseBelow: 0 },
     helper: { forward: 0.43, height: 0.188, noseBelow: 0 },
+    little: { forward: 0.43, height: 0.188, noseBelow: 0 },
 } as const;
 
 /** Everything about a rabbit that can differ from one frame to the next. */
@@ -108,6 +110,7 @@ abstract class Character {
     abstract shapes(): Shape[];
 }
 
+const SIZE = { hopper: 1, grace: 0.94, helper: 0.8, little: 0.5 } as const;
 const HOP_SECONDS = 0.38;
 /** How long a rabbit crouches before it throws. */
 const THROW_AFTER = 0.3;
@@ -132,7 +135,7 @@ export class Rabbit extends Character {
     private blinked = -9;
 
     /** `side` is which way it faces at home: 1 looks right, from the left of the strip. */
-    constructor(readonly who: 'hopper' | 'grace' | 'helper', private readonly side: 1 | -1) { super(); this.facing = side; }
+    constructor(readonly who: 'hopper' | 'grace' | 'helper' | 'little', private readonly side: 1 | -1) { super(); this.facing = side; }
 
     start(act: Act, clock: number): void { this.act = act; this.began = clock; }
 
@@ -326,7 +329,7 @@ export class Rabbit extends Character {
     }
 
     private body(): Place {
-        const p = this.pose, k = this.who === 'grace' ? 0.94 : this.who === 'helper' ? 0.8 : 1, wide = k / Math.sqrt(p.squash);
+        const p = this.pose, k = SIZE[this.who], wide = k / Math.sqrt(p.squash);
         return chain(at(this.x, p.y, 0), turned(-p.yaw), tipped(p.lean), size(wide, k * p.squash, wide));
     }
 
@@ -690,6 +693,13 @@ const PICKED = {
 };
 type Picked = keyof typeof PICKED;
 const PICKED_INK: Record<Picked, readonly [number, number, number]> = { pod: [120, 175, 80], bean: [150, 230, 90], stalk: [150, 140, 80], basket: [190, 140, 85] };
+/**
+ * A raspberry bush, row by row from the top. Under each of its three branches hang as many berries as the
+ * lesson's program counts there, so what the tasks add up is what can be seen.
+ */
+const BUSH = ["   ,&&&&&,   ", " ,&&&&&&&&&, ", "(&&&&\\|/&&&&)", "`&'  \\|/  '&'", "   \\  |  /   ", "   \\  |  /   ", "    \\ | /    ", "     \\|/     "];
+const BRANCHES = [0, 6, 12];
+const BERRIES = { left: [2, 0, 3], right: [1, 4, 2] } as const;
 /** What a patch is drawn from. */
 const rowsOf = (patch: { of: 'strawberries' | 'lettuce' }) => patch.of === 'lettuce' ? LETTUCE : PATCH;
 /** How long one heave takes, and how many bring the turnip up. */
@@ -710,7 +720,9 @@ export class Characters {
     private readonly rabbits = [this.hopper, this.grace];
     /** The rabbit that is pulled to help: it comes, tidies up, and goes. */
     private readonly helper = new Rabbit('helper', 1);
-    private readonly all = [this.maria, this.hopper, this.grace, this.helper];
+    /** The little ones it sends off, one for each task. */
+    private readonly littles = [new Rabbit('little', 1), new Rabbit('little', -1)] as const;
+    private readonly all = [this.maria, this.hopper, this.grace, this.helper, ...this.littles];
     private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
     private readonly inks = new Map<number, Inks>();
     private grid = gridFor(1, 1, false);
@@ -737,6 +749,8 @@ export class Characters {
     private stuck: number | null = null;
     /** The strawberries, or the lettuces, in the middle of the strip, and how many have been eaten from each side; or null for none. */
     private patch: { of: 'strawberries' | 'lettuce'; ripe: boolean; eaten: { left: number; right: number } } | null = null;
+    /** Two raspberry bushes, and how many berries are gone from each; or null for none. */
+    private bushes: { left: number; right: number } | null = null;
     /** What was picked, in a row in the middle of the strip: null where something has been taken away. */
     private picked: { row: (Picked | null)[]; inBasket: number } | null = null;
     /** When the sun last set off over the garden, with the moon after it, on the way to the next morning. */
@@ -837,6 +851,7 @@ export class Characters {
         this.post = null;
         this.stuck = null;
         this.patch = null;
+        this.bushes = null;
         this.picked = null;
         this.rainSince = Infinity;
         this.stale = true;
@@ -991,6 +1006,73 @@ export class Characters {
     /** Heads of lettuce, in the ground between the rabbits. */
     lettuces(): void { this.patch = { of: 'lettuce', ripe: true, eaten: { left: 0, right: 0 } }; this.stale = true; }
 
+    /** Two raspberry bushes, with room between them for a rabbit. */
+    raspberries(): void { this.bushes = { left: 0, right: 0 }; this.stale = true; }
+
+    /** How many letters each bush's middle is from the middle of the strip. */
+    private bushAt(): number { return this.narrow.matches ? 16 : 24; }
+
+    /**
+     * A third rabbit hops in between the bushes, and sends a little one to each bush in `to`, all at once. It
+     * waits until they are back, and they go off together.
+     */
+    async scout(to: readonly ('left' | 'right')[]): Promise<void> {
+        const cell = this.grid.cellWidth / this.grid.unit, edge = this.grid.middle / this.grid.unit + 1.3, helper = this.helper;
+        const sent = to.map(side => ({ little: this.littles[side === 'left' ? 0 : 1], at: (side === 'left' ? -1 : 1) * (this.bushAt() - 5) * cell }));
+        if (this.still.matches) {
+            helper.x = 0;
+            helper.start('idle', this.clock);
+            for (const { little, at } of sent) { little.x = at; little.start('idle', this.clock); little.faceTowards(at); }
+            this.stale = true;
+            await wait(1400);
+            for (const rabbit of [helper, ...this.littles]) rabbit.start('away', this.clock);
+            this.stale = true;
+            return;
+        }
+        helper.x = -edge;
+        await Promise.race([helper.hopTo(0, this.clock, 1.5), wait(5000)]);
+        await wait(250);
+        for (const { little } of sent) little.x = 0;
+        await Promise.race([Promise.all(sent.map(({ little, at }) => little.hopTo(at, this.clock, 0.6))), wait(5000)]);
+        for (const { little, at } of sent) { little.faceTowards(at); little.start('listen', this.clock); }
+        await wait(1500);
+        await Promise.race([Promise.all(sent.map(({ little }) => little.hopTo(0, this.clock, 0.6))), wait(5000)]);
+        await wait(300);
+        await Promise.race([Promise.all([helper.hopTo(edge, this.clock, 1.5), ...sent.map(({ little }) => little.hopTo(edge, this.clock, 1.2))]), wait(6000)]);
+        for (const rabbit of [helper, ...this.littles]) rabbit.start('away', this.clock);
+    }
+
+    /**
+     * Hopper and Grace hop to the bush on the right and eat every berry. ★ At the same time, behind their backs,
+     * the little ones come back to the one on the left, and do the same.
+     */
+    private async eatRaspberries(munch: () => void): Promise<void> {
+        const bushes = this.bushes!, count = (side: 'left' | 'right') => BERRIES[side].reduce<number>((sum, n) => sum + n, 0);
+        if (this.still.matches) { bushes.left = count('left'); bushes.right = count('right'); this.stale = true; return; }
+        const cell = this.grid.cellWidth / this.grid.unit, middle = this.bushAt() * cell, edge = this.grid.middle / this.grid.unit + 1.3;
+        const beside = 7 * cell + 0.35, away = Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(middle + Math.sign(rabbit.home) * beside, this.clock, 1.3))), wait(6000)]);
+        const [first, second] = this.littles;
+        first.x = -edge;
+        second.x = -edge - 1.2;
+        const sneak = Promise.race([Promise.all([first.hopTo(-middle + 6 * cell, this.clock, 0.7), second.hopTo(-middle - 6 * cell, this.clock, 0.7)]), wait(6000)]);
+        await away;
+        const eat = async (side: 'left' | 'right', who: readonly Rabbit[], from: number) => {
+            for (const rabbit of who) rabbit.faceTowards(from - rabbit.x);
+            for (let left = count(side); left > 0; left--) {
+                if ((count(side) - left) % 3 === 0) for (const rabbit of who) { rabbit.start('nibble', this.clock); rabbit.faceTowards(from - rabbit.x); }
+                await wait(420);
+                bushes[side]++;
+                munch();
+            }
+        };
+        await Promise.all([eat('right', this.rabbits, middle), sneak.then(() => eat('left', this.littles, -middle))]);
+        // The little ones are gone before anybody turns round.
+        await wait(200);
+        await Promise.race([Promise.all(this.littles.map(little => little.hopTo(-edge, this.clock, 1))), wait(4000)]);
+        for (const little of this.littles) little.start('away', this.clock);
+        await Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(rabbit.home, this.clock, 1.3))), wait(6000)]);
+    }
+
     /** An empty basket between the rabbits, with room for a pile around it, or none. */
     basket(here: boolean): void {
         this.picked = here ? { row: [null, null, null, 'basket', null, null], inBasket: 0 } : null;
@@ -1073,6 +1155,7 @@ export class Characters {
      */
     async feast(munch: () => void, heads = 6): Promise<void> {
         if (this.picked !== null) return this.eatFromBasket(munch);
+        if (this.bushes !== null) return this.eatRaspberries(munch);
         const patch = this.patch;
         if (patch === null) return;
         const sideOf = (rabbit: Rabbit) => rabbit.home < 0 ? 'left' as const : 'right' as const;
@@ -1211,11 +1294,11 @@ export class Characters {
         g.textBaseline = 'middle';
         g.textAlign = 'center';
 
-        const pond = this.maria.shown, nibbled = this.nibbled, carrots = this.carrots, stuck = this.stuck, patch = this.patch, picked = this.picked, post = this.post === null ? null : SIGN[this.post], rustle = { at: this.rustleX, since: clock - this.rustled };
+        const pond = this.maria.shown, nibbled = this.nibbled, carrots = this.carrots, stuck = this.stuck, patch = this.patch, picked = this.picked, bushes = this.bushes, bushAt = this.bushAt(), post = this.post === null ? null : SIGN[this.post], rustle = { at: this.rustleX, since: clock - this.rustled };
         // With motion turned off the clock stands still, so the rain is all there at once.
         const wet = this.still.matches ? Number(this.rainSince < Infinity) : Math.max(0, Math.min(1, (clock - this.rainSince) / 1.8));
         // The helper last, so that it passes behind the other two.
-        const rabbits = [...this.rabbits, this.helper].filter(rabbit => rabbit.act !== 'away');
+        const rabbits = [...this.rabbits, ...this.littles, this.helper].filter(rabbit => rabbit.act !== 'away');
         const there = pond > 0 ? [this.maria, ...rabbits] : rabbits;
         const figures = there.map(figureOf), helper = figures[there.indexOf(this.helper)] ?? null;
         const byHand = new Map<string, SetLetter & { frog: boolean }>();
@@ -1280,7 +1363,7 @@ export class Characters {
                 const k = 0.5 + 0.22 * wave;
                 if (wave > -0.35) put(wave > 1.1 ? '~' : wave > 0.3 ? '-' : '.', rgb(70 * k, 130 * k, 190 * k));
             } else {
-                if (carrot() || sign() || turnip() || strawberry() || lettuce() || pickings() || drop()) continue;
+                if (carrot() || sign() || turnip() || strawberry() || lettuce() || raspberry() || pickings() || drop()) continue;
                 // The ground: this letter is the new one's, or still the old one's.
                 const scene = scatter(column * 5.3 + row * 2.9 + 0.5) < this.blend ? this.scene : this.before;
                 const tall = scene === 'garden' ? 0.32 : 0.2;
@@ -1402,6 +1485,24 @@ export class Characters {
                 put(letter, letter === '@' ? rgb(175 * k, 225 * k, 120 * k) : rgb(110 * k, 190 * k, 85 * k));
                 return true;
             }
+            // The raspberry bushes, each with its berries under its branches: the lowest are eaten first.
+            function raspberry(): boolean {
+                if (bushes === null) return false;
+                const from = column - Math.floor(middle / cellWidth), side = from < 0 ? 'left' as const : 'right' as const;
+                const at = from - (side === 'left' ? -bushAt : bushAt) + 6, line = BUSH.length - 1 - Math.floor(wy / (font / unit));
+                if (line < 0 || line >= BUSH.length || at < -1 || at > 13) return false;
+                const branch = BRANCHES.findIndex(x => Math.abs(at - x) <= 1), hangs = line - 3;
+                if (branch >= 0 && at === BRANCHES[branch] && hangs >= 0 && hangs < BERRIES[side][branch]!) {
+                    // Which berry this is, counting the branches from the left and each from its lowest up.
+                    const before = BERRIES[side].slice(0, branch).reduce<number>((sum, n) => sum + n, 0) + BERRIES[side][branch]! - 1 - hangs;
+                    if (before >= bushes[side]) { put('@', rgb(232, 62, 104)); return true; }
+                }
+                const letter = BUSH[line]![at];
+                if (letter === undefined || letter === ' ') return false;
+                const k = 0.8 + 0.2 * scatter(column * 2.3 + row * 5.1);
+                put(letter, /[&(),`']/.test(letter) ? rgb(80 * k, 155 * k, 80 * k) : rgb(130 * k, 105 * k, 65 * k));
+                return true;
+            }
             // What was picked, lying on the ground, and the basket.
             function pickings(): boolean {
                 if (picked === null) return false;
@@ -1455,6 +1556,7 @@ export class Characters {
                 if (stuck !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= TURNIP[0]!.length / 2) return;     // none in the turnip
                 if (patch !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= rowsOf(patch)[0]!.length / 2 + 1) return;     // or among the strawberries, or the lettuces
                 if (picked !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= picked.row.length * 4 + 1) return;     // or in the pile
+                if (bushes !== null && Math.abs(Math.abs(column - Math.floor(middle / cellWidth)) - bushAt) <= 8) return;     // or in a bush
                 const height = 0.45 + 0.9 * scatter(column * 2.9), sway = Math.sin(clock * 1.2 + column * 0.7) * 0.06;
                 // ★ The head is the row the stem ends in, half a row either side. A band thinner than a
                 // row missed some rows altogether, and those flowers were stems with no head.

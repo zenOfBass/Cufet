@@ -167,23 +167,25 @@ export const input: Lesson = {
 
         // ── Beat 5: how many are left (Make) ────────────────────────────────────────────────
         // ★ The rabbits need it: it is how they know how many they can eat.
+        // ★ The asking and converting are already there (the user, 2026-12-27: it was too much to type). What
+        // is left is the part that is the player's to work out.
+        { kind: 'write', who: 'grace', code: CONVERTED },
         {
             kind: 'say', lines: [
-                grace("Your turn, friend. Write us a program that asks how many you'd like, and tells us how many that leaves."),
+                grace("Your turn, friend. This asks how many you'd like. Now have it tell us how many that leaves."),
                 hopper('What if they want *seven?*'),
                 grace('Then it should say there are only six.'),
             ],
         },
         {
             kind: 'exercise',
-            start: '',
-            task: "Ask how many lettuces you'd like, and say how many of the 6 that leaves for the rabbits. If the answer is more than 6, say `There are only 6!` instead. No answer, or an answer that isn't a number, counts as 0.",
+            task: "Finish the program, so that it says how many of the 6 lettuces the answer leaves for the rabbits. If the answer is more than 6, it should say `There are only 6!` instead.",
             goalSays: 'Make it say, when you answer 2:',
             goal: ['4 left for the rabbits!'],
             tries: ['2', '5', '6', '7', '10', 'lots', null],
             done: a => asked(a) && saysWhatFor(a) && a.typed!.length === 1 && counts(a) && /[a-z]/i.test(reply(to(a, '2'))) && leaves(a, '6', 0) && stopsAtSix(a) && stopsAtSix(a, 10) && leaves(a, 'lots', 6) && leaves(a, null, 6),
             hints: [
-                [grace('Start the way I did: ask, read the answer, and convert it to a number. Then all it needs is an `If`.')],
+                [grace("`wanted` is how many you'd like. Take that away from 6, and it's how many are left. But when you'd like more than 6, it says something else, so it needs an `If`.")],
                 [hopper('`If wanted is greater than 6, state "There are only 6!".` And then an `Otherwise`, with `6 - wanted` in curly brackets!')],
                 [grace('Here it is. Type it yourself, and then try it with different answers:',
                     `${CONVERTED}\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".`)],
@@ -210,6 +212,12 @@ export const input: Lesson = {
                     case: 'a text in place of the number',
                     when: a => refusedSaying(a, 'the default value is a text, but the voidable holds number'),
                     lines: [grace("Once it's converted, it's a number, so what you use in its place has to be a number, too: `but void is 0`, with no quote marks.")],
+                },
+                {
+                    case: 'the answer in place of the number',
+                    when: a => /^\s*Define\s+wanted\s+as\b.*\bconverted\s+to\s+number\b/im.test(a.code) && slipThere(a, /\banswer\b/i, true)
+                        && ['arithmetic requires numbers', 'ordering works on numbers', 'compare a text to a number'].some(words => a.output.includes(words)),
+                    lines: [grace("`answer` is the text you typed. The number is `wanted`, so use that one.")],
                 },
                 {
                     case: 'a sum with a text',
@@ -240,6 +248,11 @@ export const input: Lesson = {
                     case: 'one variable for both',
                     when: a => refusedSaying(a, 'it can only ever hold text'),
                     lines: [grace('A variable that holds a text always will. Give the number a name of its own.')],
+                },
+                {
+                    case: 'minus in words',
+                    when: a => slipThere(a, /\b(?:minus|less|take\s+away|subtract)\s+wanted\b/i, true),
+                    lines: [grace('To take one number from another, use `-`: `6 - wanted`.')],
                 },
                 {
                     case: 'another way to ask',

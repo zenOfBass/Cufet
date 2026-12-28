@@ -306,4 +306,35 @@ public class TaskResultTests
             """);
         Assert.Equal("side effect", output);
     }
+    // ── Only the task is waited for ───────────────────────────────────────────
+    //
+    // `the awaited result of left is greater than 3` used to read on past `left` and wait for
+    // `left is greater than 3`, and the refusal told the reader to write what they had written.
+    // It takes the task and no more, as `the length of x` takes only `x`.
+
+    [Theory]
+    [InlineData("the awaited result of left is greater than 3", "true")]
+    [InlineData("the awaited result of left is 5", "true")]
+    [InlineData("the awaited result of left > 5", "false")]
+    [InlineData("the awaited result of left is less than the awaited result of right", "true")]
+    [InlineData("the awaited result of left + the awaited result of right", "12")]
+    [InlineData("the awaited result of left * 2 + 1", "11")]
+    [InlineData("the awaited result of left converted to text joined to \"!\"", "5!")]
+    [InlineData("\"yes\" when the awaited result of left is 5 and true, otherwise \"no\"", "yes")]
+    [InlineData("the awaited result of risky but on failure 99", "99")]
+    [InlineData("the awaited result of (left)", "5")]
+    public void WhatComesAfterTheTask_IsSaidOfItsResult(string value, string expected)
+    {
+        Assert.Equal(expected, Run($"""
+            Pull a rabbit.
+                Have rabbit start a task as left, return 5.
+                Have rabbit start a task as right, return 7.
+                Have rabbit start a task as risky:
+                    If true, return a failure "no".
+                    Return 1.
+                Done.
+                State {value}.
+            Done.
+            """));
+    }
 }

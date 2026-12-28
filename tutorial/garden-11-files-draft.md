@@ -8,6 +8,8 @@ The rabbits need it: there are strawberries, and they are green. They will be ri
 
 ★ The player's program is run once a morning, for three mornings, and nobody changes it in between. The same program has to say something else each time, and only a file can do that. A program that forgets, or that starts the file over with `Write`, looks right on the first morning, and nobody says otherwise: the second morning shows it.
 
+★ Grace has already written the `Try`, and the line that reads the file, when the exercise starts, so the player types three lines. Run as it is, it finds no file: the line that adds to it has to go above the one that reads it.
+
 ★ Between two Runs, the sun goes over the garden and down, and then the moon, and it is the next morning. With motion turned off, they don't.
 
 ★ The ending is the lesson turned round: a file keeps whatever anybody writes in it. Nobody says so.
@@ -168,13 +170,26 @@ Options: `2` (right); `1`; `another morning`.
 
 *Found: Write and Append, New line.*
 
-> **Grace:** Now you write the real one, friend. I've thrown Hopper's file away, so this is the first morning.
+## Beat 5: every morning (Make)
+
+*Grace writes:*
+
+```cufet
+Try to:
+    Define mornings as read all lines from the file "mornings.txt".
+Done.
+In case of failure:
+    State the message of the failure.
+Done.
+```
+
+> **Grace:** Now for the real one, friend. I've started it, and you finish it. I've thrown Hopper's file away, so this is the first morning.
 >
 > **Grace:** Press Run once every morning. It should know which day it is by itself. If it gets one wrong, I'll throw the file away again, and we'll go back to the first day.
 >
 > **Hopper:** And on the third day, we *eat!*
 
-*Task: "Every Run is another morning. Each time, say which day it is, like `Day 1.` on the first. On the third, say that the strawberries are ripe, too." Done when it says this on the third Run, judged on the words only, by a program that writes in a file and reads it, asks which day it is, and has no day typed into what it always says. Every Run that is right so far leaves the files for the next one. A program Cufet refuses never ran, so it is still the same morning. After any other, the files are cleared, and it is the first morning again. The output box says which morning it is:*
+*Task: "Finish the program. Every Run is another morning, and it should say which day it is, like `Day 1.` on the first. On the third, it should say that the strawberries are ripe, too." Done when it says this on the third Run, judged on the words only, by a program that writes in a file and reads it, asks which day it is, and has no day typed into what it always says. Every Run that is right so far leaves the files for the next one. A program Cufet refuses never ran, so it is still the same morning. After any other, the files are cleared, and it is the first morning again. The output box says which morning it is:*
 
 ```output
 Day 3.
@@ -183,8 +198,8 @@ They're ripe!
 
 ### The hint ladder
 
-1. > **Grace:** Every morning, add one line to the file. Then count the lines, and that's which day it is.
-2. > **Hopper:** `Append "morning\n" to the file "mornings.txt".` adds a line! Then read all the lines, and say `the number of` them.
+1. > **Grace:** It reads the file, but nothing adds to it yet. Every morning, add one line. Then count the lines, and that's which day it is.
+2. > **Hopper:** `Append "morning\n" to the file "mornings.txt".` adds a line! That goes *above* the reading! And below it, say `the number of mornings`.
 3. > **Grace:** Here it is. Type it yourself, and then run it three times:
    >
    > `Try to:`
@@ -225,6 +240,9 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Void for a file that is not there | **Grace:** A file that isn't there is a failure, not `void`. But `Append` makes the file if there isn't one. So add a line first, and then there's always something to read. |
 | But on failure, where a Try has it | **Grace:** Inside a `Try`, a failure goes to `In case of failure:`, so there's nothing left for `but on failure` to do. Take it out, or take that line out of the `Try`. |
 | Write with but on failure | **Grace:** `but on failure` gives a value to use instead, and adding to a file doesn't have one. Put that line in a `Try to:`, with an `In case of failure:` after it. |
+| The adding outside the Try | **Grace:** Things can go wrong with that line, too, so it goes inside the `Try`, above the reading. |
+| Something between the Try and its In case | **Grace:** `In case of failure:` comes straight after the `Try`'s `Done.` Put what you've added above that `Done.` |
+| The day said in the In case | **Grace:** That part is only for when something goes wrong. What it says on a good morning goes in the `Try`, before its `Done.` |
 | A file with no Try | **Grace:** Things can go wrong with a file, so Cufet wants to know what to do then. Put it in a `Try to:`, with an `In case of failure:` after it. |
 | A file, and no In case | **Grace:** After the `Try`'s `Done.` comes `In case of failure:`, with something to do and a `Done.` of its own. |
 | The mornings gone with the Try | **Grace:** If the `Try` failed, that was never defined at all. Use it inside the `Try`, before its `Done.` |

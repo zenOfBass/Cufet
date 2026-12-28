@@ -236,7 +236,7 @@ Pull a book on collections.
             Cast one's skip-noise.
             Cast one's consume on ("From") or pass the failure off.
             Cast one's skip-noise.
-            Define source as cast one's expression or pass the failure off.
+            Define source as cast one's core-primary or pass the failure off.
             Return cast placed on ("DeliveryExpression", a series with (source), tok).
         Done.
 
@@ -247,7 +247,7 @@ Pull a book on collections.
             Cast one's skip-noise.
             Cast one's consume on ("Of") or pass the failure off.
             Cast one's skip-noise.
-            Define awaited-task as cast one's expr-or or pass the failure off.
+            Define awaited-task as cast one's core-primary or pass the failure off.
             Return cast placed on ("AwaitedResultExpression", a series with (awaited-task), tok).
         Done.
 

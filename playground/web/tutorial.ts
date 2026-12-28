@@ -28,6 +28,7 @@ import { modules } from './tutorial/modules';
 import { files } from './tutorial/files';
 import { input } from './tutorial/input';
 import { rabbits as rabbitsLesson } from './tutorial/rabbits';
+import { tasks } from './tutorial/tasks';
 import { escapeHtml, inline } from './tutorial/bubble-text';
 import { records } from './tutorial/records';
 import { text } from './tutorial/text';
@@ -599,9 +600,9 @@ function changedStretch(old: string, code: string): { from: number; to: number; 
 
 /** How long a rabbit takes over one key: unhurried, a little uneven, slower after a word. */
 function keystroke(typed: string): number {
-    // ★ A fifth quicker than it was (play-tested 2026-12-23: "just a smidge faster").
-    const pause = typed === '\n' ? 280 : /[ ,.!?]/.test(typed) ? 95 : 0;
-    return 56 + Math.random() * 56 + pause;
+    // ★ Made quicker twice by the user: a fifth ("just a smidge faster"), then 15% ("just a hair again").
+    const pause = typed === '\n' ? 240 : /[ ,.!?]/.test(typed) ? 80 : 0;
+    return 48 + Math.random() * 48 + pause;
 }
 
 /** A rabbit types `code` into the editor, retyping only the part that differs. */
@@ -1151,6 +1152,8 @@ async function playSteps(steps: Step[], lesson: Lesson): Promise<void> {
             case 'strawberries': characters.strawberries(step.are); break;
             case 'lettuces': characters.lettuces(); break;
             case 'basket': characters.basket(step.here); break;
+            case 'raspberries': characters.raspberries(); break;
+            case 'scout': await characters.scout(step.to); break;
             case 'tidy': await characters.tidy(step.pile, step.kept ?? 0, () => speaker.key('delete', 'rabbit')); break;
             case 'either': await playSteps(lastRun && step.when(lastRun) ? step.then : step.otherwise, lesson); break;
             case 'feast': await characters.feast(() => speaker.key('delete', 'rabbit'), lastRun ? step.heads?.(lastRun) : undefined); break;
@@ -1168,7 +1171,7 @@ async function playSteps(steps: Step[], lesson: Lesson): Promise<void> {
 
 const LESSONS: Lesson[] = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9];
 /** The garden's lessons, in no order: each is reached from the map. A place with none says it isn't written. */
-const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions, books, failure, modules, files, input, rabbitsLesson];
+const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions, books, failure, modules, files, input, rabbitsLesson, tasks];
 
 /**
  * The end of a lesson. With a lesson after it, a button goes on to it, and this resolves when it is

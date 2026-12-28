@@ -219,9 +219,13 @@ export type Step =
      * pile away and goes. With a basket there, the first `kept` beans go in it, and it stays.
      */
     | { kind: 'tidy'; pile: ('pod' | 'bean' | 'stalk')[]; kept?: number }
+    /** Two raspberry bushes, one on each side of the middle, with their berries on (`BERRIES` in characters.ts). */
+    | { kind: 'raspberries' }
+    /** A third rabbit hops in and sends a little one to each bush in `to`, all at once; it waits for them, and they go. */
+    | { kind: 'scout'; to: ('left' | 'right')[] }
     /** One way or the other, by what the last program the player ran printed. */
     | { kind: 'either'; when: (last: Attempt) => boolean; then: Step[]; otherwise: Step[] }
-    /** Both rabbits hop to the strawberries, the lettuces or the basket, and eat every ripe one. */
+    /** Both rabbits hop to the strawberries, the lettuces, the basket or the bush on the right, and eat every ripe one. */
     | { kind: 'feast'; heads?: (last: Attempt) => number }
     /** The rest of the day and the night go by, over the garden, and it is the next morning. */
     | { kind: 'night' }

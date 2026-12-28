@@ -16,7 +16,7 @@
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { failure } from './failure'; export { modules } from './modules'; export { files } from './files'; export { input } from './input'; export { rabbits } from './rabbits'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS, filesNamed, withoutFiles, runAfter } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { failure } from './failure'; export { modules } from './modules'; export { files } from './files'; export { input } from './input'; export { rabbits } from './rabbits'; export { tasks } from './tasks'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS, filesNamed, withoutFiles, runAfter } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -169,17 +169,49 @@ const SAMPLES = {
     'the answer, and no pile': 'State "(bean, bean)".',
     'a word put in, and not the thing': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert "beans" into basket.\n    Done.\nDone.\nState basket.',
     'how many, and not the beans': 'Define beans as 0.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", the beans becomes beans + 1.\n    Done.\nDone.\nState beans.',
+    // Tasks
+    'a task inside a task': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n        Have rabbit start a task as right:\n            Return 1 + 4 + 2.\n        Done.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'a rabbit that has a word too many': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have a rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'a task with no colon': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right.\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'another way to start a task': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'a task with no rabbit': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\nDone.\nHave rabbit start a task as right:\n    Return 1 + 4 + 2.\nDone.',
+    'a second task to ask for': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'a task that says it': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        State 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'a number and nothing done with it': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'branches not added up': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1, 4, 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'a task that changes something outside': 'Define right as 0.\nPull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task:\n        The right becomes 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'a Return outside a task': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, return "Right!".\n    Return "Left!".\nDone.',
+    'only the task\'s name': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    If left is less than right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'a variable with a task\'s name': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define left as the awaited result of left.\n    If left is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'asked for when the rabbit has gone': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\nDone.\nDefine found as the awaited result of left.\nIf found is less than the awaited result of right, state "Right!".\nOtherwise, state "Left!".',
+    'another way to wait': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as await left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'a word Cufet keeps': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define more as the awaited result of left.\n    If more is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'a task or a rabbit with no Done': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".',
+    'nobody sent': 'State "Right!".',
+    'only one sent': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\nDone.',
+    'both bushes said': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    State "Left!".\nDone.',
+    'how many, and not which': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    State the awaited result of left.\n    State the awaited result of right.\nDone.',
+    'nothing said about the bushes': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\nDone.',
+    'the right bush counted wrong': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'the bush with fewer': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is greater than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'the bush typed out': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    State "Right!".\nDone.',
+    'compared with a number typed in': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define other as the awaited result of right.\n    If other is greater than 5, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'only one waited for': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    Define other as 1 + 4 + 2.\n    If found is less than other, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'one after the other': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Define found as the awaited result of left.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+    'only one thing it can say': 'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\nDone.',
     // Reading input
     'the answer might be void': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input.\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
     'the number might be void': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
     'a number in place of the answer': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is 0.\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
     'a text in place of the number': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is "0".\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'the answer in place of the number': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - answer} left for the rabbits!".',
     'a sum with a text': 'State "How many lettuces would you like?".\nDefine wanted as read a line from the input but void is "0".\nState "{6 - wanted} left for the rabbits!".',
     'a text compared with six': 'State "How many lettuces would you like?".\nDefine wanted as read a line from the input but void is "0".\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
     'asking after a void that\'s gone': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nIf answer is void, state "6 left for the rabbits!".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
     'the input converted': 'State "How many lettuces would you like?".\nDefine wanted as read a line from the input converted to number.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
     'read and converted in one line': 'State "How many lettuces would you like?".\nDefine wanted as read a line from the input but void is "0" converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
     'one variable for both': 'State "How many lettuces would you like?".\nDefine wanted as read a line from the input but void is "0".\nThe wanted becomes wanted converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'minus in words': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 minus wanted} left for the rabbits!".',
     'another way to ask': 'Define answer as input("How many lettuces would you like?").\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
     'Read as an instruction of its own': 'State "How many lettuces would you like?".\nRead a line from the input.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
     'read from somewhere else': 'State "How many lettuces would you like?".\nDefine answer as read a line from the keyboard but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
@@ -209,6 +241,9 @@ const SAMPLES = {
     'right for two, and not for five': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nIf answer is "2", state "4 left for the rabbits!".',
     'the wrong number left': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{5 - wanted} left for the rabbits!".',
     'how many, and not of what': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state 6 - wanted.',
+    'the adding outside the Try': 'Append "morning\\n" to the file "mornings.txt".\nTry to:\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'something between the Try and its In case': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\nDone.\nState "Day {the number of mornings}.".\nIf the number of mornings is 3, state "They\'re ripe!".\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'the day said in the In case': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\nDone.\nIn case of failure:\n    State the message of the failure.\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.',
     'a file with no Try': 'Append "morning\\n" to the file "mornings.txt".\nDefine mornings as read all lines from the file "mornings.txt".\nState "Day {the number of mornings}.".\nIf the number of mornings is 3, state "They\'re ripe!".',
     'a file, and no In case': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\nDone.',
     'the mornings gone with the Try': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.\nState "Day {the number of mornings}.".\nIf the number of mornings is 3, state "They\'re ripe!".',
@@ -1023,6 +1058,18 @@ const DONE = {
          'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nFor each thing in basket, state thing.',
          'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nState "We have {basket}!".'],
     ],
+    tasks: [
+        ['Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+         'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    If the awaited result of left is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+         'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    If (the awaited result of left) is greater than (the awaited result of right), state "Left!".\n    Otherwise, state "Right!".\nDone.',
+         'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    Define other as the awaited result of right.\n    If other is greater than found:\n        State "The right one!".\n    Done.\n    Otherwise:\n        State "The left one!".\n    Done.\nDone.',
+         'Pull a rabbit.\n    Have rabbit start a task as left, return 5.\n    Have rabbit start a task as right, return 7.\n    Define found as the awaited result of left.\n    Define other as the awaited result of right.\n    State "Right!" when found is less than other, otherwise "Left!".\nDone.',
+         'Pull a rabbit.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.',
+         'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    Define other as the awaited result of right.\n    If other - found is greater than 0, state "Go right!".\n    If found - other is greater than 0, state "Go left!".\nDone.',
+         'Define best as "Left!".\nPull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, the best becomes "Right!".\nDone.\nState best.',
+         'Pull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return 1 + 4 + 2.\n    Done.\n    Have rabbit start a task as best:\n        Define found as the awaited result of left.\n        If found is less than the awaited result of right, return "Right!".\n        Return "Left!".\n    Done.\n    State the awaited result of best.\nDone.',
+         'Bind number to count, given (the series of number bush):\n    Define berries as 0.\n    For each branch in bush, repeat:\n        The berries becomes berries + branch.\n    Done.\n    Return berries.\nDone.\nPull a rabbit.\n    Have rabbit start a task as left:\n        Return 2 + 0 + 3.\n    Done.\n    Have rabbit start a task as right:\n        Return cast count on (a series with (1, 4, 2)).\n    Done.\n    Define found as the awaited result of left.\n    If found is less than the awaited result of right, state "Right!".\n    Otherwise, state "Left!".\nDone.'],
+    ],
     input: [
         ['State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
          'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is 6 or less, state "{6 - wanted} left for the rabbits!".\nOtherwise, state "There are only 6!".',
@@ -1322,6 +1369,96 @@ test('rabbits: the pile on the ground is the pile in the program', () => {
     assert.equal(landed, 3);
 });
 
+// Files and Reading input are started for the player, by the last program a rabbit writes before the
+// exercise (the user, 2026-12-27: it was too much to type).
+const startOf = lesson => {
+    const steps = lesson.steps, at = steps.findIndex(s => s.kind === 'exercise');
+    assert.equal(steps[at].start, undefined, 'the exercise clears what was started');
+    return steps.slice(0, at).findLast(s => s.kind === 'write').code;
+};
+
+test('input: what is started is most of the answer, and run as it is, it gets the reply that fits', () => {
+    const step = lessons.input.steps.find(s => s.kind === 'exercise'), start = startOf(lessons.input);
+    const answer = step.hints.at(-1)[0].answer;
+    assert.ok(answer.startsWith(start + '\n'), 'the answer goes on from what is started');
+    assert.equal(answer.split('\n').length - start.split('\n').length, 2);
+    for (const [wanted, added] of [
+        ['answered, and nothing said', ''],
+        ['fewer than none left', 'State "{6 - wanted} left!".'],
+        ['the answer in place of the number', 'If answer is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left!".'],
+        ['the answer in place of the number', 'If answer is 7, state "There are only 6!".\nOtherwise, state "{6 - wanted} left!".'],
+        ['minus in words', 'State "{6 less wanted} left!".'],
+    ]) assert.equal(lessons.respond(step, attemptIn(step, `${start}\n${added}`)).reaction?.case, wanted, added);
+});
+
+test('files: what is started is most of the answer, and run as it is, it gets the reply that fits', () => {
+    const step = lessons.files.steps.find(s => s.kind === 'exercise'), start = startOf(lessons.files).split('\n');
+    const answer = step.hints.at(-1)[0].answer.split('\n');
+    const typed = answer.filter(line => !start.includes(line));
+    assert.deepEqual(answer.filter(line => start.includes(line)), start, 'the answer keeps what is started, in its order');
+    assert.equal(typed.length, 3);
+    const [add, say, ask] = typed, reading = 1;
+    const put = (at, ...lines) => start.toSpliced(at, 0, ...lines).join('\n');
+    for (const [wanted, code] of [
+        ['read before there is a file', put(0)],
+        ['read before there is a file', put(reading + 1, say, ask)],
+        ['read before there is a file', put(reading + 1, add, say, ask)],
+        ['the adding outside the Try', put(start.length, add)],
+        ['the adding outside the Try', put(start.length - 1, add)],
+        ['counted another way', put(reading, add).replace(start[1], `${start[1]}\nState "Day {the length of mornings}.".`)],
+    ]) {
+        clearFiles(code);
+        assert.equal(lessons.respond(step, { ...attempt(code), run: 1 }).reaction?.case, wanted, code);
+    }
+});
+
+// The same for Tasks: each of these says `Right!` and leaves one part of the task out.
+test('tasks: the right words are not enough', () => {
+    const step = lessons.tasks.steps.find(s => s.kind === 'exercise');
+    const left = 'Have rabbit start a task as left:\nReturn 2 + 0 + 3.\nDone.\n', right = 'Have rabbit start a task as right:\nReturn 1 + 4 + 2.\nDone.\n';
+    const found = 'Define found as the awaited result of left.\n', other = 'Define other as the awaited result of right.\n';
+    const says = 'If found is less than other, state "Right!".\nOtherwise, state "Left!".\n';
+    for (const [rule, body] of [
+        ['both sent before anybody is waited for', left + found + right + other + says],
+        ['the second one outside the first', 'Have rabbit start a task as left:\n' + right + 'Define mine as 2 + 0 + 3.\nIf mine is less than the awaited result of right, return "Right!".\nReturn "Left!".\nDone.\nState the awaited result of left.\n'],
+        ['waiting for both', left + right + found + 'Define other as 1 + 4 + 2.\n' + says],
+        ['asking which is more', left + right + found + other + 'Define spare as "Left!".\nState "Right!".\n'],
+        ['comparing what they brought back', left + right + found + other + says.replace('found is less than other', 'other is greater than 5')],
+        ['being able to say the left one', left + right + found + other + says.split('\n')[0] + '\n'],
+    ]) {
+        const tried = attempt(`Pull a rabbit.\n${body}Done.`);
+        assert.deepEqual(linesOf(tried), step.goal, `${rule}: this must say the goal, or it proves nothing\n${tried.output}`);
+        assert.equal(lessons.respond(step, tried).done, false, `accepted without ${rule}`);
+    }
+});
+
+test('tasks: what is started is part of the answer, and run as it is, it gets the reply that fits', () => {
+    const step = lessons.tasks.steps.find(s => s.kind === 'exercise'), start = startOf(lessons.tasks).split('\n');
+    const answer = step.hints.at(-1)[0].answer.split('\n');
+    assert.deepEqual(answer.slice(0, start.length - 1), start.slice(0, -1), 'the answer goes on from what is started');
+    assert.equal(answer.length - start.length, 6);
+    assert.equal(lessons.respond(step, attempt(start.join('\n'))).reaction?.case, 'only one sent');
+});
+
+// The bushes on the stage have the berries the programs count, and somebody goes to each bush a program sends a task to.
+test('tasks: the berries on the bushes are the berries in the program', () => {
+    const drawn = /const BERRIES = \{ left: \[([\d, ]+)\], right: \[([\d, ]+)\] \}/.exec(readFileSync(join(playground, 'web', 'tutorial', 'characters.ts'), 'utf8'));
+    const [left, right] = [drawn[1], drawn[2]].map(berries => berries.split(', ').join(' + '));
+    const steps = lessons.tasks.steps, step = steps.find(s => s.kind === 'exercise');
+    assert.ok(step.hints.at(-1)[0].answer.includes(`Return ${left}.`));
+    assert.ok(step.hints.at(-1)[0].answer.includes(`Return ${right}.`));
+    assert.ok(step.task.includes('1, 4 and 2') && right === '1 + 4 + 2');
+    let code = '', scouts = 0;
+    for (const at of steps) {
+        if (at.kind === 'write') code = at.code;
+        for (const scout of at.then ?? []) {
+            scouts++;
+            assert.equal((code.match(/start a task/g) ?? []).length, scout.to.length, code);
+        }
+    }
+    assert.equal(scouts, 2);
+});
+
 // The same for Reading input: each of these says the right thing when the answer is 2.
 test('input: the right words are not enough', () => {
     const step = lessons.input.steps.find(s => s.kind === 'exercise');
@@ -1408,7 +1545,7 @@ test('the bubbles: code is shown exactly as it is written', () => {
     assert.ok(checked > 500, `only ${checked} lines were checked`);
 });
 
-for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions', 'books', 'failure', 'modules', 'files', 'input', 'rabbits']) {
+for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions', 'books', 'failure', 'modules', 'files', 'input', 'rabbits', 'tasks']) {
     test(`${name}: every reaction is what its sample gets`, () => {
         for (const step of lessons[name].steps) {
             if (step.kind !== 'exercise' && step.kind !== 'parsons') continue;

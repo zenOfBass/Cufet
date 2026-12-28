@@ -254,4 +254,28 @@ public class ChannelTests
             """);
         Assert.Equal("15", output);
     }
+    // ── Only the channel is delivered from ────────────────────────────────────
+    //
+    // `the delivery from ch but void is 0` used to read on past `ch` and deliver from
+    // `ch but void is 0`, which is refused.
+
+    [Theory]
+    [InlineData("the delivery from ch but void is 0", "41")]
+    [InlineData("the delivery from ch is not void", "true")]
+    [InlineData("the delivery from ch is void", "false")]
+    [InlineData("the delivery from kept's inbox but void is 0", "41")]
+    [InlineData("the delivery from the inbox of kept but void is 0", "41")]
+    [InlineData("((the delivery from ch) but void is 0) + 1", "42")]
+    public void WhatComesAfterTheChannel_IsSaidOfItsDelivery(string value, string expected)
+    {
+        Assert.Equal(expected, Run($$"""
+            Define object holder with (the channel of number inbox).
+            Define ch as a channel of number.
+            Define kept as a new holder { the inbox ch }.
+            Pull a rabbit.
+                Have rabbit start a task, send 41 through ch.
+            Done.
+            State {{value}}.
+            """));
+    }
 }

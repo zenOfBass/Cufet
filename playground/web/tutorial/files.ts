@@ -33,6 +33,8 @@ const saidLines = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output) : 
 const said = (a: Attempt) => saidLines(a).map(words).join(' / ');
 
 const IN_CASE = 'Done.\nIn case of failure:\n    State the message of the failure.\nDone.';
+/** Read, and nothing done with it yet. The player's part is the rest: adding a line above it, and what it says. */
+const STARTED = `Try to:\n    Define mornings as read all lines from the file "mornings.txt".\n${IN_CASE}`;
 const FORGETS = 'Define days as 0.\nThe days becomes days + 1.\nState "Day {days}.".';
 const GOAL = ['Day 3.', "They're ripe!"];
 
@@ -47,6 +49,8 @@ const saysRipe = (a: Attempt) => saidLines(a).some(line => /\bripe\b/i.test(line
 const rightDay = (a: Attempt) => a.outcome === 'ran' && /[a-z]/.test(said(a)) && days(a)[0] === morning(a);
 /** The last day it said is this one, whatever it said before it. */
 const rightLast = (a: Attempt) => a.outcome === 'ran' && days(a).at(-1) === morning(a);
+/** More is opened with a colon than is closed. */
+const doneMissing = (code: string) => (code.match(/:[ \t]*$/gm) ?? []).length > (code.match(/^\s*Done\b/gim) ?? []).length;
 const appends = (code: string) => /\bAppend\b/i.test(withoutTexts(code));
 const writes = (code: string) => /\bWrite\b/i.test(withoutTexts(code));
 const reads = (code: string) => /\bread\s+(?:all|a\s+line)\b/i.test(code);
@@ -194,23 +198,25 @@ export const files: Lesson = {
 
         // ── Beat 5: every morning (Make) ────────────────────────────────────────────────────
         // ★ The rabbits need it: what the program says is when they can eat.
+        // ★ Grace has written the part that is only typing (the user, 2026-12-27: it was too much to type).
+        // Run as it is, it finds no file: the adding has to go above the reading.
+        { kind: 'write', who: 'grace', code: STARTED },
         {
             kind: 'say', lines: [
-                grace("Now you write the real one, friend. I've thrown Hopper's file away, so this is the first morning."),
+                grace("Now for the real one, friend. I've started it, and you finish it. I've thrown Hopper's file away, so this is the first morning."),
                 grace("Press Run once every morning. It should know which day it is by itself. If it gets one wrong, I'll throw the file away again, and we'll go back to the first day."),
                 hopper('And on the third day, we *eat!*'),
             ],
         },
         {
             kind: 'exercise',
-            start: '',
             overRuns: ['the first morning', 'the second morning', 'the third morning'],
-            task: 'Every Run is another morning. Each time, say which day it is, like `Day 1.` on the first. On the third, say that the strawberries are ripe, too.',
+            task: 'Finish the program. Every Run is another morning, and it should say which day it is, like `Day 1.` on the first. On the third, it should say that the strawberries are ripe, too.',
             goal: GOAL,
             done: a => sameWords(a, GOAL) && thirdMorning(a),
             hints: [
-                [grace('Every morning, add one line to the file. Then count the lines, and that\'s which day it is.')],
-                [hopper('`Append "morning\\n" to the file "mornings.txt".` adds a line! Then read all the lines, and say `the number of` them.')],
+                [grace("It reads the file, but nothing adds to it yet. Every morning, add one line. Then count the lines, and that's which day it is.")],
+                [hopper('`Append "morning\\n" to the file "mornings.txt".` adds a line! That goes *above* the reading! And below it, say `the number of mornings`.')],
                 [grace('Here it is. Type it yourself, and then run it three times:',
                     `Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They're ripe!".\n${IN_CASE}`)],
             ],
@@ -374,6 +380,23 @@ export const files: Lesson = {
                     lines: [grace("`but on failure` gives a value to use instead, and adding to a file doesn't have one. Put that line in a `Try to:`, with an `In case of failure:` after it.")],
                 },
                 {
+                    case: 'the adding outside the Try',
+                    when: a => refusedSaying(a, 'you must handle the failure') && /^\s*Try\s+to\s*:/im.test(a.code) && slipThere(a, /^\s*(?:Append|Write)\b/i)
+                        || refusedSaying(a, 'to a file can fail here too'),
+                    lines: [grace("Things can go wrong with that line, too, so it goes inside the `Try`, above the reading.")],
+                },
+                {
+                    case: 'something between the Try and its In case',
+                    when: a => refusedSaying(a, "found the word 'case'") && !doneMissing(a.code),
+                    lines: [grace("`In case of failure:` comes straight after the `Try`'s `Done.` Put what you've added above that `Done.`")],
+                },
+                {
+                    case: 'the day said in the In case',
+                    when: a => refusedSaying(a, 'inside a block that has ended')
+                        && a.code.split('\n').slice(0, Number(/\bHere on line (\d+)/.exec(a.output)?.[1]) - 1).some(line => /^\s*In\s+case\s+of\b/i.test(line)),
+                    lines: [grace("That part is only for when something goes wrong. What it says on a good morning goes in the `Try`, before its `Done.`")],
+                },
+                {
                     case: 'a file with no Try',
                     when: a => refusedSaying(a, 'a file can fail — you must handle the failure'),
                     lines: [grace("Things can go wrong with a file, so Cufet wants to know what to do then. Put it in a `Try to:`, with an `In case of failure:` after it.")],
@@ -437,13 +460,13 @@ export const files: Lesson = {
                 },
                 {
                     case: 'a Done missing',
-                    when: a => a.outcome === 'refused' && !wantsAPeriod(a) && (a.code.match(/:[ \t]*$/gm) ?? []).length > (a.code.match(/^\s*Done\b/gim) ?? []).length,
+                    when: a => a.outcome === 'refused' && !wantsAPeriod(a) && doneMissing(a.code),
                     lines: [grace('Everything that ends in a colon needs a `Done.` of its own: the `Try`, the `In case of failure`, and an `If` that has a colon.')],
                 },
                 // Counting
                 {
                     case: 'counted another way',
-                    when: a => slipThere(a, /\b(?:len|count)\s*\(|[a-z]\.(?:count|length|size|len)\b|['’]s\s+(?:count|length|size|number)\b/i, true),
+                    when: a => slipThere(a, /\b(?:len|count)\s*\(|[a-z]\.(?:count|length|size|len)\b|['’]s\s+(?:count|length|size|number)\b|\bthe\s+(?:count|size|length|total|amount)\s+of\b/i, true),
                     lines: [hopper('To count them, say `the number of mornings`!')],
                 },
                 {

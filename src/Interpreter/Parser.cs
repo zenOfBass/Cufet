@@ -4544,7 +4544,9 @@ public sealed class Parser
                 var delCol = delLineTok.Column;
                 SkipNoise();
                 Consume(TokenType.From); SkipNoise();
-                var chanExpr = ParseExpression();
+                // Only the channel, as `the length of x` takes only `x`: what comes after it
+                // (`is not void`, `but void is 0`) is said of the delivery.
+                var chanExpr = ParseCorePrimary();
                 baseExpr = new DeliveryExpression(chanExpr, delLine, delCol);
                 break;
             }
@@ -4560,9 +4562,9 @@ public sealed class Parser
                     Advance();
                 SkipNoise();
                 Consume(TokenType.Of); SkipNoise();
-                // ParseExprOr (not ParseExpression) so that 'but on failure' is left for
-                // the outer ParseExpression to apply to the whole AwaitedResultExpression.
-                var taskExpr = ParseExprOr();
+                // Only the task, as `the length of x` takes only `x`: what comes after it
+                // (`is greater than 3`, `+ 1`, `but on failure 0`) is said of the result.
+                var taskExpr = ParseCorePrimary();
                 baseExpr = new AwaitedResultExpression(taskExpr, awLine, awCol);
                 break;
             }

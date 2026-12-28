@@ -8,6 +8,8 @@ A place in the garden, reached from Files on the map. Built 2026-12-27 at `?at=i
 
 ★ The rabbits need it: they are about to eat all six lettuces, and only friend knows how many friend would like. The program is how they ask. After the exercise it is run once more, for real, and they eat what the answer leaves them. Any answer is a true one.
 
+★ Grace has already written the asking and the converting when the exercise starts, so the player types only what is new: the `If`, and what is left.
+
 ★ The program stops and asks, in the output box, with **Answer** and **No answer**. The box opens only when it is the player's turn: in the two predictions the question says what is answered, and the page shows it as part of what was said. Once the player's own answer has been shown in the exercise, the page runs the program again with answers of its own, so one that is right for 2 and wrong for 7 is found out.
 
 ## Opening
@@ -108,15 +110,23 @@ State "You'd like {wanted}.".
 
 *Found: Converted to number.*
 
-> **Grace:** Your turn, friend. Write us a program that asks how many you'd like, and tells us how many that leaves.
+## Beat 4: how many are left (Make)
+
+*Grace writes:*
+
+```cufet
+State "How many lettuces would you like?".
+Define answer as read a line from the input but void is "0".
+Define wanted as answer converted to number but void is 0.
+```
+
+> **Grace:** Your turn, friend. This asks how many you'd like. Now have it tell us how many that leaves.
 >
 > **Hopper:** What if they want *seven?*
 >
 > **Grace:** Then it should say there are only six.
 
-## Beat 4: how many are left (Make)
-
-*Task: "Ask how many lettuces you'd like, and say how many of the 6 that leaves for the rabbits. If the answer is more than 6, say `There are only 6!` instead. No answer, or an answer that isn't a number, counts as 0." Make it say, when you answer 2:*
+*Task: "Finish the program, so that it says how many of the 6 lettuces the answer leaves for the rabbits. If the answer is more than 6, it should say `There are only 6!` instead." Make it say, when you answer 2:*
 
 ```output
 4 left for the rabbits!
@@ -126,7 +136,7 @@ State "You'd like {wanted}.".
 
 ### The hint ladder
 
-1. > **Grace:** Start the way I did: ask, read the answer, and convert it to a number. Then all it needs is an `If`.
+1. > **Grace:** `wanted` is how many you'd like. Take that away from 6, and it's how many are left. But when you'd like more than 6, it says something else, so it needs an `If`.
 2. > **Hopper:** `If wanted is greater than 6, state "There are only 6!".` And then an `Otherwise`, with `6 - wanted` in curly brackets!
 3. > **Grace:** Here it is. Type it yourself, and then try it with different answers:
    >
@@ -146,12 +156,14 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | The number might be void | **Grace:** Not every answer is a number, so what you convert might be `void`. Say what to use then: `converted to number but void is 0`. |
 | A number in place of the answer | **Grace:** What you read is a text, so what you use in its place has to be a text, too: `but void is "0"`, in quote marks. |
 | A text in place of the number | **Grace:** Once it's converted, it's a number, so what you use in its place has to be a number, too: `but void is 0`, with no quote marks. |
+| The answer in place of the number | **Grace:** `answer` is the text you typed. The number is `wanted`, so use that one. |
 | A sum with a text | **Grace:** What you type is a text, even when it's `2`. Make a number out of it first, with `converted to number`. |
 | A text compared with six | **Grace:** That's asking if a text is more than 6. Make a number out of it first, with `converted to number`. |
 | Asking after a void that's gone | **Grace:** It can't be `void` any more: your `but void is` has already put something in its place. So there's nothing to ask. |
 | The input converted | **Grace:** That converts the input itself, before anything's been read from it. Read the line and give it a name, and then convert that. |
 | Read and converted in one line | **Grace:** That's a lot for one line. Read the answer on one, and convert it on the next. |
 | One variable for both | **Grace:** A variable that holds a text always will. Give the number a name of its own. |
+| Minus in words | **Grace:** To take one number from another, use `-`: `6 - wanted`. |
 | Another way to ask | **Hopper:** Asking takes two lines! `State` says the question, and then `read a line from the input` waits for the answer. |
 | Read as an instruction of its own | **Grace:** Reading gives you a line, so say what to keep it in: `Define answer as read a line from the input but void is "".` |
 | Read from somewhere else | **Hopper:** It's called `the input`! `read a line from the input`. |
