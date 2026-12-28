@@ -4,12 +4,15 @@
 // ★ It is reached from Files, and leans on nothing of Files': only on the nine lessons, and most on
 // lesson 9's `void` and `but void is`. The player may not have been to Text.
 //
-// ★ The player is somebody in this one: a rabbit that is eating can only see lettuce, so friend
-// watches for the farmer, and the program is how the rabbits ask. After the exercise it is run once
-// more, for real, and what the rabbits do goes by the player's own answer. Any answer is a true one.
+// ★ Nothing here is asked that the player can't answer. The first version had them watch for a farmer
+// who isn't on the page, and count steps nobody could see; a player found it very confusing. Six
+// lettuces are in plain sight, and only the player knows how many they'd like.
+//
+// ★ The program is how the rabbits ask. After the exercise it is run once more, for real, and the
+// rabbits eat what the player's answer leaves them.
 //
 // ★ The page runs the player's program again with answers of its own (`tries`), since a program that
-// is right for 25 can be wrong for 4, for `lots`, and for no answer at all.
+// is right for 2 can be wrong for 7, for `lots`, and for no answer at all.
 
 import { withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
@@ -31,22 +34,27 @@ const slipThere = (a: Attempt, slip: RegExp, keepTexts = false) => {
 
 /** It stopped to read a line. */
 const asked = (a: Attempt) => a.outcome === 'ran' && a.typed !== undefined;
-/** What it said once it was answered, words only. */
-const reply = (a: Attempt | undefined) => words((a?.printed ?? []).slice(1).join(' '));
-const bites = (a: Attempt | undefined) => { const n = /-?\d+/.exec((a?.printed ?? []).slice(1).join(' ')); return n ? Number(n[0]) : null; };
-const saysRun = (a: Attempt | undefined) => /\brun\b/.test(reply(a));
+/** What it said once it was answered. */
+const reply = (a: Attempt | undefined) => (a?.printed ?? []).slice(1).join(' ');
+const numbers = (a: Attempt | undefined) => (reply(a).match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+const lastNumber = (a: Attempt | undefined) => numbers(a).at(-1) ?? null;
+/** It says there are only six. */
+const onlySix = (a: Attempt | undefined) => /\bonly\s+(?:6|six)\b/i.test(reply(a));
 /** What it said when the page answered `answer`. */
 const to = (a: Attempt, answer: string | null) => a.tries?.find(t => t.typed?.[0] === answer);
-/** Right about somebody that many steps away. */
-const counts = (a: Attempt, steps: number) => { const t = to(a, String(steps)); return bites(t) === steps - 10 && !saysRun(t); };
-const runs = (a: Attempt, answer: string | null) => { const t = to(a, answer); return saysRun(t) && bites(t) === null; };
-const countsBoth = (a: Attempt) => counts(a, 25) && counts(a, 12);
+/** It says that many are left, to that answer. */
+const leaves = (a: Attempt, answer: string | null, left: number) => { const t = to(a, answer); return numbers(t).includes(left) && !onlySix(t); };
+const counts = (a: Attempt) => leaves(a, '2', 4) && leaves(a, '5', 1);
+/** For more than six it says there are only six, and nothing about how many that leaves. */
+const stopsAtSix = (a: Attempt, wanted = 7) => { const t = to(a, String(wanted)); return onlySix(t) && numbers(t).every(n => n === 6 || n === wanted); };
 /** It said something before it stopped to read. */
 const saysWhatFor = (a: Attempt) => (a.printed?.[0] ?? '').trim() !== '';
 
-const QUESTION = 'State "How many steps away is the farmer?".';
-const WATCH = 'State "What can you see, friend?".\nDefine seen as read a line from the input but void is "nothing".\nState "{seen}? Oh no!".';
-const CONVERTED = `${QUESTION}\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.`;
+/** How many heads the player's answer leaves for the rabbits, of the six there are. */
+const share = (a: Attempt) => onlySix(a) ? 0 : Math.max(0, Math.min(6, Math.floor(lastNumber(a) ?? 0)));
+
+const QUESTION = 'State "How many lettuces would you like?".';
+const CONVERTED = `${QUESTION}\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.`;
 
 export const input: Lesson = {
     place: 'input',
@@ -59,61 +67,63 @@ export const input: Lesson = {
         { kind: 'enter', who: 'hopper' },
         {
             kind: 'say', lines: [
-                hopper('*Lettuce!*'),
-                grace('Wait, Hopper. Somebody has to watch for the farmer.'),
-                hopper('*You* watch!'),
-                grace("I can't watch and eat. When I'm eating, all I can see is lettuce."),
-                hopper('Our friend could watch!'),
-                grace('Our friend *could* watch. Then we need a program that asks.'),
+                hopper("*Lettuce!* There's six! That's *three* each!"),
+                grace('What about our friend?'),
+                hopper('...*Two* each.'),
+                grace("They might not want two. Let's ask."),
+                hopper("How? They're all the way out *there!*"),
+                grace('With a program. It can ask, and then wait for the answer.'),
             ],
         },
 
         // ── Beat 1: it stops, and waits for you ─────────────────────────────────────────────
-        { kind: 'write', who: 'hopper', code: WATCH },
+        {
+            kind: 'write', who: 'grace',
+            code: 'State "Do you like lettuce, friend?".\nDefine answer as read a line from the input but void is "nothing".\nState "You said {answer}!".',
+        },
         {
             kind: 'say', lines: [
-                grace('**The input** is what you type while a program is running. When it gets to `read a line from the input`, it stops, and waits for you.'),
+                grace('**The input** is what you type while a program is running. When the program gets to `read a line from the input`, it stops, and a box opens for you to type in.'),
             ],
         },
-        { kind: 'player-run', nudge: [hopper('Press Run! What can you *see?*')] },
+        { kind: 'player-run', nudge: [hopper('Press Run, and tell us!')] },
         {
             kind: 'say', lines: [
-                hopper('That sounds *terrible!*'),
-                grace("You'd say that about anything, Hopper."),
+                hopper('It *asked* you!'),
+                grace("And it didn't go on until you were ready."),
             ],
         },
 
         // ── Beat 2: no answer ───────────────────────────────────────────────────────────────
-        { kind: 'say', lines: [grace("Now say you're too busy to answer, friend. What will it say then?")] },
+        {
+            kind: 'say', lines: [
+                grace("You don't have to answer. That's what the `No answer` button is for."),
+                hopper('What does it say *then?*'),
+            ],
+        },
         {
             kind: 'predict',
+            question: 'What will it say, if you press No answer?',
             typed: [null],
-            options: ['`nothing? Oh no!`', '`void? Oh no!`', '`? Oh no!`'],
+            options: ['`You said nothing!`', '`You said void!`', '`You said !`'],
             correct: 0,
             reactions: [
-                [hopper("*Nothing?!* That's the *worst* kind!")],
+                [hopper('But it still said *something!*')],
                 [grace("You're close! No answer is `void`. But `but void is` says what to use in its place.")],
-                [grace("That's what it says if you answer with an empty line. No answer at all is something else.")],
+                [grace("That's what it says if you press Answer with nothing in the box: an empty line. No answer is no line at all.")],
             ],
             after: [
-                grace("When there's no line to read, you get `void`. That's why there's a `but void is` after it."),
+                grace("With no answer, there's no line to read, so you get `void`. That's why there's a `but void is` after it."),
             ],
         },
 
         { kind: 'find', entries: ['the-input'] },
 
         // ── Beat 3: what you type is a text (Will it run?) ──────────────────────────────────
-        {
-            kind: 'say', lines: [
-                grace('What we *really* need to know is how far away the farmer is.'),
-                hopper('And how many bites I can *have!*'),
-                grace("We need ten steps to get back to the hedge. After that, there's time for one bite for every step."),
-                hopper('So it\'s the steps, minus ten!'),
-            ],
-        },
+        { kind: 'say', lines: [hopper("Now ask how *many!* There's six, so what our friend doesn't want is for *us!*")] },
         {
             kind: 'write', who: 'hopper',
-            code: `${QUESTION}\nDefine steps as read a line from the input but void is "0".\nState steps - 10.`,
+            code: `${QUESTION}\nDefine wanted as read a line from the input but void is "0".\nState 6 - wanted.`,
         },
         {
             kind: 'predict',
@@ -121,8 +131,8 @@ export const input: Lesson = {
             options: ['Runs', 'Refused'],
             correct: 1,
             reactions: [
-                [grace("It looks like it should! But Cufet won't take ten away from a text.")],
-                [hopper("It won't take ten away from a *text!*")],
+                [grace("It looks like it should! But Cufet won't take a text away from six.")],
+                [hopper("It won't take a *text* away from six!")],
             ],
             after: [
                 grace('What you type is always a text, even when it looks like a number. `converted to number` makes a number out of it.'),
@@ -130,53 +140,53 @@ export const input: Lesson = {
         },
 
         // ── Beat 4: converted to number ─────────────────────────────────────────────────────
-        { kind: 'write', who: 'grace', code: `${CONVERTED}\nState steps.` },
+        { kind: 'write', who: 'grace', code: `${CONVERTED}\nState "You'd like {wanted}.".` },
         {
             kind: 'say', lines: [
-                grace('If you type `25`, then `answer` is a text, and `steps` is the number 25.'),
-                hopper('What if our friend types `lots`?'),
+                grace('If you answer `2`, then `answer` is a text, and `wanted` is the number 2.'),
+                hopper('What if our friend says `lots`?'),
             ],
         },
         {
             kind: 'predict',
+            question: 'What will it say, if you answer `lots`?',
             typed: ['lots'],
-            options: ['`0`', '`lots`', '`4`'],
+            options: ["`You'd like 0.`", "`You'd like lots.`", "`You'd like 4.`"],
             correct: 0,
             reactions: [
-                [hopper("`lots` isn't a number!")],
-                [grace("That's `answer`. But `lots` isn't a number, so `steps` can't be `lots`.")],
+                [hopper("*None?!* Then I hope they say `lots`!")],
+                [grace("That's `answer`. But `lots` isn't a number, so `wanted` can't be `lots`.")],
                 [grace('It does have four letters! But nothing here counts them.')],
             ],
             after: [
-                grace("A text that isn't a number converts to `void`, and then we use 0."),
-                hopper("*Zero* steps? That's right *behind* us!"),
-                grace("If we don't know where the farmer is, that's the safest thing to think."),
+                grace("A text that isn't a number converts to `void`, and `but void is 0` makes that 0."),
             ],
         },
 
         { kind: 'find', entries: ['converted-to-number'] },
 
-        // ── Beat 5: how many bites (Make) ───────────────────────────────────────────────────
-        // ★ The rabbits need it: it is how they know whether to eat or run.
+        // ── Beat 5: how many are left (Make) ────────────────────────────────────────────────
+        // ★ The rabbits need it: it is how they know how many they can eat.
         {
             kind: 'say', lines: [
-                grace("Your turn, friend. Ask how far away the farmer is, and tell us how many bites we've got."),
-                hopper('And if we haven\'t got any, tell us to *run!*'),
+                grace("Your turn, friend. Write us a program that asks how many you'd like, and tells us how many that leaves."),
+                hopper('What if they want *seven?*'),
+                grace('Then it should say there are only six.'),
             ],
         },
         {
             kind: 'exercise',
             start: '',
-            task: "Ask how many steps away the farmer is. If it's more than 10, say how many bites there's time for: one for every step after the tenth. If it isn't, say `Run!`. If the answer isn't a number, or there's no answer, say `Run!` then, too.",
-            goalSays: 'Make it say, when you answer 25:',
-            goal: ['15 bites!'],
-            tries: ['25', '12', '10', '4', 'lots', null],
-            done: a => asked(a) && saysWhatFor(a) && a.typed!.length === 1 && countsBoth(a) && /[a-z]/.test(reply(to(a, '25'))) && runs(a, '10') && runs(a, '4') && runs(a, 'lots') && runs(a, null),
+            task: "Ask how many lettuces you'd like, and say how many of the 6 that leaves for the rabbits. If the answer is more than 6, say `There are only 6!` instead. No answer, or an answer that isn't a number, counts as 0.",
+            goalSays: 'Make it say, when you answer 2:',
+            goal: ['4 left for the rabbits!'],
+            tries: ['2', '5', '6', '7', '10', 'lots', null],
+            done: a => asked(a) && saysWhatFor(a) && a.typed!.length === 1 && counts(a) && /[a-z]/i.test(reply(to(a, '2'))) && leaves(a, '6', 0) && stopsAtSix(a) && stopsAtSix(a, 10) && leaves(a, 'lots', 6) && leaves(a, null, 6),
             hints: [
-                [grace('Ask the question, read the answer, and convert it to a number, the way I did. Then all it needs is an `If`.')],
-                [hopper('`If steps is greater than 10, state "{steps - 10} bites!".` And then an `Otherwise`, for running!')],
+                [grace('Start the way I did: ask, read the answer, and convert it to a number. Then all it needs is an `If`.')],
+                [hopper('`If wanted is greater than 6, state "There are only 6!".` And then an `Otherwise`, with `6 - wanted` in curly brackets!')],
                 [grace('Here it is. Type it yourself, and then try it with different answers:',
-                    `${CONVERTED}\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".`)],
+                    `${CONVERTED}\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".`)],
             ],
             reactions: [
                 // Reading the answer
@@ -202,14 +212,14 @@ export const input: Lesson = {
                     lines: [grace("Once it's converted, it's a number, so what you use in its place has to be a number, too: `but void is 0`, with no quote marks.")],
                 },
                 {
-                    case: 'ten taken from a text',
+                    case: 'a sum with a text',
                     when: a => refusedSaying(a, 'arithmetic requires numbers') || refusedSaying(a, 'is declared as number, but the value is a text'),
-                    lines: [grace("What you type is a text, even when it's `25`. Make a number out of it first, with `converted to number`.")],
+                    lines: [grace("What you type is a text, even when it's `2`. Make a number out of it first, with `converted to number`.")],
                 },
                 {
-                    case: 'a text compared with ten',
+                    case: 'a text compared with six',
                     when: a => refusedSaying(a, 'ordering works on numbers'),
-                    lines: [grace("That's asking if a text is more than 10. Make a number out of it first, with `converted to number`.")],
+                    lines: [grace("That's asking if a text is more than 6. Make a number out of it first, with `converted to number`.")],
                 },
                 {
                     case: "asking after a void that's gone",
@@ -254,7 +264,7 @@ export const input: Lesson = {
                 {
                     case: 'another way to convert',
                     when: a => slipThere(a, /\b(?:int|float|number|parseint|str)\s*\(|\bas\s+(?:a\s+)?number\b|\bto\s+a\s+number\b|\bconvert\b|\bconverted\s+(?:in)?to\s+(?!number\b)/i),
-                    lines: [grace('To make a number out of `answer`, say `answer converted to number`.')],
+                    lines: [grace('`converted to number` makes a number out of a text, like `answer converted to number`.')],
                 },
                 {
                     case: 'a variable called input',
@@ -279,113 +289,148 @@ export const input: Lesson = {
                 },
                 {
                     case: 'no question',
-                    when: a => asked(a) && !saysWhatFor(a) && countsBoth(a),
+                    when: a => asked(a) && !saysWhatFor(a) && counts(a),
                     lines: [hopper("It's waiting, and it didn't say what *for!*"), grace('Put a `State` before it, with the question.')],
                 },
                 // What it said
                 {
                     case: 'the answer said back',
-                    when: a => asked(a) && a.typed![0] !== null && reply(a) === words(a.typed![0]!) && !/\bconverted\b/i.test(withoutTexts(a.code)),
-                    lines: [grace("It read your answer. Now make a number out of it, and work out the bites.")],
-                },
-                {
-                    case: 'the taking away said out loud',
-                    when: a => asked(a) && /\w - ?10\b/.test(to(a, '25')?.output ?? ''),
-                    lines: [grace("It says the taking away out loud, and doesn't do it. Put all of it in the curly brackets: `{steps - 10}`.")],
-                },
-                {
-                    case: 'all the steps for bites',
-                    when: a => bites(to(a, '25')) === 25,
-                    lines: [grace("Twenty-five bites, and the farmer's here before we're at the hedge! Take the ten steps off first: `steps - 10`.")],
-                },
-                {
-                    case: 'the bites typed in',
-                    when: a => counts(a, 25) && bites(to(a, '12')) === 15,
-                    lines: [grace("That's right for 25, but it says the same for 12. Work it out from the answer, in curly brackets: `{steps - 10}`.")],
-                },
-                {
-                    case: 'eat or run the wrong way round',
-                    when: a => saysRun(to(a, '25')) && bites(to(a, '25')) === null && bites(to(a, '4')) !== null,
-                    lines: [hopper("It's the wrong way round! We run when the farmer's *close!*")],
-                },
-                {
-                    case: 'bites and running',
-                    when: a => saysRun(to(a, '25')) && bites(to(a, '25')) === 15,
-                    lines: [hopper("Fifteen bites, and *run?* Which one?!"), grace('It should only say one of them. Put `Otherwise` in front of the second.')],
-                },
-                {
-                    case: 'run, whatever the answer',
-                    when: a => saysRun(to(a, '25')),
-                    lines: [hopper("But the farmer's twenty-five steps away! I can have *fifteen bites!*")],
-                },
-                {
-                    case: 'run too soon',
-                    when: a => counts(a, 25) && saysRun(to(a, '12')),
-                    lines: [hopper("If you say 12, it tells us to run! That's *two bites!*"), grace('We run when it isn\'t more than 10.')],
-                },
-                {
-                    case: 'bites below nothing',
-                    when: a => countsBoth(a) && (bites(to(a, '4')) ?? 0) < 0,
-                    lines: [grace("If you answer 4, it says there's time for minus six bites. When it isn't more than 10, it should say `Run!`.")],
-                },
-                {
-                    case: 'close, and nothing said',
-                    when: a => countsBoth(a) && reply(to(a, '4')) === '',
-                    lines: [grace("If you answer 4, it doesn't say a thing. Add an `Otherwise`, and tell us to run.")],
-                },
-                {
-                    case: 'close, and still eating',
-                    when: a => countsBoth(a) && !runs(a, '4'),
-                    lines: [grace("If you answer 4, it doesn't tell us to run. The farmer's nearly here!")],
-                },
-                {
-                    case: 'no telling, and still eating',
-                    when: a => countsBoth(a) && runs(a, '4') && (!runs(a, 'lots') || !runs(a, null)),
-                    lines: [grace("If you answer `lots`, or don't answer, we don't know where the farmer is, and it doesn't tell us to run. What do you use in place of `void`? 0 would do it.")],
-                },
-                {
-                    case: 'ten steps, and still eating',
-                    when: a => countsBoth(a) && !runs(a, '10'),
-                    lines: [grace("If you answer 10, we need every one of those steps to get back to the hedge. It should tell us to run then, too.")],
-                },
-                {
-                    case: 'a bite count, and nothing else',
-                    when: a => countsBoth(a) && !/[a-z]/.test(reply(to(a, '25'))),
-                    lines: [hopper('Fifteen *what?* Say it\'s *bites!*')],
+                    when: a => asked(a) && a.typed![0] !== null && words(reply(a)) === words(a.typed![0]!) && !/\bconverted\b/i.test(withoutTexts(a.code)),
+                    lines: [grace('It read your answer. Now make a number out of it, and work out how many are left.')],
                 },
                 {
                     case: 'answered, and nothing said',
-                    when: a => asked(a) && reply(to(a, '25')) === '',
-                    lines: [hopper("I'm *waiting!* How many bites have I got?")],
+                    when: a => asked(a) && reply(to(a, '2')).trim() === '',
+                    lines: [hopper('So how many are *left?* It never said!')],
+                },
+                {
+                    case: 'the taking away said out loud',
+                    when: a => asked(a) && /\w - \w/.test(reply(to(a, '2'))),
+                    lines: [grace("It says the taking away out loud, and doesn't do it. Put all of it in the curly brackets: `{6 - wanted}`.")],
+                },
+                {
+                    case: 'taken away the wrong way round',
+                    when: a => lastNumber(to(a, '2')) === -4,
+                    lines: [grace("If you answer 2, it says minus four! There are 6, and it's what you want that comes off: `6 - wanted`.")],
+                },
+                {
+                    case: 'only six, the wrong way round',
+                    when: a => onlySix(to(a, '2')) && !onlySix(to(a, '7')),
+                    lines: [hopper("It's the wrong way round! It should only say that if you want *more* than six!")],
+                },
+                {
+                    case: 'only six, whatever the answer',
+                    when: a => onlySix(to(a, '2')) && lastNumber(to(a, '2')) === 6,
+                    lines: [hopper("If you answer 2, it says there are only six! There's *plenty!*"), grace("It should only say that when the answer's more than 6.")],
+                },
+                {
+                    case: 'how many you want, not how many are left',
+                    when: a => lastNumber(to(a, '2')) === 2,
+                    lines: [grace("That's how many you want. We need to know how many are left: `6 - wanted`.")],
+                },
+                {
+                    case: 'how many are left typed in',
+                    when: a => leaves(a, '2', 4) && lastNumber(to(a, '5')) === 4,
+                    lines: [grace("That's right for 2, but it says the same for 5. Work it out from the answer, in curly brackets: `{6 - wanted}`.")],
+                },
+                {
+                    case: 'both said for seven',
+                    when: a => counts(a) && onlySix(to(a, '7')) && !stopsAtSix(a),
+                    lines: [grace("If you answer 7, it says there are only 6, and then it takes the 7 away all the same. Put `Otherwise` in front of the second.")],
+                },
+                {
+                    case: 'fewer than none left',
+                    when: a => counts(a) && lastNumber(to(a, '7')) === -1,
+                    lines: [hopper("If you answer 7, it says there's *minus one* left!"), grace("When the answer's more than 6, it should say `There are only 6!`.")],
+                },
+                {
+                    case: 'seven, and nothing said',
+                    when: a => counts(a) && reply(to(a, '7')).trim() === '',
+                    lines: [grace("If you answer 7, it doesn't say a thing. That's when it should say `There are only 6!`.")],
+                },
+                {
+                    case: 'seven, and something else said',
+                    when: a => counts(a) && !stopsAtSix(a),
+                    lines: [grace("If you answer 7, it doesn't say there are only 6. That's what we need to know!")],
+                },
+                {
+                    case: 'only seven is too many',
+                    when: a => counts(a) && !stopsAtSix(a, 10),
+                    lines: [grace("That's right for 7, but if you answer 10, it doesn't say there are only 6. Ask if it's *greater than* 6.")],
+                },
+                {
+                    case: 'six is not too many',
+                    when: a => counts(a) && onlySix(to(a, '6')),
+                    lines: [grace("You could have all 6, and it would leave 0. It should only say there are only 6 when the answer's *more* than 6.")],
+                },
+                {
+                    case: 'nothing said for six',
+                    when: a => counts(a) && !leaves(a, '6', 0),
+                    lines: [grace("If you answer 6, that leaves 0 for us, and it doesn't say so.")],
+                },
+                {
+                    case: 'no answer, and still some wanted',
+                    when: a => counts(a) && (!leaves(a, 'lots', 6) || !leaves(a, null, 6)),
+                    lines: [grace("If you answer `lots`, or don't answer, that counts as 0, so it leaves all 6. What do you use in place of `void`?")],
+                },
+                {
+                    case: 'right for two, and not for five',
+                    when: a => asked(a) && leaves(a, '2', 4) && !leaves(a, '5', 1),
+                    lines: [grace("That's right for 2, but if you answer 5, it doesn't say that leaves 1. Work it out from the answer: `{6 - wanted}`.")],
+                },
+                {
+                    case: 'the wrong number left',
+                    when: a => asked(a) && !leaves(a, '2', 4),
+                    lines: [grace("If you answer 2, that leaves 4 for us, and it doesn't say so. There are 6, and what you want comes off.")],
+                },
+                {
+                    case: 'how many, and not of what',
+                    when: a => counts(a) && !/[a-z]/i.test(reply(to(a, '2'))),
+                    lines: [hopper("Four *what?* Say they're *left!*")],
                 },
             ],
             success: [
-                hopper('It even knows about `lots`!'),
-                grace("Then this time it's real. Have a good look around, friend."),
+                hopper('It *works!*'),
+                grace("That was only to try it out. This time, it's really us asking, friend."),
             ],
         },
 
-        // For real: what they do goes by what the player says.
-        { kind: 'player-run', nudge: [hopper('How far away is the *farmer?*')] },
+        // For real: they eat what the player's answer leaves them.
+        { kind: 'player-run', nudge: [hopper('Press Run! How many do you *want?*')] },
         {
             kind: 'either',
-            when: last => bites(last) !== null && !saysRun(last),
+            when: last => share(last) === 0,
             then: [
-                { kind: 'feast' },
                 {
                     kind: 'say', lines: [
-                        hopper('How far away is the farmer *now?*'),
-                        grace("I don't know. It only asked once."),
-                        hopper('...'),
-                        grace('*Run!*'),
+                        hopper('They want *all* of them?!'),
+                        grace("That's what happens when you ask, Hopper."),
+                        hopper("...Next time, let's not *ask.*"),
                     ],
                 },
             ],
             otherwise: [
                 {
-                    kind: 'say', lines: [
-                        hopper("But I haven't had a single *bite!*"),
-                        grace('*Hopper!*'),
+                    kind: 'either',
+                    when: last => share(last) === 6,
+                    then: [
+                        { kind: 'feast', heads: () => 5 },
+                        {
+                            kind: 'say', lines: [
+                                grace("There's still one left, Hopper."),
+                                hopper("It's for our friend. In case they change their *mind.*"),
+                            ],
+                        },
+                    ],
+                    otherwise: [
+                        { kind: 'feast', heads: share },
+                        {
+                            kind: 'say', lines: [
+                                hopper("There's still some *there!*"),
+                                grace("That's our friend's."),
+                                hopper('...Can we ask them *again?*'),
+                            ],
+                        },
                     ],
                 },
             ],

@@ -442,9 +442,9 @@ function transcript(printed: readonly string[], typed: readonly (string | null)[
 
 /**
  * The program has stopped to read from the input: a line to type in, right under what it has printed.
- * Null when the player would rather not answer. `given` is typed for them, in a prediction.
+ * Null when the player would rather not answer.
  */
-async function askPlayer(printed: string[], typed: string[], given?: string | null): Promise<string | null> {
+async function askPlayer(printed: string[], typed: string[]): Promise<string | null> {
     const so = document.createElement('div');
     const pre = document.createElement('pre');
     pre.append(...transcript(printed, typed));
@@ -466,13 +466,6 @@ async function askPlayer(printed: string[], typed: string[], given?: string | nu
     outputBox.scrollTop = outputBox.scrollHeight;
 
     const shut = () => { for (const control of [line, answer, none]) control.disabled = true; };
-    if (given !== undefined) {
-        shut();
-        line.value = given ?? '';
-        if (given === null) none.classList.add('chosen');
-        await sleep(900);
-        return given;
-    }
     line.focus();
     const said = await new Promise<string | null>(resolve => {
         form.addEventListener('submit', event => { event.preventDefault(); resolve(line.value); });
@@ -530,9 +523,12 @@ async function attemptShowingWork(code: string, keepBox = false, given?: (string
     for (const file of filesNamed(code)) filesTouched.add(file);
     try {
         return await runtime.attempt(code, async (printed, typed) => {
+            // ★ In a prediction the page answers, and no box opens: one that came and went in a second
+            // looked like the player's turn, taken away again (played by the user).
+            if (given) return given[typed.length] ?? null;
             clearTimeout(timer);
             running.remove();
-            const line = await askPlayer(printed, typed, given && (given[typed.length] ?? null));
+            const line = await askPlayer(printed, typed);
             timer = setTimeout(() => outputBox.append(running), 600);
             return line;
         });
@@ -685,13 +681,13 @@ async function playerRun(step: Extract<Step, { kind: 'player-run' }>): Promise<v
 function questionLine(text: string): HTMLElement {
     const question = document.createElement('p');
     question.className = 'question';
-    question.textContent = text;
+    question.innerHTML = inline(text);
     return question;
 }
 
 async function predict(step: Extract<Step, { kind: 'predict' }>): Promise<void> {
     outputBox.replaceChildren();
-    const question = questionLine(step.asks === 'runs' ? 'Will it run?' : step.typed ? 'What will it say next?' : 'What will appear here?');
+    const question = questionLine(step.question ?? (step.asks === 'runs' ? 'Will it run?' : 'What will appear here?'));
     const choices = document.createElement('div');
     choices.className = 'choices';
     const buttons = step.options.map(option => {
@@ -898,16 +894,17 @@ async function untilDone(
                 await characters.night();
                 slept = run;
             }
+            // The program in the pane stays the one that is running, however long it waits for an answer.
+            if (typing) editor.updateOptions({ readOnly: true });
             const attempt: Attempt = { ...await attemptShowingWork(codeNow()), ...(overRuns ? { run } : {}) };
-            runButton.disabled = false;
             showAttempt(attempt);
             // It asked, and was answered: how does it do with other answers?
             if (step.tries && attempt.outcome === 'ran' && attempt.typed) {
-                runButton.disabled = true;
                 attempt.tries = [];
                 for (const answer of step.tries) attempt.tries.push(await runtime.runWith(attempt.code, answer));
-                runButton.disabled = false;
             }
+            runButton.disabled = false;
+            if (typing) editor.updateOptions({ readOnly: false });
             ladder.attempted();
             if (attempt.code.trim() !== '') lastWithCode = attempt.code;
 
@@ -1152,7 +1149,7 @@ async function playSteps(steps: Step[], lesson: Lesson): Promise<void> {
             case 'strawberries': characters.strawberries(step.are); break;
             case 'lettuces': characters.lettuces(); break;
             case 'either': await playSteps(lastRun && step.when(lastRun) ? step.then : step.otherwise, lesson); break;
-            case 'feast': await characters.feast(() => speaker.key('delete', 'rabbit')); break;
+            case 'feast': await characters.feast(() => speaker.key('delete', 'rabbit'), lastRun ? step.heads?.(lastRun) : undefined); break;
             case 'map':
                 markDone(storage, placeOf(lesson));
                 await gardenMap.open();

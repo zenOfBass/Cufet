@@ -130,41 +130,45 @@ const SAMPLES = {
     'read before there is a file': 'Try to:\n    Define mornings as read all lines from the file "mornings.txt".\n    Append "morning\\n" to the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     'two different files': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "morning.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     // Reading input
-    'the answer might be void': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input.\nDefine steps as answer converted to number but void is 0.\nState "You said {answer}.".\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'the number might be void': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'a number in place of the answer': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is 0.\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'a text in place of the number': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is "0".\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'ten taken from a text': 'State "How many steps away is the farmer?".\nDefine steps as read a line from the input but void is "0".\nState "{steps - 10} bites!".',
-    'a text compared with ten': 'State "How many steps away is the farmer?".\nDefine steps as read a line from the input but void is "0".\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'the input converted': 'State "How many steps away is the farmer?".\nDefine steps as read a line from the input converted to number.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'read and converted in one line': 'State "How many steps away is the farmer?".\nDefine steps as read a line from the input but void is "" converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'one variable for both': 'State "How many steps away is the farmer?".\nDefine steps as read a line from the input but void is "".\nThe steps becomes steps converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'another way to ask': 'Define answer as input("How many steps away is the farmer?").\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'Read as an instruction of its own': 'State "How many steps away is the farmer?".\nRead a line from the input.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'read from somewhere else': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the keyboard but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'read with some words missing': 'State "How many steps away is the farmer?".\nDefine answer as read the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'another way to convert': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer as number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'a variable called input': 'State "How many steps away is the farmer?".\nDefine input as read a line from the input but void is "".\nDefine steps as input converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'asking after a void that\'s gone': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nIf answer is void, state "Run!".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'the taking away said out loud': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "steps - 10 bites!".\nOtherwise, state "Run!".',
-    'the input itself': 'State "How many steps away is the farmer?".\nDefine answer as the input.\nState answer.',
-    'it never asked': 'Define steps as 25.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'asked more than once': 'State "How many steps away is the farmer?".\nDefine steps as (read a line from the input but void is "") converted to number but void is 0.\nDefine again as (read a line from the input but void is "") converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'no question': 'Define answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'all the steps for bites': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps} bites!".\nOtherwise, state "Run!".',
-    'the bites typed in': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "15 bites!".\nOtherwise, state "Run!".',
-    'eat or run the wrong way round': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is less than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'bites and running': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nState "Run!".',
-    'run, whatever the answer': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nState "Run!".',
-    'run too soon': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 20, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'bites below nothing': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nState "{steps - 10} bites!".',
-    'close, and nothing said': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".',
-    'close, and still eating': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Eat!".',
-    'ten steps, and still eating': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is 10 or more, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'no telling, and still eating': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 20.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-    'a bite count, and nothing else': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state steps - 10.\nOtherwise, state "Run!".',
-    'the answer said back': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nState answer.',
-    'answered, and nothing said': 'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.',
+    'the answer might be void': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input.\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'the number might be void': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'a number in place of the answer': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is 0.\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'a text in place of the number': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is "0".\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'a sum with a text': 'State "How many lettuces would you like?".\nDefine wanted as read a line from the input but void is "0".\nState "{6 - wanted} left for the rabbits!".',
+    'a text compared with six': 'State "How many lettuces would you like?".\nDefine wanted as read a line from the input but void is "0".\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'asking after a void that\'s gone': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nIf answer is void, state "6 left for the rabbits!".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'the input converted': 'State "How many lettuces would you like?".\nDefine wanted as read a line from the input converted to number.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'read and converted in one line': 'State "How many lettuces would you like?".\nDefine wanted as read a line from the input but void is "0" converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'one variable for both': 'State "How many lettuces would you like?".\nDefine wanted as read a line from the input but void is "0".\nThe wanted becomes wanted converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'another way to ask': 'Define answer as input("How many lettuces would you like?").\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'Read as an instruction of its own': 'State "How many lettuces would you like?".\nRead a line from the input.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'read from somewhere else': 'State "How many lettuces would you like?".\nDefine answer as read a line from the keyboard but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'read with some words missing': 'State "How many lettuces would you like?".\nDefine answer as read the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'another way to convert': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer as number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'a variable called input': 'State "How many lettuces would you like?".\nDefine input as read a line from the input but void is "0".\nDefine wanted as input converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'the input itself': 'State "How many lettuces would you like?".\nDefine answer as the input.\nState answer.',
+    'it never asked': 'Define wanted as 2.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'asked more than once': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as (read a line from the input but void is "0") converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'no question': 'Define answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'the answer said back': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nState answer.',
+    'answered, and nothing said': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.',
+    'the taking away said out loud': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "6 - wanted left for the rabbits!".',
+    'taken away the wrong way round': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{wanted - 6} left for the rabbits!".',
+    'only six, the wrong way round': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is less than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'only six, whatever the answer': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nState "There are only 6!".',
+    'how many you want, not how many are left': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{wanted} left for the rabbits!".',
+    'how many are left typed in': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "4 left for the rabbits!".',
+    'both said for seven': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nState "{6 - wanted} left for the rabbits!".',
+    'fewer than none left': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nState "{6 - wanted} left for the rabbits!".',
+    'seven, and nothing said': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is 6 or less, state "{6 - wanted} left for the rabbits!".',
+    'seven, and something else said': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "Too many!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'six is not too many': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 5, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'nothing said for six': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nIf wanted is less than 6, state "{6 - wanted} left for the rabbits!".',
+    'no answer, and still some wanted': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 1.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'only seven is too many': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is 7, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'right for two, and not for five': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nIf answer is "2", state "4 left for the rabbits!".',
+    'the wrong number left': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{5 - wanted} left for the rabbits!".',
+    'how many, and not of what': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state 6 - wanted.',
     'a file with no Try': 'Append "morning\\n" to the file "mornings.txt".\nDefine mornings as read all lines from the file "mornings.txt".\nState "Day {the number of mornings}.".\nIf the number of mornings is 3, state "They\'re ripe!".',
     'a file, and no In case': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\n    State "Day {the number of mornings}.".\nDone.',
     'the mornings gone with the Try': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "mornings.txt".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.\nState "Day {the number of mornings}.".\nIf the number of mornings is 3, state "They\'re ripe!".',
@@ -971,12 +975,11 @@ const DONE = {
         ],
     ],
     input: [
-        ['State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-         'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is 10 or less, state "Run!".\nOtherwise, state "{steps - 10} bites!".',
-         'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nIf steps is less than 11, state "Run!".\nIf steps is greater than 10, state "{steps - 10} bites!".',
-         'State "How many steps away is the farmer?".\nDefine answer as read a line from the input but void is "".\nDefine steps as answer converted to number but void is 0.\nDefine bites as steps - 10.\nIf bites is greater than 0:\n    State "You have {bites} bites.".\nDone.\nOtherwise:\n    State "Run!".\nDone.',
-         'State "How many steps away is the farmer?".\nDefine steps as (read a line from the input but void is "") converted to number but void is 0.\nIf steps is greater than 10, state "{steps - 10} bites!".\nOtherwise, state "Run!".',
-         'State "How many steps away is the farmer?".\nDefine answer as read a line from the input.\nIf answer is void, state "Run!".\nOtherwise:\n    Define steps as answer converted to number but void is 0.\n    If steps is greater than 10, state "{steps - 10} bites!".\n    Otherwise, state "Run!".\nDone.'],
+        ['State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+         'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is 6 or less, state "{6 - wanted} left for the rabbits!".\nOtherwise, state "There are only 6!".',
+         'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nDefine left as 6 - wanted.\nIf left is less than 0:\n    State "There are only six!".\nDone.\nOtherwise:\n    State "{left} left.".\nDone.',
+         'State "How many lettuces would you like?".\nDefine wanted as (read a line from the input but void is "") converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+         'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "none".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "You want {wanted}, and there are only 6!".\nOtherwise, state "You want {wanted}, so {6 - wanted} left for the rabbits!".'],
     ],
 };
 
@@ -1043,6 +1046,7 @@ const COMMON_SAMPLES = {
     'no period on the last line': 'State "Hi"',
     'no period at the end of a line': 'Define hops as 2\nState hops.',
     'more on a line than Cufet expected': 'State 2 3.',
+    "another language's first word": 'Define hops as 2.\nIf hops is 2, state "a".\nElse, state "b".',
     'a misspelled first word': 'Defne x as 1.\nState x.',
     'a name with a capital': 'Define hops as 2.\nHops becomes 3.',
     'words without quote marks': 'State Keep going!.',
@@ -1217,35 +1221,47 @@ test('files: the right words are not enough', () => {
     }
 });
 
-// The same for Reading input: each of these says the right thing when the answer is 25.
+// The same for Reading input: each of these says the right thing when the answer is 2.
 test('input: the right words are not enough', () => {
     const step = lessons.input.steps.find(s => s.kind === 'exercise');
-    const ask = 'State "How many steps away is the farmer?".\n', read = 'Define answer as read a line from the input but void is "".\n';
-    const convert = 'Define steps as answer converted to number but void is 0.\n', bites = 'state "{steps - 10} bites!".\n';
+    const ask = 'State "How many lettuces would you like?".\n', read = 'Define answer as read a line from the input but void is "0".\n';
+    const convert = 'Define wanted as answer converted to number but void is 0.\n', only = 'If wanted is greater than 6, state "There are only 6!".\n';
+    const left = 'Otherwise, state "{6 - wanted} left for the rabbits!".';
     for (const [rule, code] of [
-        ['the question', `${read}${convert}If steps is greater than 10, ${bites}Otherwise, state "Run!".`],
-        ['reading once', `${ask}${read}${convert}Define again as read a line from the input but void is "".\nIf steps is greater than 10, ${bites}Otherwise, state "Run!".`],
-        ['working out the bites', `${ask}${read}${convert}If steps is greater than 10, state "15 bites!".\nOtherwise, state "Run!".`],
-        ['running at ten', `${ask}${read}${convert}If steps is 10 or more, ${bites}Otherwise, state "Run!".`],
-        ['running at four', `${ask}${read}${convert}If steps is 4, state "Eat!".\nOtherwise, if steps is greater than 10, ${bites}Otherwise, state "Run!".`],
-        ['running when it is not a number', `${ask}${read.replace('""', '"0"')}Define steps as answer converted to number but void is 20.\nIf steps is greater than 10, ${bites}Otherwise, state "Run!".`],
-        ['running when there is no answer', `${ask}${read.replace('""', '"20"')}${convert}If steps is greater than 10, ${bites}Otherwise, state "Run!".`],
+        ['the question', `${read}${convert}${only}${left}`],
+        ['reading once', `${ask}${read}${convert}Define again as read a line from the input but void is "".\n${only}${left}`],
+        ['working out what is left', `${ask}${read}${convert}${only}If wanted is 6, state "0 left for the rabbits!".\nIf wanted is 0, state "6 left for the rabbits!".\nIf wanted is 2 or wanted is 5, state "4 left for the rabbits!".`],
+        ['six is not too many', `${ask}${read}${convert}${only.replace('greater than 6', '6 or more')}${left}`],
+        ['stopping at seven', `${ask}${read}${convert}${only.replace('greater than 6', 'greater than 7')}${left}`],
+        ['stopping at ten', `${ask}${read}${convert}${only.replace('greater than 6', '7')}${left}`],
+        ['counting an answer that is not a number as 0', `${ask}${read}${convert.replace('void is 0', 'void is 1')}${only}${left}`],
+        ['counting no answer as 0', `${ask}${read.replace('"0"', '"1"')}${convert}${only}${left}`],
     ]) {
         const tried = attemptIn(step, code);
         assert.deepEqual(linesOf(tried), step.goal, `${rule}: this must say the goal, or it proves nothing\n${tried.output}`);
         assert.equal(lessons.respond(step, tried).done, false, `accepted without ${rule}`);
     }
     // It never reads, so it says the goal whatever is typed.
-    assert.equal(lessons.respond(step, attemptIn(step, `${ask}State "15 bites!".`)).done, false, 'accepted without reading');
+    assert.equal(lessons.respond(step, attemptIn(step, `${ask}State "4 left for the rabbits!".`)).done, false, 'accepted without reading');
 });
 
-test('input: right whatever the player answers, and the rabbits do as it says', () => {
-    const step = lessons.input.steps.find(s => s.kind === 'exercise'), either = lessons.input.steps.find(s => s.kind === 'either');
+test('input: right whatever the player answers, and the rabbits eat what it leaves', () => {
+    const step = lessons.input.steps.find(s => s.kind === 'exercise');
+    // The way the lesson goes from what was said, down to how many heads the rabbits eat.
+    const eaten = (steps, last) => {
+        for (const step of steps) {
+            if (step.kind === 'either') return eaten(step.when(last) ? step.then : step.otherwise, last);
+            if (step.kind === 'feast') return step.heads(last);
+        }
+        return 0;
+    };
     for (const code of DONE.input[0])
-        for (const [answer, eats] of [['25', true], ['11', true], ['1000', true], [' 25 ', true], ['10', false], ['0', false], ['-3', false], ['lots', false], ['', false], [null, false]]) {
+        for (const [answer, heads] of [['2', 4], ['1', 5], ['5', 1], ['6', 0], ['7', 0], ['100', 0], [' 2 ', 4], ['2.5', 3],
+            // None wanted: they leave one, in case.
+            ['0', 5], ['-3', 5], ['lots', 5], ['', 5], [null, 5]]) {
             const tried = attemptIn(step, code, answer);
             assert.ok(lessons.respond(step, tried).done, `not done when the player answers ${JSON.stringify(answer)}:\n${code}`);
-            assert.equal(either.when(tried), eats, `${JSON.stringify(answer)}: ${tried.output}`);
+            assert.equal(eaten(lessons.input.steps, tried), heads, `${JSON.stringify(answer)}: ${tried.output}`);
         }
 });
 

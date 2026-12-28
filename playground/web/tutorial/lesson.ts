@@ -75,7 +75,12 @@ export type Step =
         /** Which option is what the program really prints. The page does not need it; the test
          *  checks it against the real build, so a draft and its program cannot drift apart. */
         correct: number;
-        /** What is typed, line by line, where the program reads from the input. Null: no answer, and none to come. */
+        /** The question over the choices, in place of the usual one. */
+        question?: string;
+        /**
+         * What is typed, line by line, where the program reads from the input (null: no answer, and none to
+         * come). The question has to say so: the player never sees a box for it, only what was typed.
+         */
         typed?: (string | null)[];
         /** Said once a choice is made, before the player presses Run. */
         nudge?: Line[];
@@ -208,7 +213,7 @@ export type Step =
     /** One way or the other, by what the last program the player ran printed. */
     | { kind: 'either'; when: (last: Attempt) => boolean; then: Step[]; otherwise: Step[] }
     /** Both rabbits hop to the strawberries, or the lettuces, and eat every ripe one. */
-    | { kind: 'feast' }
+    | { kind: 'feast'; heads?: (last: Attempt) => number }
     /** The rest of the day and the night go by, over the garden, and it is the next morning. */
     | { kind: 'night' }
     /** The map opens (tutorial/DESIGN.md, "The map"): the end of the way here. */

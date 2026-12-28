@@ -243,6 +243,12 @@ export const COMMON_SLIPS: Reaction[] = [
         lines: [{ who: 'grace', text: 'Cufet expected that line to end where it says, with a period. Is a word too many, or a mark missing?' }],
     },
     {
+        // ★ Before the misspelled first word: `Else` is spelled perfectly well (play-tested).
+        case: "another language's first word",
+        when: a => unknownFirstWord(a) && refused(a, ". Cufet says '"),
+        lines: [{ who: 'grace', text: 'You have the right idea, but Cufet has another word for it. It says which.' }],
+    },
+    {
         case: 'a misspelled first word',
         when: unknownFirstWord,
         lines: [{ who: 'grace', text: "Cufet doesn't know that first word. Check its spelling, capital letter and all." }],
@@ -322,7 +328,7 @@ export const COMMON_SLIPS: Reaction[] = [
     {
         case: 'another way to compare',
         when: a => a.outcome === 'refused' && /Cufet doesn't say '(?:is|or) |(?:before|found the name) '(?:least|most)'|expected a value, but found the word 'or'/.test(a.output),
-        lines: [{ who: 'grace', text: "Cufet doesn't know that way of asking. It knows `is greater than`, and `is less than`." }],
+        lines: [{ who: 'grace', text: "Cufet asks that in other words: `is greater than`, `is less than`, or something like `is 5 or more`." }],
     },
     {
         case: 'a variable nobody defined',

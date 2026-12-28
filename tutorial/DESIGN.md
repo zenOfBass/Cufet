@@ -49,7 +49,8 @@ possibly a child.
   play-tester with nothing to do. When the output alone isn't the whole task (say it *when* something
   is true), the box also keeps the task in a sentence, under "Your task:".
 - **A Make exercise can take several Runs** (Files). Each Run is one more morning, a night passes over the garden between them, and a file one Run wrote is there for the next. A Run that is right so far carries on, and a program Cufet refuses never ran, so it costs no morning. After any other, the files are cleared and it is the first morning again. The output box always says which morning it is. A mistake that only the second morning can show is not pointed out on the first.
-- **A program that reads from the input stops and asks** (Reading input). A line to type in opens in the output box, right under what the program has printed, with **Answer** and **No answer**; no answer is no line, so the program gets `void`. A program can't really be paused in the browser, so it is run again from the start with everything typed so far, and it looks as if it had only stopped. ⚠ A lesson whose program writes a file before it reads would write it once for every answer.
+- **A program that reads from the input stops and asks** (Reading input). A line to type in opens in the output box, right under what the program has printed, with **Answer** and **No answer**; no answer is no line, so the program gets `void`. The box opens only when it is the player's turn: a prediction says in its question what is answered, and shows it afterwards. (It once filled the box in by itself, and looked like a turn taken away.) A program can't really be paused in the browser, so it is run again from the start with everything typed so far, and it looks as if it had only stopped. ⚠ A lesson whose program writes a file before it reads would write it once for every answer.
+- **A program may only ask what the player can answer:** what they'd like, or what is in plain sight. (The first Reading input asked how far away a farmer was, who isn't on the page.)
 - **An exercise that asks is tried with other answers, too.** One answer can't show that a program is right for the rest, so when the player's own answer has been shown, the page runs the program again by itself with the answers the lesson lists. The rabbits name the answer that went wrong.
 - **Parsons problems:** put given lines in order.
 - **How an exercise is judged follows its step:** the guess, the output, or whether the checker
@@ -79,7 +80,7 @@ possibly a child.
   - A loop's line with no `repeat`. **Grace:** "A loop's first line ends with `, repeat:`."
   - `is more than`. **Grace:** "Cufet's words for that are `is greater than`."
   - A question with no `is`. **Grace:** "The question needs its `is`: `is greater than`, or `is less than`."
-  - `is at least`, `is at most`, or `greater than or equal to`. **Grace:** "Cufet doesn't know that way of asking. It knows `is greater than`, and `is less than`."
+  - `is at least`, `is at most`, or `greater than or equal to`. **Grace:** "Cufet asks that in other words: `is greater than`, `is less than`, or something like `is 5 or more`."
   - A misspelled first word. **Grace:** "Cufet doesn't know that first word. Check its spelling,
     capital letter and all."
   - A name with a capital. **Hopper:** "Names start with a small letter! Cufet shows you how to

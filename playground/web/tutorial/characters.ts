@@ -720,7 +720,7 @@ export class Characters {
     /** The turnip in the middle of the strip: when they began to heave (Infinity: not yet), or null for no turnip. */
     private stuck: number | null = null;
     /** The strawberries, or the lettuces, in the middle of the strip, and how many have been eaten from each side; or null for none. */
-    private patch: { of: 'strawberries' | 'lettuce'; ripe: boolean; eaten: number } | null = null;
+    private patch: { of: 'strawberries' | 'lettuce'; ripe: boolean; eaten: { left: number; right: number } } | null = null;
     /** When the sun last set off over the garden, with the moon after it, on the way to the next morning. */
     private skySince = -Infinity;
     /** When it started to rain, or Infinity while it is dry. */
@@ -967,27 +967,35 @@ export class Characters {
     }
 
     /** A strawberry patch, in the ground between the rabbits. */
-    strawberries(are: 'green' | 'ripe'): void { this.patch = { of: 'strawberries', ripe: are === 'ripe', eaten: 0 }; this.stale = true; }
+    strawberries(are: 'green' | 'ripe'): void { this.patch = { of: 'strawberries', ripe: are === 'ripe', eaten: { left: 0, right: 0 } }; this.stale = true; }
 
     /** Heads of lettuce, in the ground between the rabbits. */
-    lettuces(): void { this.patch = { of: 'lettuce', ripe: true, eaten: 0 }; this.stale = true; }
+    lettuces(): void { this.patch = { of: 'lettuce', ripe: true, eaten: { left: 0, right: 0 } }; this.stale = true; }
 
-    /** Both rabbits hop to what grows there, one on each side, and eat their way in: `munch` is called at each one. */
-    async feast(munch: () => void): Promise<void> {
+    /**
+     * Both rabbits hop to what grows there, one on each side, and eat their way in: `munch` is called at each
+     * bite. `heads` is how many of the six they eat between them; Hopper has the odd one.
+     */
+    async feast(munch: () => void, heads = 6): Promise<void> {
         const patch = this.patch;
         if (patch === null) return;
-        if (this.still.matches) { patch.eaten = 3; this.stale = true; return; }
+        const sideOf = (rabbit: Rabbit) => rabbit.home < 0 ? 'left' as const : 'right' as const;
+        const share = new Map([[this.hopper, Math.ceil(heads / 2)], [this.grace, Math.floor(heads / 2)]]);
+        if (this.still.matches) { for (const [rabbit, eats] of share) patch.eaten[sideOf(rabbit)] = eats; this.stale = true; return; }
         const cell = this.grid.cellWidth / this.grid.unit, half = rowsOf(patch)[0]!.length / 2 * cell;
-        const upTo = (at: number) => Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(Math.sign(rabbit.home) * (at + 0.45), this.clock))), wait(6000)]);
-        await upTo(half);
-        for (const rabbit of this.rabbits) rabbit.faceTowards(-Math.sign(rabbit.home));
         for (let i = 0; i < 3; i++) {
+            const eating = this.rabbits.filter(rabbit => share.get(rabbit)! > i);
+            if (eating.length === 0) break;
             // The next lettuce is a hop further in; a strawberry plant is within reach.
-            if (i > 0 && patch.of === 'lettuce') await upTo(half - 8 * i * cell);
-            for (const rabbit of this.rabbits) rabbit.start('nibble', this.clock);
+            if (i === 0 || patch.of === 'lettuce') {
+                const at = half - 8 * i * cell + 0.45;
+                await Promise.race([Promise.all(eating.map(rabbit => rabbit.hopTo(Math.sign(rabbit.home) * at, this.clock))), wait(6000)]);
+            }
+            for (const rabbit of eating) rabbit.faceTowards(-Math.sign(rabbit.home));
+            for (const rabbit of eating) rabbit.start('nibble', this.clock);
             await wait(450);
             munch();
-            patch.eaten++;
+            for (const rabbit of eating) patch.eaten[sideOf(rabbit)]++;
             await wait(650);
         }
         await Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(rabbit.home, this.clock))), wait(6000)]);
@@ -1275,7 +1283,7 @@ export class Characters {
                 }
                 // Which of the three this is, counted from the outside of its plant.
                 const berry = Math.min(at - 1, PATCH[0]!.length - 2 - at) / 4;
-                if (berry < patch.eaten || (letter === 'v' && !patch.ripe)) return false;
+                if (berry < (at < PATCH[0]!.length / 2 ? patch.eaten.left : patch.eaten.right) || (letter === 'v' && !patch.ripe)) return false;
                 put(!patch.ripe ? 'o' : letter === 'r' ? '%' : 'V', patch.ripe ? rgb(228, 58, 62) : rgb(190, 215, 130));
                 return true;
             }
@@ -1286,7 +1294,7 @@ export class Characters {
                 const at = column - Math.floor(middle / cellWidth) + (LETTUCE[0]!.length - 1) / 2, letter = line?.[at];
                 if (letter === undefined || letter === ' ') return false;
                 const head = Math.floor(at / 8);
-                if (Math.min(head, 5 - head) < patch.eaten) return false;
+                if (head < patch.eaten.left || 5 - head < patch.eaten.right) return false;
                 const k = 0.8 + 0.2 * scatter(column * 2.3 + row * 5.1);
                 put(letter, letter === '@' ? rgb(175 * k, 225 * k, 120 * k) : rgb(110 * k, 190 * k, 85 * k));
                 return true;

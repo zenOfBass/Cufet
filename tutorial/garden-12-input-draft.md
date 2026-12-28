@@ -4,80 +4,78 @@ A place in the garden, reached from Files on the map. Built 2026-12-27 at `?at=i
 
 ★ It leans on the nine lessons only, and most on lesson 9's `void` and `but void is`. Nothing of Files' is needed, and a text converted to a number is shown here for the first time.
 
-★ The player is somebody in this one. A rabbit that is eating can only see lettuce, so friend watches for the farmer, and the program is how the rabbits ask. After the exercise it is run once more, for real, and what the rabbits do goes by the player's own answer.
+★ Nothing here is asked that the player can't answer. The first version (the same day) had them watch for a farmer who isn't on the page, and count steps nobody could see. The user found it very confusing, and two of three play-testers couldn't tell why watching needed a program.
 
-★ The program stops and asks, in the output box, with **Answer** and **No answer**. Once the player's own answer has been shown, the page runs the program again with answers of its own, so one that is right for 25 and wrong for 4 is found out.
+★ The rabbits need it: they are about to eat all six lettuces, and only friend knows how many friend would like. The program is how they ask. After the exercise it is run once more, for real, and they eat what the answer leaves them. Any answer is a true one.
+
+★ The program stops and asks, in the output box, with **Answer** and **No answer**. The box opens only when it is the player's turn: in the two predictions the question says what is answered, and the page shows it as part of what was said. Once the player's own answer has been shown in the exercise, the page runs the program again with answers of its own, so one that is right for 2 and wrong for 7 is found out.
 
 ## Opening
 
 *In the garden, at dusk. Six big heads of lettuce stand in a row between the rabbits.*
 
-> **Hopper:** *Lettuce!*
+> **Hopper:** *Lettuce!* There's six! That's *three* each!
 >
-> **Grace:** Wait, Hopper. Somebody has to watch for the farmer.
+> **Grace:** What about our friend?
 >
-> **Hopper:** *You* watch!
+> **Hopper:** ...*Two* each.
 >
-> **Grace:** I can't watch and eat. When I'm eating, all I can see is lettuce.
+> **Grace:** They might not want two. Let's ask.
 >
-> **Hopper:** Our friend could watch!
+> **Hopper:** How? They're all the way out *there!*
 >
-> **Grace:** Our friend *could* watch. Then we need a program that asks.
+> **Grace:** With a program. It can ask, and then wait for the answer.
 
 ## Beat 1: it stops, and waits (run it, then Predict)
 
-*Hopper writes:*
+*Grace writes:*
 
 ```cufet
-State "What can you see, friend?".
-Define seen as read a line from the input but void is "nothing".
-State "{seen}? Oh no!".
+State "Do you like lettuce, friend?".
+Define answer as read a line from the input but void is "nothing".
+State "You said {answer}!".
 ```
 
-> **Grace:** **The input** is what you type while a program is running. When it gets to `read a line from the input`, it stops, and waits for you.
+> **Grace:** **The input** is what you type while a program is running. When the program gets to `read a line from the input`, it stops, and a box opens for you to type in.
 
-*The player runs it, and answers whatever they like. If they wait:* **Hopper:** Press Run! What can you *see?*
+*The player runs it, and answers whatever they like. If they wait:* **Hopper:** Press Run, and tell us!
 
-> **Hopper:** That sounds *terrible!*
+> **Hopper:** It *asked* you!
 >
-> **Grace:** You'd say that about anything, Hopper.
+> **Grace:** And it didn't go on until you were ready.
 
-> **Grace:** Now say you're too busy to answer, friend. What will it say then?
+> **Grace:** You don't have to answer. That's what the `No answer` button is for.
+>
+> **Hopper:** What does it say *then?*
 
-*The page answers it: no answer.* Options: `nothing? Oh no!` (right); `void? Oh no!`; `? Oh no!`.
+*What will it say, if you press No answer?* Options: `You said nothing!` (right); `You said void!`; `You said !`.
 
-- `nothing? Oh no!`: **Hopper:** *Nothing?!* That's the *worst* kind!
-- `void? Oh no!`: **Grace:** You're close! No answer is `void`. But `but void is` says what to use in its place.
-- `? Oh no!`: **Grace:** That's what it says if you answer with an empty line. No answer at all is something else.
+- `You said nothing!`: **Hopper:** But it still said *something!*
+- `You said void!`: **Grace:** You're close! No answer is `void`. But `but void is` says what to use in its place.
+- `You said !`: **Grace:** That's what it says if you press Answer with nothing in the box: an empty line. No answer is no line at all.
 
 *Whichever they chose:*
 
-> **Grace:** When there's no line to read, you get `void`. That's why there's a `but void is` after it.
+> **Grace:** With no answer, there's no line to read, so you get `void`. That's why there's a `but void is` after it.
 
 *Found: The input.*
 
-> **Grace:** What we *really* need to know is how far away the farmer is.
->
-> **Hopper:** And how many bites I can *have!*
->
-> **Grace:** We need ten steps to get back to the hedge. After that, there's time for one bite for every step.
->
-> **Hopper:** So it's the steps, minus ten!
+> **Hopper:** Now ask how *many!* There's six, so what our friend doesn't want is for *us!*
 
 ## Beat 2: what you type is a text (Will it run?)
 
 *Hopper writes:*
 
 ```cufet
-State "How many steps away is the farmer?".
-Define steps as read a line from the input but void is "0".
-State steps - 10.
+State "How many lettuces would you like?".
+Define wanted as read a line from the input but void is "0".
+State 6 - wanted.
 ```
 
 Options: Runs; Refused (right).
 
-- Runs: **Grace:** It looks like it should! But Cufet won't take ten away from a text.
-- Refused: **Hopper:** It won't take ten away from a *text!*
+- Runs: **Grace:** It looks like it should! But Cufet won't take a text away from six.
+- Refused: **Hopper:** It won't take a *text* away from six!
 
 *Whichever they chose:*
 
@@ -88,57 +86,55 @@ Options: Runs; Refused (right).
 *Grace writes:*
 
 ```cufet
-State "How many steps away is the farmer?".
-Define answer as read a line from the input but void is "".
-Define steps as answer converted to number but void is 0.
-State steps.
+State "How many lettuces would you like?".
+Define answer as read a line from the input but void is "0".
+Define wanted as answer converted to number but void is 0.
+State "You'd like {wanted}.".
 ```
 
-> **Grace:** If you type `25`, then `answer` is a text, and `steps` is the number 25.
+> **Grace:** If you answer `2`, then `answer` is a text, and `wanted` is the number 2.
 >
-> **Hopper:** What if our friend types `lots`?
+> **Hopper:** What if our friend says `lots`?
 
-*The page answers it: `lots`.* Options: `0` (right); `lots`; `4`.
+*What will it say, if you answer `lots`?* Options: `You'd like 0.` (right); `You'd like lots.`; `You'd like 4.`.
 
-- `0`: **Hopper:** `lots` isn't a number!
-- `lots`: **Grace:** That's `answer`. But `lots` isn't a number, so `steps` can't be `lots`.
-- `4`: **Grace:** It does have four letters! But nothing here counts them.
+- `You'd like 0.`: **Hopper:** *None?!* Then I hope they say `lots`!
+- `You'd like lots.`: **Grace:** That's `answer`. But `lots` isn't a number, so `wanted` can't be `lots`.
+- `You'd like 4.`: **Grace:** It does have four letters! But nothing here counts them.
 
 *Whichever they chose:*
 
-> **Grace:** A text that isn't a number converts to `void`, and then we use 0.
->
-> **Hopper:** *Zero* steps? That's right *behind* us!
->
-> **Grace:** If we don't know where the farmer is, that's the safest thing to think.
+> **Grace:** A text that isn't a number converts to `void`, and `but void is 0` makes that 0.
 
 *Found: Converted to number.*
 
-> **Grace:** Your turn, friend. Ask how far away the farmer is, and tell us how many bites we've got.
+> **Grace:** Your turn, friend. Write us a program that asks how many you'd like, and tells us how many that leaves.
 >
-> **Hopper:** And if we haven't got any, tell us to *run!*
+> **Hopper:** What if they want *seven?*
+>
+> **Grace:** Then it should say there are only six.
 
-## Beat 4: how many bites (Make)
+## Beat 4: how many are left (Make)
 
-*Task: "Ask how many steps away the farmer is. If it's more than 10, say how many bites there's time for: one for every step after the tenth. If it isn't, say `Run!`. If the answer isn't a number, or there's no answer, say `Run!` then, too." Make it say, when you answer 25:*
+*Task: "Ask how many lettuces you'd like, and say how many of the 6 that leaves for the rabbits. If the answer is more than 6, say `There are only 6!` instead. No answer, or an answer that isn't a number, counts as 0." Make it say, when you answer 2:*
 
 ```output
-15 bites!
+4 left for the rabbits!
 ```
 
-*Done when it says something before it reads, reads once, and is right for each of the page's answers: `25`, `12`, `10`, `4`, `lots`, no answer. The bites have to be worked out and called something, and `Run!` said for the last four.*
+*Done when it says something before it reads, reads once, and is right for each of the page's answers: `2`, `5`, `6`, `7`, `10`, `lots`, no answer. What is left has to be worked out and called something, and more than 6 has to say there are only 6, and nothing about what is left.*
 
 ### The hint ladder
 
-1. > **Grace:** Ask the question, read the answer, and convert it to a number, the way I did. Then all it needs is an `If`.
-2. > **Hopper:** `If steps is greater than 10, state "{steps - 10} bites!".` And then an `Otherwise`, for running!
+1. > **Grace:** Start the way I did: ask, read the answer, and convert it to a number. Then all it needs is an `If`.
+2. > **Hopper:** `If wanted is greater than 6, state "There are only 6!".` And then an `Otherwise`, with `6 - wanted` in curly brackets!
 3. > **Grace:** Here it is. Type it yourself, and then try it with different answers:
    >
-   > `State "How many steps away is the farmer?".`
-   > `Define answer as read a line from the input but void is "".`
-   > `Define steps as answer converted to number but void is 0.`
-   > `If steps is greater than 10, state "{steps - 10} bites!".`
-   > `Otherwise, state "Run!".`
+   > `State "How many lettuces would you like?".`
+   > `Define answer as read a line from the input but void is "0".`
+   > `Define wanted as answer converted to number but void is 0.`
+   > `If wanted is greater than 6, state "There are only 6!".`
+   > `Otherwise, state "{6 - wanted} left for the rabbits!".`
 
 ### Reactions
 
@@ -150,8 +146,8 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | The number might be void | **Grace:** Not every answer is a number, so what you convert might be `void`. Say what to use then: `converted to number but void is 0`. |
 | A number in place of the answer | **Grace:** What you read is a text, so what you use in its place has to be a text, too: `but void is "0"`, in quote marks. |
 | A text in place of the number | **Grace:** Once it's converted, it's a number, so what you use in its place has to be a number, too: `but void is 0`, with no quote marks. |
-| Ten taken from a text | **Grace:** What you type is a text, even when it's `25`. Make a number out of it first, with `converted to number`. |
-| A text compared with ten | **Grace:** That's asking if a text is more than 10. Make a number out of it first, with `converted to number`. |
+| A sum with a text | **Grace:** What you type is a text, even when it's `2`. Make a number out of it first, with `converted to number`. |
+| A text compared with six | **Grace:** That's asking if a text is more than 6. Make a number out of it first, with `converted to number`. |
 | Asking after a void that's gone | **Grace:** It can't be `void` any more: your `but void is` has already put something in its place. So there's nothing to ask. |
 | The input converted | **Grace:** That converts the input itself, before anything's been read from it. Read the line and give it a name, and then convert that. |
 | Read and converted in one line | **Grace:** That's a lot for one line. Read the answer on one, and convert it on the next. |
@@ -160,57 +156,69 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Read as an instruction of its own | **Grace:** Reading gives you a line, so say what to keep it in: `Define answer as read a line from the input but void is "".` |
 | Read from somewhere else | **Hopper:** It's called `the input`! `read a line from the input`. |
 | Read with some words missing | **Grace:** The words are `read a line from the input`. |
-| Another way to convert | **Grace:** To make a number out of `answer`, say `answer converted to number`. |
+| Another way to convert | **Grace:** `converted to number` makes a number out of a text, like `answer converted to number`. |
 | A variable called input | **Grace:** `input` already means what you type. Call it something else, like `answer`. |
 | The input itself | **Grace:** That's the input itself, before anything's been read from it. `read a line from the input` gives you what was typed. |
 | It never asked | **Hopper:** It never waited for an *answer!* **Grace:** After the question, it needs a `read a line from the input`. |
 | Asked more than once | **Grace:** It wants another answer after the first. Read one line, once, give it a name, and use the name. |
 | No question | **Hopper:** It's waiting, and it didn't say what *for!* **Grace:** Put a `State` before it, with the question. |
-| The answer said back | **Grace:** It read your answer. Now make a number out of it, and work out the bites. |
-| The taking away said out loud | **Grace:** It says the taking away out loud, and doesn't do it. Put all of it in the curly brackets: `{steps - 10}`. |
-| All the steps for bites | **Grace:** Twenty-five bites, and the farmer's here before we're at the hedge! Take the ten steps off first: `steps - 10`. |
-| The bites typed in | **Grace:** That's right for 25, but it says the same for 12. Work it out from the answer, in curly brackets: `{steps - 10}`. |
-| Eat or run the wrong way round | **Hopper:** It's the wrong way round! We run when the farmer's *close!* |
-| Bites and running | **Hopper:** Fifteen bites, and *run?* Which one?! **Grace:** It should only say one of them. Put `Otherwise` in front of the second. |
-| Run, whatever the answer | **Hopper:** But the farmer's twenty-five steps away! I can have *fifteen bites!* |
-| Run too soon | **Hopper:** If you say 12, it tells us to run! That's *two bites!* **Grace:** We run when it isn't more than 10. |
-| Bites below nothing | **Grace:** If you answer 4, it says there's time for minus six bites. When it isn't more than 10, it should say `Run!`. |
-| Close, and nothing said | **Grace:** If you answer 4, it doesn't say a thing. Add an `Otherwise`, and tell us to run. |
-| Close, and still eating | **Grace:** If you answer 4, it doesn't tell us to run. The farmer's nearly here! |
-| No telling, and still eating | **Grace:** If you answer `lots`, or don't answer, we don't know where the farmer is, and it doesn't tell us to run. What do you use in place of `void`? 0 would do it. |
-| Ten steps, and still eating | **Grace:** If you answer 10, we need every one of those steps to get back to the hedge. It should tell us to run then, too. |
-| A bite count, and nothing else | **Hopper:** Fifteen *what?* Say it's *bites!* |
-| Answered, and nothing said | **Hopper:** I'm *waiting!* How many bites have I got? |
+| The answer said back | **Grace:** It read your answer. Now make a number out of it, and work out how many are left. |
+| Answered, and nothing said | **Hopper:** So how many are *left?* It never said! |
+| The taking away said out loud | **Grace:** It says the taking away out loud, and doesn't do it. Put all of it in the curly brackets: `{6 - wanted}`. |
+| Taken away the wrong way round | **Grace:** If you answer 2, it says minus four! There are 6, and it's what you want that comes off: `6 - wanted`. |
+| Only six, the wrong way round | **Hopper:** It's the wrong way round! It should only say that if you want *more* than six! |
+| Only six, whatever the answer | **Hopper:** If you answer 2, it says there are only six! There's *plenty!* **Grace:** It should only say that when the answer's more than 6. |
+| How many you want, not how many are left | **Grace:** That's how many you want. We need to know how many are left: `6 - wanted`. |
+| How many are left typed in | **Grace:** That's right for 2, but it says the same for 5. Work it out from the answer, in curly brackets: `{6 - wanted}`. |
+| Both said for seven | **Grace:** If you answer 7, it says there are only 6, and then it takes the 7 away all the same. Put `Otherwise` in front of the second. |
+| Fewer than none left | **Hopper:** If you answer 7, it says there's *minus one* left! **Grace:** When the answer's more than 6, it should say `There are only 6!`. |
+| Seven, and nothing said | **Grace:** If you answer 7, it doesn't say a thing. That's when it should say `There are only 6!`. |
+| Seven, and something else said | **Grace:** If you answer 7, it doesn't say there are only 6. That's what we need to know! |
+| Only seven is too many | **Grace:** That's right for 7, but if you answer 10, it doesn't say there are only 6. Ask if it's *greater than* 6. |
+| Six is not too many | **Grace:** You could have all 6, and it would leave 0. It should only say there are only 6 when the answer's *more* than 6. |
+| Nothing said for six | **Grace:** If you answer 6, that leaves 0 for us, and it doesn't say so. |
+| No answer, and still some wanted | **Grace:** If you answer `lots`, or don't answer, that counts as 0, so it leaves all 6. What do you use in place of `void`? |
+| Right for two, and not for five | **Grace:** That's right for 2, but if you answer 5, it doesn't say that leaves 1. Work it out from the answer: `{6 - wanted}`. |
+| The wrong number left | **Grace:** If you answer 2, that leaves 4 for us, and it doesn't say so. There are 6, and what you want comes off. |
+| How many, and not of what | **Hopper:** Four *what?* Say they're *left!* |
 
 *Done:*
 
-> **Hopper:** It even knows about `lots`!
+> **Hopper:** It *works!*
 >
-> **Grace:** Then this time it's real. Have a good look around, friend.
+> **Grace:** That was only to try it out. This time, it's really us asking, friend.
 
 ## For real
 
-*The player runs it, and answers whatever they like. If they wait:* **Hopper:** How far away is the *farmer?*
+*The player runs it, and answers whatever they like. If they wait:* **Hopper:** Press Run! How many do you *want?*
 
-### If it said how many bites
+### If none are left for the rabbits
 
-*They hop to the lettuces, one at each end, and eat their way to the middle. Then they hop home.*
-
-> **Hopper:** How far away is the farmer *now?*
+> **Hopper:** They want *all* of them?!
 >
-> **Grace:** I don't know. It only asked once.
+> **Grace:** That's what happens when you ask, Hopper.
 >
-> **Hopper:** ...
+> **Hopper:** ...Next time, let's not *ask.*
+
+### If all six are left
+
+*They hop to the lettuces, one at each end, and eat five of the six. Then they hop home.*
+
+> **Grace:** There's still one left, Hopper.
 >
-> **Grace:** *Run!*
+> **Hopper:** It's for our friend. In case they change their *mind.*
 
-### If it said `Run!`
+### If some are left
 
-> **Hopper:** But I haven't had a single *bite!*
+*They hop to the lettuces, one at each end, and eat as many as the program said were left. Then they hop home.*
+
+> **Hopper:** There's still some *there!*
 >
-> **Grace:** *Hopper!*
+> **Grace:** That's our friend's.
+>
+> **Hopper:** ...Can we ask them *again?*
 
-### Either way
+### Whatever the answer
 
 *Grace goes off.*
 
