@@ -984,6 +984,6 @@ public class PipelineEscapeTests : PipelineTestBase
             State unbury (item 1 of keeper).
             """;
         var ex = Assert.Throws<TypeException>(() => Compile(src));
-        Assert.Contains("shorter-lived region", ex.Message);
+        Assert.Contains("of the 'Pull' it was made inside", ex.Message);
     }
 }

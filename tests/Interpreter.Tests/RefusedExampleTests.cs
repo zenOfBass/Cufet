@@ -106,7 +106,7 @@ public class RefusedExampleTests
         { "record.md", "a field set to another type", "Define car as a record with (the make \"Honda\").\nThe make of car becomes 7.",
           "field 'make' holds a text, not a number" },
         { "regions.md", "storing a value made inside into a series that outlives it, through a function", "Bind series of number to smuggle, given (the series of number s), s.\n\nDefine outer as a series of number.\nPull a rabbit.\n    Define inner as a series of number with (1, 2, 3).\n    outer becomes cast smuggle on (inner).\nDone.",
-          "this value lives in a shorter-lived region than its destination — it will be gone when that region ends" },
+          "this value is gone at the 'Done.' of the 'Pull' it was made inside, and this would keep it somewhere that lasts longer" },
         { "remove.md", "a permanent series", "Define suits as a series of text with (\"clubs\", \"hearts\") permanently.\nRemove \"clubs\" from suits.",
           "'suits' is permanent, and so is everything it holds" },
         { "return.md", "a `Return` outside any body", "Return 5.",

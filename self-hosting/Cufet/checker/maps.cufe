@@ -238,10 +238,10 @@ Pull a book on collections.
                 "Values in this map must be {cast plural-words on (wanted-value)}.")).
         Done.
         Cast one's check-region-store on (value, value-type, cast one's container-depth on (target), at-row,
-            "store a region-scoped value in a map that lives in a longer-lived region") or pass the failure off.
+            "put a value in a map that lasts longer than the value does") or pass the failure off.
         Cast one's note-store on (value, value-type, target, at-row, "").
         Cast one's note-floor-store on (value, value-type, target, "", at-row,
-            "store a region-scoped value in a map that lives in a longer-lived region").
+            "put a value in a map that lasts longer than the value does").
         Cast one's note-escape on (statement, ":EscapeToDepth", value, value-type, cast one's container-depth on (target)).
         Cast one's note-escape on (statement, ":KeyEscapeToDepth", cast field-of on (statement, 2), key-type, cast one's container-depth on (target)).
         Cast one's note-home-copy on (statement, ":EscapeToDepth", value, value-type, target).

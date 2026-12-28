@@ -116,10 +116,10 @@ Pull a book on collections.
                 "Field '{name}' has type {cast type-words on (wanted)}.")).
         Done.
         Cast one's check-region-store on (value, value-type, cast one's container-depth on (record-said), at-row,
-            "set field '{name}' to a value from a shorter-lived region") or pass the failure off.
+            "set field '{name}' to a value that ends too soon") or pass the failure off.
         Cast one's note-store on (value, value-type, record-said, at-row, "").
         Cast one's note-floor-store on (value, value-type, record-said, "", at-row,
-            "set field '{name}' to a value from a shorter-lived region").
+            "set field '{name}' to a value that ends too soon").
         Cast one's note-escape on (statement, ":EscapeToDepth", value, value-type, cast one's container-depth on (record-said)).
         Cast one's note-home-copy on (statement, ":EscapeToDepth", value, value-type, record-said).
     Done.

@@ -760,7 +760,7 @@ public class PipelineForeignTests : PipelineTestBase
                 Done.
             Done.
             """;
-        Assert.Contains("shorter-lived region",
+        Assert.Contains("of the 'Pull' it was made inside",
                         Assert.ThrowsAny<Exception>(() => Interpret(src)).Message);
     }
 

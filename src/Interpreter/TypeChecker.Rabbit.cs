@@ -637,11 +637,11 @@ public sealed partial class TypeChecker
         // Registered for the whole program by a reading of its value that its own line does not bear
         // out: a name it uses is shadowed here.
         throw TypeError(
-            "this value lives in a shorter-lived region than its destination — it will be gone when that region ends",
+            "this value is gone at the 'Done.' of the 'Pull' it was made inside, and this would keep it somewhere that lasts longer",
             null, define.Line, define.Column,
             $"keep it in '{define.Name}', which lives as long as the program",
-            "Declare the container inside that region too, so both end at its 'Done.', "
-          + "or make the value before the region opens, so it lives as long as the container.");
+            "Make both inside that 'Pull', so they end together at its 'Done.', "
+          + "or make this value before the 'Pull', so it lasts as long as what keeps it.");
     }
 
     /// <summary>A value of this type can hold something a region owns.</summary>
@@ -693,9 +693,9 @@ public sealed partial class TypeChecker
     // had never pulled. Both fixes are measured to work.
     private static TypeException ShorterLived(int line, int col, string action) =>
         TypeError(
-            "this value lives in a shorter-lived region than its destination — it will be gone when that region ends",
+            "this value is gone at the 'Done.' of the 'Pull' it was made inside, and this would keep it somewhere that lasts longer",
             null, line, col,
             action,
-            "Declare the container inside that region too, so both end at its 'Done.', "
-          + "or make the value before the region opens, so it lives as long as the container.");
+            "Make both inside that 'Pull', so they end together at its 'Done.', "
+          + "or make this value before the 'Pull', so it lasts as long as what keeps it.");
 }

@@ -48,7 +48,7 @@ public sealed partial class TypeChecker
                     $"set '{stmt.Member}' to a {FormatType(valueType)}",
                     $"The setter for '{stmt.Member}' accepts a {FormatType(setterSig.Value.ParamType)}.");
             CheckRegionStore(stmt.Value, InferType(stmt.Value), stmt.Target, stmt.Line, stmt.Column,
-                $"set '{stmt.Member}' to a value from a shorter-lived region than the object", stmt.Member);
+                $"set '{stmt.Member}' to a value that ends before the object does", stmt.Member);
             stmt.EscapeToDepth = EscapeDepthFor(stmt.Value, InferType(stmt.Value), ContainerDepthOf(stmt.Target));
             NoteHomeCopy(stmt.Target, stmt.Value, InferType(stmt.Value), stmt.EscapeToDepth, depth => stmt.EscapeToDepth = depth);
             return;
@@ -59,7 +59,7 @@ public sealed partial class TypeChecker
         // Region invariant: the value being stored cannot outlive the object's rabbit region.
         var valType = InferType(stmt.Value);
         CheckRegionStore(stmt.Value, valType, stmt.Target, stmt.Line, stmt.Column,
-            $"set '{stmt.Member}' to a value from a shorter-lived region than the object", stmt.Member);
+            $"set '{stmt.Member}' to a value that ends before the object does", stmt.Member);
         stmt.EscapeToDepth = EscapeDepthFor(stmt.Value, valType, ContainerDepthOf(stmt.Target));
         NoteHomeCopy(stmt.Target, stmt.Value, valType, stmt.EscapeToDepth, depth => stmt.EscapeToDepth = depth);
     }

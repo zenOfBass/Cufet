@@ -109,7 +109,7 @@ def main():
         code, said, err = run([CUFET, 'check', path])
         if code != 0:
             refused += 1
-            if 'shorter-lived region' not in said + err and 'stores' not in said + err:
+            if "'Pull' it was made inside" not in said + err and 'stores' not in said + err:
                 odd += 1          # refused for some other reason: the generator wrote something the language refuses
                 if odd <= 5:
                     print('  (refused for another reason, #%d: %s)' % (n, (said + err).splitlines()[0][-160:]))

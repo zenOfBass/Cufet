@@ -869,7 +869,7 @@ def main():
             tally[verdict] = tally.get(verdict, 0) + 1
             if verdict == 'refused':
                 line = next((l for l in detail.splitlines() if 'error' in l), detail.strip()[:120])
-                key = 'region' if 'shorter-lived region' in detail or 'store' in detail else line.split('error:')[-1].strip()[:90]
+                key = 'region' if "'Pull' it was made inside" in detail or 'store' in detail else line.split('error:')[-1].strip()[:90]
                 reasons[key] = reasons.get(key, 0) + 1
             elif verdict in ('hole', 'differs', 'odd', 'harness', 'nobuild'):
                 name = '%s-fz%d-%d.cufe' % (verdict, seed, n)

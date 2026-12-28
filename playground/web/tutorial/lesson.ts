@@ -84,6 +84,8 @@ export type Step =
         typed?: (string | null)[];
         /** Said once a choice is made, before the player presses Run. */
         nudge?: Line[];
+        /** What happens in the garden once it has run, before the rabbits say anything. */
+        then?: Step[];
         /** What is said for each option, by index. */
         reactions: Line[][];
         /** Said whichever option was chosen. */
@@ -210,9 +212,16 @@ export type Step =
     | { kind: 'strawberries'; are: 'green' | 'ripe' }
     /** Heads of lettuce in the ground between the rabbits. */
     | { kind: 'lettuces' }
+    /** An empty basket on the ground between the rabbits, or no basket any more. */
+    | { kind: 'basket'; here: boolean }
+    /**
+     * A third rabbit hops in; the pile lands on the ground in front of it, thing by thing; and it tidies the
+     * pile away and goes. With a basket there, the first `kept` beans go in it, and it stays.
+     */
+    | { kind: 'tidy'; pile: ('pod' | 'bean' | 'stalk')[]; kept?: number }
     /** One way or the other, by what the last program the player ran printed. */
     | { kind: 'either'; when: (last: Attempt) => boolean; then: Step[]; otherwise: Step[] }
-    /** Both rabbits hop to the strawberries, or the lettuces, and eat every ripe one. */
+    /** Both rabbits hop to the strawberries, the lettuces or the basket, and eat every ripe one. */
     | { kind: 'feast'; heads?: (last: Attempt) => number }
     /** The rest of the day and the night go by, over the garden, and it is the next morning. */
     | { kind: 'night' }

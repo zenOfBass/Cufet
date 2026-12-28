@@ -39,7 +39,7 @@ before(async () => {
     // The lessons are TypeScript and import no browser code, so they bundle for node as they are.
     const out = join(mkdtempSync(join(tmpdir(), 'cufet-tutorial-')), 'lessons.mjs');
     await esbuild.build({
-        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { failure } from './failure'; export { modules } from './modules'; export { files } from './files'; export { input } from './input'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS, filesNamed, withoutFiles, runAfter } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
+        stdin: { contents: "export { lesson1 } from './lesson-1'; export { lesson2 } from './lesson-2'; export { lesson3 } from './lesson-3'; export { lesson4 } from './lesson-4'; export { lesson5 } from './lesson-5'; export { lesson6 } from './lesson-6'; export { lesson7 } from './lesson-7'; export { lesson8 } from './lesson-8'; export { lesson9 } from './lesson-9'; export { objects } from './objects'; export { methods } from './methods'; export { records } from './records'; export { text } from './text'; export { maps } from './maps'; export { unions } from './unions'; export { books } from './books'; export { failure } from './failure'; export { modules } from './modules'; export { files } from './files'; export { input } from './input'; export { rabbits } from './rabbits'; export { inline } from './bubble-text'; export { respond, guessIsRight, cutoffOf, COMMON_SLIPS, filesNamed, withoutFiles, runAfter } from './judge'; export { ENTRIES } from './field-guide-entries'; export { PLACES, LINES } from './map-places';", resolveDir: join(playground, 'web', 'tutorial'), loader: 'ts' },
         bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
     });
     lessons = await import(pathToFileURL(out).href);
@@ -129,6 +129,46 @@ const SAMPLES = {
     'the letters counted': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all from the file "mornings.txt".\n    State "Day {the length of mornings}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     'read before there is a file': 'Try to:\n    Define mornings as read all lines from the file "mornings.txt".\n    Append "morning\\n" to the file "mornings.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     'two different files': 'Try to:\n    Append "morning\\n" to the file "mornings.txt".\n    Define mornings as read all lines from the file "morning.txt".\n    State "Day {the number of mornings}.".\n    If the number of mornings is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    // Rabbits
+    'looking for the pile when it has gone': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\nDone.\nFor each thing in pile, repeat:\n    If thing is "bean", insert thing into basket.\nDone.\nState basket.',
+    'a basket the rabbit tidied': 'Pull a rabbit.\n    Define basket as a series of text.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'something else that has gone': 'Pull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    Define kept as "bean".\nDone.\nState kept.',
+    'the basket becomes the pile': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    The basket becomes pile.\nDone.\nState basket.',
+    'the pile in the basket': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    Insert pile into basket.\nDone.\nState basket.',
+    'a basket that says nothing about what goes in it': 'Define basket as a series.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'a basket for one thing': 'Define basket as "".\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'a second basket': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    Define basket as pile.\nDone.\nState basket.',
+    'a basket for something else': 'Define basket as a series of numbers.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'a bean without quote marks': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is bean, insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'asking about the whole pile': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If pile is "bean", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'a loop that never says repeat': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'one Done too few': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nState basket.',
+    'put in, and not where': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing.\n    Done.\nDone.\nState basket.',
+    'in, and not into': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing in basket.\n    Done.\nDone.\nState basket.',
+    'another word for Insert': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", add thing to basket.\n    Done.\nDone.\nState basket.',
+    'another way to pull a rabbit': 'Define basket as a series of text.\nPull rabbits.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'nothing in the basket': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "beans", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'nothing said': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.',
+    'said by the rabbit': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\n    State basket.\nDone.',
+    'no rabbit': 'Define basket as a series of text.\nDefine pile as a series with ("pod", "bean", "pod", "bean", "stalk").\nFor each thing in pile, repeat:\n    If thing is "bean", insert thing into basket.\nDone.\nState basket.',
+    'a pile the rabbit leaves': 'Define basket as a series of text.\nDefine pile as a series with ("pod", "bean", "pod", "bean", "stalk").\nPull a rabbit.\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'a different pile': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pea", "pea").\n    For each thing in pile, repeat:\n        If thing is "pea", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'beans typed out': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nState "(bean, bean)".',
+    'beans picked by hand': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    Insert the second of pile into basket.\n    Insert the fourth of pile into basket.\nDone.\nState basket.',
+    'said once for every bean': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean":\n            Insert thing into basket.\n            State basket.\n        Done.\n    Done.\nDone.\n',
+    'the whole pile kept': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, insert thing into basket.\nDone.\nState basket.',
+    'the stalk kept': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is not "pod", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'one bean': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    Insert the second of pile into basket.\nDone.\nState basket.',
+    'pods and not beans': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is not "bean", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'more than beans': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    Remove "pod" from pile.\n    For each thing in pile, insert thing into basket.\nDone.\nState basket.',
+    'looking for the pile before it is made': 'Define basket as a series of text.\nFor each thing in pile, repeat:\n    If thing is "bean", insert thing into basket.\nDone.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\nDone.\nState basket.',
+    'the basket becomes another basket': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    Define beans as a series of text.\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into beans.\n    Done.\n    The basket becomes beans.\nDone.\nState basket.',
+    'a series with nothing': 'Define basket as a series with nothing.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nState basket.',
+    'the basket put in the bean': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert basket into thing.\n    Done.\nDone.\nState basket.',
+    'beans said, and never kept': 'Pull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", state thing.\n    Done.\nDone.',
+    'the answer, and no pile': 'State "(bean, bean)".',
+    'a word put in, and not the thing': 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert "beans" into basket.\n    Done.\nDone.\nState basket.',
+    'how many, and not the beans': 'Define beans as 0.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", the beans becomes beans + 1.\n    Done.\nDone.\nState beans.',
     // Reading input
     'the answer might be void': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input.\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
     'the number might be void': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
@@ -974,6 +1014,15 @@ const DONE = {
             'Try to:\n    Append "x" to the file "m.txt".\n    Define marks as read all from the file "m.txt".\n    State "Day {the length of marks}.".\n    If the length of marks is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
         ],
     ],
+    rabbits: [
+        ['Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nState basket.',
+         'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean":\n            Insert "bean" into basket.\n        Done.\n    Done.\nDone.\nState "{basket}".',
+         'Define beans as a series of text.\nPull a rabbit as anna.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into beans.\n    Done.\nDone.\nState beans.',
+         'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is not "pod" and thing is not "stalk", insert thing into basket.\n    Done.\nDone.\nState basket.',
+         'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    Define place as 1.\n    While place is less than 6, repeat:\n        If (item place of pile) is "bean", insert "bean" into basket.\n        The place becomes place + 1.\n    Done.\nDone.\nState basket.',
+         'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nFor each thing in basket, state thing.',
+         'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n    For each thing in pile, repeat:\n        If thing is "bean", insert thing into basket.\n    Done.\nDone.\nState "We have {basket}!".'],
+    ],
     input: [
         ['State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
          'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is 6 or less, state "{6 - wanted} left for the rabbits!".\nOtherwise, state "There are only 6!".',
@@ -1042,6 +1091,8 @@ const COMMON_SAMPLES = {
     'more than': 'Define hops as 5.\nIf hops is more than 3, state "Rest!".',
     'a question with no is': 'Define hops as 5.\nIf hops greater than 3, state "Rest!".',
     'another way to compare': 'Define hops as 0.\nWhile hops is at most 9, repeat:\n    The hops becomes hops + 1.\nDone.',
+    'an equals sign for is': 'Define hops as 3.\nIf hops == 3, state "Halfway!".',
+    'a variable made with an equals sign': 'hops = 3\nState hops.',
     'a variable nobody defined': 'State hops.',
     'no period on the last line': 'State "Hi"',
     'no period at the end of a line': 'Define hops as 2\nState hops.',
@@ -1221,6 +1272,56 @@ test('files: the right words are not enough', () => {
     }
 });
 
+// The same for Rabbits: each of these says there are two beans in the basket.
+test('rabbits: the right words are not enough', () => {
+    const step = lessons.rabbits.steps.find(s => s.kind === 'exercise');
+    const basket = 'Define basket as a series of text.\n', pile = 'Define pile as a series with ("pod", "bean", "pod", "bean", "stalk").\n';
+    const go = 'For each thing in pile, repeat:\nIf thing is "bean", insert thing into basket.\nDone.\n';
+    for (const [rule, code] of [
+        ['a rabbit', `${basket}${pile}${go}State basket.`],
+        ['a pile the rabbit tidies', `${basket}${pile}Pull a rabbit.\n${go}Done.\nState basket.`],
+        ['the whole pile in it', `${basket}Pull a rabbit.\n${pile.replaceAll('"pod", ', '')}${go}Done.\nState basket.`],
+        ['going through it', `${basket}Pull a rabbit.\n${pile}Insert the second of pile into basket.\nInsert the fourth of pile into basket.\nDone.\nState basket.`],
+        ['saying it when the rabbit has gone', `${basket}Pull a rabbit.\n${pile}${go}State basket.\nDone.`],
+        ['the beans coming out of the pile', `${basket}Pull a rabbit.\n${pile}${go}Done.\nState "(bean, bean)".`],
+        ['putting in what was found', `${basket}Pull a rabbit.\n${pile}${go.replace('is "bean", insert thing', 'is "pod", insert "bean"')}Done.\nState basket.`],
+    ]) {
+        const tried = attempt(code);
+        assert.deepEqual(linesOf(tried), step.goal, `${rule}: this must say the goal, or it proves nothing\n${tried.output}`);
+        assert.equal(lessons.respond(step, tried).done, false, `accepted without ${rule}`);
+    }
+});
+
+// Different slips that get one reply, each written by a play-tester (2026-12-27).
+test('rabbits: what the play-testers wrote gets the reply that fits', () => {
+    const step = lessons.rabbits.steps.find(s => s.kind === 'exercise');
+    const start = 'Define basket as a series of text.\nPull a rabbit.\nDefine pile as a series with ("pod", "bean", "pod", "bean", "stalk").\nFor each thing in pile, repeat:\n';
+    for (const [wanted, code] of [
+        ['said once for every bean', `${start}If thing is "bean", insert thing into basket.\nState basket.\nDone.\nDone.`],
+        ['a word put in, and not the thing', `${start}If thing is "pod", insert "bean" into basket.\nDone.\nDone.\nState basket.`],
+        ['a word put in, and not the thing', `${start}If thing is "stalk", insert "bean" into basket.\nDone.\nDone.\nState basket.\nState "(bean, bean)".`],
+    ]) assert.equal(lessons.respond(step, attempt(code)).reaction?.case, wanted, code);
+});
+
+// What lands on the ground is the series in the program, thing for thing, and only once a program
+// with a rabbit in it has run: what the rabbit tidies is what was made since it came.
+test('rabbits: the pile on the ground is the pile in the program', () => {
+    let ran = null, basket = false, landed = 0;
+    const walk = steps => {
+        for (const step of steps) {
+            if (step.kind === 'write') ran = step.code;
+            if (step.kind === 'basket') basket = step.here;
+            if (step.kind === 'predict' && step.then) walk(step.then);
+            if (step.kind !== 'tidy') continue;
+            landed++;
+            assert.ok(ran.includes(`Define pile as a series with (${step.pile.map(thing => `"${thing}"`).join(', ')}).`), ran);
+            assert.ok(!step.kept || basket, 'beans are kept with no basket to put them in');
+        }
+    };
+    walk(lessons.rabbits.steps);
+    assert.equal(landed, 3);
+});
+
 // The same for Reading input: each of these says the right thing when the answer is 2.
 test('input: the right words are not enough', () => {
     const step = lessons.input.steps.find(s => s.kind === 'exercise');
@@ -1307,7 +1408,7 @@ test('the bubbles: code is shown exactly as it is written', () => {
     assert.ok(checked > 500, `only ${checked} lines were checked`);
 });
 
-for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions', 'books', 'failure', 'modules', 'files', 'input']) {
+for (const name of ['lesson1', 'lesson2', 'lesson3', 'lesson4', 'lesson5', 'lesson6', 'lesson7', 'lesson8', 'lesson9', 'objects', 'methods', 'records', 'text', 'maps', 'unions', 'books', 'failure', 'modules', 'files', 'input', 'rabbits']) {
     test(`${name}: every reaction is what its sample gets`, () => {
         for (const step of lessons[name].steps) {
             if (step.kind !== 'exercise' && step.kind !== 'parsons') continue;

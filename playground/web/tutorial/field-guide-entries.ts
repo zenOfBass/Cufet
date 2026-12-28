@@ -344,6 +344,19 @@ export const ENTRIES = [
         example: { code: 'State "One bean.\\nTwo beans.".', says: ['One bean.', 'Two beans.'] },
         page: 'text',
     },
+    // ── Rabbits (the garden) ────────────────────────────────────────────────────────────
+    {
+        id: 'rabbit', name: 'Rabbit', kind: 'instruction',
+        means: '`Pull a rabbit.` starts a block that tidies up after itself. What is made in the block is gone at its `Done.` What was made before it stays, and so does anything put in it.',
+        example: { code: 'Define basket as a series of text.\nPull a rabbit.\n    Define pile as a series with ("leaf", "bean", "twig").\n    Insert the second of pile into basket.\nDone.\nState basket.', says: ['(bean)'] },
+        page: 'pull-a-rabbit',
+    },
+    {
+        id: 'insert', name: 'Insert', kind: 'instruction',
+        means: 'Puts something at the end of a series. A series with nothing in it yet has to say what it will hold, as in `a series of text`.',
+        example: { code: 'Define basket as a series of text.\nInsert "radish" into basket.\nInsert "bean" into basket.\nState basket.', says: ['(radish, bean)'] },
+        page: 'insert',
+    },
     // ── Reading input (the garden) ──────────────────────────────────────────────────────
     {
         id: 'the-input', name: 'The input', kind: 'value',

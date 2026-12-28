@@ -1289,9 +1289,9 @@ Pull a book on collections.
                 "Change the value to a {cast type-words on (element)}, or define a separate series that holds {cast plural-words on (given-type)}.")).
         Done.
         Cast one's check-region-store on (value, given-type, cast one's container-depth on (target), at-row,
-            "add a region-scoped value to a series in a longer-lived region") or pass the failure off.
+            "put a value in a series that lasts longer than the value does") or pass the failure off.
         Cast one's note-store on (value, given-type, target, at-row, "").
-        Cast one's note-floor-store on (value, given-type, target, "", at-row, "add a region-scoped value to a series in a longer-lived region").
+        Cast one's note-floor-store on (value, given-type, target, "", at-row, "put a value in a series that lasts longer than the value does").
         Cast one's note-escape on (statement, ":EscapeToDepth", value, given-type, cast one's container-depth on (target)).
         Cast one's note-home-copy on (statement, ":EscapeToDepth", value, given-type, target).
     Done.
@@ -1316,10 +1316,10 @@ Pull a book on collections.
                     "Change the new value to a {cast type-words on (element)}.")).
             Done.
             Cast one's check-region-store on (cast field-of on (statement, 3), given-type, cast one's container-depth on (target), at-row,
-                "set an item in a series to a region-scoped value from a shorter-lived region") or pass the failure off.
+                "set an item in a series to a value that ends too soon") or pass the failure off.
             Cast one's note-store on (cast field-of on (statement, 3), given-type, target, at-row, "").
             Cast one's note-floor-store on (cast field-of on (statement, 3), given-type, target, "", at-row,
-                "set an item in a series to a region-scoped value from a shorter-lived region").
+                "set an item in a series to a value that ends too soon").
             // ⚠ Setting an item copies an escaping value as inserting one does (`text-1`).
             Cast one's note-escape on (statement, ":EscapeToDepth", cast field-of on (statement, 3), given-type, cast one's container-depth on (target)).
             Cast one's note-home-copy on (statement, ":EscapeToDepth", cast field-of on (statement, 3), given-type, target).
@@ -1666,11 +1666,11 @@ Pull a book on collections.
                 "Variables keep their type for life. If you need a {cast type-words on (given-type)} value here, define a new name for it instead.")).
         Done.
         Cast one's check-region-store on (value, given-type, existing's depth, at-row,
-            "reassign '{name}' to a value from a shorter-lived region") or pass the failure off.
+            "give '{name}' a value that ends too soon") or pass the failure off.
         // A function made where it is given is made for where it goes; any other stays where it is.
         If given-type's kind is "FunctionType" and value's kind is not "LambdaLiteral":
             If cast one's lives-at on (value) is greater than existing's depth:
-                Return a failure (cast shorter-lived on (at-row, "reassign '{name}' to a value from a shorter-lived region")).
+                Return a failure (cast shorter-lived on (at-row, "give '{name}' a value that ends too soon")).
             Done.
         Done.
         If cast one's leads-to-container on (given-type):

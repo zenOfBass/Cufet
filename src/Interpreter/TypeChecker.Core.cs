@@ -3984,10 +3984,10 @@ public sealed partial class TypeChecker
 
         // Region invariant: don't let a shorter-lived reference escape into longer-lived storage.
         CheckRegionStore(becomes.Value, rhsType, existing.RabbitDepth, becomes.Line, becomes.Column,
-            $"reassign '{becomes.Name}' to a value from a shorter-lived region");
+            $"give '{becomes.Name}' a value that ends too soon");
         // A function made where it is given is made for where it goes; any other stays where it is.
         if (rhsType is FunctionType && becomes.Value is not LambdaLiteral && LivesAt(becomes.Value) > existing.RabbitDepth)
-            throw ShorterLived(becomes.Line, becomes.Column, $"reassign '{becomes.Name}' to a value from a shorter-lived region");
+            throw ShorterLived(becomes.Line, becomes.Column, $"give '{becomes.Name}' a value that ends too soon");
         if (LeadsToContainer(rhsType))
             NoteGiven(becomes.Name, GivenOf(becomes.Value, rhsType, element: false, defining: false), replacing: true);
         // A name of the function's own is only pointed somewhere else. A CAPTURED one is a place

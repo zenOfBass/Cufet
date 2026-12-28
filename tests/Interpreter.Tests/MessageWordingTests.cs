@@ -175,7 +175,7 @@ public class MessageWordingTests
     // chase stored by fn series
     [InlineData("Pull books on collections, and math.\n    Bind void to put, given (the series of chase b, the chase t):\n        Insert t into b.\n    Done.\n    Define g as a series of chase.\n    Pull a rabbit.\n        Define t as a chase.\n        Insert \"abc\" into t.\n        Cast put on (g, t).\n    Done.\n    Define junk as a series of text.\n    Define z as 0.\n    While z is less than 200, repeat:\n        Insert \"junk{z}\" joined to \"x\" into junk.\n        Insert \"{z}\" joined to \"y\" into junk.\n        Increment z by 1.\n    Done.\n    State (item 1 of g) converted to text.\nDone.\n")]
     public void AChaseOrASetLeavingItsRabbit_IsRefused(string source) =>
-        Assert.StartsWith("That doesn't work: this value lives in a shorter-lived region than its destination", CheckFails(source));
+        Assert.StartsWith("That doesn't work: this value is gone at the 'Done.' of the 'Pull' it was made inside", CheckFails(source));
 
     [Fact]
     public void TwoConstantsOfOneNameInTwoBlocks_AreRefused() =>

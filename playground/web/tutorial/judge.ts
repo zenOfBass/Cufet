@@ -331,6 +331,16 @@ export const COMMON_SLIPS: Reaction[] = [
         lines: [{ who: 'grace', text: "Cufet asks that in other words: `is greater than`, `is less than`, or something like `is 5 or more`." }],
     },
     {
+        case: 'an equals sign for is',
+        when: a => refused(a, "expected a value, but found the mark '='"),
+        lines: [{ who: 'grace', text: "Cufet asks that with a word: `is`, as in `If hops is 3`." }],
+    },
+    {
+        case: 'a variable made with an equals sign',
+        when: a => refused(a, "'=' is comparison, not assignment"),
+        lines: [{ who: 'grace', text: "To make a new variable, say `Define`, as in `Define hops as 3.` To change one, say `becomes`." }],
+    },
+    {
         case: 'a variable nobody defined',
         when: a => a.outcome === 'refused' && /'[^']+' isn't defined\./.test(a.output),
         lines: [{ who: 'hopper', text: "Cufet hasn't met that variable! It needs a `Define` above it, or it's spelled another way." }],

@@ -1111,7 +1111,7 @@ public sealed partial class TypeChecker
         var stored = PairsOf(function);
         if (stored.Count > 0 && IsWild(call.Callee, argument))
             throw TypeError(
-                "this function stores into what it is given or what is around it, and it is handed to something that may cast it in a shorter-lived region",
+                "this function stores into what it is given or what is around it, and it is handed to something that may cast it inside a 'Pull' of its own",
                 $"It is handed to {call.Display}, which casts the function it is given inside a rabbit of its own, or keeps it, or has no body to read",
                 call.Line, call.Column,
                 $"hand it over as argument {argument + 1}",
@@ -1157,13 +1157,13 @@ public sealed partial class TypeChecker
 
     private static TypeException RefusedAtPass(CallNote call, int argument, int source, int target) =>
         TypeError(
-            "this value lives in a shorter-lived region than its destination — it will be gone when that region ends",
+            "this value is gone at the 'Done.' of the 'Pull' it was made inside, and this would keep it somewhere that lasts longer",
             $"The function handed to {call.Display} stores {PlaceName(source)} into {PlaceName(target)}, "
           + $"and {call.Display} can cast it on anything it is given here or makes here",
             call.Line, call.Column,
-            $"hand it over as argument {argument + 1}, inside a region, with a container from outside that region in reach",
-            "Declare the container inside that region too, so both end at its 'Done.', "
-          + "or make the cast before the region opens.");
+            $"hand it over as argument {argument + 1}, inside a 'Pull', with a container from outside that 'Pull' in reach",
+            "Make both inside that 'Pull', so they end together at its 'Done.', "
+          + "or make the cast before the 'Pull'.");
 
     private static TypeException RefusedInBody(int source, int target, int line, int column, string? through)
     {
@@ -1257,15 +1257,15 @@ public sealed partial class TypeChecker
 
     private static TypeException RefusedAtCall(CallNote call, int source, int target) =>
         TypeError(
-            "this value lives in a shorter-lived region than its destination — it will be gone when that region ends",
+            "this value is gone at the 'Done.' of the 'Pull' it was made inside, and this would keep it somewhere that lasts longer",
             $"This cast reaches {call.Display}, which stores {PlaceName(source)} into {PlaceName(target)}"
-          + (source == FreshDepthIndex ? ", and what a function makes lives in the region it is cast in" : ""),
+          + (source == FreshDepthIndex ? ", and what a function makes ends with the 'Pull' it is cast inside" : ""),
             call.Line, call.Column,
             source == FreshDepthIndex
-                ? "cast it inside a region, on a container from outside that region"
-                : "cast it with a value from a shorter-lived region than the container",
-            "Declare the container inside that region too, so both end at its 'Done.', "
-          + "or cast it before the region opens.");
+                ? "cast it inside a 'Pull', on a container from outside that 'Pull'"
+                : "cast it with a value that ends before what would keep it",
+            "Make both inside that 'Pull', so they end together at its 'Done.', "
+          + "or cast it before the 'Pull'.");
 
     // ── Where a store's target really lives (docs/SOUNDNESS.md, obligation O2) ─────────────────
     //
@@ -1773,11 +1773,11 @@ public sealed partial class TypeChecker
         foreach (var store in _floorStores)
             if (store.Upper > DepthEval(values, store.Limit))
                 throw TypeError(
-                    "this value lives in a shorter-lived region than its destination — it will be gone when that region ends",
+                    "this value is gone at the 'Done.' of the 'Pull' it was made inside, and this would keep it somewhere that lasts longer",
                     null, store.Line, store.Column,
                     store.Action,
-                    "Declare the container inside that region too, so both end at its 'Done.', "
-                  + "or make the value before the region opens, so it lives as long as the container.");
+                    "Make both inside that 'Pull', so they end together at its 'Done.', "
+                  + "or make this value before the 'Pull', so it lasts as long as what keeps it.");
         foreach (var call in _callNotes)
         {
             foreach (var (source, target) in PairsOf(call.Callee))

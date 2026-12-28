@@ -1303,16 +1303,16 @@ Pull a book on collections.
         If setter is not void:
             Cast one's check-setter-write on (setter, member, cast field-of on (statement, 3), at-row,
                 cast one's container-depth on (cast field-of on (statement, 1)),
-                "set '{member}' to a value from a shorter-lived region than the object") or pass the failure off.
+                "set '{member}' to a value that ends before the object does") or pass the failure off.
             Cast one's note-escape-of on (statement, cast field-of on (statement, 1), member,
-                "set '{member}' to a value from a shorter-lived region than the object") or pass the failure off.
+                "set '{member}' to a value that ends before the object does") or pass the failure off.
             Return.
         Done.
         Cast one's check-field-write on (owner, member, cast field-of on (statement, 3), at-row,
             cast one's container-depth on (cast field-of on (statement, 1)),
-            "set '{member}' to a value from a shorter-lived region than the object") or pass the failure off.
+            "set '{member}' to a value that ends before the object does") or pass the failure off.
         Cast one's note-escape-of on (statement, cast field-of on (statement, 1), member,
-            "set '{member}' to a value from a shorter-lived region than the object") or pass the failure off.
+            "set '{member}' to a value that ends before the object does") or pass the failure off.
     Done.
 
     /// The escape note for a field write whose value is the statement's third field, into `target`.
@@ -1342,16 +1342,16 @@ Pull a book on collections.
             If setter is not void:
                 Cast one's check-setter-write on (setter, field, cast field-of on (statement, 3), at-row,
                     cast one's container-depth on (cast field-of on (statement, 2)),
-                    "set field '{field}' to a value from a shorter-lived region") or pass the failure off.
+                    "set field '{field}' to a value that ends too soon") or pass the failure off.
                 Cast one's note-escape-of on (statement, cast field-of on (statement, 2), field,
-                    "set field '{field}' to a value from a shorter-lived region") or pass the failure off.
+                    "set field '{field}' to a value that ends too soon") or pass the failure off.
                 Return.
             Done.
             Cast one's check-field-write on (owner, field, cast field-of on (statement, 3), at-row,
                 cast one's container-depth on (cast field-of on (statement, 2)),
-                "set field '{field}' to a value from a shorter-lived region") or pass the failure off.
+                "set field '{field}' to a value that ends too soon") or pass the failure off.
             Cast one's note-escape-of on (statement, cast field-of on (statement, 2), field,
-                "set field '{field}' to a value from a shorter-lived region") or pass the failure off.
+                "set field '{field}' to a value that ends too soon") or pass the failure off.
             Return.
         Done.
         If target's kind is "RecordType":

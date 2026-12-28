@@ -27,6 +27,7 @@ import { failure } from './tutorial/failure';
 import { modules } from './tutorial/modules';
 import { files } from './tutorial/files';
 import { input } from './tutorial/input';
+import { rabbits as rabbitsLesson } from './tutorial/rabbits';
 import { escapeHtml, inline } from './tutorial/bubble-text';
 import { records } from './tutorial/records';
 import { text } from './tutorial/text';
@@ -685,7 +686,7 @@ function questionLine(text: string): HTMLElement {
     return question;
 }
 
-async function predict(step: Extract<Step, { kind: 'predict' }>): Promise<void> {
+async function predict(step: Extract<Step, { kind: 'predict' }>, lesson: Lesson): Promise<void> {
     outputBox.replaceChildren();
     const question = questionLine(step.question ?? (step.asks === 'runs' ? 'Will it run?' : 'What will appear here?'));
     const choices = document.createElement('div');
@@ -733,6 +734,7 @@ async function predict(step: Extract<Step, { kind: 'predict' }>): Promise<void> 
     hideBubbles();
 
     showAttempt(await attemptShowingWork(codeNow(), false, step.typed), step.options[chosen]);
+    if (step.then) await playSteps(step.then, lesson);
     characters.react(chosen === step.correct ? 'happy' : 'listen');
     await say([...(step.reactions[chosen] ?? []), ...step.after]);
 }
@@ -1122,7 +1124,7 @@ async function playSteps(steps: Step[], lesson: Lesson): Promise<void> {
                 : step.code); break;
             case 'rabbit-run': await rabbitRun(step.who); break;
             case 'player-run': await playerRun(step); break;
-            case 'predict': await predict(step); break;
+            case 'predict': await predict(step, lesson); break;
             case 'predict-lines': await predictLines(step); break;
             case 'exercise': await exercise(step); break;
             case 'parsons': await parsons(step); break;
@@ -1148,6 +1150,8 @@ async function playSteps(steps: Step[], lesson: Lesson): Promise<void> {
             case 'night': await characters.night(); break;
             case 'strawberries': characters.strawberries(step.are); break;
             case 'lettuces': characters.lettuces(); break;
+            case 'basket': characters.basket(step.here); break;
+            case 'tidy': await characters.tidy(step.pile, step.kept ?? 0, () => speaker.key('delete', 'rabbit')); break;
             case 'either': await playSteps(lastRun && step.when(lastRun) ? step.then : step.otherwise, lesson); break;
             case 'feast': await characters.feast(() => speaker.key('delete', 'rabbit'), lastRun ? step.heads?.(lastRun) : undefined); break;
             case 'map':
@@ -1164,7 +1168,7 @@ async function playSteps(steps: Step[], lesson: Lesson): Promise<void> {
 
 const LESSONS: Lesson[] = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9];
 /** The garden's lessons, in no order: each is reached from the map. A place with none says it isn't written. */
-const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions, books, failure, modules, files, input];
+const GARDEN: Lesson[] = [objects, methods, records, text, maps, unions, books, failure, modules, files, input, rabbitsLesson];
 
 /**
  * The end of a lesson. With a lesson after it, a button goes on to it, and this resolves when it is

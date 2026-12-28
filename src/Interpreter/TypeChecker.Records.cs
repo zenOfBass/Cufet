@@ -31,7 +31,7 @@ public sealed partial class TypeChecker
                         $"set '{stmt.FieldName}' to a {FormatType(setterValueType)}",
                         $"The setter for '{stmt.FieldName}' accepts a {FormatType(setterSig.Value.ParamType)}.");
                 CheckRegionStore(stmt.Value, InferType(stmt.Value), stmt.Record, stmt.Line, stmt.Column,
-                    $"set field '{stmt.FieldName}' to a value from a shorter-lived region", stmt.FieldName);
+                    $"set field '{stmt.FieldName}' to a value that ends too soon", stmt.FieldName);
                 stmt.EscapeToDepth = EscapeDepthFor(stmt.Value, InferType(stmt.Value), ContainerDepthOf(stmt.Record));
                 NoteHomeCopy(stmt.Record, stmt.Value, InferType(stmt.Value), stmt.EscapeToDepth, depth => stmt.EscapeToDepth = depth);
                 return;
@@ -39,7 +39,7 @@ public sealed partial class TypeChecker
             CheckObjectNamedSet(ot, stmt.FieldName, stmt.Value, stmt.Line, stmt.Column);
             var objValueType = InferType(stmt.Value);
             CheckRegionStore(stmt.Value, objValueType, stmt.Record, stmt.Line, stmt.Column,
-                $"set field '{stmt.FieldName}' to a value from a shorter-lived region", stmt.FieldName);
+                $"set field '{stmt.FieldName}' to a value that ends too soon", stmt.FieldName);
             stmt.EscapeToDepth = EscapeDepthFor(stmt.Value, objValueType, ContainerDepthOf(stmt.Record));
             NoteHomeCopy(stmt.Record, stmt.Value, objValueType, stmt.EscapeToDepth, depth => stmt.EscapeToDepth = depth);
             return;
@@ -83,7 +83,7 @@ public sealed partial class TypeChecker
 
         // Region invariant: field value cannot outlive the record's rabbit region.
         CheckRegionStore(value, valueType, record, line, col,
-            $"set field '{fieldName}' to a value from a shorter-lived region");
+            $"set field '{fieldName}' to a value that ends too soon");
         var escapesTo = EscapeDepthFor(value, valueType, ContainerDepthOf(record));
         setEscape(escapesTo);
         NoteHomeCopy(record, value, valueType, escapesTo, setEscape);

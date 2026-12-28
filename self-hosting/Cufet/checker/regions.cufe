@@ -261,9 +261,9 @@ Pull a book on collections.
         // out: a name it uses is shadowed here.
         Define name as cast unquoted on (cast field-of on (statement, 1)).
         Return a failure (cast refusal-of on (
-            "this value lives in a shorter-lived region than its destination — it will be gone when that region ends", "",
+            "this value is gone at the 'Done.' of the 'Pull' it was made inside, and this would keep it somewhere that lasts longer", "",
             cast number-of on (cast field-of on (statement, 5)), "keep it in '{name}', which lives as long as the program",
-            "Declare the container inside that region too, so both end at its 'Done.', or make the value before the region opens, so it lives as long as the container.")).
+            "Make both inside that 'Pull', so they end together at its 'Done.', or make this value before the 'Pull', so it lasts as long as what keeps it.")).
     Done.
 
     /// A value of this type can hold something a region owns.
@@ -348,9 +348,9 @@ Pull a book on collections.
 
     Bind text to shorter-lived, given (the number at-row, the text action):
         Return cast refusal-of on (
-            "this value lives in a shorter-lived region than its destination — it will be gone when that region ends", "",
+            "this value is gone at the 'Done.' of the 'Pull' it was made inside, and this would keep it somewhere that lasts longer", "",
             at-row, action,
-            "Declare the container inside that region too, so both end at its 'Done.', or make the value before the region opens, so it lives as long as the container.").
+            "Make both inside that 'Pull', so they end together at its 'Done.', or make this value before the 'Pull', so it lasts as long as what keeps it.").
     Done.
 
     /// `Pull a rabbit [as <name>].` — one region deeper for the length of the block.

@@ -1670,31 +1670,31 @@ Pull a book on collections.
 
     Bind text to refused-at-call, given (the call-note noted, the number from-place, the number into-place):
         Define said as "This cast reaches {noted's display}, which stores {cast place-name on (from-place)} into {cast place-name on (into-place)}".
-        Define action as "cast it with a value from a shorter-lived region than the container".
+        Define action as "cast it with a value that ends before what would keep it".
         If from-place is -2:
-            The said becomes "{said}, and what a function makes lives in the region it is cast in".
-            The action becomes "cast it inside a region, on a container from outside that region".
+            The said becomes "{said}, and what a function makes ends with the 'Pull' it is cast inside".
+            The action becomes "cast it inside a 'Pull', on a container from outside that 'Pull'".
         Done.
         Return cast refusal-of on (
-            "this value lives in a shorter-lived region than its destination — it will be gone when that region ends",
+            "this value is gone at the 'Done.' of the 'Pull' it was made inside, and this would keep it somewhere that lasts longer",
             said, noted's line, action,
-            "Declare the container inside that region too, so both end at its 'Done.', or cast it before the region opens.").
+            "Make both inside that 'Pull', so they end together at its 'Done.', or cast it before the 'Pull'.").
     Done.
 
     Bind text to refused-at-pass, given (the call-note noted, the store-pass handing, the number from-place, the number into-place):
         Return cast refusal-of on (
-            "this value lives in a shorter-lived region than its destination — it will be gone when that region ends",
+            "this value is gone at the 'Done.' of the 'Pull' it was made inside, and this would keep it somewhere that lasts longer",
             "The function handed to {noted's display} stores {cast place-name on (from-place)} into {cast place-name on (into-place)}, and {noted's display} can cast it on anything it is given here or makes here",
             noted's line,
-            "hand it over as argument {handing's slot + 1}, inside a region, with a container from outside that region in reach",
-            "Declare the container inside that region too, so both end at its 'Done.', or make the cast before the region opens.").
+            "hand it over as argument {handing's slot + 1}, inside a 'Pull', with a container from outside that 'Pull' in reach",
+            "Make both inside that 'Pull', so they end together at its 'Done.', or make the cast before the 'Pull'.").
     Done.
 
     Bind void or failure to refuse-at-pass unto checker, given (the call-note noted, the store-pass handing):
         Define stored as cast one's pairs-of on (handing's handed).
         If the number of stored is greater than 0 and cast one's is-wild on (noted's callee, handing's slot):
             Return a failure (cast refusal-of on (
-                "this function stores into what it is given or what is around it, and it is handed to something that may cast it in a shorter-lived region",
+                "this function stores into what it is given or what is around it, and it is handed to something that may cast it inside a 'Pull' of its own",
                 "It is handed to {noted's display}, which casts the function it is given inside a rabbit of its own, or keeps it, or has no body to read",
                 noted's line, "hand it over as argument {handing's slot + 1}",
                 "Hand over a function that gives its result back with 'Return', and store the result here.")).
@@ -2717,9 +2717,9 @@ Pull a book on collections.
         For each waiting-store in one's stores's floor-stores, repeat:
             If waiting-store's upper is greater than cast one's depth-eval on (values, waiting-store's limit):
                 Return a failure (cast refusal-of on (
-                    "this value lives in a shorter-lived region than its destination — it will be gone when that region ends", "",
+                    "this value is gone at the 'Done.' of the 'Pull' it was made inside, and this would keep it somewhere that lasts longer", "",
                     waiting-store's line, waiting-store's action,
-                    "Declare the container inside that region too, so both end at its 'Done.', or make the value before the region opens, so it lives as long as the container.")).
+                    "Make both inside that 'Pull', so they end together at its 'Done.', or make this value before the 'Pull', so it lasts as long as what keeps it.")).
             Done.
         Done.
         Define call-index as 0.

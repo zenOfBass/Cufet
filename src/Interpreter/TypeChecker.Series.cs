@@ -284,7 +284,7 @@ public sealed partial class TypeChecker
                 $"Change the value to a {FormatType(seriesType.ElementType)}, or define a separate series that holds {FormatTypePlural(valueType)}.");
 
         CheckRegionStore(add.Value, valueType, add.Series, add.Line, add.Column,
-            $"add a region-scoped value to a series in a longer-lived region");
+            $"put a value in a series that lasts longer than the value does");
         add.EscapeToDepth = EscapeDepthFor(add.Value, valueType, ContainerDepthOf(add.Series));
         NoteHomeCopy(add.Series, add.Value, valueType, add.EscapeToDepth, depth => add.EscapeToDepth = depth);
     }
@@ -422,7 +422,7 @@ public sealed partial class TypeChecker
                     $"set an item to a {FormatType(valueType)} value",
                     $"Change the new value to a {FormatType(seriesType.ElementType)}.");
             CheckRegionStore(seriesSet.Value, valueType, seriesSet.Series, seriesSet.Line, seriesSet.Column,
-                $"set an item in a series to a region-scoped value from a shorter-lived region");
+                $"set an item in a series to a value that ends too soon");
             // ⚠ Setting an item copies an escaping value as inserting one does. It did not: a text
             // made in a rabbit and set into an outer series was read after `Done.` had freed it
             // (docs/SOUNDNESS.md, `text-1`).

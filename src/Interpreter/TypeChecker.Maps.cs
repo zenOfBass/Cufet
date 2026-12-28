@@ -147,7 +147,7 @@ public sealed partial class TypeChecker
 
         // Region invariant: don't store a region-scoped value in a longer-lived map.
         CheckRegionStore(mapSet.Value, valType, mapSet.Map, mapSet.Line, mapSet.Column,
-            "store a region-scoped value in a map that lives in a longer-lived region");
+            "put a value in a map that lasts longer than the value does");
         mapSet.EscapeToDepth = EscapeDepthFor(mapSet.Value, valType, ContainerDepthOf(mapSet.Map));
         // The key is stored too, so it escapes on the same terms as the value (a text key built
         // inside a rabbit and put into a longer-lived map would be freed at that rabbit's Done.
