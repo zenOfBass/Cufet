@@ -564,11 +564,10 @@ public class PipelineLanguageTests : PipelineTestBase
     // features that have nothing to do with it. These pin the messages a reader actually meets.
 
     [Fact]
-    public void Refusal_StateOfAStream_NamesTheRightStreamKind()
+    public void StateOfAStream_NamesTheRightStreamKind()
     {
-        // A refusal that names the WRONG type is worse than no refusal — the reader goes looking
-        // for a bug in code they never wrote. `State <stream>` is not compiled, so the binding's
-        // static type is only ever seen HERE, in the apology.
+        // The binding's static type is only ever seen HERE, in what a stream prints as. (It was seen
+        // in the refusal to print one until 2026-12-28.)
         //
         // Found by chasing a surviving mutant: flipping `wos.Mode == OpenMode.Reading` in the
         // binding's type assignment left every stream test green, because the two stream types are
@@ -586,8 +585,8 @@ public class PipelineLanguageTests : PipelineTestBase
                 State "failed: " joined to the message of the failure.
             Done.
             """;
-        var wEx = Assert.Throws<CompilerException>(() => GenerateC(writing));
-        Assert.Contains("writable stream of text", wEx.Message);
+        Assert.Contains("cufet_put(\"<writable stream of text>\")", GenerateC(writing));
+        Assert.DoesNotContain("cufet_put(\"<readable stream of text>\")", GenerateC(writing));
 
         const string reading = """
             Try to:
@@ -599,8 +598,8 @@ public class PipelineLanguageTests : PipelineTestBase
                 State "failed: " joined to the message of the failure.
             Done.
             """;
-        var rEx = Assert.Throws<CompilerException>(() => GenerateC(reading));
-        Assert.Contains("readable stream of text", rEx.Message);
+        Assert.Contains("cufet_put(\"<readable stream of text>\")", GenerateC(reading));
+        Assert.DoesNotContain("cufet_put(\"<writable stream of text>\")", GenerateC(reading));
     }
 
     // Was Refusal_AwaitInsideTask_ExplainsTheRestriction, asserting a clean refusal. Awaiting

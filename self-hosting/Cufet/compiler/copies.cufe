@@ -25,7 +25,7 @@ Pull books on collections, and the c-language.
     /// The kinds a value of `kind` holds, whose families its own calls.
     Bind series of text or failure to copied-parts unto emitter, given (the text kind):
         Define parts as a series of text.
-        If cast is-plain-copy on (kind) or kind is "text" or kind is "chase", return parts.
+        If cast is-plain-copy on (kind) or cast is-channel on (kind) or kind is "text" or kind is "chase", return parts.
         If cast is-set on (kind):
             Insert cast set-element on (kind) into parts.
             Return parts.
@@ -90,6 +90,8 @@ Pull books on collections, and the c-language.
     Bind c-language axiom or failure to c-copy-body unto emitter, given (the text kind):
         Define type-c as cast c-type on (kind).
         If cast is-plain-copy on (kind), return [(void)a; return v;].
+        // The same channel, with one holder more: the copy may outlast the rabbit it was made in.
+        If cast is-channel on (kind), return [return cufet_chan_hold(v, a == cufet_arena_alloc);].
         If kind is "text", return [if (!v) return v; size_t n = strlen(v) + 1; char* r = (char*)a(n); memcpy(r, v, n); return r;].
         If cast element-of on (kind) is not "":
             Define element as cast element-of on (kind).
@@ -170,6 +172,7 @@ Pull books on collections, and the c-language.
     /// What frees a heap copy of a kind, as the body of its `freeheap`.
     Bind c-language axiom or failure to c-free-body unto emitter, given (the text kind):
         If cast is-plain-copy on (kind), return [(void)v;].
+        If cast is-channel on (kind), return [cufet_chan_drop(v);].
         If kind is "text", return [free((void*)v);].
         If cast element-of on (kind) is not "":
             Define c-language series-freed, given (the term element-free),

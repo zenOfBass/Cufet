@@ -101,7 +101,7 @@ public sealed partial class CodeGenerator
     {
         _taskFns.Clear(); _closureFns.Clear(); _closureEnvs.Clear(); _closureProtos.Clear(); _preEmits.Clear();
         _openFiles.Clear(); _loopExits.Clear();
-        _rabbitCtx.Clear(); _rabbitCtxMode.Clear(); _offeredTasks.Clear(); _rabbitDepth = 0; _excOpen = 0;
+        _rabbitCtx.Clear(); _rabbitCtxMode.Clear(); _offeredTasks.Clear(); _rabbitDepth = 0; _rabbitCtxBase = 0; _excOpen = 0;
         _varRabbitDepth.Clear(); _closureEscapeDepth = null;
         _currentFailVar = null; _closureSelf = null; _currentTaskReturn = null;
         // The channel deep-copy registry IS reset: an OPEN union's TypeSig is the constant "U(*)"
@@ -551,6 +551,10 @@ public sealed partial class CodeGenerator
     private readonly StringBuilder _taskFns = new();
     private int _taskCounter;
     private readonly List<string> _rabbitCtx = new();   // suffix N of cf_region{N} per open rabbit
+    // How many of those belong to the frames around this one, where a C local of theirs is out of
+    // reach. ★ A task that made a channel or started a task of its own named its rabbit's, and gcc
+    // refused the program (2026-12-28).
+    private int _rabbitCtxBase;
     // The mode each open rabbit was pulled with ("automatic", "sequential", or null), by suffix.
     private readonly Dictionary<string, string?> _rabbitCtxMode = new();
     // What each automatic rabbit was offered, by suffix: the task's id and its statement.
@@ -693,7 +697,7 @@ public sealed partial class CodeGenerator
         // A union is POD iff EVERY case it can hold is — the `number or fact` fast path (no tag
         // dispatch needed, the struct copy IS the deep copy). Open unions use the discovered set.
         UnionType ut   => UnionCases(ut).All(IsChanPod),
-        _ => false,   // text, series, map, matrix — hold arena pointers
+        _ => false,   // text, series, map, matrix — hold arena pointers; a channel counts its holders
     };
 
     // The case list of a union — declared for a closed one, whole-program-discovered for the open one.
@@ -768,7 +772,7 @@ public sealed partial class CodeGenerator
         if (t is UnionType { Cases: { Count: 1 } } u1) t = u1.Cases[0];
         if (!sharesFunctions && HoldsFunctionValue(t, []))
             throw new CompilerException(
-                $"a channel of '{FormatTypeName(t)}' is not supported (channel elements are number/bits/fact/text/series/map/record/object/union/voidable/matrix).");
+                $"a channel of '{FormatTypeName(t)}' is not supported (channel elements are number/bits/fact/text/series/map/record/object/union/voidable/matrix/channel).");
         string sig = TypeSig(t);
         if (isTop) _chanTopElems.Add(sig);
         if (_chanElemReg.TryGetValue(sig, out var existing)) return existing;
@@ -800,11 +804,11 @@ public sealed partial class CodeGenerator
                 if (ut.Cases != null) RegisterUnionStruct(ut); else MarkOpenUnion();
                 foreach (var c in UnionCases(ut)) if (!IsChanPod(c)) RegisterChanElem(c, false, s);
                 break;
-            case NumberType or BitsType or FactType or TextType or VoidType: break;
+            case NumberType or BitsType or FactType or TextType or VoidType or ChannelType: break;
             case FunctionType when s: break;   // shared as it is — see `sharesFunctions` above
             default:
                 throw new CompilerException(
-                    $"a channel of '{FormatTypeName(t)}' is not supported (channel elements are number/bits/fact/text/series/map/record/object/union/voidable/matrix).");
+                    $"a channel of '{FormatTypeName(t)}' is not supported (channel elements are number/bits/fact/text/series/map/record/object/union/voidable/matrix/channel).");
         }
         return idx;
     }
@@ -901,8 +905,12 @@ public sealed partial class CodeGenerator
             case FunctionType when _usesTasks:
                 sb.Append("if (cufet_copy_fnenv && v.env && v.ops) v.env = v.ops->copy(v.env, a); return v;");
                 break;
-            case NumberType or FactType or FunctionType or VoidType:
+            case NumberType or BitsType or FactType or FunctionType or VoidType:
                 sb.Append("(void)a; return v;");
+                break;
+            // The same channel, with one holder more (cufet_chan_hold).
+            case ChannelType:
+                sb.Append("return cufet_chan_hold(v, a == cufet_arena_alloc);");
                 break;
             case TextType:
                 sb.Append("if (!v) return v; size_t n = strlen(v) + 1; char* r = (char*)a(n); memcpy(r, v, n); return r;");
@@ -1011,8 +1019,11 @@ public sealed partial class CodeGenerator
             case FunctionType when _usesTasks:
                 sb.Append("if (cufet_copy_fnenv && v.env && v.ops) v.ops->freeheap(v.env);");
                 break;
-            case NumberType or FactType or FunctionType or VoidType:
+            case NumberType or BitsType or FactType or FunctionType or VoidType:
                 sb.Append("(void)v;");
+                break;
+            case ChannelType:
+                sb.Append("cufet_chan_drop(v);");
                 break;
             case TextType:
                 sb.Append("if (v) free((void*)v);");
@@ -1414,6 +1425,7 @@ public sealed partial class CodeGenerator
         ChaseType => t is ChaseType,
         SetType ts => t is SetType held && StaticKindMatches(held.ElementType, ts.ElementType),
         ObjectType ot => t is ObjectType o2 && o2.Name == ot.Name,   // nominal
+        ChannelType => t.Equals(tested),      // it carries that type and no other
         // A non-voidable value is never void — but a union may have `void` as one of its CASES, and
         // `is a void` has to find that case's tag.
         VoidType   => t is VoidType,
@@ -1647,6 +1659,7 @@ public sealed partial class CodeGenerator
         // ask about one without reading through it. The interpreter's ForeignAddress is a record
         // over the same bits, so both sides compare identically.
         AddressType => $"({a} == {b})",
+        ChannelType or ReadableStreamType or WritableStreamType => $"({a} == {b})",   // the same one, and only that
         FunctionType => $"(({a}).fn == ({b}).fn && ({a}).env == ({b}).env)",   // function values: reference equality
         // ★ Source as a value IS its text, so it compares as text.
         AxiomType source when TypeChecker.IsSourceValue(source) => $"strcmp({a}, {b}) == 0",
@@ -1685,12 +1698,16 @@ public sealed partial class CodeGenerator
         ChaseType => $"cufet_write_text(cufet_chase_show({valExpr}))",
         // A union's `void` case, narrowed (`A void, state it.`): its value is a placeholder byte.
         VoidType => $"((void)({valExpr}), cufet_put(\"void\"))",
-        FunctionType => $"cufet_put(\"<function>\")",   // matches the interpreter's Format for a FunctionValue
+        FunctionType => Opaque(valExpr, "<function>"),   // matches the interpreter's Format for a FunctionValue
         AxiomType source when TypeChecker.IsSourceValue(source) => $"cufet_write_text({valExpr})",
-        AxiomType    => $"cufet_put(\"<axiom>\")",      // and the same for the other kind of callable
+        AxiomType    => Opaque(valExpr, "<axiom>"),      // and the same for the other kind of callable
         // ★ Never the pointer itself — see the interpreter's Format. Two backends are two
         // processes, so a printed handle could not agree between them however correct both were.
-        AddressType => $"cufet_put(\"<address>\")",
+        AddressType => Opaque(valExpr, "<address>"),
+        // Shared, like an address: what is worth reading is reached by name. The interpreter's Format again.
+        ChannelType => Opaque(valExpr, "<channel>"),
+        ReadableStreamType => Opaque(valExpr, "<readable stream of text>"),
+        WritableStreamType => Opaque(valExpr, "<writable stream of text>"),
         // Opaque like the callables above, and for the same reason: what is worth reading is
         // reached by name (`the message of the failure`). Matches the interpreter's Format.
         FailureMarkerType   => $"cufet_put(\"<failure>\")",
@@ -1700,6 +1717,10 @@ public sealed partial class CodeGenerator
         _ => throw new CompilerException(
                  $"printing a '{FormatTypeName(t)}' is not yet supported by the compiler.")
     };
+
+    // A value shown as a placeholder. ★ Still worked out: the word alone printed `<function>` for
+    // `State cast f.` and never called `f` (2026-12-28).
+    private static string Opaque(string valExpr, string shown) => $"((void)({valExpr}), cufet_put(\"{shown}\"))";
 
     // ── UNMK frame setup ───────────────────────────────────────────────────────
     // A FRAME (function / method / getter / setter / overload / closure / task / unmaker body) is
@@ -1768,7 +1789,7 @@ public sealed partial class CodeGenerator
         // no arena, so its channel lands in the caller's, exactly where a series it made would. The
         // arena it lands in frees it when popped, so returning one is as safe as returning a series,
         // and the checker's region rules (a channel is region-bearing) police the rest. It was refused.
-        if (_rabbitCtx.Count == 0)
+        if (_rabbitCtx.Count == _rabbitCtxBase)
         {
             int fid = _freshId++;
             _preEmits.Add($"cufet_chan* cf_ch{fid} = cufet_chan_new_in_arena({ChanFreeEnv(cc.ElementType)});");
@@ -1859,10 +1880,14 @@ public sealed partial class CodeGenerator
     // (arena-templated I/O-failure messages would dangle past the task's arena_pop — I/O-in-tasks out).
     private void EmitLaunchTask(StringBuilder sb, LaunchTaskStatement lts, string indent)
     {
-        if (_rabbitCtx.Count == 0)
+        // Started by a task, in no rabbit of its own: at that thread's own depth, and handed to its
+        // rabbit when it ends (cufet_task, `kids`).
+        bool byTask = _rabbitCtx.Count == _rabbitCtxBase && _inTaskBody;
+        if (_rabbitCtx.Count == _rabbitCtxBase && !byTask)
             throw new CompilerException("'Have rabbit start a task' requires an enclosing rabbit.");
         _usesConcurrency = true;
         string ctx = _rabbitCtx[^1];
+        string region = byTask ? "0" : $"cf_region{ctx}";
         // ★ This task's own buffer, appended whole at the end. A task whose body pulls a rabbit and
         // starts a task of its own emits that inner function WHILE this one is being written, and
         // writing both into one buffer put the inner function inside the outer one — which C refuses
@@ -1985,6 +2010,9 @@ public sealed partial class CodeGenerator
             fn.AppendLine(Bridged(c)
                 ? $"    {t} {m} = {ChanArenaCopy(_varTypes[c])}(cf_a->{m}); {ChanFreeEnv(_varTypes[c])}(cf_a->{m}); (void){m};"
                 : $"    {t} {m} = cf_a->{m}; (void){m};");
+            // This thread's own hold on it, taken where the task was started: one that a task started
+            // may outlast the task whose channel it is.
+            if (_varTypes[c] is ChannelType) fn.AppendLine($"    cufet_arena_on_pop(cufet_arena_here(), cufet_chan_fin, {m});");
         }
         fn.AppendLine("    cufet_copy_fnenv = 0;");
         var savedRet     = _currentReturnType;
@@ -2084,13 +2112,14 @@ public sealed partial class CodeGenerator
         sb.AppendLine($"{indent}{{ struct cufet_targ{tid}* cf_a = (struct cufet_targ{tid}*)malloc(sizeof(struct cufet_targ{tid}));");
         sb.AppendLine($"{indent}  cufet_copy_fnenv = 1;");
         foreach (var c in caps)
-            sb.AppendLine($"{indent}  cf_a->{MangleName(c)} = {(Bridged(c) ? $"{ChanHeapEnv(_varTypes[c])}({(c == "one" ? "(*cv_one)" : MangleName(c))})" : MangleName(c))};");
+            sb.AppendLine($"{indent}  cf_a->{MangleName(c)} = {(Bridged(c) ? $"{ChanHeapEnv(_varTypes[c])}({(c == "one" ? "(*cv_one)" : MangleName(c))})"
+                : _varTypes[c] is ChannelType ? $"cufet_chan_hold({MangleName(c)}, 0)" : MangleName(c))};");
         sb.AppendLine($"{indent}  cufet_copy_fnenv = 0;");
         // The task publishes into its own box, so it needs a pointer to it; its record keeps the same
         // pointer so the rabbit's teardown can free it. Fire-and-forget has none.
         string box = lts.Name != null && resultType != null ? MangleName(lts.Name) : "NULL";
         sb.AppendLine($"{indent}  cf_a->cf_selfbox = {box};");
-        sb.AppendLine($"{indent}  cufet_task_start(cf_region{ctx}, cufet_task{tid}, cf_a, {box}, {(sequential ? 1 : 0)}, 0); }}");
+        sb.AppendLine($"{indent}  cufet_task_start({region}, cufet_task{tid}, cf_a, {box}, {(sequential ? 1 : 0)}, 0); }}");
     }
 
     // A named task's C-identifier suffix (Cufet ids have no '_'; '-'→'_' keeps it valid).

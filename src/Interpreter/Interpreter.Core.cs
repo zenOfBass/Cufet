@@ -2954,6 +2954,9 @@ public sealed partial class Interpreter
         RabbitValue          => $"{TypeChecker.RabbitModuleName}()",
         ReadableStreamValue  => "<readable stream of text>",
         WritableStreamValue  => "<writable stream of text>",
+        // Opaque too: what is in one is reached by `the delivery from`. It printed the .NET class's
+        // name, and the compiler refused the program (2026-12-28).
+        ChannelValue         => "<channel>",
         RecordValue rv   => FormatRecord(rv),
         ObjectValue ov   => FormatObject(ov),
         // ★ A book prints as the object it is — `math()` — which is what the COMPILER already
@@ -3107,6 +3110,7 @@ public sealed partial class Interpreter
         ChaseType     => s is ChaseType,
         MatrixType    => s is MatrixType,
         ObjectType to => s is ObjectType so && so.Name == to.Name,   // nominal
+        ChannelType   => s.Equals(t),    // it carries that type and no other
         VoidType      => false,          // a non-voidable declared type is never void
         // A concrete value satisfies `voidable X` exactly when it satisfies X.
         VoidableType tv => StaticMatch(s, tv.Inner),
@@ -3157,7 +3161,8 @@ public sealed partial class Interpreter
         UnionType { Cases: null }      => true, // open union: any value matches
         UnionType { Cases: var cases } => cases!.Any(c => RuntimeIsType(value, c)),
         VoidableType vt => value is VoidValue || RuntimeIsType(value, vt.Inner),
-        ChannelType     => value is ChannelValue,
+        // It holds nothing that could be asked, so it answers from the type it was made with.
+        ChannelType c   => value is ChannelValue held && c.ElementType.Equals(held.ElementType),
         TaskHandleType  => value is TaskHandle,
         _               => false,
     };

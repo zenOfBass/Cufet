@@ -258,7 +258,7 @@ The two arcs where soundness was the whole problem.
 
 - **A value may move to a longer-lived region, never to a shorter one** (pillar 5). This outward-only rule is the whole safety story. Depth is an integer per name, joined by `max`, not a lifetime parameter: that's why it can be inferred, and why `f(x) = x` needs no annotation. When the checker can't tell, it takes the deeper answer, since over-strictness costs a safe program and under-strictness costs freed memory. What is proved and what is only tested is in `docs/SOUNDNESS.md`.
 
-- **Tasks pass messages; they don't share memory.** Shared mutable state would break the region rule, since arenas are per thread and an alias across tasks is a use after free once compiled. Values are deep-copied at a channel and at a task's capture.
+- **Tasks pass messages; they don't share memory.** Shared mutable state would break the region rule, since arenas are per thread and an alias across tasks is a use after free once compiled. Values are deep-copied at a channel and at a task's capture. A channel is the one thing two tasks share. It lives in no arena: it counts its holders, so a value that carries one can leave the rabbit that made it. One sent through itself, inside an object, holds itself, and a built program doesn't free it.
 
 - **Concurrency is structured: a task can't outlive the rabbit that started it.** Tasks join at the rabbit's `Done.`, and before any other way out of it, an exception included. So a task is a scope with a name, and the depth rules already keep its values in; nothing new had to be proved.
 

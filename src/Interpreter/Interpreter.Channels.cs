@@ -8,9 +8,11 @@ public sealed partial class Interpreter
     // moment it was closed.
     private long _channelStamp;
 
-    private sealed class ChannelValue
+    private sealed class ChannelValue(CufetType? elementType)
     {
         private readonly Queue<(object Value, long Stamp)> _queue = new();
+        /// <summary>What it was made to carry; null for one between two stages of a pipe, which no program can name.</summary>
+        public CufetType? ElementType => elementType;
         private bool _closed;
         private long _closedStamp;
         public bool IsEmpty  => _queue.Count == 0;
@@ -23,7 +25,7 @@ public sealed partial class Interpreter
         public long? ReadyStamp => _queue.Count > 0 ? _queue.Peek().Stamp : _closed ? _closedStamp : null;
     }
 
-    private object EvaluateChannelCreation(ChannelCreation _) => new ChannelValue();
+    private object EvaluateChannelCreation(ChannelCreation cc) => new ChannelValue(cc.ElementType);
 
     private void ExecuteSendStatement(SendStatement ss)
     {

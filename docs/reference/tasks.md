@@ -25,7 +25,7 @@ Yield.
 
 **`<rabbit>`** is `rabbit`, the innermost one, or a rabbit pulled `as <name>`. A task outside any rabbit, or given to a rabbit pulled further out, is refused.
 
-**Every task joins at its rabbit's `Done.`**, so no task outlives the block that started it. A rabbit left early, by a `Return`, a `Stop`, a `Skip`, a failure or an exception, waits for its tasks before it goes.
+**Every task joins at its rabbit's `Done.`**, so no task outlives the block that started it. A task that one of its tasks started, in no rabbit of its own, is the rabbit's too. A rabbit left early, by a `Return`, a `Stop`, a `Skip`, a failure or an exception, waits for its tasks before it goes.
 
 **Order is not promised.** Compiled, each task is a thread; interpreted, tasks take turns, switching at `Yield.` and at a channel wait. The last task to wait has to go on first, so tasks that send each other things back and forth work only in a built program. What is promised is the join at `Done.`, a channel's order, and an awaited result. Output that depends on which task ran first may differ between runs and between the backends.
 

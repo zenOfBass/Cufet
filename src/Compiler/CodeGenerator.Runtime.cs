@@ -3303,7 +3303,7 @@ static int cufet_worker_fault(const char* msg) {
 typedef struct cufet_chan_node { void* val; unsigned long long stamp; struct cufet_chan_node* next; } cufet_chan_node;
 /* `mine` and `arena`: a channel made in a rabbit is on the list of the thread that opened it, with
    that rabbit's arena depth, and goes when the rabbit does. */
-typedef struct cufet_chan { pthread_mutex_t m; pthread_cond_t c; cufet_chan_node* head; cufet_chan_node* tail; int closed; unsigned long long closed_stamp; void (*freeval)(void*); struct cufet_chan* mine; int arena; } cufet_chan;
+typedef struct cufet_chan { pthread_mutex_t m; pthread_cond_t c; cufet_chan_node* head; cufet_chan_node* tail; int closed; unsigned long long closed_stamp; void (*freeval)(void*); struct cufet_chan* mine; int arena; int holds; } cufet_chan;
 /* ★ Every send and every close takes the next number from one counter, so an automatic rabbit can
    tell which of several channels holds what was sent FIRST. And every send and close bumps one
    generation and wakes whoever is choosing — that is how a wait on several channels at once
@@ -3357,6 +3357,7 @@ typedef struct cufet_task {
     char*  fault;                 /* its unhandled exception, malloc'd */
     cufet_rbox* box;              /* a named task's; NULL for one nobody can await */
     int    stage;                 /* a pipe's stage, whose fault ends the program */
+    struct cufet_task* kids;      /* the ones it started itself, once it has ended: its rabbit's too */
     void* (*fn)(void*);
     void*  arg;
 } cufet_task;
@@ -3438,7 +3439,7 @@ static int cufet_wait_nap(pthread_cond_t* c, pthread_mutex_t* m) {
 static cufet_chan* cufet_chan_make(void (*freeval)(void*)) {
     cufet_chan* ch = (cufet_chan*)calloc(1, sizeof(cufet_chan));
     pthread_mutex_init(&ch->m, NULL); pthread_cond_init(&ch->c, NULL);
-    ch->freeval = freeval;
+    ch->freeval = freeval; ch->holds = 1;
     return ch;
 }
 /* A channel made in the rabbit whose arena is `arena`. */
@@ -3636,7 +3637,19 @@ static void cufet_chan_free(cufet_chan* ch) {   /* frees un-received envelopes (
    it was made, as a series made there does, and goes when that arena is popped (cufet_arena_on_pop).
    NOT on this thread's list: an exception unwind pops arenas, and that is what frees it — on the list
    as well, the unwind would free it first and the pop free it again. */
-static void cufet_chan_fin(void* p) { cufet_chan_free((cufet_chan*)p); }
+static void cufet_chan_drop(cufet_chan* ch) { if (ch && __atomic_sub_fetch(&ch->holds, 1, __ATOMIC_SEQ_CST) == 0) cufet_chan_free(ch); }
+static void cufet_chan_fin(void* p) { cufet_chan_drop((cufet_chan*)p); }
+/* ★ A channel is shared, so what crosses inside a copied value is the channel itself, and the value may
+   outlast the rabbit that made it: an ask sent with the channel its answer goes to, say. So every copy
+   holds it, the one in an envelope until the envelope is freed, the one in an arena until that arena is
+   popped, and the last to let go frees it. One holder: the arena or rabbit it was made in.
+   ⚠ A channel sent through itself, inside an object, holds itself, and is not freed. */
+static cufet_chan* cufet_chan_hold(cufet_chan* ch, int in_arena) {
+    if (!ch) return ch;
+    __atomic_add_fetch(&ch->holds, 1, __ATOMIC_SEQ_CST);
+    if (in_arena) cufet_arena_on_pop(cufet_arena_here(), cufet_chan_fin, ch);
+    return ch;
+}
 static cufet_chan* cufet_chan_new_in_arena(void (*freeval)(void*)) {
     cufet_chan* ch = cufet_chan_make(freeval);
     cufet_arena_on_pop(cufet_arena_here(), cufet_chan_fin, ch);
@@ -3648,7 +3661,7 @@ static void cufet_chans_leave(int level, int keep) {
     while (cufet_mine && cufet_mine->arena > level) {
         cufet_chan* ch = cufet_mine; cufet_mine = ch->mine;
         if (keep) cufet_arena_on_pop(cufet_arenas[level], cufet_chan_fin, ch);
-        else cufet_chan_free(ch);
+        else cufet_chan_drop(ch);
     }
 }
 /* Interrupt-teardown helper: the unwind longjmp'd past the frees of this thread's channels. */
@@ -3669,6 +3682,7 @@ static void* cufet_task_main(void* p) {
     if (!t->stage) cufet_fault_slot = &t->fault;
     t->fn(t->arg);
     pthread_mutex_lock(&cufet_wait_m);
+    t->kids = cufet_kids; cufet_kids = NULL;   /* its inner rabbits' are gone; these are its rabbit's */
     t->ended = 1; cufet_nthreads--;
     pthread_cond_broadcast(&cufet_ended_c);
     pthread_mutex_unlock(&cufet_wait_m);
@@ -3687,24 +3701,44 @@ static void cufet_task_start(int arena, void* (*fn)(void*), void* arg, cufet_rbo
     }
     t->older = cufet_kids; cufet_kids = t;
 }
-/* Waits for this thread's tasks from arena `arena` up. Joining one twice is undefined. */
-static void cufet_tasks_join(int arena) {
-    if (!cufet_kids || cufet_kids->arena < arena) return;
+/* Waits for these tasks from arena `arena` up, then for the ones they started, and so on down. Joining
+   one twice is undefined. */
+static void cufet_tasks_join_from(cufet_task* kids, int arena) {
+    if (!kids || kids->arena < arena) return;
     cufet_wait w; memset(&w, 0, sizeof w);
-    w.kids = cufet_kids; w.arena = arena;
+    w.kids = kids; w.arena = arena;
     cufet_wait_on(&w);
-    for (cufet_task* t = cufet_kids; t && t->arena >= arena; t = t->older)
+    for (cufet_task* t = kids; t && t->arena >= arena; t = t->older)
         if (!t->joined) { pthread_join(t->thr, NULL); t->joined = 1; }
     cufet_wait_off(&w);
+    for (cufet_task* t = kids; t && t->arena >= arena; t = t->older) cufet_tasks_join_from(t->kids, 0);
+}
+/* This thread's tasks from arena `arena` up. */
+static void cufet_tasks_join(int arena) { cufet_tasks_join_from(cufet_kids, arena); }
+static void cufet_task_free(cufet_task* t) {
+    while (t->kids) { cufet_task* k = t->kids; t->kids = k->older; cufet_task_free(k); }
+    if (t->box) cufet_rbox_free(t->box); else free(t->fault);   /* a box owns its task's fault */
+    free(t);
 }
 static void cufet_tasks_free(int arena) {
     while (cufet_kids && cufet_kids->arena >= arena) {
         cufet_task* t = cufet_kids; cufet_kids = t->older;
-        if (t->box) cufet_rbox_free(t->box); else free(t->fault);   /* a box owns its task's fault */
-        free(t);
+        cufet_task_free(t);
     }
 }
-/* Every task fault a rabbit collected, in SPAWN order, once all its tasks are joined; NULL for none.
+/* Those tasks oldest first, then the ones they started, and so on down: Interpreter.FinishStarted's
+   order. malloc'd, for the caller to free. */
+typedef struct { cufet_task** at; int len; } cufet_task_list;
+static void cufet_tasks_list_add(cufet_task_list* l, cufet_task* kids, int arena) {
+    int n = 0;
+    for (cufet_task* t = kids; t && t->arena >= arena; t = t->older) n++;
+    if (!n) return;
+    l->at = (cufet_task**)realloc(l->at, (size_t)(l->len + n) * sizeof(cufet_task*));
+    l->len += n;
+    int i = l->len;
+    for (cufet_task* t = kids; t && t->arena >= arena; t = t->older) l->at[--i] = t;
+}
+/* Every task fault a rabbit collected, in the order above, once all its tasks are joined; NULL for none.
    ★★ Spawn order, never completion order. Compiled tasks fail in whatever order the scheduler
    gives and interpreted ones in cooperative order, so reporting them as they arrive would make
    the same program print different text on each backend — a nondeterministic MESSAGE, which is
@@ -3716,21 +3750,21 @@ static void cufet_tasks_free(int arena) {
    ★ One fault reads exactly as it did before: the common case gains no ceremony. */
 static const char* cufet_tasks_faults(int arena) {
     int count = 0; size_t need = 32; const char* only = NULL;
-    for (cufet_task* t = cufet_kids; t && t->arena >= arena; t = t->older)
+    cufet_task_list l = { NULL, 0 };
+    cufet_tasks_list_add(&l, cufet_kids, arena);
+    for (int i = 0; i < l.len; i++) cufet_tasks_list_add(&l, l.at[i]->kids, 0);
+    for (int i = 0; i < l.len; i++) {
+        cufet_task* t = l.at[i];
         if (t->fault && !(t->box && t->box->read)) { count++; need += strlen(t->fault) + 4; only = t->fault; }
-    if (count <= 1) return only;
+    }
+    if (count <= 1) { free(l.at); return only; }
     char* b = (char*)cufet_arena_alloc(need);
-    /* The list is newest first, so written from the back. */
-    size_t at = need - 1; b[at] = 0;
-    for (cufet_task* t = cufet_kids; t && t->arena >= arena; t = t->older)
-        if (t->fault && !(t->box && t->box->read)) {
-            size_t n = strlen(t->fault);
-            at -= n; memcpy(b + at, t->fault, n);
-            at -= 3; memcpy(b + at, "\n  ", 3);
-        }
-    char head[32]; int hn = snprintf(head, sizeof head, "%d tasks failed.", count);
-    memmove(b + hn, b + at, need - at);
-    memcpy(b, head, (size_t)hn);
+    size_t at = (size_t)snprintf(b, need, "%d tasks failed.", count);
+    for (int i = 0; i < l.len; i++) {
+        cufet_task* t = l.at[i];
+        if (t->fault && !(t->box && t->box->read)) at += (size_t)snprintf(b + at, need - at, "\n  %s", t->fault);
+    }
+    free(l.at);
     return b;
 }
 /* A rabbit's Done.: every task joined, then what went unhandled raised. The rabbit is the supervisor,

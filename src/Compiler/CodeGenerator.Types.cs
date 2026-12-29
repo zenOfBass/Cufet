@@ -1510,6 +1510,9 @@ static int cufet_str_code_point(const char* s) {
         MatrixType => "MX",   // one fixed runtime struct (CufetMatrix*) — identity is the type itself
         ChaseType  => "CH",   // likewise: one struct, and the type is its own identity
         RabbitType => "RB",
+        ChannelType c => "CN(" + TypeSig(c.ElementType) + ")",
+        ReadableStreamType r => "RS(" + TypeSig(r.ElementType) + ")",
+        WritableStreamType w => "WS(" + TypeSig(w.ElementType) + ")",
         AddressType => "AD",   // one opaque void* — every foreign pointer is the same type here
         FunctionType fn => "Fn(" + string.Join(",", fn.ParameterTypes.Select(TypeSig)) + "->" +
                            (fn.ReturnType == null ? "v" : TypeSig(fn.ReturnType)) + ")",

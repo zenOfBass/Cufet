@@ -13,11 +13,15 @@ the channel of <type> <name>
 
 ## Semantics
 
-**Made** with `a channel of <type>`, anywhere: at the top of the program, in a rabbit, in a function. It lasts as long as a series made in the same place, so one made at the top can collect what a rabbit's tasks send and be read after its `Done.`, and a function can make one and give it back.
+**Made** with `a channel of <type>`, anywhere: at the top of the program, in a rabbit, in a function. It lasts as long as a series made in the same place, so one made at the top can collect what a rabbit's tasks send and be read after its `Done.`, and a function can make one and give it back. One sent on, alone or inside another value, lasts as long as whatever received it.
 
 **Used** with `Send … through`, `the delivery from` and `Close` (see Send and Close), and waited on by a task in an automatic rabbit.
 
-**Shared.** The channel itself is shared by every variable and task that holds it; each value sent through it is copied.
+**Shared.** The channel itself is shared by every variable and task that holds it; each value sent through it is copied. So a value can carry the channel its answer should go to: `Define object ask with (the number n, the channel of number back).`
+
+**Compared**, a channel is equal only to itself. `x is a channel of number` asks what it carries as well.
+
+**Printing** gives `<channel>`.
 
 **A `channel of void`** carries only the fact that something happened.
 

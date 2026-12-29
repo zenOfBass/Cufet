@@ -1187,12 +1187,12 @@ public sealed partial class CodeGenerator
 
     /// <summary>How a closure's env is copied into a task, and the heap copy freed: `cops_<id>`.</summary>
     /// <remarks>★ What it captured is copied as a task's own capture of it would be (RegisterChanElem,
-    /// a function value in it copied the same way); a channel, a task's box, a number, a fact and
+    /// a function value in it copied the same way); a task's box, a number, a fact and
     /// `the failure` stay as they are. Met again inside itself (two functions written in one group
     /// capture each other), the env is the copy being made (cufet_walk).</remarks>
     private void EmitEnvOps(int id, string envType, IEnumerable<string> free, Dictionary<string, CufetType> types, bool capturesFailure)
     {
-        var copied = free.Where(v => !IsChanPod(types[v]) && types[v] is not (ChannelType or TaskHandleType) && ChanCopyable(types[v], [])).ToList();
+        var copied = free.Where(v => !IsChanPod(types[v]) && types[v] is not TaskHandleType && ChanCopyable(types[v], [])).ToList();
         foreach (var v in copied) RegisterChanElem(types[v], isTop: false, sharesFunctions: true);
         _closureOps.Add($"cv_clos{id}");
         _closureProtos.AppendLine($"static void* cenvcp_{id}(void* p, void* (*a)(size_t)); static void cenvfr_{id}(void* p);");
@@ -1212,7 +1212,7 @@ public sealed partial class CodeGenerator
     /// <summary>Whether the copy a task's capture gets can be made of a value of this type.</summary>
     private bool ChanCopyable(CufetType t, HashSet<string> seen) => t switch
     {
-        NumberType or BitsType or FactType or TextType or VoidType or FunctionType or MatrixType or ChaseType => true,
+        NumberType or BitsType or FactType or TextType or VoidType or FunctionType or MatrixType or ChaseType or ChannelType => true,
         SeriesType st  => ChanCopyable(st.ElementType, seen),
         SetType set    => ChanCopyable(set.ElementType, seen),
         MapType mt     => ChanCopyable(mt.KeyType, seen) && ChanCopyable(mt.ValueType, seen),

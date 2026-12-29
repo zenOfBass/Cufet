@@ -571,7 +571,7 @@ A value is stored by `Define`, by `becomes` (to a name, a field, an item or an e
 - **A field reached through the container is changed in place**: `The suit of item 1 of deck becomes "Spades".`
 - **`one` is the object the method was called on**, not a copy, wherever that object is held: a name, a field, or an item of a series.
 - **A record or an object nothing holds is a value of its own**: the result of a call, of a getter, of `when`, or of `but void is`. A method called on it, or a field set in it, changes that value and nothing else.
-- **Between tasks every value is copied**, whatever its type, by a channel and by a task that captures it. A channel itself is shared.
+- **Between tasks every value is copied**, whatever its type, by a channel and by a task that captures it. A channel itself is shared, wherever it is held, and lasts until nothing holds it.
 
 ```cufet
 Define tray as a record with (the label "a", the cards a series of number with (1)).

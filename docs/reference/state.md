@@ -28,6 +28,8 @@ Write <text> to the output.
 | a matrix | `matrix((1, 2), (3, 4))` |
 | `void` | `void` |
 | a function, an axiom, an address | `<function>`, `<axiom>`, `<address>` |
+| a channel | `<channel>` |
+| the input, the output | `<readable stream of text>`, `<writable stream of text>` |
 
 **The end of the line** is the platform's: a line feed, or CRLF on Windows.
 

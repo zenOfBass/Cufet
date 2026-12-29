@@ -2471,6 +2471,7 @@ Done.
 ```
 
 - An unnamed task's result is dropped; it is still joined at `Done.`.
+- A task started inside a task, in no rabbit of its own, belongs to the same rabbit, and its `Done.` waits for that one too.
 - A rabbit left early, by a `Return`, a `Stop`, a `Skip`, a failure or an exception, waits for its tasks first too.
 - A task may be awaited more than once, and by other tasks, each getting its own copy. The body runs once.
 - A task can only await one started before it, so tasks cannot wait on each other in a circle.
@@ -2514,7 +2515,7 @@ Done.
 caught: Division by zero on line 3.
 ```
 
-**A fault nobody awaited is reported at the rabbit's `Done.`**, after every task has been joined. An awaited task's fault belongs to whoever awaited it and is not reported again. Several faults are reported together, in the order the tasks were started.
+**A fault nobody awaited is reported at the rabbit's `Done.`**, after every task has been joined. An awaited task's fault belongs to whoever awaited it and is not reported again. Several faults are reported together, in the order the tasks were started, with those of tasks that a task started after the rabbit's own.
 
 #### Channels
 
@@ -2542,6 +2543,8 @@ Done.
 ```
 
 - Closing twice is harmless; sending after a close is an error when it runs.
+- A channel prints as `<channel>`, and is equal only to itself.
+- A channel can be a field, an item, or what another channel carries. It is shared, never copied, so a value can carry the channel its answer should go to, and it lasts as long as anything holds it.
 - A waiting delivery wakes when a value arrives, when the channel closes, or when the program is interrupted.
 - When nothing is left running that could send one, a waiting delivery stops with an exception, and so does an automatic rabbit. It means a `Close` is missing, or that tasks are waiting for each other.
 - A channel can be made anywhere, and lasts as long as a series made in the same place. One made at the top of the program can collect what a rabbit's tasks send and be read after its `Done.`, and a function can make one and give it back:

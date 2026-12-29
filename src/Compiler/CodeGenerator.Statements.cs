@@ -115,9 +115,10 @@ public sealed partial class CodeGenerator
         return $"cchan_{idx}_escapecopy({held}, 0)";
     }
 
-    private (int Depth, string? Base, string? ArenaBase, int Rabbit) EnterFrame(StringBuilder sb, string indent)
+    private (int Depth, string? Base, string? ArenaBase, int Rabbit, int CtxBase) EnterFrame(StringBuilder sb, string indent)
     {
-        var saved = (_scopeDepth, _frameUnmakerBase, _frameArenaBase, _rabbitDepth);
+        var saved = (_scopeDepth, _frameUnmakerBase, _frameArenaBase, _rabbitDepth, _rabbitCtxBase);
+        _rabbitCtxBase = _rabbitCtx.Count;
         _scopeDepth = 0;
         // A frame body starts outside any rabbit region (the checker resets rabbit depth per frame),
         // so the destination-depth arithmetic here lines up with the checker's EscapeToDepth.
@@ -137,12 +138,13 @@ public sealed partial class CodeGenerator
         return saved;
     }
 
-    private void ExitFrame((int Depth, string? Base, string? ArenaBase, int Rabbit) saved)
+    private void ExitFrame((int Depth, string? Base, string? ArenaBase, int Rabbit, int CtxBase) saved)
     {
         _scopeDepth = saved.Depth;
         _frameUnmakerBase = saved.Base;
         _frameArenaBase = saved.ArenaBase;
         _rabbitDepth = saved.Rabbit;
+        _rabbitCtxBase = saved.CtxBase;
     }
 
     // A BLOCK scope (rabbit / book / try-arm / with / if-arm / pipe-consumer) — the interpreter's

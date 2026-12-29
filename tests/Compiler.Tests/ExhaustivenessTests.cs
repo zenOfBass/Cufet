@@ -198,18 +198,11 @@ public class ExhaustivenessTests
 
         // Live machinery with identity but no readable content. Comparing or printing one would have
         // to invent an answer, and two backends are two processes — any answer would differ.
-        [("EqCall", typeof(ChannelType))] = "identity, not value — and it would differ between backends",
-        [("WriteCall", typeof(ChannelType))] = "identity, not value — and it would differ between backends",
-        [("TypeSig", typeof(ChannelType))] = "one fixed runtime struct, not a keyed one",
+        // (A channel and a stream were here until 2026-12-28: each prints as a placeholder and is equal only
+        // to itself, which both backends answer alike.)
         [("EqCall", typeof(TaskHandleType))] = "identity, not value — and it would differ between backends",
         [("WriteCall", typeof(TaskHandleType))] = "identity, not value — and it would differ between backends",
         [("TypeSig", typeof(TaskHandleType))] = "one fixed runtime struct, not a keyed one",
-        [("EqCall", typeof(ReadableStreamType))] = "an open FILE* — identity, not value",
-        [("WriteCall", typeof(ReadableStreamType))] = "an open FILE* — identity, not value",
-        [("TypeSig", typeof(ReadableStreamType))] = "one fixed runtime type (FILE*), not a keyed one",
-        [("EqCall", typeof(WritableStreamType))] = "an open FILE* — identity, not value",
-        [("WriteCall", typeof(WritableStreamType))] = "an open FILE* — identity, not value",
-        [("TypeSig", typeof(WritableStreamType))] = "one fixed runtime type (FILE*), not a keyed one",
 
         // A `T or failure` is consumed at the call site — handled, propagated, or defaulted. It is
         // never stored whole, printed, or compared.

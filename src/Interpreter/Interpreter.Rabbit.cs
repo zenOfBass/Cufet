@@ -4,23 +4,23 @@ public sealed partial class Interpreter
 {
     // ── Rabbits (block-scoped memory regions) ────────────────────────────────
 
-    // Per-rabbit task lists, stacked to support nested rabbits.
-    // Pushed by ExecutePullRabbit when the rabbit opens; popped before Done. joins.
-    // ExecuteLaunchTask registers its spawned task on the innermost (top) list.
-    private readonly Stack<List<Task>> _rabbitTaskStacks = new();
+    /// <summary>One started task: its handle when it has a name, and the tasks it started itself.</summary>
+    /// <remarks>
+    /// ★ Those belong to the rabbit too, whose `Done.` waits for all of them. They were put on
+    /// the rabbit's own list, which its `Done.` had read already, so one that nothing waited for never
+    /// ran at all (2026-12-28). The compiler keeps them the same way (cufet_task, `kids`).
+    /// </remarks>
+    private sealed record StartedTask(Task Task, TaskHandle? Handle, List<StartedTask> Started);
 
-    // The handle for each entry in the stack above, or null for a fire-and-forget task. Kept
-    // parallel rather than folded into one list so `JoinTasks(Task[])` keeps its signature and
-    // the scheduler stays ignorant of what a task handle is.
-    private readonly Stack<List<TaskHandle?>> _rabbitHandleStacks = new();
+    // Where a task started now is recorded: pushed by ExecutePullRabbit for its rabbit, and by a
+    // running task for the ones it starts, in the order they were started.
+    private readonly Stack<List<StartedTask>> _startedTasks = new();
 
-    // How each open rabbit composes its tasks, parallel to the stacks above. A sequential rabbit
-    // remembers its last task so the next can wait for it; an automatic one collects its tasks
-    // here instead of starting them, and starts the chosen one at its `Done.`.
+    // How each open rabbit composes its tasks, parallel to the stack above. An automatic one
+    // collects its tasks here instead of starting them, and starts the chosen one at its `Done.`.
     private sealed class RabbitMode
     {
         public string? Mode;
-        public Task? LastTask;
         public readonly List<(ChannelValue Channel, string Binder, IReadOnlyList<IStatement> Body)> Alternatives = [];
     }
     private readonly Stack<RabbitMode> _rabbitModeStack = new();
@@ -53,11 +53,9 @@ public sealed partial class Interpreter
     // type checker; task lifetime is enforced here at the join site.
     private void ExecutePullRabbit(PullRabbitStatement prs)
     {
-        var myTasks = new List<Task>();
-        var myHandles = new List<TaskHandle?>();
+        var myTasks = new List<StartedTask>();
         var myMode = new RabbitMode { Mode = prs.Mode };
-        _rabbitTaskStacks.Push(myTasks);
-        _rabbitHandleStacks.Push(myHandles);
+        _startedTasks.Push(myTasks);
         _rabbitModeStack.Push(myMode);
         EnterScope();
         if (prs.Name != null)
@@ -76,14 +74,14 @@ public sealed partial class Interpreter
             {
                 // The exception is what the program hears about, so their own go unsaid. One nothing
                 // catches ends the program where it is, and there is nothing to finish for.
-                if (_catching > 0 || _taskBodyDepth > 0) _scheduler!.FinishTasks([.. myTasks]);
+                if (_catching > 0 || _taskBodyDepth > 0) FinishStarted(myTasks);
                 throw;
             }
             catch (Exception e) when (myTasks.Count > 0
                                       && e is ReturnException or StopException or SkipException
                                               or FailureUnwind or SuppressSignal)
             {
-                _scheduler!.JoinTasks([.. myTasks], [.. myHandles]);
+                JoinStarted(myTasks);
                 throw;
             }
             if (myMode.Alternatives.Count > 0)
@@ -92,15 +90,33 @@ public sealed partial class Interpreter
             // guarantee: tasks cannot outlive their rabbit. The scope is still open here,
             // so task bodies can access rabbit-local variables.
             if (myTasks.Count > 0)
-                _scheduler!.JoinTasks([.. myTasks], [.. myHandles]);
+                JoinStarted(myTasks);
         }
         finally
         {
-            _rabbitTaskStacks.Pop();
-            _rabbitHandleStacks.Pop();
+            _startedTasks.Pop();
             _rabbitModeStack.Pop();
             ExitScope();
         }
+    }
+
+    /// <summary>Runs a rabbit's tasks to their end, then the ones those started, and so on down;
+    /// gives them back in that order, which is the order their faults are reported in.</summary>
+    private List<StartedTask> FinishStarted(List<StartedTask> tasks)
+    {
+        var all = new List<StartedTask>();
+        for (var level = tasks; level.Count > 0; level = [.. level.SelectMany(t => t.Started)])
+        {
+            _scheduler!.FinishTasks([.. level.Select(t => t.Task)]);
+            all.AddRange(level);
+        }
+        return all;
+    }
+
+    private void JoinStarted(List<StartedTask> tasks)
+    {
+        var all = FinishStarted(tasks);
+        _scheduler!.JoinTasks([.. all.Select(t => t.Task)], [.. all.Select(t => t.Handle)]);
     }
 
     // "Have rabbit start a task [as <name>]: ... Done."
@@ -126,7 +142,9 @@ public sealed partial class Interpreter
 
         // A sequential rabbit's task waits for the one started before it — whether that one ended
         // normally or failed, since every task still runs and its faults are reported together.
-        var previous = mode.Mode == "sequential" ? mode.LastTask : null;
+        // One started by a task waits only for those that same task started.
+        var beside   = _startedTasks.Peek();
+        var previous = mode.Mode == "sequential" && beside.Count > 0 ? beside[^1].Task : null;
 
         // ★★ A task gets its OWN copy of what it uses, taken NOW, when it is started — as a
         // compiled task's captures are copied in at spawn. The body only runs later, at a yield
@@ -139,19 +157,22 @@ public sealed partial class Interpreter
         foreach (var name in TaskCaptures.Of(body, n => TryLookupValue(n, out _)))
             if (TryLookupValue(name, out var value)) captured[name] = CopyCapture(value);
 
+        var started = new List<StartedTask>();
         var task = _scheduler!.Enqueue(async () =>
         {
             if (previous != null)
                 try { await previous; } catch { /* reported at the join */ }
-            RunTaskBody(body, handle, captured: captured);
+            // It may run while another rabbit waits, so what it starts is its own to record.
+            _startedTasks.Push(started);
+            _rabbitModeStack.Push(mode);
+            try { RunTaskBody(body, handle, captured: captured); }
+            finally { _startedTasks.Pop(); _rabbitModeStack.Pop(); }
         });
-        mode.LastTask = task;
 
         if (handle != null)
             handle.CSharpTask = task;
 
-        _rabbitTaskStacks.Peek().Add(task);
-        _rabbitHandleStacks.Peek().Add(handle);
+        beside.Add(new StartedTask(task, handle, started));
 
         if (lts.Name != null)
             Scope[lts.Name] = handle!;

@@ -166,6 +166,7 @@ Pull books on collections, and the c-language.
         If written's kind is "ChaseType", return "chase".
         If written's kind is "MatrixType", return "matrix".
         If written's kind is "AddressType", return "address".
+        If written's kind is "ChannelType", return "channel of {cast one's kind-of-type on (cast field-of on (written, 1)) or pass the failure off}".
         If written's kind is "AxiomType", return cast one's axiom-kind-of-type on (written) or pass the failure off.
         If written's kind is "FunctionType", return cast one's function-kind-of-type on (written) or pass the failure off.
         Return a failure (cast not-built on ("a {written's kind}")).
@@ -749,6 +750,13 @@ Pull books on collections, and the c-language.
         Return [const char*].
     Done.
 
+    /// A value printed as a placeholder. ★ It is still worked out: the word alone printed `<function>`
+    /// for `State cast f.` and never called `f` (2026-12-28).
+    Bind c-language axiom to c-opaque, given (the c-language axiom value, the text shown):
+        Define c-language opaque-written, given (the c-language axiom value, the text shown), as [((void)(the value), cufet_put(the shown))].
+        Return opaque-written on (value, shown).
+    Done.
+
     /// The runtime call that writes a value of a kind, without the line's end.
     Bind c-language axiom to write-call, given (the text kind, the c-language axiom value):
         If cast is-record on (kind), return call-of-one on ("{cast record-c-name on (kind)}_write", value).
@@ -760,8 +768,11 @@ Pull books on collections, and the c-language.
         If kind is "bits", return call-of-one on ("cufet_write_bits", value).
         If kind is "matrix", return call-of-one on ("cufet_mat_write", value).
         // An address prints as what it is, never as its value — two runs get different pointers.
-        If kind is "address", return [cufet_put("<address>")].
-        If kind starts with "axiom ", return [cufet_put("<axiom>")].
+        If kind is "address", return cast c-opaque on (value, "<address>").
+        If cast is-channel on (kind), return cast c-opaque on (value, "<channel>").
+        If kind is "readable stream", return cast c-opaque on (value, "<readable stream of text>").
+        If kind is "writable stream", return cast c-opaque on (value, "<writable stream of text>").
+        If kind starts with "axiom ", return cast c-opaque on (value, "<axiom>").
         // A set prints as the collection it reads as — its elements in the order they went in,
         // spelled as a series is — not as the map it is stored as.
         If cast is-set on (kind):
@@ -772,7 +783,7 @@ Pull books on collections, and the c-language.
         Done.
         // Printed as the object the prelude says it is — one with no fields — as the interpreter does.
         If kind is "rabbit", return [cufet_put("rabbit()")].
-        If cast is-function on (kind), return [cufet_put("<function>")].
+        If cast is-function on (kind), return cast c-opaque on (value, "<function>").
         If kind is "exception", return [cufet_put("<exception>")].
         If cast is-map on (kind), return call-of-one on ("{cast map-c-name on (kind)}_write", value).
         If cast is-mapping on (kind), return call-of-one on ("{cast map-c-name on (cast mapping-map on (kind))}_pair_write", value).
@@ -828,7 +839,7 @@ Pull books on collections, and the c-language.
         Done.
         // Two matrices are equal only when they are one matrix, as the interpreter has it.
         If kind is "matrix", return same-pointer on (left, right).
-        If kind is "address", return same-pointer on (left, right).
+        If kind is "address" or cast is-channel on (kind) or cast is-stream on (kind), return same-pointer on (left, right).
         // Two sets are equal only when they are one set, as two maps are.
         If cast is-set on (kind), return same-pointer on (left, right).
         If cast is-function on (kind):

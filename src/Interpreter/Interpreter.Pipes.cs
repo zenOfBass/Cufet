@@ -26,7 +26,7 @@ public sealed partial class Interpreter
 
     private void ExecuteTaskPipe(List<IExpression> stages, int line)
     {
-        var channels = Enumerable.Range(0, stages.Count - 1).Select(_ => new ChannelValue()).ToList();
+        var channels = Enumerable.Range(0, stages.Count - 1).Select(_ => new ChannelValue(null)).ToList();
 
         var savedInput  = _pipeInputChan;
         var savedOutput = _pipeOutputChan;

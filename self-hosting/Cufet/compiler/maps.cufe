@@ -87,6 +87,8 @@ Pull books on collections, and the c-language.
         // An axiom shares a function's struct but not its series, which print it as `<axiom>`.
         If kind starts with "axiom ", return "ax_{cast c-tag on (the characters from 7 to the end of kind)}".
         If kind is "address", return "address".
+        // Every channel is one C type, and two of them carry different things.
+        If cast is-channel on (kind), return "channel_{cast c-tag on (cast channel-element on (kind))}".
         Define typed as (cast c-type on (kind)) converted to text.
         If typed ends with "*", return the characters from 1 to (the length of typed - 1) of typed.
         Return typed.
