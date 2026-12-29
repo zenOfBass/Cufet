@@ -17,7 +17,7 @@ Comparisons ask whether two values are equal, or which is larger, and give a `fa
 
 ## Semantics
 
-**Equality** works on two values of one type: numbers, texts, facts, bits (by value), series (item by item), records (field by field), objects of one type (field by field). Two values of different types cannot be compared, and is refused. A union may be compared with `is` and `is not` without narrowing.
+**Equality** works on two values of one type: numbers, texts, facts, bits (by value), series (item by item), records (field by field), objects of one type (field by field), failures (message and category). Two values of different types cannot be compared, and is refused. A union may be compared with `is` and `is not` without narrowing.
 
 **Ordering** works on numbers and on bits. Texts cannot be ordered; `sorted` sorts them.
 

@@ -1959,6 +1959,8 @@ Define err as a failure "not found" of category "not-found".
 Define n as (cast parse-int on (raw) but on failure 0).      ← a stand-in value
 ```
 
+A failure in a variable is a value: `the message of err` and `the category of err` read it, `Return err.` fails the call, and a series or a record can hold it. It prints as `<failure>`, and two are equal when their messages and categories are.
+
 **`or pass the failure off`** hands a failure on to the caller, whose own return type must be failable:
 ```cufet
 Bind number or failure to to-positive, given (the number n):

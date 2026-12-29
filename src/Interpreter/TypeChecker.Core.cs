@@ -3555,6 +3555,7 @@ public sealed partial class TypeChecker
                              argsToValidate.Count < cs.Args.Count ? cs.Args[0]
                              : cs.Function is PossessiveAccess calledOn ? calledOn.Target : null,
                              cs.Line, cs.Column, cs.Function);
+                    cs.GivesAFailure = funcType.ReturnType is FailureMarkerType;
                     if (cs.PassesFailureOff)
                         CheckPassOffStatement(cs, funcType, displayName);
                     else if (!_inTryBlock && funcType.ReturnType is FailureType)

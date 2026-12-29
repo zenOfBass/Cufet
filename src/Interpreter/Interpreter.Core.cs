@@ -1483,7 +1483,7 @@ public sealed partial class Interpreter
                 // handler — as the same call written in a `Define` does. Dropping it here ran the
                 // next line as though the call had succeeded, on both backends alike.
                 else if (ExecuteCallExpr(CalledFunction(cs.Function, cs.ResolvedFunctionName, cs.Line, cs.Column),
-                                         cs.Args, cs.Line) is FailureValue dropped)
+                                         cs.Args, cs.Line) is FailureValue dropped && !cs.GivesAFailure)
                     // `or pass the failure off` hands it to this function's caller, as the
                     // expression form does; otherwise the Try around the call is where it goes.
                     throw cs.PassesFailureOff ? new ReturnException(dropped) : new FailureUnwind(dropped);
@@ -2729,6 +2729,9 @@ public sealed partial class Interpreter
         // ★ Source as a value compares as the text it is, wherever it was filled.
         if (a is AxiomLiteral { ReturnType: null } sa && b is AxiomLiteral { ReturnType: null } sb)
             return sa.Source == sb.Source;
+
+        if (a is FailureValue fa && b is FailureValue fb)   // what it says, as a record's fields are
+            return fa.Message == fb.Message && fa.Category == fb.Category;
 
         // ⚠ Before the List<object> arm, which a chase would MISS — it is a List<int>, so it fell
         // through to reference equality while a series of the same shape compared structurally.

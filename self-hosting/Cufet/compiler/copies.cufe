@@ -26,6 +26,10 @@ Pull books on collections, and the c-language.
     Bind series of text or failure to copied-parts unto emitter, given (the text kind):
         Define parts as a series of text.
         If cast is-plain-copy on (kind) or cast is-channel on (kind) or kind is "text" or kind is "chase", return parts.
+        If kind is "failure":
+            Insert "text" into parts.
+            Return parts.
+        Done.
         If cast is-set on (kind):
             Insert cast set-element on (kind) into parts.
             Return parts.
@@ -93,6 +97,8 @@ Pull books on collections, and the c-language.
         // The same channel, with one holder more: the copy may outlast the rabbit it was made in.
         If cast is-channel on (kind), return [return cufet_chan_hold(v, a == cufet_arena_alloc);].
         If kind is "text", return [if (!v) return v; size_t n = strlen(v) + 1; char* r = (char*)a(n); memcpy(r, v, n); return r;].
+        // A category it was not given is NULL, which the text copy hands back.
+        If kind is "failure", return [return (CufetFailure){ ccp_text_copy(v.message, a), ccp_text_copy(v.category, a) };].
         If cast element-of on (kind) is not "":
             Define element as cast element-of on (kind).
             Define c-language series-copied, given (the term series-c, the c-language axiom held-c, the term element-copy),
@@ -174,6 +180,7 @@ Pull books on collections, and the c-language.
         If cast is-plain-copy on (kind), return [(void)v;].
         If cast is-channel on (kind), return [cufet_chan_drop(v);].
         If kind is "text", return [free((void*)v);].
+        If kind is "failure", return [free((void*)v.message); free((void*)v.category);].
         If cast element-of on (kind) is not "":
             Define c-language series-freed, given (the term element-free),
                 as [if (!v) return; for (int i = 0; i < v->len; i++) the element-free(v->data[i]); free(v->data); free(v);].

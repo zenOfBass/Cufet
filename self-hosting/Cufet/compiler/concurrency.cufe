@@ -393,8 +393,8 @@ the freeing        fflush(stdout); return 130;
             cast one's c-leaving-rabbits on ("0"), cast one's c-leaving-files on ("0")).
         If result is "?":
             If cast is-nothing on (returned) is false:
-                // `Return a failure …` makes the task one that can fail; any other gives its kind.
-                If returned's kind is "FailureLiteral":
+                // A failure makes the task one that can fail; anything else gives its kind.
+                If (cast one's kind-of on (returned) or pass the failure off) is "failure":
                     In one's inferred, the entry for "fails:{the entry for "%closure" in one's kinds but void is ""}" becomes "yes".
                 Done.
                 Otherwise, cast one's noted-return on (returned) or pass the failure off.

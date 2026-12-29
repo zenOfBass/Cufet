@@ -791,6 +791,7 @@ public sealed partial class CodeGenerator
             // both are copied across a task boundary now, so their copy helper has to exist.
             case FailureType ft: RegisterFailableStruct(ft); RegisterChanElem(ft.Inner, false, s); RegisterChanElem(TText, false); break;
             case MatrixType: break;   // a matrix crosses as itself; nothing to register
+            case FailureMarkerType: RegisterChanElem(TText, false); break;
             case ChaseType:  _usesChase  = true; break;
             case SetType set: RegisterSetStruct(set); RegisterChanElem(set.ElementType, false, s); break;
             case RecordType rt:
@@ -982,6 +983,9 @@ public sealed partial class CodeGenerator
                 sb.Append($"r.category = v.category ? cchan_{ChanIdxOf(TText)}_copy((char*)v.category, a) : NULL; }} return r;");
                 break;
             }
+            case FailureMarkerType:   // a category it was not given is NULL, which the text copy hands back
+                sb.Append($"return ({tc}){{ cchan_{ChanIdxOf(TText)}_copy(v.message, a), cchan_{ChanIdxOf(TText)}_copy(v.category, a) }};");
+                break;
             case RecordType or ObjectType:
             {
                 var fields = t is RecordType rt ? RecordFields(rt) : ObjectFields(_objectDefs[((ObjectType)t).Name]);
@@ -1055,6 +1059,9 @@ public sealed partial class CodeGenerator
                 sb.Append($"if (!v.is_failure) {{ cchan_{ChanIdxOf(ft.Inner)}_freeheap(v.val); }} ");
                 sb.Append($"else {{ cchan_{ChanIdxOf(TText)}_freeheap((char*)v.message); ");
                 sb.Append($"if (v.category) cchan_{ChanIdxOf(TText)}_freeheap((char*)v.category); }}");
+                break;
+            case FailureMarkerType:
+                sb.Append($"cchan_{ChanIdxOf(TText)}_freeheap(v.message); cchan_{ChanIdxOf(TText)}_freeheap(v.category);");
                 break;
             case RecordType or ObjectType:
             {
@@ -1426,6 +1433,7 @@ public sealed partial class CodeGenerator
         SetType ts => t is SetType held && StaticKindMatches(held.ElementType, ts.ElementType),
         ObjectType ot => t is ObjectType o2 && o2.Name == ot.Name,   // nominal
         ChannelType => t.Equals(tested),      // it carries that type and no other
+        FailureMarkerType => t is FailureMarkerType,   // what is left of `(a failure "…") when …, otherwise 3`
         // A non-voidable value is never void — but a union may have `void` as one of its CASES, and
         // `is a void` has to find that case's tag.
         VoidType   => t is VoidType,
@@ -1655,6 +1663,7 @@ public sealed partial class CodeGenerator
         // a buffer comparing by pointer would be the odd one out in its own family.
         ChaseType => $"cufet_chase_eq({a}, {b})",
         RabbitType => $"cufet_rabbit_eq({a}, {b})",
+        FailureMarkerType => $"cufet_failure_eq({a}, {b})",   // its message and its category
         // Two addresses are the same when they are the same pointer — the only question anyone can
         // ask about one without reading through it. The interpreter's ForeignAddress is a record
         // over the same bits, so both sides compare identically.
@@ -1710,7 +1719,7 @@ public sealed partial class CodeGenerator
         WritableStreamType => Opaque(valExpr, "<writable stream of text>"),
         // Opaque like the callables above, and for the same reason: what is worth reading is
         // reached by name (`the message of the failure`). Matches the interpreter's Format.
-        FailureMarkerType   => $"cufet_put(\"<failure>\")",
+        FailureMarkerType   => Opaque(valExpr, "<failure>"),
         ExceptionMarkerType => $"cufet_put(\"<exception>\")",
         UnionType uwo when uwo.Cases == null => $"{OpenUnionStruct}_write({valExpr})",
         UnionType uw when uw.Cases != null => $"{RegisterUnionStruct(uw)}_write({valExpr})",   // prints as the underlying value

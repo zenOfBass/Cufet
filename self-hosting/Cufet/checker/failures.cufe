@@ -178,10 +178,11 @@ Pull a book on collections.
 
         If has-failure:
             Cast one's enter-scope.
+            // It lives where the `Try` does: the words of one caught inside a rabbit end with it.
             Cast one's bind-name on ("the failure", a new binding {
                 the shape cast plain-type on ("FailureMarkerType"),
                 the established-by cast placed-reference on ("the failure", at-row, at-column),
-                the line at-row, the permanent false, the module false, the depth 0, the parameter false, the judged false }).
+                the line at-row, the permanent false, the module false, the depth one's rabbit-depth, the parameter false, the judged false }).
             The one's handler-around becomes "In case of failure:".
             Cast one's check-block on (failure-handler) or pass the failure off.
             The one's handler-around becomes earlier-around.

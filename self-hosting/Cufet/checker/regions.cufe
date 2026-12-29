@@ -53,7 +53,7 @@ Pull a book on collections.
     Bind fact to is-region-bearing unto checker, given (the node shape):
         Define kind as shape's kind.
         If kind is "TextType" or kind is "SeriesType" or kind is "MapType" or kind is "SetType" or kind is "ChaseType" or kind is "MatrixType" or kind is "ChannelType"
-                or kind is "FunctionType" or kind is "StashType" or kind is "ObjectType":
+                or kind is "FunctionType" or kind is "StashType" or kind is "ObjectType" or kind is "FailureMarkerType":
             Return true.
         Done.
         If kind is "RecordType":
@@ -298,7 +298,7 @@ Pull a book on collections.
     Bind fact to copies-out unto checker, given (the node shape, the map from text to fact seen):
         Define kind as shape's kind.
         If kind is "NumberType" or kind is "BitsType" or kind is "FactType" or kind is "VoidType" or kind is "TextType"
-                or kind is "ChaseType" or kind is "MatrixType":
+                or kind is "ChaseType" or kind is "MatrixType" or kind is "FailureMarkerType":
             Return true.
         Done.
         If kind is "SeriesType" or kind is "SetType" or kind is "VoidableType", return cast one's copies-out on (cast field-of on (shape, 1), seen).

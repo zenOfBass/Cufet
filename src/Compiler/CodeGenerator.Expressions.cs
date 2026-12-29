@@ -143,6 +143,10 @@ public sealed partial class CodeGenerator
                     case ReturnStatement { Value: null }: break;               // bare void early-exit
                     case ReturnStatement { Value: FailureLiteral }: hasFailure = true; break;
                     case ReturnStatement { Value: VoidLiteral }: hasVoid = true; break;
+                    // One caught, or held in a variable, is a failure as much as one written here: taken for
+                    // the value, it gave the whole body a failure's type (2026-12-28).
+                    case ReturnStatement { Value: VariableReference { Name: "the failure" } }: hasFailure = true; break;
+                    case ReturnStatement r when TypeOf(r.Value!) is FailureMarkerType: hasFailure = true; break;
                     case ReturnStatement r: valueType ??= TypeOf(r.Value!); break;
                     case IfStatement iff:
                         foreach (var a in iff.Arms) Walk(a.Body);
@@ -1212,7 +1216,7 @@ public sealed partial class CodeGenerator
     /// <summary>Whether the copy a task's capture gets can be made of a value of this type.</summary>
     private bool ChanCopyable(CufetType t, HashSet<string> seen) => t switch
     {
-        NumberType or BitsType or FactType or TextType or VoidType or FunctionType or MatrixType or ChaseType or ChannelType => true,
+        NumberType or BitsType or FactType or TextType or VoidType or FunctionType or MatrixType or ChaseType or ChannelType or FailureMarkerType => true,
         SeriesType st  => ChanCopyable(st.ElementType, seen),
         SetType set    => ChanCopyable(set.ElementType, seen),
         MapType mt     => ChanCopyable(mt.KeyType, seen) && ChanCopyable(mt.ValueType, seen),

@@ -1054,6 +1054,7 @@ public sealed partial class TypeChecker
         // `or pass the failure off` kept it outside its rabbit (2026-12-10, SOUNDNESS §7).
         PopulateCastDepthCache(cast, funcType.ReturnType is FailureType fallible ? fallible.Inner : funcType.ReturnType,
             funcType, argsToValidate, receiverExpr);
+        cast.GivesAFailure = funcType.ReturnType is FailureMarkerType;
         return funcType.ReturnType;
     }
 

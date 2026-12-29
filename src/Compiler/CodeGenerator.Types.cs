@@ -1513,6 +1513,7 @@ static int cufet_str_code_point(const char* s) {
         ChannelType c => "CN(" + TypeSig(c.ElementType) + ")",
         ReadableStreamType r => "RS(" + TypeSig(r.ElementType) + ")",
         WritableStreamType w => "WS(" + TypeSig(w.ElementType) + ")",
+        FailureMarkerType => "FL",   // one fixed struct, a message and a category
         AddressType => "AD",   // one opaque void* — every foreign pointer is the same type here
         FunctionType fn => "Fn(" + string.Join(",", fn.ParameterTypes.Select(TypeSig)) + "->" +
                            (fn.ReturnType == null ? "v" : TypeSig(fn.ReturnType)) + ")",

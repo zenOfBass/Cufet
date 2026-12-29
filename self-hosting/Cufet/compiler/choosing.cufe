@@ -25,7 +25,7 @@ Pull books on collections, and the c-language.
             Return widened.
         Done.
         For each side in a series of text with (taken, other), repeat:
-            If cast is-scalar on (side) is false and cast object-of on (side) is "" and cast is-union on (side) is false:
+            If cast is-scalar on (side) is false and cast object-of on (side) is "" and cast is-union on (side) is false and side is not "failure":
                 Return a failure (cast not-built on ("a choice between a {taken} and a {other}")).
             Done.
         Done.

@@ -414,6 +414,7 @@ public sealed partial class TypeChecker
         TextType                 => true,   // ★ arena-allocated in the compiler; the reported UAF
         SeriesType or MapType or SetType or ChaseType => true,
         MatrixType or ChannelType => true,
+        FailureMarkerType        => true,   // a message and a category, both text (2026-12-28)
         FunctionType             => true,   // a closure env is arena-allocated (ESC.4 territory)
         // ★ A stash IS a closure — it lowers to one before either backend sees it — so it has to
         // give the same answer as the line above. It gave `false` via the catch-all, which is only
@@ -661,7 +662,7 @@ public sealed partial class TypeChecker
     /// <summary>A value of this type can be copied whole into another region.</summary>
     private bool CopiesOut(CufetType? type, HashSet<string> seen) => type switch
     {
-        NumberType or BitsType or FactType or VoidType or TextType or ChaseType or MatrixType => true,
+        NumberType or BitsType or FactType or VoidType or TextType or ChaseType or MatrixType or FailureMarkerType => true,
         SetType set           => CopiesOut(set.ElementType, seen),
         SeriesType series     => CopiesOut(series.ElementType, seen),
         MapType map           => CopiesOut(map.KeyType, seen) && CopiesOut(map.ValueType, seen),

@@ -26,7 +26,7 @@ Pull books on collections, and the c-language.
         If cast element-of on (kind) is not "", return cast is-element-kind on (cast element-of on (kind)).
         If cast is-voidable on (kind), return cast is-element-kind on (cast voidable-inner on (kind)).
         Return cast is-scalar on (kind) or kind is "bits" or cast object-of on (kind) is not "" or cast is-union on (kind) or cast is-record on (kind)
-            or cast is-map on (kind) or cast is-function on (kind).
+            or cast is-map on (kind) or cast is-function on (kind) or kind is "failure".
     Done.
 
     /// Notes a series whose element is itself generated — a series, or a voidable — so its type is
@@ -108,7 +108,7 @@ Pull books on collections, and the c-language.
     /// Every series type a program may use, and the range that makes a series of numbers.
     Bind text to c-series-prelude:
         Define out as a chase.
-        For each element in a series of text with ("number", "text", "fact", "bits"), repeat:
+        For each element in a series of text with ("number", "text", "fact", "bits", "failure"), repeat:
             Insert cast c-series-helpers on (element) into out.
         Done.
         Insert "static cser_number* cser_number_range(CufetDec from, CufetDec to, CufetDec step, int line) {cast c-open}\n" into out.

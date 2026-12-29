@@ -894,7 +894,7 @@ Pull a book on collections.
 
     Bind fact to field-holds-container unto checker, given (the node shape, the map from text to fact seen):
         Define kind as shape's kind.
-        If kind is "NumberType" or kind is "BitsType" or kind is "FactType" or kind is "VoidType" or kind is "TextType", return false.
+        If kind is "NumberType" or kind is "BitsType" or kind is "FactType" or kind is "VoidType" or kind is "TextType" or kind is "FailureMarkerType", return false.
         If cast is-nothing on (shape) or kind is "none", return false.
         If kind is "ObjectType", return cast one's object-holds-container on (cast unquoted on (cast field-of on (shape, 1)), seen).
         If kind is "RecordType":

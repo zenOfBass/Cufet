@@ -1204,6 +1204,12 @@ static void cufet_set_args(int argc, char** argv) {
 
 typedef struct { const char* message; const char* category; } CufetFailure;
 
+/* Two failures are equal when they say the same: one message, and one category or none in both. */
+static int cufet_failure_eq(CufetFailure a, CufetFailure b) {
+    return strcmp(a.message, b.message) == 0
+        && (a.category && b.category ? strcmp(a.category, b.category) == 0 : a.category == b.category);
+}
+
 """;
 
     // Running out of stack. Always emitted: any program can recurse, and the thing this replaces is

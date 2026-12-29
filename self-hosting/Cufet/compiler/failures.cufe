@@ -193,6 +193,8 @@ Pull books on collections, and the c-language.
             Return cast one's unwrapped-kind on (read-kind).
         Done.
         Define held as cast one's raw-kind-of on (cast field-of on (expression, 1)) or pass the failure off.
+        // A failure held in a variable always gives the stand-in.
+        If kind is "FailureFallback" and held is "failure", return cast one's kind-of on (cast field-of on (expression, 2)) or pass the failure off.
         If cast is-failable on (held) is false, return held.
         Return cast failable-inner on (held).
     Done.
@@ -200,13 +202,13 @@ Pull books on collections, and the c-language.
     Bind c-language axiom or failure to c-failure-of unto emitter, given (the node expression):
         Define kind as expression's kind.
         If kind is "FailureLiteral":
-            Define said as cast one's c-of on (cast field-of on (expression, 1)) or pass the failure off.
-            Define tagged as c-verbatim on ([NULL]).
-            If cast is-nothing on (cast field-of on (expression, 2)) is false:
-                The tagged becomes cast one's c-of on (cast field-of on (expression, 2)) or pass the failure off.
-            Done.
             Define c-language failure-made, given (the c-language axiom said, the c-language axiom tagged), as [((CufetFailure){ the said, the tagged })].
-            Return failure-made on (said, tagged).
+            // The message is worked out first, and an initializer promises no order.
+            If cast is-nothing on (cast field-of on (expression, 2)) is false:
+                Define parts as cast one's c-fields-in-order on (expression, 1, 2) or pass the failure off.
+                Return cast in-order on (item 1 of parts, failure-made on (item 2 of parts, item 3 of parts)).
+            Done.
+            Return failure-made on (cast one's c-of on (cast field-of on (expression, 1)) or pass the failure off, [NULL]).
         Done.
         If kind is "FileReadExpression":
             Define path-c as cast one's c-of on (cast field-of on (expression, 2)) or pass the failure off.
@@ -246,6 +248,10 @@ Pull books on collections, and the c-language.
         // `<call> but on failure <default>` — the default worked out only when the call failed.
         Define held as cast one's raw-kind-of on (cast field-of on (expression, 1)) or pass the failure off.
         Define written as cast one's raw-c-of on (cast field-of on (expression, 1)) or pass the failure off.
+        If held is "failure":
+            Define c-language stood-in, given (the c-language axiom written, the c-language axiom fallback), as [((void)(the written), (the fallback))].
+            Return stood-in on (written, cast one's c-of on (cast field-of on (expression, 2)) or pass the failure off).
+        Done.
         If cast is-failable on (held) is false, return written.
         Define inner as cast failable-inner on (held).
         Define fallback as cast one's c-of-as on (cast field-of on (expression, 2), inner) or pass the failure off.

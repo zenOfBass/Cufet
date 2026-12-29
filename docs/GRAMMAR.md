@@ -1284,6 +1284,8 @@ Cast area on (2, the height 5).
 ### Failures
 
 - `Return a failure "message".` makes a new failure. `Return a failure.` (or `Return the failure.`) hands on the one being handled, inside `In case of failure:`.
+- `a failure "message"` is a value, wherever one goes: `Define e as a failure "x".`, `the message of e`, an item, a record's field. `Return e.` fails the call. Two are equal when message and category are. It has no type name, so no parameter, object field or `is a` test can name one.
+- A function with no name says nowhere that it can fail. One that returns only a failure gives it as its value, and nothing has to be handled.
 - `<expr> or pass the failure off` hands a failure to the caller; so does `Cast f on (x) or pass the failure off.`, which drops the value. The call must be able to fail, the function around it too, and neither may be inside `Try`. Inside `Try to:`, a failing call's value is already unwrapped.
 - In `<voidable> but void is <default>`, the default must fit the voidable's type.
 - A statement that can fail and gives nothing back must be inside a `Try`, or it is refused: `Run X.`, `Write`/`Append … to the file`, `Make the directory`, `Remove the file`/`directory`, `With the file … open`, and `The current directory becomes …`.

@@ -100,6 +100,7 @@ Pull books on collections, and the c-language.
         If written's kind is "TextType", return "text".
         If written's kind is "FactType", return "fact".
         If written's kind is "BitsType", return "bits".
+        If written's kind is "FailureMarkerType", return "failure".
         If written's kind is "ReadableStreamType", return "readable stream".
         If written's kind is "ChannelType":
             Define carried as cast one's kind-of-type on (cast field-of on (written, 1)) or pass the failure off.
@@ -127,7 +128,8 @@ Pull books on collections, and the c-language.
             Define cases as a series of text.
             For each inner in (cast field-of on (written, 1))'s children, repeat:
                 Define case-kind as cast one's kind-of-type on (inner) or pass the failure off.
-                If cast is-scalar on (case-kind) is false and cast object-of on (case-kind) is "" and cast is-union on (case-kind) is false:
+                If cast is-scalar on (case-kind) is false and cast object-of on (case-kind) is "" and cast is-union on (case-kind) is false
+                        and case-kind is not "failure":
                     Return a failure (cast not-built on ("a union holding a {case-kind}")).
                 Done.
                 Insert case-kind into cases.
@@ -140,7 +142,7 @@ Pull books on collections, and the c-language.
             Define inner as cast one's kind-of-type on (cast field-of on (written, 1)) or pass the failure off.
             If cast is-scalar on (inner) is false and cast object-of on (inner) is "" and cast is-union on (inner) is false
                     and cast element-of on (inner) is "" and cast is-map on (inner) is false and cast is-record on (inner) is false
-                    and inner is not "bits" and inner is not "address":
+                    and inner is not "bits" and inner is not "address" and inner is not "failure":
                 Return a failure (cast not-built on ("a voidable {inner}")).
             Done.
             Cast one's register-union on ("voidable {inner}").
@@ -760,7 +762,7 @@ Pull books on collections, and the c-language.
     /// The runtime call that writes a value of a kind, without the line's end.
     Bind c-language axiom to write-call, given (the text kind, the c-language axiom value):
         If cast is-record on (kind), return call-of-one on ("{cast record-c-name on (kind)}_write", value).
-        If kind is "failure", return [cufet_put("<failure>")].
+        If kind is "failure", return cast c-opaque on (value, "<failure>").
         If kind is "chase":
             Define c-language chase-written, given (the c-language axiom value), as [cufet_write_text(cufet_chase_show(the value))].
             Return chase-written on (value).
@@ -833,6 +835,7 @@ Pull books on collections, and the c-language.
         If cast is-record on (kind), return call-of-two on ("{cast record-c-name on (kind)}_eq", left, right).
         If kind is "chase", return call-of-two on ("cufet_chase_eq", left, right).
         If kind is "rabbit", return call-of-two on ("cufet_rabbit_eq", left, right).
+        If kind is "failure", return call-of-two on ("cufet_failure_eq", left, right).
         If kind is "bits":
             Define c-language same-bits, given (the c-language axiom left, the c-language axiom right), as [((the left).value == (the right).value)].
             Return same-bits on (left, right).

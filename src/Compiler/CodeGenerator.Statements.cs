@@ -2947,6 +2947,15 @@ public sealed partial class CodeGenerator
     private static string EmitBookConstant(string bookName, string member) =>
         throw new CompilerException($"book '{bookName}' has no constant '{member}' supported by the compiler.");
 
+    // `a failure "msg" of category "cat"` as a C struct holding both: a failure on its own, or a `T or
+    // failure` that failed. ⚠ The message is worked out first, and an initializer promises no order.
+    private string EmitFailure(FailureLiteral made, string cType, string tag)
+    {
+        IExpression[] parts = made.Category is { } category ? [made.Message, category] : [made.Message];
+        return InOrder(parts, parts.Select(EmitExpr).ToList(),
+            said => $"(({cType}){{ {tag}.message = {said[0]}, .category = {(said.Count > 1 ? said[1] : "NULL")} }})");
+    }
+
     // the category of the failure → voidable text (NULL category → void).
     private string EmitFailureCategory(string failExpr)
     {
@@ -3227,7 +3236,7 @@ public sealed partial class CodeGenerator
         // Where no voidable or union is expected, `void` is the value of the void type (see EmitCTypeRaw).
         VoidLiteral           => "((char)0)",
         // A failure literal only has meaning where a T-or-failure is expected (return/coercion).
-        FailureLiteral        => throw new CompilerException("'a failure' is only valid where a 'T or failure' is expected (e.g. a return)."),
+        FailureLiteral made   => EmitFailure(made, "CufetFailure", ""),
         _ => throw new CompilerException(
                 $"'{NodeName(expr)}' expressions are not yet supported by the compiler.")
     };
@@ -3331,11 +3340,7 @@ public sealed partial class CodeGenerator
         {
             string cfl = RegisterFailableStruct(ft);
             if (expr is FailureLiteral fl)   // a failure "msg" [of category "cat"]
-            {
-                string msg = EmitExpr(fl.Message);
-                string cat = fl.Category != null ? EmitExpr(fl.Category) : "NULL";
-                return $"(({cfl}){{ .is_failure = 1, .message = {msg}, .category = {cat} }})";
-            }
+                return EmitFailure(fl, cfl, ".is_failure = 1, ");
             var et = TypeOf(expr);
             if (et is FailureType) return EmitExpr(expr);                                // already failable
             if (et is FailureMarkerType)                                                // re-propagate `the failure`

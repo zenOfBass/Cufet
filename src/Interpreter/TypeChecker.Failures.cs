@@ -591,8 +591,9 @@ public sealed partial class TypeChecker
         if (trySt.FailureHandler != null)
         {
             EnterScope();
+            // ⚠ It lives where the `Try` does: the words of one caught inside a rabbit end with it.
             Scope["the failure"] = new TypeInfo(CufetType.FailureMarker,
-                new VariableReference("the failure", trySt.Line, trySt.Column), trySt.Line);
+                new VariableReference("the failure", trySt.Line, trySt.Column), trySt.Line, RabbitDepth: _rabbitDepth);
             _handlerAround = "In case of failure:";
             try { CheckBlock(trySt.FailureHandler); }
             finally { ExitScope(); _handlerAround = savedHandlerAround; }

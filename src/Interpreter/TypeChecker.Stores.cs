@@ -742,7 +742,7 @@ public sealed partial class TypeChecker
 
     private bool FieldHoldsContainer(CufetType? type, HashSet<string> seen) => type switch
     {
-        null or NumberType or BitsType or FactType or VoidType or TextType => false,
+        null or NumberType or BitsType or FactType or VoidType or TextType or FailureMarkerType => false,
         ObjectType objectType => ObjectHoldsContainer(objectType, seen),
         RecordType record     => record.PositionalTypes.Any(field => FieldHoldsContainer(field, seen))
                               || record.NamedFields.Any(field => FieldHoldsContainer(field.Type, seen)),

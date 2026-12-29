@@ -436,6 +436,14 @@ public sealed record CastExpression(
     /// </remarks>
     public AxiomLiteral? RunsAxiom { get; set; }
 
+    /// <summary>True when what this calls gives back a failure as its value, rather than failing.</summary>
+    /// <remarks>
+    /// ★ Only a function with no name can: its type is what it returns, so one that returns nothing but
+    /// `a failure "…"` gives a failure, and no `or failure` says it can fail. The interpreter meets the
+    /// same value either way, so the checker tells it which this is.
+    /// </remarks>
+    public bool GivesAFailure { get; set; }
+
     /// <summary>True when this call runs an axiom that arrived as a VALUE, with no literal behind it.</summary>
     /// <remarks>
     /// ★ Separate from <see cref="RunsAxiom"/> rather than folded into it, because the two carry
@@ -483,6 +491,9 @@ public sealed record CastStatement(
 
     /// <inheritdoc cref="CastExpression.RunsAxiomValue"/>
     public bool RunsAxiomValue { get; set; }
+
+    /// <inheritdoc cref="CastExpression.GivesAFailure"/>
+    public bool GivesAFailure { get; set; }
 
     /// <summary>`Cast close on (writer) or pass the failure off.` — a failure leaves the function.</summary>
     /// <remarks>

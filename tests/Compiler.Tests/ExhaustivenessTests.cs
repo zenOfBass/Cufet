@@ -166,8 +166,9 @@ public class ExhaustivenessTests
         [("EqCall", typeof(StashType))] = "TypeOf de-stashes first; a raw one here is a broken rewrite",
         [("WriteCall", typeof(StashType))] = "TypeOf de-stashes first; a raw one here is a broken rewrite",
 
-        // Book, mapping and the two failure MARKERS are checker vocabulary, not runtime values: a
-        // book is a scope, a marker is what `the failure` narrows through. None reaches the backend.
+        // A book, a mapping and an exception's marker are checker vocabulary, not runtime values: a book is
+        // a scope, the marker is what `the exception` narrows through. None reaches the backend. (A
+        // failure's marker was here until 2026-12-28: a failure is a value like any other now.)
         // A term is a mark on a source axiom's hole — what fills one is plain text, and the hole is
         // filled by the fill's own appends. No value of it exists for any of these to be handed.
         [("EmitCType", typeof(TermType))] = "a mark on a hole, never a value",
@@ -184,8 +185,6 @@ public class ExhaustivenessTests
         [("TypeSig", typeof(MappingType))] = "checker vocabulary for a map shape, not a runtime type",
         [("EqCall", typeof(MappingType))] = "checker vocabulary for a map shape, not a runtime type",
         [("WriteCall", typeof(MappingType))] = "checker vocabulary for a map shape, not a runtime type",
-        [("TypeSig", typeof(FailureMarkerType))] = "a caught failure has one fixed C struct, not a keyed one",
-        [("EqCall", typeof(FailureMarkerType))] = "failures are inspected by message and category, never compared whole",
         [("EmitCType", typeof(ExceptionMarkerType))] = "an exception is a control path, not a value a slot holds",
         [("TypeSig", typeof(ExceptionMarkerType))] = "an exception is a control path, not a value a slot holds",
         [("EqCall", typeof(ExceptionMarkerType))] = "an exception is a control path, not a value a slot holds",

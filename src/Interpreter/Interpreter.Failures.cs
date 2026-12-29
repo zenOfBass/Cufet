@@ -571,7 +571,7 @@ public sealed partial class Interpreter
                                      cast.Args, cast.Line)
             ?? throw new RuntimeException(
                 $"{FuncDisplayName(cast.Function)} gives nothing back — it can't be used as a value (line {cast.Line}).");
-        if (result is FailureValue fv)
+        if (result is FailureValue fv && !cast.GivesAFailure)
             throw new FailureUnwind(fv);
         return result;
     }
@@ -587,19 +587,21 @@ public sealed partial class Interpreter
     {
         try
         {
-            return Evaluate(ff.Fallible);
+            var value = Evaluate(ff.Fallible);
+            // ★ A failure held in a variable has not been raised, so nothing unwinds. It used to be
+            // handed back as it was, where the checker had promised the stand-in (2026-12-28).
+            if (value is not FailureValue) return value;
         }
-        catch (FailureUnwind)
-        {
-            return Evaluate(ff.Default);
-        }
+        catch (FailureUnwind) { }
+        return Evaluate(ff.Default);
     }
 
     private object EvaluateFailurePropagate(FailurePropagate fp)
     {
         try
         {
-            return Evaluate(fp.Fallible);
+            var value = Evaluate(fp.Fallible);
+            return value is FailureValue held ? throw new ReturnException(held) : value;
         }
         catch (FailureUnwind fu)
         {

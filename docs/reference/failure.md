@@ -31,6 +31,8 @@ the category of <failure>       <failure>'s category
 
 **Making one**: `Return a failure "<message>".`, or `Define err as a failure "…".`. A plain `void` function cannot return a failure.
 
+**In a variable** a failure is a value like any other: `Return err.` fails the call, and it can be an item of a series or a field of a record. It prints as `<failure>`, and two are equal when their messages and their categories are. `but on failure` on one always gives the stand-in. No type is written for it, so a parameter or an object's field cannot be one.
+
 **Where they come from** besides your own functions: reading a file, the contents of a directory, `run`, matrix arithmetic, and the statements on Files and directories.
 
 ## Examples
@@ -54,6 +56,31 @@ Done.
 ```
 ```output
 only 6 left (funds)
+```
+
+Kept for later:
+
+```cufet
+Bind number or failure to pick, given (the number row):
+    If row is 2, return a failure "row 2 is frozen" of category "frost".
+    Return row * 10.
+Done.
+
+Define last-trouble as a failure "nothing yet".
+For each row in a series with (1, 2, 3), repeat:
+    Try to:
+        State cast pick on (row).
+    Done.
+    In case of failure:
+        The last-trouble becomes the failure.
+    Done.
+Done.
+State the message of last-trouble.
+```
+```output
+10
+30
+row 2 is frozen
 ```
 
 Refused: a failable value not handled.
