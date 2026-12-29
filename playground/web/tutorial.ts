@@ -1156,7 +1156,7 @@ async function playSteps(steps: Step[], lesson: Lesson): Promise<void> {
             case 'raspberries': characters.raspberries(); break;
             case 'count': await characters.countBerries(step.bushes); break;
             case 'tidy': await characters.tidy(step.pile, step.kept ?? 0, () => speaker.key('delete', 'rabbit')); break;
-            case 'stream': await characters.runWater(); break;
+            case 'sluice': characters.sluice(); break;
             case 'float': await characters.float(step.things, step.caught, step.closed ?? false, () => speaker.key('delete', 'rabbit')); break;
             case 'taste': await characters.taste(() => speaker.key('delete', 'rabbit')); break;
             case 'either': await playSteps(lastRun && step.when(lastRun) ? step.then : step.otherwise, lesson); break;

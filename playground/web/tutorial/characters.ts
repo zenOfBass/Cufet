@@ -710,6 +710,12 @@ type Afloat = keyof typeof AFLOAT;
 const AFLOAT_INK: Record<Afloat, readonly [number, number, number]> = { pear: [205, 215, 85], apple: [225, 65, 60], boot: [165, 115, 75], bitten: [165, 115, 75] };
 /** How many things there is room for on the bank, and how many letters each of them has. */
 const BANK = 3, APART = 9;
+/**
+ * The sluice gate, nine letters wide: a frame with a board in it, on a rod. `SLUICE` is how many rows of the
+ * frame are above the ground. The board is three rows; shut, it goes down to the bed, and open, it is up
+ * `LIFT` rows, which is clear of the tallest thing that floats.
+ */
+const SLUICE = 7, LIFT = 4, BOARD = ['=====', '#####', '#####'];
 /** What a patch is drawn from. */
 const rowsOf = (patch: { of: 'strawberries' | 'lettuce' }) => patch.of === 'lettuce' ? LETTUCE : PATCH;
 /** How long one heave takes, and how many bring the turnip up. */
@@ -763,7 +769,7 @@ export class Characters {
     private counted: { left: number; right: number } | null = null;
     /** What was picked, in a row in the middle of the strip: null where something has been taken away. */
     private picked: { row: (Picked | null)[]; inBasket: number } | null = null;
-    /** The water along the front: when it came down from the left, and when it was shut off (Infinity: not yet); or null for none. */
+    /** The water along the front, beyond the sluice gate: when the gate was opened, and when it was shut again (Infinity: not yet); or null for none. */
     private water: { since: number; shut: number } | null = null;
     /** What is in the water: when it came by the left edge, and where it is taken out (null: it goes by). */
     private readonly afloat: { thing: Afloat; since: number; until: number | null }[] = [];
@@ -1197,11 +1203,27 @@ export class Characters {
         await Promise.race([Promise.all(this.rabbits.map(rabbit => rabbit.hopTo(rabbit.home, this.clock))), wait(6000)]);
     }
 
-    /** The water comes down from the left, along the front of the garden. */
-    async runWater(): Promise<void> {
-        this.water = { since: this.still.matches ? -Infinity : this.clock, shut: Infinity };
+    /** The stream, as far as the farmer's sluice gate, and beyond it the bed that waters the garden. The gate is shut, and the bed is dry. */
+    sluice(): void {
+        this.water = { since: Infinity, shut: Infinity };
         this.stale = true;
-        if (!this.still.matches) await wait(900);
+    }
+
+    /**
+     * Where the sluice gate is: between Hopper and the bank, or behind Hopper's back on a page too narrow for
+     * that. And where whoever works it stands: on this side of it, or at it.
+     */
+    private sluiceAt(): { gate: number; stand: number } {
+        const cell = this.grid.cellWidth / this.grid.unit, home = this.hopper.home, between = home + 16 * cell;
+        return between + 6 * cell < this.bankAt(0) - APART / 2 * cell
+            ? { gate: between, stand: between + 14 * cell }
+            : (at => ({ gate: at, stand: at }))(Math.max(home - 16 * cell, 5 * cell - this.grid.middle / this.grid.unit));
+    }
+
+    /** How far up the board is, from shut (0) to open (1). */
+    private boardUp(): number {
+        const water = this.water!, open = Math.min(1, (this.clock - water.since) / 0.5), shut = (this.clock - water.shut) / 0.25;
+        return Math.max(0, water.since === -Infinity && water.shut === -Infinity ? 0 : shut > 0 ? 1 - shut : open);
     }
 
     /** How fast the water runs: from one edge to the middle in the same time on any page. */
@@ -1212,36 +1234,58 @@ export class Characters {
     private bankAt(i: number): number { return (i - (BANK - 1) / 2) * APART * this.grid.cellWidth / this.grid.unit; }
 
     /**
-     * A third rabbit hops along the water and out of sight, up to where it comes from. ★ Then `things` come down
-     * it, in that order. The first `caught` are taken out on to the bank, and the others go by. `closed` shuts
-     * the water off behind the last of them: it is what was in it already that still gets here. `tick` is
-     * called as each is taken out.
+     * A third rabbit hops along the water, opens the sluice gate if it is shut, and goes on out of sight, up the
+     * stream. ★ Then `things` come down it, in that order. The first `caught` are taken out on to the bank, and
+     * the others go by. With `closed`, the rabbit follows the last of them down and shuts the gate behind it: it
+     * is what was in the water already that still gets here. `tick` is called as each is taken out.
      */
     async float(things: readonly Afloat[], caught: number, closed: boolean, tick: () => void): Promise<void> {
         const first = this.bank.length + caught > BANK ? this.bank.length = 0 : this.bank.length;
+        const water = this.water!, isShut = water.since === Infinity || water.shut < Infinity;
         if (this.still.matches) {
             this.bank.push(...things.slice(0, caught));
-            if (closed && this.water) this.water.shut = -Infinity;
+            this.water = { since: -Infinity, shut: closed ? -Infinity : Infinity };
             this.stale = true;
             return;
         }
-        const helper = this.helper, edge = this.grid.middle / this.grid.unit + 1.3;
+        const helper = this.helper, edge = this.grid.middle / this.grid.unit + 1.3, sluice = this.sluiceAt();
+        /** It turns to the gate and works it. */
+        const work = async (how: () => void) => {
+            helper.faceTowards(sluice.gate - helper.x || -1);
+            helper.start('work', this.clock);
+            await wait(300);
+            how();
+            await wait(600);
+        };
         helper.x = edge;
+        if (isShut) {
+            await Promise.race([helper.hopTo(sluice.stand, this.clock, 2.2), wait(7000)]);
+            await work(() => { this.water = { since: this.clock, shut: Infinity }; });
+        }
         await Promise.race([helper.hopTo(-edge, this.clock, 2.2), wait(7000)]);
         helper.start('away', this.clock);
         await wait(500);
+        const shutBehind = async (since: number) => {
+            await wait(300);
+            await Promise.race([helper.hopTo(sluice.stand, this.clock, 2.2), wait(4000)]);
+            for (let i = 0; i < 100 && this.driftedTo(since) < sluice.gate + 0.7; i++) await wait(40);
+            await work(() => { this.water!.shut = this.clock; });
+            await Promise.race([helper.hopTo(-edge, this.clock, 2.2), wait(7000)]);
+            helper.start('away', this.clock);
+        };
         await Promise.all(things.map(async (thing, i) => {
             await wait(i * 1100);
             const there = { thing, since: this.clock, until: i < caught ? this.bankAt(first + i) : null }, out = there.until ?? edge;
             this.afloat.push(there);
-            if (closed && i === things.length - 1) void wait(500).then(() => { if (this.water) this.water.shut = this.clock; });
+            const shutting = closed && i === things.length - 1 ? shutBehind(there.since) : null;
             // ⚠ The other way out is for a hidden tab, which stops the clock.
             for (let i = 0; i < 200 && this.driftedTo(there.since) < out; i++) await wait(40);
             this.afloat.splice(this.afloat.indexOf(there), 1);
             if (there.until !== null) { this.bank[first + i] = thing; tick(); }
+            await shutting;
         }));
         // Long enough to see that nothing else comes, and for the last of the water to go.
-        await wait(closed ? 2600 : 900);
+        await wait(closed ? 1400 : 900);
     }
 
     /** Hopper hops to the first thing on the bank and has a bite of it. The rest of it stays there. */
@@ -1397,6 +1441,9 @@ export class Characters {
         const banked = bank.map((thing, i) => ({ thing, at: Math.round((this.bankAt(i) * unit + middle) / cellWidth) }));
         // How far down from the left it runs by now, and how far down it has run dry.
         const wetTo = water ? (clock - water.since) * this.flow() * 1.6 : 0, dryTo = water ? (clock - water.shut) * this.flow() * 0.9 : 0;
+        const gateAt = water ? Math.round((this.sluiceAt().gate * unit + middle) / cellWidth) : 0, boardUp = water ? Math.round(this.boardUp() * LIFT) : 0;
+        // Where there is no room beside Hopper, the gate stands behind him.
+        const crowded = Math.abs(this.sluiceAt().gate - this.hopper.home) * unit / cellWidth < 14;
         // The helper last, so that it passes behind the other two.
         const rabbits = [...this.rabbits, this.helper].filter(rabbit => rabbit.act !== 'away');
         const there = pond > 0 ? [this.maria, ...rabbits] : rabbits;
@@ -1432,8 +1479,9 @@ export class Characters {
             };
             // Whether this cell is one of those where Maria and her pond have arrived.
             const arrived = scatter(column * 3.7 + row * 11.3) < pond;
-            // The water runs along the front of everything, and what is in it is in front of everybody's feet.
-            if (water !== null && (drifting() || flowing())) continue;
+            // The water runs along the front of everything, and what is in it is in front of everybody's feet. The
+            // gate stands over it, so what floats goes through.
+            if (water !== null && ((!crowded || wy < 0) && sluice() || drifting() || flowing())) continue;
             const set = byHand.get(`${column},${row}`);
             if (set && (arrived || !set.frog)) {
                 if (set.letter !== ' ') put(set.letter, set.color);
@@ -1465,7 +1513,7 @@ export class Characters {
                 const k = 0.5 + 0.22 * wave;
                 if (wave > -0.35) put(wave > 1.1 ? '~' : wave > 0.3 ? '-' : '.', rgb(70 * k, 130 * k, 190 * k));
             } else {
-                if (carrot() || sign() || turnip() || strawberry() || lettuce() || raspberry() || pickings() || onTheBank() || drop()) continue;
+                if (carrot() || sign() || (water !== null && sluice()) || turnip() || strawberry() || lettuce() || raspberry() || pickings() || onTheBank() || drop()) continue;
                 // The ground: this letter is the new one's, or still the old one's.
                 const scene = scatter(column * 5.3 + row * 2.9 + 0.5) < this.blend ? this.scene : this.before;
                 const tall = scene === 'garden' ? 0.32 : 0.2;
@@ -1621,11 +1669,23 @@ export class Characters {
                 put(letter, rgb(r * k, g * k, b * k));
                 return true;
             }
+            // The sluice gate, a letter to a cell. Around its board there is room to see through it.
+            function sluice(): boolean {
+                const up = Math.floor(wy / rowUp), across = column - gateAt, k = 0.85 + 0.15 * scatter(column * 2.3 + row * 5.1);
+                if (Math.abs(across) > 4 || up >= SLUICE) return false;
+                const wood = (letter: string, bright: number) => { put(letter, rgb(150 * k * bright, 108 * k * bright, 68 * k * bright)); return true; };
+                if (up === SLUICE - 1) return wood(Math.abs(across) === 4 ? '.' : '=', 1);
+                if (Math.abs(across) > 2) return wood('|', 1);
+                const board = up + 2 - boardUp;
+                if (board >= 0 && board < BOARD.length) return wood(BOARD[BOARD.length - 1 - board]![across + 2]!, 1.25);
+                return board >= BOARD.length && across === 0 && wood('|', 0.8);
+            }
             // The water, two rows of it below the ground, or its stony bed where it hasn't come yet or has run dry.
+            // Behind the gate there is always water: that is the stream.
             function flowing(): boolean {
                 if (wy >= 0) return false;
-                const from = wx + middle / unit;
-                if (from > wetTo || from < dryTo) {
+                const from = (column - gateAt) * cellWidth / unit;
+                if (from > 0 && (from > wetTo || from < dryTo)) {
                     if (scatter(column * 4.1 + row * 7.7) > 0.45) put(scatter(column * 8.3 + row) > 0.8 ? 'o' : '.', rgb(92, 80, 66));
                     return true;
                 }
@@ -1690,6 +1750,7 @@ export class Characters {
                 if (picked !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= picked.row.length * 4 + 1) return;     // or in the pile
                 if (bushes !== null && Math.abs(Math.abs(column - Math.floor(middle / cellWidth)) - bushAt) <= 8) return;     // or in a bush
                 if (water !== null && Math.abs(column - Math.floor(middle / cellWidth)) <= BANK * APART / 2 + 1) return;     // or where things come out of the water
+                if (water !== null && Math.abs(column - gateAt) <= 5) return;     // or in the sluice gate
                 const height = 0.45 + 0.9 * scatter(column * 2.9), sway = Math.sin(clock * 1.2 + column * 0.7) * 0.06;
                 // ★ The head is the row the stem ends in, half a row either side. A band thinner than a
                 // row missed some rows altogether, and those flowers were stems with no head.

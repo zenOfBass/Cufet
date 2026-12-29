@@ -1,12 +1,16 @@
-// Channels: a place in the garden, by the water the farmer runs through it. The words are
+// Channels: a place in the garden, by the sluice gate the farmer waters it with. The words are
 // tutorial/garden-15-channels-draft.md's; change them there first, then here.
 //
 // ★ It is reached from Tasks, and leans on its `Have rabbit start a task` and `Done.`, and on the nine lessons
 // (`While`, `becomes`, `void`). Nothing Tasks' story said is needed.
 //
-// ★ The rabbits need it: the apples and pears are at the far end, too far to carry them from, and the water
-// comes from there. So the rabbit they pull goes up there and puts things in, and they take them out here:
-// one task sends, and the rest of the program receives.
+// ★ The rabbits need it: the apples and pears are up the stream, too far to carry them from. The stream runs down
+// to the farmer's sluice gate, and through the garden when that is open. So the rabbit they pull opens it, goes
+// up there and puts things in, and they take them out here: one task sends, and the rest of the program receives.
+// `Close` is the rabbit shutting the gate.
+//
+// ★ The loop the exercise asks for is the last thing they are shown before it (Beat 4). It wasn't at first, and
+// the user, playing it, called the exercise "a big step".
 //
 // ★ A right answer has to work for any number of things, so it goes on until a delivery is `void`. Taking three
 // out one by one prints the same, and is told so.
@@ -85,17 +89,19 @@ export const channels: Lesson = {
     place: 'channels',
     title: 'Channels',
     steps: [
-        // In the garden, with the farmer's water running along the front of it.
+        // In the garden, by the farmer's sluice gate. It is shut, and the bed along the front is dry.
         { kind: 'ground', scene: 'garden' },
-        { kind: 'stream' },
+        { kind: 'sluice' },
         { kind: 'enter', who: 'grace' },
         { kind: 'enter', who: 'hopper' },
         {
             kind: 'say', lines: [
-                hopper('Grace! There are *apples* up there! And *pears!* All the way up at the end of the water!'),
+                hopper('Grace! There are *apples* up there! And *pears!* All the way up the stream!'),
                 grace("That's a long way to carry them."),
                 hopper("We could just *eat* them up there."),
-                grace("Or the water could carry them. If somebody puts them in up there, they'll come right down to us."),
+                grace("Or the water could carry them. See the sluice gate? The farmer opens it to water the garden, and the stream runs right down here."),
+                hopper('And so do the *pears!*'),
+                grace('If somebody puts them in.'),
                 hopper("Who's *somebody?*"),
                 grace("We'll pull a rabbit."),
             ],
@@ -147,15 +153,15 @@ export const channels: Lesson = {
         },
         { kind: 'feast' },
 
-        // ── Beat 3: shutting the water off (Predict) ────────────────────────────────────────
+        // ── Beat 3: shutting the gate (Predict) ─────────────────────────────────────────────
         {
             kind: 'say', lines: [
                 hopper('So how do we know when that\'s *all?*'),
-                grace('The rabbit has to say so. It can shut the water off.'),
+                grace("The rabbit has to say so. When that's all, it can shut the gate."),
             ],
         },
-        { kind: 'stream' },
         { kind: 'write', who: 'grace', code: program(FRUIT, true, TAKE.repeat(3)) },
+        { kind: 'say', lines: [grace('`Close water.` shuts the gate.')] },
         {
             kind: 'predict',
             options: ['`a pear`, `an apple`, then `void`', '`void`, `void`, then `void`', 'Cufet stops and explains'],
@@ -167,23 +173,51 @@ export const channels: Lesson = {
                 [grace('It did last time. This time, the rabbit said that was all.')],
             ],
             after: [
-                grace("So when a delivery is `void`, that's the end of it. The water is shut off, and there's nothing left in it."),
+                grace("So when a delivery is `void`, that's the end of it. The gate is shut, and there's nothing left in the water."),
             ],
         },
 
         { kind: 'find', entries: ['close'] },
         { kind: 'feast' },
 
-        // ── Beat 4: everything there is (Make) ──────────────────────────────────────────────
+        // ── Beat 4: until there's nothing left (Predict) ────────────────────────────────────
+        {
+            kind: 'say', lines: [
+                hopper('What if there are *lots?* Do I have to ask, and ask, and *ask?*'),
+                grace('A loop can do the asking.'),
+            ],
+        },
+        { kind: 'write', who: 'grace', code: program(FRUIT, true, FIRST + LOOP) },
+        {
+            kind: 'say', lines: [
+                grace('`arrival` is one delivery. The loop says what it is, and then makes it the next one.'),
+            ],
+        },
+        {
+            kind: 'predict',
+            options: ['`a pear`, then `an apple`', '`a pear`, `an apple`, then `void`', '`a pear`, over and over'],
+            correct: 0,
+            then: [{ kind: 'float', things: ['pear', 'apple'], caught: 2, closed: true }],
+            reactions: [
+                [hopper('And then it *stopped!* All by itself!')],
+                [grace("The last delivery is `void`, but nobody says it. The loop asks first, and that's where it stops.")],
+                [grace("It would, if `arrival` were always the pear. But the last line in the loop makes it the next delivery.")],
+            ],
+            after: [
+                grace("It goes on for as long as `arrival` is not `void`. So it doesn't matter how many things there are."),
+            ],
+        },
+        { kind: 'feast' },
+
+        // ── Beat 5: everything there is (Make) ──────────────────────────────────────────────
         // ★ The rabbits need it: nobody down here knows how much is coming.
         {
             kind: 'say', lines: [
                 hopper('*More!* And this time, *I* get the first one!'),
-                grace("There's something stuck up there, Hopper. It has to come out before the rest."),
+                grace("There's something stuck in the gate, Hopper. It has to come out before the rest."),
                 hopper("Then *that's* mine!"),
             ],
         },
-        { kind: 'stream' },
         { kind: 'write', who: 'grace', code: program(GOAL, false, FIRST) },
         {
             kind: 'say', lines: [
@@ -203,7 +237,7 @@ export const channels: Lesson = {
                 [grace('Here it is. Type it yourself:', program(GOAL, true, FIRST + LOOP))],
             ],
             reactions: [
-                // Shutting the water off
+                // Shutting the gate
                 {
                     case: 'another word for Close',
                     when: a => slipThere(a, /^\s*(?:shut|stop|end|finish|turn|switch|block)\b.*\bwater\b/i),
@@ -217,7 +251,7 @@ export const channels: Lesson = {
                 {
                     case: 'closed before the last Send',
                     when: a => a.outcome === 'ran' && a.output.includes('nothing more can be sent'),
-                    lines: [hopper("It shut the water off *too soon!*"), grace('`Close water.` goes after the last `Send`.')],
+                    lines: [hopper("It shut the gate *too soon!*"), grace('`Close water.` goes after the last `Send`.')],
                 },
                 // The loop
                 {
@@ -345,7 +379,7 @@ export const channels: Lesson = {
                 {
                     case: 'closed from down here',
                     when: a => right(a) && closes(a.code) && !closedInTheTask(a.code),
-                    lines: [grace("You shut the water off from down here, and the rabbit might not be done yet. It knows when that's all, so `Close water.` goes in its task.")],
+                    lines: [grace("You shut the gate from down here, and the rabbit might not be done yet. It knows when that's all, so `Close water.` goes in its task.")],
                 },
                 {
                     case: 'never asks if that is all',

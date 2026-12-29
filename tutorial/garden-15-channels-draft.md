@@ -4,9 +4,11 @@ A place in the garden, reached from Tasks on the map. Built 2026-12-28 at `?at=c
 
 ★ It leans on Tasks' `Have rabbit start a task` and the rabbit's `Done.`, and on the nine lessons (`While`, `becomes`, `void`). Nothing Tasks' story said is needed.
 
-★ The rabbits need it: the apples and pears are at the far end of the farmer's water, too far to carry them from, and the water comes from there. So the rabbit they pull goes up there and puts things in, and they take them out down here. One task sends, and the rest of the program receives.
+★ The rabbits need it: the apples and pears are up the stream, too far to carry them from. The stream runs down to the farmer's sluice gate, and through the garden when that is open. So the rabbit they pull opens it, goes up there and puts things in, and they take them out down here. One task sends, and the rest of the program receives.
 
-★ What comes down the water is what the program on screen sends, in that order. What the program never asks for floats by. `Close water.` shuts it off: what is in it already still arrives, and then the bed is dry.
+★ What comes down the water is what the program on screen sends, in that order. What the program never asks for floats by. `Close water.` is the rabbit shutting the gate: what is in the water already still arrives, and then the bed is dry.
+
+★ The loop the exercise asks for is shown right before it, with the pear and the apple. Nothing the player types there is new to them.
 
 ★ A right answer works for any number of things: it goes on until a delivery is `void`. Taking three out one by one prints the same, and is told so.
 
@@ -14,15 +16,19 @@ A place in the garden, reached from Tasks on the map. Built 2026-12-28 at `?at=c
 
 ## Opening
 
-*In the garden. The farmer's water runs along the front of it, from the left.*
+*In the garden. On the left is the farmer's sluice gate, shut, with the stream behind it. The bed along the front of the garden is dry.*
 
-> **Hopper:** Grace! There are *apples* up there! And *pears!* All the way up at the end of the water!
+> **Hopper:** Grace! There are *apples* up there! And *pears!* All the way up the stream!
 >
 > **Grace:** That's a long way to carry them.
 >
 > **Hopper:** We could just *eat* them up there.
 >
-> **Grace:** Or the water could carry them. If somebody puts them in up there, they'll come right down to us.
+> **Grace:** Or the water could carry them. See the sluice gate? The farmer opens it to water the garden, and the stream runs right down here.
+>
+> **Hopper:** And so do the *pears!*
+>
+> **Grace:** If somebody puts them in.
 >
 > **Hopper:** Who's *somebody?*
 >
@@ -47,7 +53,7 @@ Done.
 
 Options: `a pear` (right); `an apple`; `a pear`, then `an apple`.
 
-*A small brown rabbit hops along the water and away to the left, up to where it comes from. Then a pear and an apple come down it, in that order. The first one is taken out in the middle, and the rest goes by.*
+*A small brown rabbit hops along the water, opens the sluice gate, so that the water runs through the garden, and goes on up the stream, out of sight. Then a pear and an apple come down it, in that order. The first one is taken out in the middle, and the rest goes by.*
 
 - `a pear`: **Hopper:** The pear went in first, so it got here first!
 - `an apple`: **Grace:** The apple is behind the pear. Things come out of the water in the order they went in.
@@ -82,7 +88,7 @@ Done.
 
 *Two things go in, and it asks for three. What happens the third time?* Options: It says `an apple` again; It says `void`; Cufet stops and explains (right).
 
-*A small brown rabbit hops along the water and away to the left, up to where it comes from. Then a pear and an apple come down it, in that order. Both are taken out in the middle.*
+*A small brown rabbit hops along the water, past the open gate and up the stream, out of sight. Then a pear and an apple come down it, in that order. Both are taken out in the middle.*
 
 - It says `an apple` again: **Grace:** The apple is out of the water by then. A delivery is always the next thing, and there isn't one.
 - It says `void`: **Grace:** It would, if it knew that was all. But nobody has said so.
@@ -96,11 +102,9 @@ Done.
 
 > **Hopper:** So how do we know when that's *all?*
 >
-> **Grace:** The rabbit has to say so. It can shut the water off.
+> **Grace:** The rabbit has to say so. When that's all, it can shut the gate.
 
-*The water comes back.*
-
-## Beat 3: shutting the water off (Predict)
+## Beat 3: shutting the gate (Predict)
 
 *Grace writes:*
 
@@ -118,9 +122,11 @@ Pull a rabbit.
 Done.
 ```
 
+> **Grace:** `Close water.` shuts the gate.
+
 Options: `a pear`, `an apple`, then `void` (right); `void`, `void`, then `void`; Cufet stops and explains.
 
-*A small brown rabbit hops along the water and away to the left, up to where it comes from. Then a pear and an apple come down it, in that order. Both are taken out in the middle. Behind the last one, the water runs dry.*
+*A small brown rabbit hops along the water, past the open gate and up the stream, out of sight. Then a pear and an apple come down it, in that order. Both are taken out in the middle. The rabbit follows the last one down and shuts the gate behind it, and the bed runs dry.*
 
 - `a pear`, `an apple`, then `void`: **Hopper:** They still got *here!*
 - `void`, `void`, then `void`: **Grace:** What's already in the water still gets here. `Close` only says that nothing more is going in.
@@ -128,21 +134,59 @@ Options: `a pear`, `an apple`, then `void` (right); `void`, `void`, then `void`;
 
 *Whichever they chose:*
 
-> **Grace:** So when a delivery is `void`, that's the end of it. The water is shut off, and there's nothing left in it.
+> **Grace:** So when a delivery is `void`, that's the end of it. The gate is shut, and there's nothing left in the water.
 
 *Found: Close.*
 
 *Hopper and Grace hop to what they took out, one on each side, and eat all of it.*
 
+> **Hopper:** What if there are *lots?* Do I have to ask, and ask, and *ask?*
+>
+> **Grace:** A loop can do the asking.
+
+## Beat 4: until there's nothing left (Predict)
+
+*Grace writes:*
+
+```cufet
+Pull a rabbit.
+    Define water as a channel of text.
+    Have rabbit start a task:
+        Send "a pear" through water.
+        Send "an apple" through water.
+        Close water.
+    Done.
+    Define arrival as the delivery from water.
+    While arrival is not void, repeat:
+        State arrival.
+        The arrival becomes the delivery from water.
+    Done.
+Done.
+```
+
+> **Grace:** `arrival` is one delivery. The loop says what it is, and then makes it the next one.
+
+Options: `a pear`, then `an apple` (right); `a pear`, `an apple`, then `void`; `a pear`, over and over.
+
+*A small brown rabbit hops along the water, opens the sluice gate, so that the water runs through the garden, and goes on up the stream, out of sight. Then a pear and an apple come down it, in that order. Both are taken out in the middle. The rabbit follows the last one down and shuts the gate behind it, and the bed runs dry.*
+
+- `a pear`, then `an apple`: **Hopper:** And then it *stopped!* All by itself!
+- `a pear`, `an apple`, then `void`: **Grace:** The last delivery is `void`, but nobody says it. The loop asks first, and that's where it stops.
+- `a pear`, over and over: **Grace:** It would, if `arrival` were always the pear. But the last line in the loop makes it the next delivery.
+
+*Whichever they chose:*
+
+> **Grace:** It goes on for as long as `arrival` is not `void`. So it doesn't matter how many things there are.
+
+*Hopper and Grace hop to what they took out, one on each side, and eat all of it.*
+
 > **Hopper:** *More!* And this time, *I* get the first one!
 >
-> **Grace:** There's something stuck up there, Hopper. It has to come out before the rest.
+> **Grace:** There's something stuck in the gate, Hopper. It has to come out before the rest.
 >
 > **Hopper:** Then *that's* mine!
 
-*The water comes back.*
-
-## Beat 4: everything there is (Make)
+## Beat 5: everything there is (Make)
 
 *Grace writes:*
 
@@ -201,7 +245,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | --- | --- |
 | Another word for Close | **Grace:** The word for that is `Close`: `Close water.` |
 | A Close with a word too many | **Grace:** It's only `Close water.` |
-| Closed before the last Send | **Hopper:** It shut the water off *too soon!* **Grace:** `Close water.` goes after the last `Send`. |
+| Closed before the last Send | **Hopper:** It shut the gate *too soon!* **Grace:** `Close water.` goes after the last `Send`. |
 | A loop over the water | **Grace:** The water isn't a series: nobody down here knows how much is in it. Ask for one delivery after another, with a `While`. |
 | A loop that counts | **Grace:** We don't know how many things there'll be. It should go on while `arrival` is not `void`. |
 | A Define in the loop | **Grace:** There's already an `arrival`. It only has to change: `The arrival becomes`, and then the next delivery. |
@@ -226,14 +270,14 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Only the first thing | **Hopper:** That's only *one!* **Grace:** It has to go round again, for as long as `arrival` is not `void`. That's a `While`. |
 | Some of it left in the water | **Hopper:** That's not *all* of it! |
 | Taken out one by one | **Grace:** That's right for three things. But if the rabbit sent four, one would go right by. Use a loop that goes on until there's nothing left. |
-| Closed from down here | **Grace:** You shut the water off from down here, and the rabbit might not be done yet. It knows when that's all, so `Close water.` goes in its task. |
+| Closed from down here | **Grace:** You shut the gate from down here, and the rabbit might not be done yet. It knows when that's all, so `Close water.` goes in its task. |
 | Never asks if that is all | **Grace:** That stops after three things. If the rabbit sent four, one would go right by. Go on while `arrival` is not `void`. |
 
 *Done:*
 
 > **Hopper:** Here it *comes!* Mine, mine, *mine!*
 
-*A small brown rabbit hops along the water and away to the left, up to where it comes from. Then a boot, an apple and a pear come down it, in that order. All of them are taken out in the middle. Behind the last one, the water runs dry.*
+*A small brown rabbit hops along the water, opens the sluice gate, so that the water runs through the garden, and goes on up the stream, out of sight. Then a boot, an apple and a pear come down it, in that order. All of them are taken out in the middle. The rabbit follows the last one down and shuts the gate behind it, and the bed runs dry.*
 
 *Hopper hops to the boot and takes a bite out of it, and hops home.*
 

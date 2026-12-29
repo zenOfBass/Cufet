@@ -1528,11 +1528,14 @@ test('channels: what is started is part of the answer, and run as it is, it gets
     const typed = answer.filter(line => !start.includes(line) || /^    Done\.$/.test(line));
     assert.deepEqual(answer.filter(line => start.includes(line)).filter((line, i, all) => line !== '    Done.' || all.indexOf(line) === i), start, 'the answer goes on from what is started');
     assert.equal(typed.length - 1, 5, 'how much there is to type');          // less the task's own Done
+    // Nothing is asked for that they haven't been shown: the user had to work the loop out, and called it a big step.
+    const shown = lessons.channels.steps.filter(s => s.kind === 'write').slice(0, -1).flatMap(s => s.code.split('\n'));
+    for (const line of typed) assert.ok(shown.includes(line), `never shown: ${line}`);
     assert.equal(lessons.respond(step, attempt(start.join('\n'))).reaction?.case, 'nothing said of what came');
 });
 
 // What comes down the water on the stage is what the program on screen sends, in that order; what is taken
-// out is what it says; and the water runs dry when the program closes it.
+// out is what it says; and the gate is shut when the program closes it.
 test('channels: the things in the water are the things in the program', () => {
     const { steps } = lessons.channels;
     let code = '', floats = 0;
@@ -1548,7 +1551,7 @@ test('channels: the things in the water are the things in the program', () => {
             assert.equal(linesOf(attempt(code)).filter(line => /^an? \w+$/.test(line)).length, float.caught, code);
         }
     }
-    assert.equal(floats, 4);
+    assert.equal(floats, 5);
 });
 
 // The same for Reading input: each of these says the right thing when the answer is 2.

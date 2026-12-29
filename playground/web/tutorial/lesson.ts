@@ -223,12 +223,12 @@ export type Step =
     | { kind: 'raspberries' }
     /** A third rabbit hops in between the bushes, counts the berries on each of these, all at once, and goes. */
     | { kind: 'count'; bushes: ('left' | 'right')[] }
-    /** Water runs along the front of the garden, from the left. If it was shut off, it comes back. */
-    | { kind: 'stream' }
+    /** The farmer's sluice gate, shut, with the stream behind it on the left and a dry bed along the front of the garden. */
+    | { kind: 'sluice' }
     /**
-     * A third rabbit goes up along the water, out of sight, and these things come down it, in this order. The
-     * first `caught` of them are taken out in the middle, and the others go by. With `closed`, the water is
-     * shut off behind the last of them.
+     * A third rabbit opens the sluice gate if it is shut, and goes up the stream, out of sight, and these things
+     * come down the water, in this order. The first `caught` of them are taken out in the middle, and the others
+     * go by. With `closed`, the rabbit shuts the gate behind the last of them.
      */
     | { kind: 'float'; things: ('pear' | 'apple' | 'boot')[]; caught: number; closed?: true }
     /** Hopper hops to the first thing that was taken out of the water, and has a bite of it. */
