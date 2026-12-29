@@ -225,6 +225,22 @@ public class ParseWordingTests
         Assert.StartsWith("Line 3, column 1: this line needs a period at the end.", ex.Message);
     }
 
+    // `The` is read past, so it was the last word before `hops`, and it sits on the next line: the
+    // refusal was `Line 2, column 5: expected '.', but found the name 'hops'`, at a line with nothing
+    // wrong with it. Found by the tutorial's audit (2026-12-28), where most lines that change something
+    // start with `The`.
+    [Theory]
+    [InlineData("Define hops as 0\nThe hops becomes hops + 1.", "Line 1, column 16: this line needs a period at the end. Cufet read on into line 2 looking for it.")]
+    [InlineData("Define hops as 0.\nState hops\n\nThe hops becomes 2.", "Line 2, column 7: this line needs a period at the end. Cufet read on into line 4 looking for it.")]
+    [InlineData("Define egg as 0\nAn egg becomes 2.", "Line 1, column 15: this line needs a period at the end.")]
+    [InlineData("Define hops as 0.\nWhile hops is less than 3, repeat\n    The hops becomes hops + 1.\nDone.", "Line 2, column 28: this line needs a colon at the end, to start its block. Cufet read on into line 3 looking for it.")]
+    [InlineData("Define hops as 0.\nState hops\nThe", "Line 3, column 1: this line needs a period at the end. The file ended before one came.")]
+    [InlineData("Define hops as 0.\nState 2 the hops.", "Line 2, column 13: expected '.', but found the name 'hops'.")]
+    public void ALineBeforeOneThatStartsWithThe_IsTheOneMissingItsMark(string source, string expected)
+    {
+        Assert.StartsWith(expected, ParseFails(source).Message);
+    }
+
     [Theory]
     [InlineData("State \"Hi\"")]
     [InlineData("State \"Hi\"\n")]

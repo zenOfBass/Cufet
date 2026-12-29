@@ -67,7 +67,7 @@ function blockEnd(lines: readonly string[], from: number): number {
 }
 const LOOPS = /^\s*(?:While|Repeat|For\s+each)\b/i;
 const loops = (code: string) => withoutTexts(code).split('\n').some(line => LOOPS.test(line));
-/** A loop that asks for another delivery each time round. */
+/** A loop that asks for another delivery each time around. */
 const goesOnTaking = (code: string) => {
     const lines = withoutTexts(code).split('\n');
     return lines.some((line, i) => LOOPS.test(line) && lines.slice(i, blockEnd(lines, i) + 1).join('\n').search(DELIVERY) >= 0);
@@ -354,7 +354,7 @@ export const channels: Lesson = {
                 {
                     case: 'a delivery asked for and not kept',
                     when: a => a.outcome === 'ran' && goesOnTaking(a.code) && !right(a) && !/void$/.test(cameOut(a)),
-                    lines: [grace('Every time it says `the delivery from water`, another thing comes out. Ask once each time round, and keep it in `arrival`.')],
+                    lines: [grace('Every time it says `the delivery from water`, another thing comes out. Ask once each time around, and keep it in `arrival`.')],
                 },
                 {
                     case: 'void said at the end',
@@ -364,7 +364,7 @@ export const channels: Lesson = {
                 {
                     case: 'only the first thing',
                     when: a => cameOut(a) === 'boot',
-                    lines: [hopper("That's only *one!*"), grace('It has to go round again, for as long as `arrival` is not `void`. That\'s a `While`.')],
+                    lines: [hopper("That's only *one!*"), grace('It has to go around again, for as long as `arrival` is not `void`. That\'s a `While`.')],
                 },
                 {
                     case: 'some of it left in the water',

@@ -4,7 +4,7 @@ What's new in this lesson, one idea per beat:
 
 1. `While` repeats lines for as long as its question is true.
 2. Repeating ten times instead of three is one change.
-3. The lines inside still run top to bottom, every time round.
+3. The lines inside still run top to bottom, every time around.
 4. `Repeat … until` does the lines first and asks at the end.
 5. A blank page: a loop with an `If` inside it.
 
@@ -50,7 +50,7 @@ Hop 3!
 
 **If they chose B or C:**
 
-> **Grace:** Cufet didn't stop after one time round. It went back and asked again.
+> **Grace:** Cufet didn't stop after one time around. It went back and asked again.
 
 *Whichever they chose, Grace sums it up:*
 
@@ -128,7 +128,7 @@ Hop 2!
 
 *Whichever they chose:*
 
-> **Grace:** The lines inside still run top to bottom, every time round. Their order matters just as much as before.
+> **Grace:** The lines inside still run top to bottom, every time around. Their order matters just as much as before.
 
 ## Beat 4: repeat until (Predict)
 
@@ -172,7 +172,7 @@ Go!
 
 **If they chose C:**
 
-> **Grace:** After the first time round, the count was 2. "Is it 0?" No, so round again.
+> **Grace:** After the first time around, the count was 2. "Is it 0?" No, so around it goes again.
 
 *Whichever they chose:*
 
@@ -203,7 +203,7 @@ Hop 6!
 
 > **Hopper:** Halfway, and then all the way! Phew.
 >
-> **Grace:** A loop to repeat, and an `If` to decide, each time round.
+> **Grace:** A loop to repeat, and an `If` to decide, each time around.
 
 ### The hint ladder
 

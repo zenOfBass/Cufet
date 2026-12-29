@@ -61,7 +61,7 @@ State "2 + 3".
 
 **If they chose B:**
 
-> **Grace:** Spot on. You remembered what quote marks do.
+> **Grace:** Exactly right. You remembered what quote marks do.
 
 **If they chose C:**
 
@@ -144,7 +144,7 @@ If you meant to join text, use 'joined to': "hello" joined to " world".
 
 **If they chose Refused:**
 
-> **Grace:** Well spotted. In quote marks, `"2"` isn't a number any more. It's text that happens to look like one.
+> **Grace:** Well spotted. In quote marks, `"2"` isn't a number anymore. It's text that happens to look like one.
 
 **If they chose Runs:**
 

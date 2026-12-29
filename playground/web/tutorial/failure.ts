@@ -379,7 +379,7 @@ export const failure: Lesson = {
                 {
                     case: 'no loop through the places',
                     when: a => refusedSaying(a, "'spot' isn't defined") && !loops(added(a.code)),
-                    lines: [grace("There's no `spot` yet. The loop makes one each time round: `For each spot in spots, repeat:`.")],
+                    lines: [grace("There's no `spot` yet. The loop makes one each time around: `For each spot in spots, repeat:`.")],
                 },
                 {
                     case: 'the place and the minutes, not in holes',

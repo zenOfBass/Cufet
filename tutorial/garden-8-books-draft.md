@@ -4,7 +4,7 @@ A place in the garden, reached from Text on the map. Built 2026-12-26 at `?at=bo
 
 ★ A player comes here from Text, and one day from Bits, so nothing needs either of them, or anything their stories said. It leans on lesson 2's sums, and on lesson 7's series and `For each`. `math's` is explained here, since `'s` is first met in Objects.
 
-The rabbits need it: the farmer has left food out, and they want it hidden before he comes back. Hopper carries four at a time, so ten radishes is two and a *half* trips. What the program prints is how many trips he makes.
+The rabbits need it: the farmer has left food out, and they want it hidden before the farmer comes back. Hopper carries four at a time, so ten radishes is two and a *half* trips. What the program prints is how many trips he makes.
 
 ★ Of the three piles, only the thirteen onions tell `round` from `ceiling`: `round` leaves one behind.
 
@@ -14,7 +14,7 @@ The rabbits need it: the farmer has left food out, and they want it hidden befor
 
 > **Grace:** The farmer's left ten radishes on the path, Hopper.
 >
-> **Hopper:** Quick! Let's hide them under the hedge before he comes back!
+> **Hopper:** Quick! Let's hide them under the hedge before the farmer comes back!
 >
 > **Grace:** How many can you carry at once?
 >
@@ -70,7 +70,7 @@ Options: `3` (right); `2.5`; `2`.
 
 > **Hopper:** The ceiling's the part of a burrow you bump your ears on. Always *up!*
 >
-> **Grace:** `math's` says which book you're asking. What you're asking about goes in the round brackets.
+> **Grace:** `math's` says which book you're asking. What you're asking about goes in the parentheses.
 
 ## Beat 3: picking the right thing in it (Predict)
 
@@ -143,7 +143,7 @@ Define piles as a series with (10, 7, 13).
 
 > **Hopper:** Ten radishes, seven turnips, *and* thirteen onions!
 >
-> **Grace:** Three piles, and he could be back any minute.
+> **Grace:** Three piles, and the farmer could be back any minute.
 >
 > **Grace:** How many trips is each one, friend? Hopper still carries four at a time.
 >
@@ -160,7 +160,7 @@ Define piles as a series with (10, 7, 13).
 ### The hint ladder
 
 1. > **Grace:** You need the book for every pile. So pull it first, and put the whole `For each` inside, before its `Done.`
-2. > **Hopper:** Each time round, it's `math's ceiling of (pile / 4)`! Four to a trip!
+2. > **Hopper:** Each time around, it's `math's ceiling of (pile / 4)`! Four to a trip!
 3. > **Grace:** Here it is. Type it yourself, under my line:
    >
    > `Pull a book on math.`
@@ -193,10 +193,10 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | A dot for the apostrophe | **Hopper:** It's `'s`, not a dot! `math's ceiling of (pile / 4)`. |
 | A hole with no quote marks round it | **Grace:** A hole only goes inside quote marks. A number doesn't need one: `State math's ceiling of (pile / 4).` |
 | A ceiling that is nobody's | **Grace:** Say which book you're asking: `math's ceiling of (pile / 4)`. |
-| No of after the ceiling | **Grace:** There's an `of` after it, and then the sum in round brackets: `math's ceiling of (pile / 4)`. |
+| No of after the ceiling | **Grace:** There's an `of` after it, and then the sum in parentheses: `math's ceiling of (pile / 4)`. |
 | Something the book does not have | **Grace:** There's nothing called that in this book. The one that goes up is `ceiling`. Check how it's spelled. |
 | All three piles asked about | **Grace:** `piles` is all three of them at once. Go through it with `For each`, and ask about one `pile` each time. |
-| No loop through the piles | **Grace:** There's no `pile` yet. The loop makes one each time round: `For each pile in piles, repeat:`. |
+| No loop through the piles | **Grace:** There's no `pile` yet. The loop makes one each time around: `For each pile in piles, repeat:`. |
 | Another sign for dividing | **Grace:** To divide, use a `/`, as in `pile / 4`. |
 | The trips gone with the block | **Grace:** What's defined inside a block is gone after its `Done.` Say it before that, while you still have it. |
 | Nothing under the piles | **Hopper:** That's only the piles! Go through them, underneath. |
@@ -209,7 +209,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | The words of the asking | **Hopper:** It only said the words! Take off the quote marks, and it'll ask the book. |
 | Rounded, and one left behind | **Hopper:** Three trips for the onions is only *twelve!* There'd be one left behind! Which one always goes up? |
 | Rounded down | **Hopper:** That leaves some behind in *every* pile! Which one always goes up? |
-| Divided outside the brackets | **Grace:** Half trips again! The book only got the pile, and you divided after. Put the whole sum in the round brackets: `(pile / 4)`. |
+| Divided outside the brackets | **Grace:** Half trips again! The book only got the pile, and you divided after. Put the whole sum in the parentheses: `(pile / 4)`. |
 | Half trips | **Hopper:** I can't do *half* a trip! Ask the book for the `ceiling`! |
 | Only how many in each pile | **Grace:** That's how many are in each pile. For the trips, divide the pile by four. |
 | Multiplied | **Hopper:** *Forty* trips?! Four to a trip means you divide: `pile / 4`! |
@@ -220,7 +220,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | All the piles in one | **Grace:** That's with everything in one big pile. They're three piles, so ask about each one on its own. |
 | The trips on one line | **Grace:** Those are the right trips, all in one go. Say each one on a line of its own. |
 | All the trips together | **Hopper:** *Nine?* That's all of them together! How many is each pile, on its own? |
-| The radishes three times | **Grace:** That's the radishes, three times over. Ask about `pile`, and it'll be a different one each time round. |
+| The radishes three times | **Grace:** That's the radishes, three times over. Ask about `pile`, and it'll be a different one each time around. |
 | Part of a trip left over | **Hopper:** There's still a bit of a trip in there! `ceiling` goes up to a whole one. |
 | The trips and more | **Grace:** The trips are all there, and then some. Say one number for each pile, and nothing else. |
 

@@ -54,6 +54,14 @@ export function doneSoFar(storage: Pick<Storage, 'getItem'> | null): Set<string>
     try { return new Set(JSON.parse(storage?.getItem(KEPT) ?? '[]') as string[]); } catch { return new Set(); }
 }
 
+/**
+ * Where a player who comes back without naming a lesson goes on: the first lesson of the way here that isn't
+ * done, or the garden, once they all are.
+ */
+export function whereToGoOn(done: ReadonlySet<string>, lessons: readonly number[]): number | 'garden' {
+    return lessons.find(n => !done.has(`lesson${n}`)) ?? 'garden';
+}
+
 export function markDone(storage: Pick<Storage, 'getItem' | 'setItem'> | null, id: string): Set<string> {
     const done = doneSoFar(storage);
     done.add(id);

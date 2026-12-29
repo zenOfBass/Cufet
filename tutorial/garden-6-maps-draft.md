@@ -194,7 +194,7 @@ in row three
 | `State the entry for "peas" in garden.`, and no loop | Says `by the gate` | **Hopper:** That's the peas! Now the rest. Go through `supper`, and look up whichever snack's turn it is. |
 | Quote marks round the whole lookup | Says the words of it, three times | **Hopper:** It only said the words! Take off the quote marks round all that. Only `"nowhere"` needs them. |
 | The right answer, under a loop that was nearly right | Says six places, and the last three are right | **Grace:** That went through supper twice, and the second time was right. Take the first loop out. |
-| `the entry for "cake"` in the loop | Says `nowhere`, `nowhere`, `nowhere` | **Hopper:** That's the same one three times! Look up `snack`, and it's a new one each time round. |
+| `the entry for "cake"` in the loop | Says `nowhere`, `nowhere`, `nowhere` | **Hopper:** That's the same one three times! Look up `snack`, and it's a new one each time around. |
 | `the entry for "Peas"` | Says `behind the shed`, `nowhere`, `in row three` | **Grace:** To a map, `"Peas"` and `"peas"` are two different keys. Mine has a small p. |
 | `Define peas as "by the gate".` | Says `behind the shed`, `nowhere`, `in row three` | **Grace:** That made a new variable, and the map never heard about it. Change its entry: `In garden, the entry for "peas" becomes`. |
 | `In garden, the entry for "pea" becomes …` | Says `behind the shed`, `nowhere`, `in row three` | **Grace:** That gave the map something new, and its peas are still where they were. My word for them is `"peas"`. |

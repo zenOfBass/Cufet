@@ -51,8 +51,8 @@ export const lesson6: Lesson = {
             correct: 0,
             reactions: [
                 [hopper('Three hops, and I only wrote them once!')],
-                [grace("Cufet didn't stop after one time round. It went back and asked again.")],
-                [grace("Cufet didn't stop after one time round. It went back and asked again.")],
+                [grace("Cufet didn't stop after one time around. It went back and asked again.")],
+                [grace("Cufet didn't stop after one time around. It went back and asked again.")],
             ],
             after: [grace('`While` asks its question. If the answer is true, Cufet does everything down to `Done.`, then goes back and asks again. When the answer is false, it moves on.')],
         },
@@ -128,7 +128,7 @@ export const lesson6: Lesson = {
                 [hopper("You didn't fall for it!")],
                 [hopper('Got you! Now it says the hop before counting it, so it starts at zero. And when hops reaches 3, the question is false, so there\'s no "Hop 3!"')],
             ],
-            after: [grace('The lines inside still run top to bottom, every time round. Their order matters just as much as before.')],
+            after: [grace('The lines inside still run top to bottom, every time around. Their order matters just as much as before.')],
         },
 
         // ── Beat 4: repeat until ────────────────────────────────────────────────────────────
@@ -149,7 +149,7 @@ export const lesson6: Lesson = {
             reactions: [
                 [hopper('Lift-off!')],
                 [grace('When the count reached 0, the question at the bottom was true, so Cufet stopped before saying it.')],
-                [grace('After the first time round, the count was 2. "Is it 0?" No, so round again.')],
+                [grace('After the first time around, the count was 2. "Is it 0?" No, so around it goes again.')],
             ],
             after: [
                 grace('Careful with the two: `While` keeps going *while* the answer is true. `until` stops as soon as it\'s true.'),
@@ -244,7 +244,7 @@ export const lesson6: Lesson = {
             ],
             success: [
                 hopper('Halfway, and then all the way! Phew.'),
-                grace('A loop to repeat, and an `If` to decide, each time round.'),
+                grace('A loop to repeat, and an `If` to decide, each time around.'),
             ],
         },
 

@@ -51,7 +51,7 @@ export const lesson5: Lesson = {
             options: ['`true`, then `false`', '`3`, then `5`', '`hops is 3`, then `hops is greater than 5`'],
             correct: 0,
             reactions: [
-                [hopper('Spot on! Hops *is* three, and it *isn\'t* greater than five.')],
+                [hopper('Exactly right! Hops *is* three, and it *isn\'t* greater than five.')],
                 [grace("Cufet didn't just say the numbers. It answered the questions: is hops three? Yes. Is it greater than five? No.")],
                 [grace("There are no quote marks, so Cufet doesn't say the words. It works out the answers.")],
             ],

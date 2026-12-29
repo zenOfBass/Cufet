@@ -60,7 +60,7 @@ State cast add-up on (a series with (3, 5, 2)).
 
 > **Grace:** `Bind` makes a **function**: lines with a name of their own. `number` says it gives back a number. `given` says what it needs: a series of numbers, called `days`.
 >
-> **Hopper:** `Return` hands the answer back. And `cast` is how you run it. `cast add-up on`, and then what to add up, in round brackets.
+> **Hopper:** `Return` hands the answer back. And `cast` is how you run it. `cast add-up on`, and then what to add up, in parentheses.
 >
 > **Grace:** And good little rabbits always give back what they promise. This one promised a `number`.
 
@@ -147,7 +147,7 @@ State cast add-up on (a series with (3, 5, 2)).
 
 **If they chose A or C:**
 
-> **Hopper:** Caught you! The first time round, the total is 3, and `Return` hands it straight back. The rest of the week never gets added.
+> **Hopper:** Caught you! The first time around, the total is 3, and `Return` hands it straight back. The rest of the week never gets added.
 
 *Whichever they chose:*
 
@@ -181,8 +181,8 @@ new line uses `cast add-up`.*
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
 | `State cast add-up on (0, 0, 0).` | `That doesn't work: 'add-up' takes 1 value, but was given 3.` and more | **Grace:** `add-up` needs one thing: a series. Put `a series with` in front of the zeros. |
-| `State cast add-up on (a series with 0, 0, 0).` | `Line 10, column 37: expected '(', but found the number 0.` | **Grace:** The numbers need round brackets of their own: `a series with (0, 0, 0)`. |
-| `State add-up (…)`, no `cast`, or no `on` | `'add-up(' looks like a call, and Cufet calls a function with 'cast': …` | **Grace:** To run it, write `cast`, its name, and `on`. Then what to give it, in round brackets. |
+| `State cast add-up on (a series with 0, 0, 0).` | `Line 10, column 37: expected '(', but found the number 0.` | **Grace:** The numbers need parentheses of their own: `a series with (0, 0, 0)`. |
+| `State add-up (…)`, no `cast`, or no `on` | `'add-up(' looks like a call, and Cufet calls a function with 'cast': …` | **Grace:** To run it, write `cast`, its name, and `on`. Then what to give it, in parentheses. |
 | `Cast add-up on (a series with (0, 0, 0)).`, no `State` | Runs, but prints only `10` and `11` | **Hopper:** It added them up, but nobody said the answer! Put `State` in front. |
 | `State 0.` | Prints the right lines, but isn't done | **Grace:** Right, but you worked it out yourself. Let `add-up` do it. |
 | Lettuce's line above the others | Runs, prints `0` first | **Grace:** That's the right line, in the wrong place. Lettuce's week goes last, under mine. |

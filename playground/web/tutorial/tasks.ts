@@ -14,7 +14,7 @@
 // ★ Which task goes first is never asked. Cufet doesn't promise it, though here it comes out the same every
 // time; the first prediction is about what can be counted on, and that is only the `Done.`
 
-import { outputLines, withoutTexts, words } from './judge';
+import { markMissing, outputLines, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -213,7 +213,7 @@ export const tasks: Lesson = {
                 },
                 {
                     case: 'another way to start a task',
-                    when: a => (refusedSaying(a, "expected 'task'") || slipThere(a, /\btask\b/i)) && !refusedSaying(a, 'requires an active rabbit') && !refusedSaying(a, 'this task changes') && !slipThere(a, /^\s*Have\s+rabbit\s+start\s+(?:a\s+)?task\s+as\s+[a-z][\w-]*\s*:\s*$/),
+                    when: a => !markMissing(a) && (refusedSaying(a, "expected 'task'") || slipThere(a, /\btask\b/i)) && !refusedSaying(a, 'requires an active rabbit') && !refusedSaying(a, 'this task changes') && !slipThere(a, /^\s*Have\s+rabbit\s+start\s+(?:a\s+)?task\s+as\s+[a-z][\w-]*\s*:\s*$/),
                     lines: [grace('The words are `Have rabbit start a task as right:`.')],
                 },
                 {

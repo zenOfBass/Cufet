@@ -46,7 +46,7 @@ export const lesson7: Lesson = {
                 [grace('`friends` is the whole series, so Cufet says all of it.')],
                 [hopper('No quote marks on `friends`, remember? Cufet says what the variable holds.')],
             ],
-            after: [grace('A series keeps a list of things, in order, in one variable. The round brackets hold the things, with a comma between each.')],
+            after: [grace('A series keeps a list of things, in order, in one variable. The parentheses, `(` and `)`, hold the things, with a comma between each.')],
         },
 
         { kind: 'find', entries: ['series'] },
@@ -95,11 +95,11 @@ export const lesson7: Lesson = {
             correct: 0,
             reactions: [
                 [hopper('Hello to you too!')],
-                [grace("`For each` doesn't stop after the first. It goes round once for every friend in the series.")],
-                [grace("`name` is in a hole, the curly brackets, so Cufet fills it in. Each time round, it's the next friend.")],
+                [grace("`For each` doesn't stop after the first. It goes around once for every friend in the series.")],
+                [grace("`name` is in a hole, the curly brackets, so Cufet fills it in. Each time around, it's the next friend.")],
             ],
             after: [
-                grace('`For each` gives every thing in the series a turn. Each time round, `name` stands for the one whose turn it is.'),
+                grace('`For each` gives every thing in the series a turn. Each time around, `name` stands for the one whose turn it is.'),
                 hopper('No counting, no `becomes`. It knows when it runs out!'),
             ],
         },
@@ -120,7 +120,7 @@ export const lesson7: Lesson = {
             goal: FOUR_HELLOS,
             done: a => sameWords(a, FOUR_HELLOS) && lettuceInTheSeries(a.code) && usesForEach(a.code),
             hints: [
-                [grace('The friends are all in the first line. Add one more inside the round brackets.')],
+                [grace('The friends are all in the first line. Add one more inside the parentheses.')],
                 [hopper('A comma after `"friend"`, then `"Lettuce"` in quote marks!')],
                 [grace('Here it is. Type it yourself:', 'Define friends as a series with ("Grace", "Hopper", "friend", "Lettuce").')],
             ],
@@ -139,7 +139,7 @@ export const lesson7: Lesson = {
                 {
                     case: 'Add for Lettuce',
                     when: a => refusedSaying(a, "'Add' is not a statement"),
-                    lines: [grace('You can do it without a new line. Put `"Lettuce"` in the first one, inside the round brackets, after `"friend"`.')],
+                    lines: [grace('You can do it without a new line. Put `"Lettuce"` in the first one, inside the parentheses, after `"friend"`.')],
                 },
                 {
                     case: 'and before Lettuce',
@@ -185,7 +185,7 @@ export const lesson7: Lesson = {
             ],
             success: [
                 hopper('Hello, Lettuce!'),
-                grace('The series grew, and the loop went round once more by itself.'),
+                grace('The series grew, and the loop went around once more by itself.'),
             ],
         },
 
@@ -223,7 +223,7 @@ export const lesson7: Lesson = {
             done: a => sameWords(a, TEN) && usesForEach(a.code),
             hints: [
                 [grace('Start a total at zero, before the loop.')],
-                [hopper('Then go through `hops` with `For each`, and each time round, the total becomes the total plus that day\'s hops. Say it after `Done.`')],
+                [hopper('Then go through `hops` with `For each`, and each time around, the total becomes the total plus that day\'s hops. Say it after `Done.`')],
                 [grace('Here it is. Type it yourself:',
                     `${HOPS}\nDefine total as 0.\nFor each count in hops, repeat:\n    The total becomes total + count.\nDone.\nState "I hopped {total} times!".`)],
             ],

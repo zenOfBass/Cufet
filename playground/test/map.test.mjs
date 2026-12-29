@@ -40,6 +40,14 @@ test('every place on the map can be reached', () => {
     assert.deepEqual(map.PLACES.filter(p => !done.has(p.id)).map(p => p.name), []);
 });
 
+test('somebody who comes back goes on where they were', () => {
+    const lessons = map.PLACES.filter(p => p.lesson).map(p => p.lesson), upTo = n => new Set(lessons.filter(l => l <= n).map(l => `lesson${l}`));
+    assert.equal(map.whereToGoOn(new Set(), lessons), 1);
+    assert.equal(map.whereToGoOn(upTo(4), lessons), 5);
+    assert.equal(map.whereToGoOn(upTo(9), lessons), 'garden');
+    assert.equal(map.whereToGoOn(new Set([...upTo(9), 'things']), lessons), 'garden');
+});
+
 test('no place needs two others, and each need is a line', () => {
     for (const place of map.PLACES) {
         assert.ok(place.needs.length <= 1, `${place.name} needs ${place.needs.join(' and ')}: whichever is done first would point at it, closed`);

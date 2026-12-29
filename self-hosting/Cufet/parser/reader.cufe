@@ -271,10 +271,25 @@ Pull a book on collections.
             the row spot-tok's row + spot-tok's span, the column spot-tok's end-column }.
     Done.
 
+    /// LastWordBefore — where the last word read before `got` ends, less an article that begins
+    /// `got`'s own line: `The` is read past, and it isn't what ended the line above.
+    Bind token to last-word-before unto parser, given (the token got):
+        Define place as one's at - 1.
+        Define last as cast ended-at on (cast one's token-at on (place)).
+        If got's kind is "Eof", return last.
+        While place is greater than 1 and cast is-noise on (cast one's token-at on (place)), repeat:
+            Define earlier as cast ended-at on (cast one's token-at on (place - 1)).
+            If (cast one's token-at on (place))'s row is not greater than earlier's row, return last.
+            The last becomes earlier.
+            Decrement place by 1.
+        Done.
+        Return last.
+    Done.
+
     /// LineEndedWithoutPeriod — reported at the line missing it, not where Cufet noticed.
     Bind text to line-ended-without-period unto parser, given (the token got):
         If one's at is 1, return "".
-        Define last as cast ended-at on (cast one's token-at on (one's at - 1)).
+        Define last as cast one's last-word-before on (got).
         If got's kind is "Eof":
             Return cast one's refused on (last, "this line needs a period at the end. The file ended before one came.").
         Done.
@@ -349,7 +364,7 @@ Pull a book on collections.
             Done.
             // A block's colon left off the end of its line: named at that line, as a period is.
             If kind is "Colon" and one's at is greater than 1:
-                Define line-end as cast ended-at on (cast one's token-at on (one's at - 1)).
+                Define line-end as cast one's last-word-before on (current).
                 If current's kind is "Eof":
                     Return a failure (cast one's refused on (line-end, "this line needs a colon at the end, to start its block. The file ended before one came.")).
                 Done.

@@ -345,7 +345,7 @@ export const maps: Lesson = {
                 {
                     case: 'the same one every time',
                     when: a => loops(a.code) && saidLines(a).length === 3 && new Set(saidLines(a)).size === 1,
-                    lines: [hopper("That's the same one three times! Look up `snack`, and it's a new one each time round.")],
+                    lines: [hopper("That's the same one three times! Look up `snack`, and it's a new one each time around.")],
                 },
                 {
                     case: 'a capital in the key',

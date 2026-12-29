@@ -142,7 +142,7 @@ export const objects: Lesson = {
             done: a => sameWords(a, CARROTS) && describesACarrot(a.code) && makesTwoCarrots(a.code) && !typesOut(a.code, CARROTS),
             hints: [
                 [grace('Five lines: what a carrot is, then making `lunch`, then making `dinner`, then a sentence for each.')],
-                [hopper("It starts just like the flower! `Define object carrot with`, and then its two fields in round brackets.")],
+                [hopper("It starts just like the flower! `Define object carrot with`, and then its two fields in parentheses.")],
                 [grace('Here it is. Type it yourself:',
                     'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nDefine dinner as a new carrot { the size 4, the taste "soft" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".')],
             ],
@@ -178,12 +178,12 @@ export const objects: Lesson = {
                     lines: [hopper('It has to be a *new* carrot! `a new carrot`.')],
                 },
                 {
-                    case: 'round brackets to make one',
+                    case: 'parentheses to make one',
                     when: a => refusedSaying(a, 'looks like a call') && /\bnew\s+carrot\s*\(/i.test(a.code),
                     lines: [hopper("Curly brackets for making one! Round ones are for saying what it is.")],
                 },
                 {
-                    case: 'round brackets, and with',
+                    case: 'parentheses, and with',
                     when: a => a.outcome === 'refused' && /\bnew\s+carrot\s+with\b/i.test(a.code),
                     lines: [hopper('Curly brackets for making one, and no `with`! Round ones are for saying what it is.')],
                 },

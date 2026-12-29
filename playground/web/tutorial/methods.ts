@@ -153,6 +153,12 @@ export const methods: Lesson = {
                     lines: [grace("To put a method inside the carrot, its line ends with a colon, not a period.")],
                 },
                 {
+                    // The change, straight in the carrot: there is no method to be missing its Done.
+                    case: 'a change with no method around it',
+                    when: a => refusedSaying(a, "an object's body holds only") && !/^\s*Bind\b/im.test(a.code),
+                    lines: [grace('That change goes in a method, and the method goes in the carrot: `Bind void to bite:`, with a `Done.` of its own.')],
+                },
+                {
                     case: "no Done for the carrot",
                     when: a => refusedSaying(a, "an object's body holds only"),
                     lines: [grace("The carrot needs its own `Done.`, after the method's. Two colons, two `Done.`s.")],

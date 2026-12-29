@@ -121,20 +121,20 @@ export const ENTRIES = [
     // ── Lesson 6 ────────────────────────────────────────────────────────────────────────
     {
         id: 'while', name: 'While', kind: 'instruction',
-        means: 'Repeats a block for as long as its question is true. It asks before each time round, so the block may never run at all.',
+        means: 'Repeats a block for as long as its question is true. It asks before each time around, so the block may never run at all.',
         example: { code: 'Define carrots as 3.\nWhile carrots is greater than 0, repeat:\n    State "Munch!".\n    The carrots becomes carrots - 1.\nDone.', says: ['Munch!', 'Munch!', 'Munch!'] },
         page: 'while',
     },
     {
         id: 'repeat-until', name: 'Repeat until', kind: 'instruction',
-        means: 'Repeats a block until its question is true. It asks after each time round, so the block always runs at least once. `until` closes it, in place of `Done.`',
+        means: 'Repeats a block until its question is true. It asks after each time around, so the block always runs at least once. `until` closes it, in place of `Done.`',
         example: { code: 'Define naps as 0.\nRepeat:\n    The naps becomes naps + 1.\n    State "Nap {naps}.".\nuntil naps is 2.', says: ['Nap 1.', 'Nap 2.'] },
         page: 'repeat-until',
     },
     // ── Lesson 7 ────────────────────────────────────────────────────────────────────────
     {
         id: 'series', name: 'Series', kind: 'value',
-        means: 'A list of things, kept together in order. Round brackets hold them, with a comma between each.',
+        means: 'A list of things, kept together in order. Parentheses hold them, with a comma between each.',
         example: { code: 'Define snacks as a series with ("clover", "carrot", "dandelion").\nState snacks.', says: ['(clover, carrot, dandelion)'] },
         page: 'series',
     },
@@ -146,7 +146,7 @@ export const ENTRIES = [
     },
     {
         id: 'for-each', name: 'For each', kind: 'instruction',
-        means: 'Repeats a block once for every thing in a series, in order. Each time round, the variable holds the next one.',
+        means: 'Repeats a block once for every thing in a series, in order. Each time around, the variable holds the next one.',
         example: { code: 'Define snacks as a series with ("clover", "carrot", "dandelion").\nFor each snack in snacks, repeat:\n    State "One {snack}, please.".\nDone.', says: ['One clover, please.', 'One carrot, please.', 'One dandelion, please.'] },
         page: 'for-each',
     },
@@ -159,13 +159,13 @@ export const ENTRIES = [
     },
     {
         id: 'given', name: 'Given', kind: 'mark',
-        means: 'Lists what a function needs, in round brackets. Each thing has a kind and a name, and the name is used inside.',
+        means: 'Lists what a function needs, in parentheses. Each thing has a kind and a name, and the name is used inside.',
         example: { code: 'Bind number to share, given (the number carrots, the number rabbits):\n    Return carrots / rabbits.\nDone.\nState cast share on (12, 3).', says: ['4'] },
         page: 'bind',
     },
     {
         id: 'cast', name: 'Cast', kind: 'instruction',
-        means: 'Runs a function. What it needs goes after `on`, in round brackets. It can be cast again and again, with different values.',
+        means: 'Runs a function. What it needs goes after `on`, in parentheses. It can be cast again and again, with different values.',
         example: { code: 'Bind number to double, given (the number carrots):\n    Return carrots * 2.\nDone.\nState cast double on (4).\nState cast double on (10).', says: ['8', '20'] },
         page: 'cast',
     },

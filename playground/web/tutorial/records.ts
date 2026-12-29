@@ -142,12 +142,12 @@ export const records: Lesson = {
                 {
                     case: 'a record without with',
                     when: a => refusedSaying(a, "expected 'with', but found the mark '('"),
-                    lines: [grace("It's `a record with`, and then its parts in round brackets.")],
+                    lines: [grace("It's `a record with`, and then its parts in parentheses.")],
                 },
                 {
                     case: 'curly brackets',
                     when: a => refusedSaying(a, "expected '(', but found the mark '{'"),
-                    lines: [grace('A record takes round brackets: `a record with (the row 3, the hops 10)`.')],
+                    lines: [grace('A record takes parentheses: `a record with (the row 3, the hops 10)`.')],
                 },
                 {
                     case: 'Copy into',

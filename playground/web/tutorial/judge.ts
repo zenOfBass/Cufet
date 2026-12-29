@@ -179,6 +179,11 @@ export function respond(
 // column whether Cufet had stopped at a line's first word; Cufet says so itself since 2026-11-22.
 const refused = (a: Attempt, fragment: string) => a.outcome === 'refused' && a.output.includes(fragment);
 const lineWithoutPeriod = (a: Attempt) => refused(a, 'this line needs a period at the end');
+const lineWithoutColon = (a: Attempt) => refused(a, 'this line needs a colon at the end');
+const quoteMarkMissing = (a: Attempt) => refused(a, 'Is its closing quote mark missing?');
+const bracketMissing = (a: Attempt) => a.outcome === 'refused' && /expected '[(){}]', but found|this '\{' never closes/.test(a.output);
+/** One mark left out, which Cufet names: whatever else the exercise is about, that is what to say. */
+export const markMissing = (a: Attempt) => lineWithoutPeriod(a) || lineWithoutColon(a) || quoteMarkMissing(a) || bracketMissing(a);
 const unknownFirstWord = (a: Attempt) => refused(a, "isn't a word Cufet knows to start a line with");
 const capitalWord = (a: Attempt) => refused(a, "starts with a capital letter, so it can't be a name");
 
@@ -236,6 +241,36 @@ export const COMMON_SLIPS: Reaction[] = [
         case: 'no period at the end of a line',
         when: lineWithoutPeriod,
         lines: [{ who: 'grace', text: 'Every line ends with a period.' }],
+    },
+    {
+        case: 'no colon at the end of a line',
+        when: lineWithoutColon,
+        lines: [{ who: 'grace', text: 'That line opens a block, so it ends with a colon.' }],
+    },
+    {
+        case: 'a closing quote mark missing',
+        when: quoteMarkMissing,
+        lines: [{ who: 'hopper', text: 'Quote marks come in pairs! One before the words, and one after.' }],
+    },
+    {
+        case: 'a bracket missing',
+        when: bracketMissing,
+        lines: [{ who: 'grace', text: 'Parentheses and curly brackets come in pairs: one opens, and one closes. One of them is missing there.' }],
+    },
+    {
+        case: 'a Done with nothing to close',
+        when: a => refused(a, "expected an instruction") && refused(a, "but found the word 'Done'"),
+        lines: [{ who: 'grace', text: 'That `Done.` has nothing to close. Is there one too many, or has the line that opens its block gone missing?' }],
+    },
+    {
+        case: 'an Otherwise with no If above it',
+        when: a => refused(a, "'Otherwise' has to come straight after an 'If'"),
+        lines: [{ who: 'grace', text: '`Otherwise` comes straight after its `If`, with nothing in between.' }],
+    },
+    {
+        case: 'a Return outside its function',
+        when: a => refused(a, "'Return' is used outside a function"),
+        lines: [{ who: 'grace', text: '`Return` goes inside its function. Is there a `Done.` above it that comes too soon?' }],
     },
     {
         case: 'more on a line than Cufet expected',

@@ -163,7 +163,7 @@ export const modules: Lesson = {
                 [grace("Mine's the turn, times two. So on the third one, it's six.")],
             ],
             after: [
-                grace('Both of them are called `tug`, and it doesn\'t matter any more. `hopper\'s` and `grace\'s` say whose it is.'),
+                grace('Both of them are called `tug`, and it doesn\'t matter anymore. `hopper\'s` and `grace\'s` say whose it is.'),
             ],
         },
 
@@ -209,7 +209,7 @@ export const modules: Lesson = {
             done: a => sameWords(a, GOAL) && didItAll(a),
             hints: [
                 [grace("Start with my module. It's just like Hopper's, with my name on it, and `turn * 2` where he has `10 - turn`.")],
-                [hopper("Then pull us *both*, one inside the other, and put the `For each` in the middle! Each time round, it's my tug `+` Grace's tug.")],
+                [hopper("Then pull us *both*, one inside the other, and put the `For each` in the middle! Each time around, it's my tug `+` Grace's tug.")],
                 [grace("Here it is. Type it yourself, under Hopper's lines:",
                     `${GRACE}\nPull hopper.\n    Pull grace.\n        For each turn in turns, repeat:\n            State cast hopper's tug on (turn) + cast grace's tug on (turn).\n        Done.\n    Done.\nDone.`)],
             ],
@@ -232,7 +232,7 @@ export const modules: Lesson = {
                     case: 'a module with fields',
                     when: a => refusedSaying(a, "has fields, so it can't be pulled")
                         || (a.outcome === 'refused' && /\bobject\s+grace\s+with\s*\(\s*[^\s)][^)]*\)\s*(?:and|with)\s+(?:an?\s+)?module\b/i.test(added(a.code))),
-                    lines: [grace("A module has no fields, so it doesn't need the round brackets. It's just `Define object grace with module:`.")],
+                    lines: [grace("A module has no fields, so it doesn't need the parentheses. It's just `Define object grace with module:`.")],
                 },
                 {
                     case: 'a rabbit with a capital',
@@ -450,7 +450,7 @@ export const modules: Lesson = {
                 {
                     case: 'no loop through the turns',
                     when: a => refusedSaying(a, "'turn' isn't defined") && !loops(using(a.code)),
-                    lines: [grace("There's no `turn` yet. The loop makes one each time round: `For each turn in turns, repeat:`.")],
+                    lines: [grace("There's no `turn` yet. The loop makes one each time around: `For each turn in turns, repeat:`.")],
                 },
                 {
                     case: 'a hole round the sum',
@@ -576,7 +576,7 @@ export const modules: Lesson = {
                 {
                     case: 'each turn on top of the last',
                     when: a => numbersSaid(a) === '11 23 36 50 65',
-                    lines: [grace("That keeps the turns before, and adds to them. Each turn is a new tug, so start again each time round.")],
+                    lines: [grace("That keeps the turns before, and adds to them. Each turn is a new tug, so start again each time around.")],
                 },
                 {
                     case: 'the turns all on one line',

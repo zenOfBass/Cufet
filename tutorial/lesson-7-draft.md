@@ -53,7 +53,7 @@ State friends.
 
 *Whichever they chose, Grace sums it up:*
 
-> **Grace:** A series keeps a list of things, in order, in one variable. The round brackets hold the things, with a comma between each.
+> **Grace:** A series keeps a list of things, in order, in one variable. The parentheses, `(` and `)`, hold the things, with a comma between each.
 
 ## Beat 2: one from the series (Predict, twice)
 
@@ -139,15 +139,15 @@ Hello, friend!
 
 **If they chose B:**
 
-> **Grace:** `For each` doesn't stop after the first. It goes round once for every friend in the series.
+> **Grace:** `For each` doesn't stop after the first. It goes around once for every friend in the series.
 
 **If they chose C:**
 
-> **Grace:** `name` is in a hole, the curly brackets, so Cufet fills it in. Each time round, it's the next friend.
+> **Grace:** `name` is in a hole, the curly brackets, so Cufet fills it in. Each time around, it's the next friend.
 
 *Whichever they chose:*
 
-> **Grace:** `For each` gives every thing in the series a turn. Each time round, `name` stands for the one whose turn it is.
+> **Grace:** `For each` gives every thing in the series a turn. Each time around, `name` stands for the one whose turn it is.
 >
 > **Hopper:** No counting, no `becomes`. It knows when it runs out!
 
@@ -164,11 +164,11 @@ Hello, friend!
 
 > **Hopper:** Hello, Lettuce!
 >
-> **Grace:** The series grew, and the loop went round once more by itself.
+> **Grace:** The series grew, and the loop went around once more by itself.
 
 ### The hint ladder
 
-1. > **Grace:** The friends are all in the first line. Add one more inside the round brackets.
+1. > **Grace:** The friends are all in the first line. Add one more inside the parentheses.
 2. > **Hopper:** A comma after `"friend"`, then `"Lettuce"` in quote marks!
 3. > **Grace:** Here it is. Type it yourself:
    >
@@ -180,7 +180,7 @@ Hello, friend!
 | --- | --- | --- |
 | `Insert "Lettuce" into friends.` | Runs, prints the four greetings | **Done.** **Grace:** `Insert` adds to a series that's already made. That works too, and you never touched the loop. |
 | `Lettuce` without quote marks | `Line 1, column 63: 'Lettuce' starts with a capital letter, so it can't be a name. …` | **Grace:** Without quote marks, Cufet thinks `Lettuce` is a variable. Each friend in the series is text, in quote marks. |
-| `Add "Lettuce" to friends.` | `'Add' is not a statement any more — it became 'Insert … into'. …` | **Grace:** You can do it without a new line. Put `"Lettuce"` in the first one, inside the round brackets, after `"friend"`. |
+| `Add "Lettuce" to friends.` | `'Add' is not a statement any more — it became 'Insert … into'. …` | **Grace:** You can do it without a new line. Put `"Lettuce"` in the first one, inside the parentheses, after `"friend"`. |
 | `"friend" and "Lettuce"` | `That doesn't work: 'and' needs both sides to be the same kind of thing.` and more | **Hopper:** No `and` in a series! Just a comma between each friend. |
 | No comma before `"Lettuce"` | `Line 1, column 62: expected ')', but found the text "Lettuce".` | **Hopper:** Every friend needs a comma between them and the next! |
 | A second `Define friends` line | `That doesn't work: 'friends' is already defined in this scope.` and more | **Grace:** One `Define` per variable. Add Lettuce to the line that's already there. |
@@ -255,7 +255,7 @@ I hopped 10 times!
 ### The hint ladder
 
 1. > **Grace:** Start a total at zero, before the loop.
-2. > **Hopper:** Then go through `hops` with `For each`, and each time round, the total becomes the total plus that day's hops. Say it after `Done.`
+2. > **Hopper:** Then go through `hops` with `For each`, and each time around, the total becomes the total plus that day's hops. Say it after `Done.`
 3. > **Grace:** Here it is. Type it yourself:
    >
    > `Define hops as a series with (3, 5, 2).`

@@ -42,7 +42,7 @@ false
 
 **If they chose A:**
 
-> **Hopper:** Spot on! Hops *is* three, and it *isn't* greater than five.
+> **Hopper:** Exactly right! Hops *is* three, and it *isn't* greater than five.
 
 **If they chose B:**
 

@@ -56,7 +56,7 @@ export const lesson8: Lesson = {
             ],
             after: [
                 grace('`Bind` makes a **function**: lines with a name of their own. `number` says it gives back a number. `given` says what it needs: a series of numbers, called `days`.'),
-                hopper('`Return` hands the answer back. And `cast` is how you run it. `cast add-up on`, and then what to add up, in round brackets.'),
+                hopper('`Return` hands the answer back. And `cast` is how you run it. `cast add-up on`, and then what to add up, in parentheses.'),
                 grace('And good little rabbits always give back what they promise. This one promised a `number`.'),
             ],
         },
@@ -95,9 +95,9 @@ export const lesson8: Lesson = {
             options: ['`10`', '`3`', '`3`, `8`, then `10`'],
             correct: 1,
             reactions: [
-                [hopper('Caught you! The first time round, the total is 3, and `Return` hands it straight back. The rest of the week never gets added.')],
+                [hopper('Caught you! The first time around, the total is 3, and `Return` hands it straight back. The rest of the week never gets added.')],
                 [hopper('Spotted it!')],
-                [hopper('Caught you! The first time round, the total is 3, and `Return` hands it straight back. The rest of the week never gets added.')],
+                [hopper('Caught you! The first time around, the total is 3, and `Return` hands it straight back. The rest of the week never gets added.')],
             ],
             after: [grace('`Return` gives the answer back and leaves the function, right there. So it goes where the answer is ready.')],
         },
@@ -134,12 +134,12 @@ export const lesson8: Lesson = {
                 {
                     case: 'a series without its brackets',
                     when: a => refusedSaying(a, "expected '(', but found the number") && /\bseries\s+with\b/i.test(a.code),
-                    lines: [grace('The numbers need round brackets of their own: `a series with (0, 0, 0)`.')],
+                    lines: [grace('The numbers need parentheses of their own: `a series with (0, 0, 0)`.')],
                 },
                 {
                     case: 'no cast',
                     when: a => refusedSaying(a, 'looks like a call') || refusedSaying(a, "a function runs with 'cast'"),
-                    lines: [grace('To run it, write `cast`, its name, and `on`. Then what to give it, in round brackets.')],
+                    lines: [grace('To run it, write `cast`, its name, and `on`. Then what to give it, in parentheses.')],
                 },
                 {
                     case: 'no State in front',

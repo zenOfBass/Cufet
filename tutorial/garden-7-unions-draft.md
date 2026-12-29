@@ -178,7 +178,7 @@ after lunch
 | `If answer is a "number"` | `expected a type, …, but found the text "number".` | **Hopper:** A kind isn't something to say! No quote marks: `is a number`. |
 | `If answer is a string` | `'string' is not a defined type.` | **Grace:** Cufet's words for the two kinds are `number` and `text`. |
 | `If not answer is a number` | `Check which it is first: 'If answer is a number:'.` | **Grace:** The `not` goes inside the question: `If answer is not a number`. |
-| `If answer is a number`, with no `For each` | `'answer' isn't defined.` | **Grace:** There's no `answer` yet. The loop makes one each time round: `For each answer in answers, repeat:`. |
+| `If answer is a number`, with no `For each` | `'answer' isn't defined.` | **Grace:** There's no `answer` yet. The loop makes one each time around: `For each answer in answers, repeat:`. |
 | `"{answer * 2 hops}"`, `{answer times 2}`, `{answer x 2}` | `expected '}', but found the name 'hops'.` | **Grace:** Only the sum goes in the hole, with a `*`: `"{answer * 2} hops"`. |
 | Takes `of (number or text)` out of Grace's line | `every item in a series must be the same type.` | **Grace:** Without `of (number or text)`, a series keeps to one kind. Put my line back the way it was. |
 | `"{answer * 2} hop"` | Says `10 hop` | **Hopper:** More than one of them is `hops`, with an `s`! |

@@ -29,6 +29,7 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 
 ### Fixed
 
+- **A missing period is reported at its own line when the next line starts with `The`.** `Define hops as 0` above `The hops becomes hops + 1.` was refused with "expected '.', but found the name 'hops'", at the second line, which had nothing wrong with it. An article is read past, so it was taken for the last word before the mistake. A block's missing colon had the same fault. Both parsers.
 - **A failure can be held in a variable in a built program.** `Define err as a failure "not found".` is in the docs and worked interpreted, but the compiler refused it: a failure could be made only where a function returned one. It is a value now wherever it is interpreted: in a variable, a series, a map, a record or a choice, captured by a function or a task, and carried out of the rabbit it was made or caught in. An operator overload that returned one it held gave C that gcc refused.
 - **`but on failure` on a failure in a variable gives the stand-in, interpreted.** `(err but on failure 5) + 1` handed `err` on to the sum, though the check had promised a number.
 - **Two failures are equal when they say the same.** Interpreted, `is` was true only of a failure and itself. It compares the message and the category, as it compares a record's fields.

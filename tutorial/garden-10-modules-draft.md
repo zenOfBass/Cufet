@@ -127,7 +127,7 @@ Done.
 
 *Whatever they guessed:*
 
-> **Grace:** Both of them are called `tug`, and it doesn't matter any more. `hopper's` and `grace's` say whose it is.
+> **Grace:** Both of them are called `tug`, and it doesn't matter anymore. `hopper's` and `grace's` say whose it is.
 
 ## Beat 4: putting them back (Will it run?)
 
@@ -203,7 +203,7 @@ Define turns as a series with (1, 2, 3, 4, 5).
 ### The hint ladder
 
 1. > **Grace:** Start with my module. It's just like Hopper's, with my name on it, and `turn * 2` where he has `10 - turn`.
-2. > **Hopper:** Then pull us *both*, one inside the other, and put the `For each` in the middle! Each time round, it's my tug `+` Grace's tug.
+2. > **Hopper:** Then pull us *both*, one inside the other, and put the `For each` in the middle! Each time around, it's my tug `+` Grace's tug.
 3. > **Grace:** Here it is. Type it yourself, under Hopper's lines:
    >
    > `Define object grace with module:`
@@ -227,7 +227,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | --- | --- |
 | The turns said too (right, and is done) | **Grace:** And you said more than I asked for! Now we can't lose count. |
 | Grace's tug in Hopper's module | **Hopper:** That's *my* module! It's already got a `tug` in it. Grace needs one of her own. |
-| A module with fields | **Grace:** A module has no fields, so it doesn't need the round brackets. It's just `Define object grace with module:`. |
+| A module with fields | **Grace:** A module has no fields, so it doesn't need the parentheses. It's just `Define object grace with module:`. |
 | A rabbit with a capital | **Hopper:** In a program, our names start *small!* It's `hopper`, and `grace`. |
 | A module named with a capital | **Grace:** Names start small, a module's too. And this one's mine, so it's `grace`. |
 | Grace's module inside Hopper's | **Hopper:** Hey, you've put Grace inside *my* module! Mine needs its last `Done.` before hers starts. |
@@ -270,7 +270,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | The tugs in quote marks | **Grace:** In quote marks they're words, and words can't be added up. Take the quote marks off, and the curly brackets too. |
 | Made new, and refused | **Grace:** You don't make a new one of a module. You pull it: `Pull grace.` |
 | All the turns at once | **Hopper:** That's all five turns at once! Go through `turns` with `For each`, and ask about one `turn`. |
-| No loop through the turns | **Grace:** There's no `turn` yet. The loop makes one each time round: `For each turn in turns, repeat:`. |
+| No loop through the turns | **Grace:** There's no `turn` yet. The loop makes one each time around: `For each turn in turns, repeat:`. |
 | A hole round the sum | **Grace:** A hole only goes inside quote marks. A number doesn't need one, so leave the curly brackets off. |
 | Nothing under the turns | **Hopper:** That's only my half! Grace needs a module of her own, underneath. |
 | Hopper's half changed | **Hopper:** Something's different up there! Put my module and the `turns` back the way they were, and write yours underneath. |
@@ -295,7 +295,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Grace twice | **Grace:** That's two of me. One of those should be `hopper's tug`. |
 | One tug taken from the other | **Grace:** That takes one tug away from the other. We're both pulling the same way, so add them. |
 | Every turn in one number | **Hopper:** *Sixty-five?* That's all the turns added up! Say how hard we tug on each one. |
-| Each turn on top of the last | **Grace:** That keeps the turns before, and adds to them. Each turn is a new tug, so start again each time round. |
+| Each turn on top of the last | **Grace:** That keeps the turns before, and adds to them. Each turn is a new tug, so start again each time around. |
 | The turns all on one line | **Grace:** Those are the right numbers, all in one go. Say each one on a line of its own. |
 | The words of the tugs | **Hopper:** It only said the words! Take off the quote marks, and it'll work them out. |
 | The tugs and more | **Grace:** Everything we need is there, and then some. Say one line for each turn. |

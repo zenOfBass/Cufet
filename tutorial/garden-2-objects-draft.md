@@ -205,7 +205,7 @@ Dinner is 4 long, and soft.
 ### The hint ladder
 
 1. > **Grace:** Five lines: what a carrot is, then making `lunch`, then making `dinner`, then a sentence for each.
-2. > **Hopper:** It starts just like the flower! `Define object carrot with`, and then its two fields in round brackets.
+2. > **Hopper:** It starts just like the flower! `Define object carrot with`, and then its two fields in parentheses.
 3. > **Grace:** Here it is. Type it yourself:
    >
    > `Define object carrot with (the number size, the text taste).`
@@ -224,7 +224,7 @@ Dinner is 4 long, and soft.
 | A colon at the end of the first line | `Line 2, column 1: an object's body holds only 'Bind …', 'Get …' and 'Set …' definitions …` | **Grace:** That line ends with a period. There's nothing more to say about a carrot yet. |
 | `Define object Carrot` | `Line 1, column 15: 'Carrot' starts with a capital letter, so it can't be a name. …` | **Hopper:** Names start with a small letter! `carrot`, not `Carrot`. |
 | `Define lunch as a carrot { … }`, no `new` | `Line 2, column 26: expected '.', but found the mark '{'.` | **Hopper:** It has to be a *new* carrot! `a new carrot`. |
-| Round brackets to make it: `a new carrot (…)` | `Line 2, column 30: 'carrot(' looks like a call …` | **Hopper:** Curly brackets for making one! Round ones are for saying what it is. |
+| Parentheses to make it: `a new carrot (…)` | `Line 2, column 30: 'carrot(' looks like a call …` | **Hopper:** Curly brackets for making one! Round ones are for saying what it is. |
 | `a new carrot with (…)` | `Line 2, column 30: expected '.', but found the word 'with'.` | **Hopper:** Curly brackets for making one, and no `with`! Round ones are for saying what it is. |
 | `{lunch.size}` | `expected '}', but found the mark '.'.` | **Grace:** No dot. Write it the way you'd say it: `lunch's size`. |
 | `{ the size is 9, … }`, or `as`, `=` or a colon | `That doesn't work: 'carrot' takes 0 fields by position …` and more | **Grace:** Nothing goes in between: `the size 9`, and `the taste "crunchy"`. |

@@ -6331,9 +6331,9 @@ public sealed class Parser
                     $"'{side.Lexeme}' needs 'than' after it: 'is {side.Lexeme} than {(tok.Lexeme == "" ? "…" : tok.Lexeme)}'.");
 
             // ★ A block's colon left off the end of its line: named at that line, as a period is.
-            if (expected == TokenType.Colon && _pos > 0 && (tok.Type == TokenType.Eof || tok.Line > _tokens[_pos - 1].EndLine))
+            if (expected == TokenType.Colon && _pos > 0 && (tok.Type == TokenType.Eof || tok.Line > LastWordBefore(tok).EndLine))
             {
-                var (endLine, endColumn) = _tokens[_pos - 1].LastPlace;
+                var (endLine, endColumn) = LastWordBefore(tok).LastPlace;
                 throw new ParseException(endLine, endColumn, tok.Type == TokenType.Eof
                     ? "this line needs a colon at the end, to start its block. The file ended before one came."
                     : $"this line needs a colon at the end, to start its block. Cufet read on into line {SourceMap.Display(tok.Line)} looking for it.");
@@ -6444,7 +6444,7 @@ public sealed class Parser
     private ParseException? LineEndedWithoutPeriod(Token tok)
     {
         if (_pos == 0) return null;
-        var last = _tokens[_pos - 1];
+        var last = LastWordBefore(tok);
         // A text that ran across lines ends on its last line, and that is the line missing the period.
         var (line, column) = last.LastPlace;
         if (tok.Type == TokenType.Eof)
@@ -6454,6 +6454,22 @@ public sealed class Parser
             return new(line, column,
                 $"this line needs a period at the end. Cufet read on into line {SourceMap.Display(tok.Line)} looking for it.");
         return null;
+    }
+
+    /// <summary>
+    /// The last word read before `tok`, less an article that begins `tok`'s own line.
+    /// </summary>
+    /// <remarks>
+    /// ⚠ An article is read past wherever it stands, so in `Define hops as 0` and then
+    /// `The hops becomes 1.` the word before `hops` is the next line's `The`. The missing period was
+    /// then `expected '.', but found the name 'hops'`, at the line that had nothing wrong with it.
+    /// </remarks>
+    private Token LastWordBefore(Token tok)
+    {
+        int at = _pos - 1;
+        if (tok.Type != TokenType.Eof)
+            while (at > 0 && _tokens[at].IsNoise && _tokens[at].Line > _tokens[at - 1].EndLine) at--;
+        return _tokens[at];
     }
 
     /// <summary>A reserved word sitting where a name belongs, in one sentence.</summary>

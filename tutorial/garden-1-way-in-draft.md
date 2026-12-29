@@ -7,7 +7,7 @@ It picks up from the last lines of lesson 9. Maria has said "You'll find your wa
 What it has to do:
 
 1. Get them to the wall, and in.
-2. Show that they're looking for a hole. (There isn't one, and nobody says so.)
+2. Let them find the way in. Hopper looks for a hole, and there isn't one: there's a gate, and it's open. What they were looking for is found by the end of the scene, so nothing is left to search for in the garden.
 3. Open the map.
 
 ---
@@ -20,7 +20,7 @@ What it has to do:
 >
 > **Grace:** Ten hops away, and we've never once gone to look.
 >
-> **Hopper:** If there's a way out in there, it'll be a hole. It's *always* a hole.
+> **Hopper:** If there's a way *in,* it'll be a hole. It's *always* a hole.
 
 *Hopper hops slowly along the wall, nose to the stones.*
 
@@ -56,13 +56,13 @@ What it has to do:
 >
 > **Grace:** It's big.
 >
-> **Hopper:** Where do we look first?
+> **Hopper:** Where do we *go* first?
 >
 > **Grace:** Let's ask our friend.
 
 ## The map
 
-*The map opens. The nine lessons are a trail of dots, done, ending at Void. Off Void branch the four places that are open, with their names: **Objects**, **Records**, **Text** and **Books**. Everything further out is a small unnamed dot, joined to the rest by its lines. The player clicks a place, reads one line about it ("Making your own kinds of things."), and goes there.*
+*The map opens. The nine lessons are a trail of dots, done, ending at Void. Off Void branch the three places that are open, with their names: **Objects**, **Records** and **Text**. Everything further out is a small unnamed dot, joined to the rest by its lines. The player clicks a place, reads one line about it ("Making your own kinds of things."), and goes there.*
 
 *Finishing a place lights it up and names the places beside it. The map opens by itself at the end of each one, and a **Map** button at the top opens it any time. Every place done can be played again, the nine lessons included.*
 

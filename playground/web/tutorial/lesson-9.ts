@@ -2,7 +2,7 @@
 // tutorial/lesson-9-draft.md's, and that file is where they are agreed; change them there first,
 // then here.
 
-import { outputLines, sameWords, words } from './judge';
+import { markMissing, outputLines, sameWords, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -23,6 +23,11 @@ const FIVE_HOPS = ['Hop 1!', 'Hop 2!', 'Hop 3!', 'Hop 1!', 'Hop 2!'];
 
 /** `cheer` is as Hopper wrote it: it still gives back nothing when hops is not over three. */
 const cheerUntouched = (code: string) => /^\s*Return\s+void\s*\./im.test(code);
+/** Every line of `cheer` and the first cast are still there. */
+const cheerIsAllThere = (code: string) => {
+    const lines = code.split('\n').map(line => line.trim());
+    return CHEER.split('\n').slice(0, -1).every(line => lines.includes(line.trim()));
+};
 const hopIsAVoidFunction = (code: string) => /\bBind\s+void\s+to\s+(?:the\s+)?(?:function\s+)?hop\b/i.test(code);
 /** It repeats, with a loop or by casting itself: a third `cast hop`, past the two already there. */
 const loops = (code: string) => /^\s*(While|Repeat|For\s+each)\b/im.test(code) || (code.match(/\bcast\s+hop\b/gi) ?? []).length > 2;
@@ -173,8 +178,13 @@ export const lesson9: Lesson = {
                     lines: [grace('That works, but `cheer` was meant to stay as it is. Say what to use at the last line instead.')],
                 },
                 {
+                    case: 'cheer broken',
+                    when: a => a.outcome === 'refused' && !markMissing(a) && !cheerIsAllThere(a.code),
+                    lines: [grace('Something is different in `cheer`. Put it back the way it was, and change only the last line.')],
+                },
+                {
                     case: 'but void is in the wrong place',
-                    when: a => a.outcome === 'refused' && !a.output.includes('this line needs a period at the end') && /\bbut\b|\botherwise\b/i.test(a.code),
+                    when: a => a.outcome === 'refused' && !markMissing(a) && /\bbut\b|\botherwise\b/i.test(a.code),
                     lines: [grace("It's all one instruction: `State cast cheer on (2) but void is`, then the words, then the period.")],
                 },
             ],
@@ -298,6 +308,8 @@ export const lesson9: Lesson = {
 
         // ── The way in: a cutscene, and then the map (tutorial/garden-1-way-in-draft.md) ──────
         // Nothing to type and nothing to answer. Nobody says what the open gate means.
+        // ★ They look for a way IN, and find it here. While Hopper looked for a way out, he set off a search that
+        // no garden lesson ever went on with.
         { kind: 'leave', who: 'hopper' },
         { kind: 'leave', who: 'grace' },
         { kind: 'leave', who: 'maria' },
@@ -308,7 +320,7 @@ export const lesson9: Lesson = {
             kind: 'say', lines: [
                 hopper('There it is. The garden wall.'),
                 grace("Ten hops away, and we've never once gone to look."),
-                hopper("If there's a way out in there, it'll be a hole. It's *always* a hole."),
+                hopper("If there's a way *in,* it'll be a hole. It's *always* a hole."),
             ],
         },
         // Hopper hops along the wall, nose to the stones.
@@ -341,7 +353,7 @@ export const lesson9: Lesson = {
             kind: 'say', lines: [
                 whisper(hopper('Is it safe?')),
                 grace("It's big."),
-                hopper('Where do we look first?'),
+                hopper('Where do we *go* first?'),
                 grace("Let's ask our friend."),
             ],
         },

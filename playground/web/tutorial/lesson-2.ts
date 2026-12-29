@@ -57,7 +57,7 @@ export const lesson2: Lesson = {
             correct: 1,
             reactions: [
                 [grace('It did the math last time. But this time the math is inside quote marks, and that changes everything.')],
-                [grace('Spot on. You remembered what quote marks do.')],
+                [grace('Exactly right. You remembered what quote marks do.')],
                 [grace("Nearly. The quote marks only show where the words start and stop. They don't get said themselves.")],
             ],
             after: [grace('Quote marks mean "say exactly this". Anything in quote marks is called **text**. Without them, Cufet works out the answer first, and says that.')],
@@ -105,7 +105,7 @@ export const lesson2: Lesson = {
             correct: 1,
             reactions: [
                 [grace("It does look like it should. But in quote marks, `\"2\"` is text, not a number, and you can't add text to a number.")],
-                [grace("Well spotted. In quote marks, `\"2\"` isn't a number any more. It's text that happens to look like one.")],
+                [grace("Well spotted. In quote marks, `\"2\"` isn't a number anymore. It's text that happens to look like one.")],
             ],
             after: [
                 hopper('And look: it didn\'t even say "Here goes!", even though that line was fine.'),

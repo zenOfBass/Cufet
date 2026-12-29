@@ -361,7 +361,7 @@ const SAMPLES = {
     'but void is on the first cast': 'Bind voidable text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Return void.\nDone.\nState cast cheer on (5) but void is "Keep going!".\nState cast cheer on (2).',
     'the casts swapped': 'Bind voidable text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Return void.\nDone.\nState cast cheer on (2) but void is "Keep going!".\nState cast cheer on (5).',
     'hop without a loop': 'Bind void to hop, given (the number times):\n    State "Hop 1!".\n    State "Hop 2!".\n    If times is 3, state "Hop 3!".\nDone.\nCast hop on (3).\nCast hop on (2).',
-    'round brackets, and with': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot with (the size 9, the taste "crunchy").',
+    'parentheses, and with': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot with (the size 9, the taste "crunchy").',
     'carrots as records': 'Define lunch as a record with (the size 9, the taste "crunchy").\nDefine dinner as a record with (the size 4, the taste "soft").\nState "Lunch is {the size of lunch} long, and {the taste of lunch}.".\nState "Dinner is {the size of dinner} long, and {the taste of dinner}.".',
     'a bite given back': 'Define object carrot with (the number size, the text taste):\n    Bind number to bite:\n        Return one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
     'seven without its sentence': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState lunch\'s size.',
@@ -403,6 +403,7 @@ const SAMPLES = {
     'given without its kind': 'Bind text to cheer, given (hops):\n    If hops is greater than 3, return "Rest!".\n    Otherwise, return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
     'what it gives back left out': 'Bind cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Otherwise, return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
     'hops never given': 'Bind text to cheer:\n    If hops is greater than 3, return "Rest!".\n    Otherwise, return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
+    'cheer broken': 'Bind voidable text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2) but void is "Keep going!".',
     'but void is in the wrong place': 'Bind voidable text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Return void.\nDone.\nState cast cheer on (5).\nState cast cheer on (2).\nBut void is "Keep going!".',
     'one hop each': 'Bind void to hop, given (the number times):\n    State "Hop {times}!".\nDone.\nCast hop on (3).\nCast hop on (2).',
     'hop counts from zero': 'Bind void to hop, given (the number times):\n    Define hops as 0.\n    While hops is less than times, repeat:\n        State "Hop {hops}!".\n        The hops becomes hops + 1.\n    Done.\nDone.\nCast hop on (3).\nCast hop on (2).',
@@ -585,7 +586,7 @@ const SAMPLES = {
     'fields without kinds': 'Define object carrot with (the size, the taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nDefine dinner as a new carrot { the size 4, the taste "soft" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".',
     'a colon after the object': 'Define object carrot with (the number size, the text taste):\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nDefine dinner as a new carrot { the size 4, the taste "soft" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".',
     'a carrot, not a new carrot': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a carrot { the size 9, the taste "crunchy" }.\nDefine dinner as a new carrot { the size 4, the taste "soft" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".',
-    'round brackets to make one': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot (the size 9, the taste "crunchy").\nDefine dinner as a new carrot { the size 4, the taste "soft" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".',
+    'parentheses to make one': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot (the size 9, the taste "crunchy").\nDefine dinner as a new carrot { the size 4, the taste "soft" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".',
     'filling in without the': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { size 9, taste "crunchy" }.\nDefine dinner as a new carrot { the size 4, the taste "soft" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".',
     'a taste without quote marks': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nDefine dinner as a new carrot { the size 4, the taste soft }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".',
     'the size as text': 'Define object carrot with (the number size, the text taste).\nDefine lunch as a new carrot { the size "9", the taste "crunchy" }.\nDefine dinner as a new carrot { the size 4, the taste "soft" }.\nState "Lunch is {lunch\'s size} long, and {lunch\'s taste}.".\nState "Dinner is {dinner\'s size} long, and {dinner\'s taste}.".',
@@ -614,6 +615,7 @@ const SAMPLES = {
     // Text (the garden)
     // Methods (the garden)
     'the method under a period': 'Define object carrot with (the number size, the text taste).\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
+    'a change with no method around it': 'Define object carrot with (the number size, the text taste):\n    One\'s size becomes one\'s size - 1.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size} long.".',
     'no Done for the carrot': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".',
     'a bite with no Cast': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nlunch\'s bite.\nlunch\'s bite.\nState "It is {lunch\'s size} long.".',
     'whose bite?': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast bite.\nCast bite.\nState "It is {lunch\'s size} long.".',
@@ -1187,7 +1189,13 @@ const COMMON_SAMPLES = {
     'a variable made with an equals sign': 'hops = 3\nState hops.',
     'a variable nobody defined': 'State hops.',
     'no period on the last line': 'State "Hi"',
-    'no period at the end of a line': 'Define hops as 2\nState hops.',
+    'no period at the end of a line': 'Define hops as 2\nThe hops becomes 3.',
+    'no colon at the end of a line': 'Define hops as 0.\nWhile hops is less than 3, repeat\n    The hops becomes hops + 1.\nDone.',
+    'a closing quote mark missing': 'State "Hi.\nState "Ho".',
+    'a bracket missing': 'Define hops as a series with (3, 5, 2.',
+    'a Done with nothing to close': 'State "Hi".\nDone.',
+    'an Otherwise with no If above it': 'Define hops as 2.\nIf hops is 3, state "Rest!".\nState hops.\nOtherwise, state "Go!".',
+    'a Return outside its function': 'Bind number to twice, given (the number hops):\n    Define total as hops * 2.\nDone.\nReturn total.',
     'more on a line than Cufet expected': 'State 2 3.',
     "another language's first word": 'Define hops as 2.\nIf hops is 2, state "a".\nElse, state "b".',
     'a misspelled first word': 'Defne x as 1.\nState x.',
@@ -1207,6 +1215,20 @@ test('the common slips: each is what its sample gets, where an exercise has noth
             `"${slip.case}": its sample got ${got.reaction ? `"${got.reaction.case}"` : 'no reaction'}
   it ${tried.outcome} with: ${tried.output.trim()}`);
     }
+});
+
+// Lesson 9 used to answer nearly every refusal here with where `but void is` goes.
+test('the common slips: a mark left out is what the rabbits talk about, whatever the exercise is for', () => {
+    const cheer = lessons.lesson9.steps.find(s => s.kind === 'exercise'), start = lessons.lesson9.steps.filter(s => s.kind === 'write').find(s => /Return void/.test(s.code)).code;
+    const right = start.replace(/on \(2\)\.$/, 'on (2) but void is "Keep going!".');
+    assert.ok(lessons.respond(cheer, attempt(right)).done, right);
+    for (const [code, wanted] of [
+        [right.replace('going!"', 'going!'), 'a closing quote mark missing'],
+        [right.replace('on (2)', 'on (2'), 'a bracket missing'],
+        [right.replace('hops):', 'hops)'), 'no colon at the end of a line'],
+    ]) assert.equal(lessons.respond(cheer, attempt(code)).reaction?.case, wanted, code);
+    const tasks = lessons.tasks.steps.find(s => s.kind === 'exercise');
+    assert.equal(lessons.respond(tasks, attempt(tasks.hints.at(-1)[0].answer.replace('as right:', 'as right'))).reaction?.case, 'no colon at the end of a line');
 });
 
 test('the Field Guide: every example says what its entry claims, and every page exists', () => {

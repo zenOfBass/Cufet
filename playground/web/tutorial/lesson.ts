@@ -212,7 +212,7 @@ export type Step =
     | { kind: 'strawberries'; are: 'green' | 'ripe' }
     /** Heads of lettuce in the ground between the rabbits. */
     | { kind: 'lettuces' }
-    /** An empty basket on the ground between the rabbits, or no basket any more. */
+    /** An empty basket on the ground between the rabbits, or no basket anymore. */
     | { kind: 'basket'; here: boolean }
     /**
      * A third rabbit hops in; the pile lands on the ground in front of it, thing by thing; and it tidies the

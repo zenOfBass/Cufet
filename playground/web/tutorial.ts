@@ -36,7 +36,7 @@ import { text } from './tutorial/text';
 import { FieldGuide } from './tutorial/field-guide';
 import { Characters } from './tutorial/characters';
 import { GardenMap } from './tutorial/map';
-import { doneSoFar, markDone } from './tutorial/map-rules';
+import { doneSoFar, markDone, whereToGoOn } from './tutorial/map-rules';
 import { Speaker, speak } from './tutorial/voice';
 import type { Key } from './tutorial/voice';
 import { guessIsRight, outputLines, respond, filesNamed, withoutFiles, runAfter } from './tutorial/judge';
@@ -1228,7 +1228,7 @@ function rememberFound(): void {
     }
 }
 
-/** Plays from the lesson the address names (`?lesson=2`), or the first, to the end. */
+/** Plays from lesson `number` to the end: the one the address names (`?lesson=2`), or the first not done yet. */
 async function playFrom(number: number): Promise<void> {
     rememberFound();
     const first = Math.max(0, LESSONS.findIndex(lesson => lesson.number === number));
@@ -1261,7 +1261,17 @@ async function playAt(lesson: Lesson): Promise<void> {
     await play(lesson);
 }
 
+/** Back in the garden, with the map open: nobody who has come the whole way starts over at lesson 1. */
+async function comeBack(): Promise<void> {
+    rememberFound();
+    element('lesson-title').textContent = 'The garden';
+    await characters.ground('garden');
+    await Promise.all([enter('hopper'), enter('grace')]);
+    await gardenMap.open();
+}
+
 const asked = new URLSearchParams(location.search);
 const garden = GARDEN.find(lesson => lesson.place === asked.get('at'));
-(garden ? playAt(garden) : playFrom(Number(asked.get('lesson') ?? 1)))
+const goOn = asked.has('lesson') ? Number(asked.get('lesson')) : whereToGoOn(doneSoFar(storage), LESSONS.map(lesson => lesson.number!));
+(garden ? playAt(garden) : goOn === 'garden' ? comeBack() : playFrom(goOn))
     .catch(e => console.error('the lesson stopped:', e));

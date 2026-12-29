@@ -321,6 +321,13 @@ public class ParserParityTests(ITestOutputHelper output, CompiledCufetParser com
         "If 2 is 2:\n    State \"a\".\nDone\nState \"b\".",
         "State \"Hi\"",
         "State 2 3.",
+        // The same, and a missing colon, above a line that starts with an article, which is read past (2026-12-28).
+        "Define hops as 0\nThe hops becomes hops + 1.",
+        "Define hops as 0.\nState hops\n\nThe hops becomes 2.",
+        "Define egg as 0\nAn egg becomes 2.",
+        "Define hops as 0.\nWhile hops is less than 3, repeat\n    The hops becomes hops + 1.\nDone.",
+        "Define hops as 0.\nState hops\nThe",
+        "Define hops as 0.\nState 2 the hops.",
         // A lexer refusal ending in a question takes no full stop after it (2026-11-22).
         "Stat \"Hello\".",
         // A name with a space in it, where `.`, `becomes` or `as` belonged — and `is` for

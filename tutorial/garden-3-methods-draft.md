@@ -183,13 +183,26 @@ Define lunch as a new carrot { the size 9, the taste "crunchy" }.
 
 1. **Grace:** Make the carrot's line end with a colon. The method goes underneath, and a `Done.` closes the carrot.
 2. **Hopper:** Inside, it's `Bind void to bite:`, and the carrot's own size is `one's size`!
-3. **Grace:** Here it is. Type it yourself: the whole program.
+3. **Grace:** Here it is. Type it yourself:
+
+   ```cufet
+   Define object carrot with (the number size, the text taste):
+       Bind void to bite:
+           One's size becomes one's size - 1.
+       Done.
+   Done.
+   Define lunch as a new carrot { the size 9, the taste "crunchy" }.
+   Cast lunch's bite.
+   Cast lunch's bite.
+   State "It is {lunch's size} long.".
+   ```
 
 ### Reactions
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
 | The method under a line that ends in a period | `Line 5, column 1: expected an instruction (like 'State …' or 'Define …'), but found the word 'Done'.` | **Grace:** To put a method inside the carrot, its line ends with a colon, not a period. |
+| The change straight in the carrot, with no `Bind` | `an object's body holds only 'Bind …', 'Get …' and 'Set …' definitions …` | **Grace:** That change goes in a method, and the method goes in the carrot: `Bind void to bite:`, with a `Done.` of its own. |
 | No `Done.` for the carrot | `Line 5, column 1: an object's body holds only 'Bind …', 'Get …' and 'Set …' definitions …` | **Grace:** The carrot needs its own `Done.`, after the method's. Two colons, two `Done.`s. |
 | `lunch's bite.` with no `Cast` | `Line 7, column 13: expected 'becomes', but found the mark '.'.` | **Hopper:** To make it do something, `Cast` it! `Cast lunch's bite.` |
 | `Cast bite.` | `That doesn't work: 'bite' isn't defined, so there is nothing to cast.` | **Grace:** Whose bite? `Cast lunch's bite.` |

@@ -238,7 +238,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Holes with no quote marks round them | **Hopper:** Holes only work inside quote marks! Put one at the start, and one at the end. |
 | A hole left open | **Grace:** One of your holes has no `}` to end it. |
 | All the places at once | **Hopper:** I can't dig in four places at once! Go through `spots` with `For each`, and ask about one `spot`. |
-| No loop through the places | **Grace:** There's no `spot` yet. The loop makes one each time round: `For each spot in spots, repeat:`. |
+| No loop through the places | **Grace:** There's no `spot` yet. The loop makes one each time around: `For each spot in spots, repeat:`. |
 | The place and the minutes, not in holes | **Hopper:** Put them both in holes, in one text! `"{spot}: {cast dig on (spot)} minutes"`. |
 | Dig changed, and refused | **Grace:** That's about `dig`, and Hopper's lines were right the way they were. Put them back, and write yours underneath. |
 | Nothing under the places | **Hopper:** That's only what I wrote! Go through `spots`, underneath. |

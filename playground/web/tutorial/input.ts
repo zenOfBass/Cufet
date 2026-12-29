@@ -232,7 +232,7 @@ export const input: Lesson = {
                 {
                     case: "asking after a void that's gone",
                     when: a => refusedSaying(a, 'compare a text to a void') || refusedSaying(a, 'compare a number to a void'),
-                    lines: [grace("It can't be `void` any more: your `but void is` has already put something in its place. So there's nothing to ask.")],
+                    lines: [grace("It can't be `void` anymore: your `but void is` has already put something in its place. So there's nothing to ask.")],
                 },
                 {
                     case: 'the input converted',

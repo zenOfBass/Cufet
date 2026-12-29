@@ -265,9 +265,9 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Nothing said of what came | **Hopper:** So what *came?* It never said! |
 | The first thing missed | **Hopper:** It never said the *first* one! And that one's *mine!* **Grace:** Say what `arrival` is first, and then ask for the next delivery. |
 | The first thing said twice | **Hopper:** *Two* boots? **Grace:** The loop says the first thing too, so it doesn't need saying before. |
-| A delivery asked for and not kept | **Grace:** Every time it says `the delivery from water`, another thing comes out. Ask once each time round, and keep it in `arrival`. |
+| A delivery asked for and not kept | **Grace:** Every time it says `the delivery from water`, another thing comes out. Ask once each time around, and keep it in `arrival`. |
 | Void said at the end | **Hopper:** *Void?* I'm not eating *that!* **Grace:** Ask whether `arrival` is `void` before you say it. |
-| Only the first thing | **Hopper:** That's only *one!* **Grace:** It has to go round again, for as long as `arrival` is not `void`. That's a `While`. |
+| Only the first thing | **Hopper:** That's only *one!* **Grace:** It has to go around again, for as long as `arrival` is not `void`. That's a `While`. |
 | Some of it left in the water | **Hopper:** That's not *all* of it! |
 | Taken out one by one | **Grace:** That's right for three things. But if the rabbit sent four, one would go right by. Use a loop that goes on until there's nothing left. |
 | Closed from down here | **Grace:** You shut the gate from down here, and the rabbit might not be done yet. It knows when that's all, so `Close water.` goes in its task. |

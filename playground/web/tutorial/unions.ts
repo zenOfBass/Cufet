@@ -201,7 +201,7 @@ export const unions: Lesson = {
                 {
                     case: 'no loop yet',
                     when: a => refusedSaying(a, "'answer' isn't defined") && !loops(added(a.code)),
-                    lines: [grace("There's no `answer` yet. The loop makes one each time round: `For each answer in answers, repeat:`.")],
+                    lines: [grace("There's no `answer` yet. The loop makes one each time around: `For each answer in answers, repeat:`.")],
                 },
                 {
                     case: 'the union taken out',

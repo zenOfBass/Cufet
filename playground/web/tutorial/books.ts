@@ -53,7 +53,7 @@ export const books: Lesson = {
         {
             kind: 'say', lines: [
                 grace("The farmer's left ten radishes on the path, Hopper."),
-                hopper("Quick! Let's hide them under the hedge before he comes back!"),
+                hopper("Quick! Let's hide them under the hedge before the farmer comes back!"),
                 grace('How many can you carry at once?'),
                 hopper('*Mmf mmf mmf mmf!*'),
                 grace('...He says four.'),
@@ -94,7 +94,7 @@ export const books: Lesson = {
             ],
             after: [
                 hopper("The ceiling's the part of a burrow you bump your ears on. Always *up!*"),
-                grace("`math's` says which book you're asking. What you're asking about goes in the round brackets."),
+                grace("`math's` says which book you're asking. What you're asking about goes in the parentheses."),
             ],
         },
 
@@ -148,7 +148,7 @@ export const books: Lesson = {
         {
             kind: 'say', lines: [
                 hopper('Ten radishes, seven turnips, *and* thirteen onions!'),
-                grace('Three piles, and he could be back any minute.'),
+                grace('Three piles, and the farmer could be back any minute.'),
                 grace('How many trips is each one, friend? Hopper still carries four at a time.'),
                 hopper('*Mmf!*'),
             ],
@@ -160,7 +160,7 @@ export const books: Lesson = {
             done: a => sameWords(a, GOAL) && asksTheBook(a),
             hints: [
                 [grace('You need the book for every pile. So pull it first, and put the whole `For each` inside, before its `Done.`')],
-                [hopper("Each time round, it's `math's ceiling of (pile / 4)`! Four to a trip!")],
+                [hopper("Each time around, it's `math's ceiling of (pile / 4)`! Four to a trip!")],
                 [grace('Here it is. Type it yourself, under my line:',
                     "Pull a book on math.\n    For each pile in piles, repeat:\n        State math's ceiling of (pile / 4).\n    Done.\nDone.")],
             ],
@@ -265,7 +265,7 @@ export const books: Lesson = {
                 {
                     case: 'no of after the ceiling',
                     when: a => a.outcome === 'refused' && /\bceiling\b(?!\s+of\b)/i.test(withoutTexts(a.code)) && !/\bcast\b/i.test(withoutTexts(a.code)),
-                    lines: [grace("There's an `of` after it, and then the sum in round brackets: `math's ceiling of (pile / 4)`.")],
+                    lines: [grace("There's an `of` after it, and then the sum in parentheses: `math's ceiling of (pile / 4)`.")],
                 },
                 {
                     case: 'something the book does not have',
@@ -280,7 +280,7 @@ export const books: Lesson = {
                 {
                     case: 'no loop through the piles',
                     when: a => refusedSaying(a, "'pile' isn't defined") && !loops(added(a.code)),
-                    lines: [grace("There's no `pile` yet. The loop makes one each time round: `For each pile in piles, repeat:`.")],
+                    lines: [grace("There's no `pile` yet. The loop makes one each time around: `For each pile in piles, repeat:`.")],
                 },
                 {
                     case: 'another sign for dividing',
@@ -348,7 +348,7 @@ export const books: Lesson = {
                 {
                     case: 'divided outside the brackets',
                     when: a => numbersSaid(a) === '2.5 / 1.75 / 3.25' && usesCeiling(a.code),
-                    lines: [grace('Half trips again! The book only got the pile, and you divided after. Put the whole sum in the round brackets: `(pile / 4)`.')],
+                    lines: [grace('Half trips again! The book only got the pile, and you divided after. Put the whole sum in the parentheses: `(pile / 4)`.')],
                 },
                 {
                     case: 'half trips',
@@ -403,7 +403,7 @@ export const books: Lesson = {
                 {
                     case: 'the radishes three times',
                     when: a => numbersSaid(a) === '3 / 3 / 3',
-                    lines: [grace("That's the radishes, three times over. Ask about `pile`, and it'll be a different one each time round.")],
+                    lines: [grace("That's the radishes, three times over. Ask about `pile`, and it'll be a different one each time around.")],
                 },
                 {
                     case: 'part of a trip left over',
