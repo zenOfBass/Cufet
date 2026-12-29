@@ -261,7 +261,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Things typed out | **Hopper:** You *typed* that! What if it sends a *carrot?* **Grace:** Say `arrival`, whatever it is. |
 | Closed after the loop | **Grace:** The loop waits for the `Close`, and the `Close` waits for the loop. It goes in the rabbit's task, after the last `Send`. |
 | Never closed | **Hopper:** It's still *waiting!* **Grace:** Nobody said that was all. In the task, after the last `Send`, `Close water.` |
-| The question the wrong way round | **Grace:** `arrival` is a boot, so it isn't `void`, and the loop never starts. It should go on while `arrival` is *not* `void`. |
+| The question the wrong way around | **Grace:** `arrival` is a boot, so it isn't `void`, and the loop never starts. It should go on while `arrival` is *not* `void`. |
 | Nothing said of what came | **Hopper:** So what *came?* It never said! |
 | The first thing missed | **Hopper:** It never said the *first* one! And that one's *mine!* **Grace:** Say what `arrival` is first, and then ask for the next delivery. |
 | The first thing said twice | **Hopper:** *Two* boots? **Grace:** The loop says the first thing too, so it doesn't need saying before. |

@@ -196,7 +196,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | How many, and not which | **Hopper:** That's how *many!* Which bush do we *go* to? |
 | Nothing said about the bushes | **Hopper:** So which one *is* it? It never said! |
 | The right bush counted wrong | **Grace:** The right bush has 1, 4 and 2 on its branches. Is that what the second task adds up? |
-| The bush with fewer | **Grace:** There are 5 on the left one, and 7 on the right one. So that's the one with *fewer!* It's the wrong way round. |
+| The bush with fewer | **Grace:** There are 5 on the left one, and 7 on the right one. So that's the one with *fewer!* It's the wrong way around. |
 | The bush typed out | **Hopper:** You just *said* right! **Grace:** It would say that even if the left one had more. Compare what they gave back, with an `If`. |
 | Compared with a number typed in | **Grace:** You put that number in yourself. Compare what one of them gave back with what the other one did. |
 | Only one waited for | **Grace:** It only asked one of them. To know which bush has more, it needs what they *both* gave back. |

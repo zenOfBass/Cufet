@@ -332,7 +332,7 @@ export const channels: Lesson = {
                     lines: [hopper("It's still *waiting!*"), grace("Nobody said that was all. In the task, after the last `Send`, `Close water.`")],
                 },
                 {
-                    case: 'the question the wrong way round',
+                    case: 'the question the wrong way around',
                     when: a => a.outcome === 'ran' && cameOut(a) === '' && /\bWhile\s+(?:the\s+)?arrival\s+is\s+void\b|\bIf\s+(?:the\s+)?arrival\s+is\s+void\b/i.test(withoutTexts(a.code)),
                     lines: [grace("`arrival` is a boot, so it isn't `void`, and the loop never starts. It should go on while `arrival` is *not* `void`.")],
                 },

@@ -42,7 +42,9 @@ const comesFromTheSign = (code: string) => {
 };
 /** What the player typed in quote marks, without the holes. */
 const typedTexts = (code: string) => (code.match(/"[^"\n]*"/g) ?? []).map(typed => typed.replace(/\{[^{}]*\}/g, ' '));
-const right = (a: Attempt) => saysIt(a) && comesFromTheSign(a.code);
+/** Cut at the word, or swapped for nothing: the task is about `not`, and splitting at every space never mentions it (play-tested). */
+const cutsTheWord = (code: string) => typedTexts(code.replace(/\bsign\s+as\s+"[^"\n]*"/i, '')).some(typed => /\bnot\b/i.test(typed));
+const right = (a: Attempt) => saysIt(a) && comesFromTheSign(a.code) && cutsTheWord(a.code);
 
 export const text: Lesson = {
     place: 'text',
@@ -274,6 +276,11 @@ export const text: Lesson = {
                     case: 'only one piece',
                     when: a => sameWords(a, ['Do']) || sameWords(a, ['feed the rabbits']),
                     lines: [hopper("That's one piece! Now put the other one with it, using `joined to`.")],
+                },
+                {
+                    case: 'cut at every space',
+                    when: a => saysIt(a) && comesFromTheSign(a.code) && !cutsTheWord(a.code),
+                    lines: [grace("Right words, and they all came out of the sign! But that's a lot of pieces. Cut it at the one word that's in the way, `not`, and there are only two to join.")],
                 },
                 {
                     case: 'half the sign typed again',

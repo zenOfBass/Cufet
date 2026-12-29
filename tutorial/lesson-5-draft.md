@@ -141,6 +141,7 @@ Keep going!
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| Asks whether hops is 2, with the sides swapped | Runs, prints the right words, but isn't done | **Hopper:** Right for two hops! But you changed my question. I only rest after *three*: `If hops is 3`. |
 | `State "Rest!" when hops is 3, otherwise "Keep going!".` | Runs, prints the right thing | **Done.** **Grace:** `when` and `otherwise`, all in one line. That's another way to choose, and it works just as well. |
 | `Otherwise state "Keep going!".` | `Line 4, column 11: Cufet needs a comma or a colon before 'state': …` | **Grace:** `Otherwise` needs a comma after it, the same as the `If` line. |
 | `Else, state "Keep going!".` | `Line 4, column 1: 'Else' isn't a word Cufet knows to start a line with. Cufet says 'Otherwise'.` | **Hopper:** Some languages say "else". Cufet says `Otherwise`. |
@@ -230,6 +231,7 @@ Keep going!
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
 | Only `State "Keep going!".` after the first line | Prints the right line, but isn't done | **Hopper:** That always says "Keep going!" Put the `If` and the `Otherwise` back, and change only the first line. |
+| Leaves `hops` at 5, and adds `The hops becomes 2.` | Prints the right line, but isn't done | **Grace:** That works! But the first line still says five. Change that one, to `Define hops as 2.`, and leave the rest as it was. |
 | Leaves `hops` at 5 and changes the question | Prints the right line, but isn't done | **Grace:** Right words! But leave the question as it was. Change only the first line, to `Define hops as 2.` |
 | Changes the first line, and the question too | Prints the right line, but isn't done | **Grace:** Right words! But the question changed too. Ask whether hops `is greater than 3` again, and let the first line be the only new one. |
 | The `Otherwise` line gone | Runs, prints nothing | **Grace:** It didn't say anything! The `Otherwise` line is gone. Put it back under the `If`. |
@@ -270,7 +272,7 @@ Keep going!
 | `If hops is 5, ...` | Prints the right thing for 5 and 2, but isn't done | **Hopper:** It works for five and two. But if I hop six times, it says "Keep going!" when I'm tired! Ask whether it's *greater than* three. |
 | No period on the end | `this line needs a period at the end. The file ended before one came.` | **Grace:** Every instruction ends with a period, even an `If`. |
 | The `If` with no `Otherwise` | Runs, prints `Rest!`, but isn't done | **Grace:** That's right for five hops. But after only two, it wouldn't say anything. Add the `Otherwise`. |
-| "Rest!" and "Keep going!" the wrong way round | Runs, prints `Keep going!` | **Hopper:** Five hops, and it wants me to keep going? Check which words go with which side! |
+| "Rest!" and "Keep going!" the wrong way around | Runs, prints `Keep going!` | **Hopper:** Five hops, and it wants me to keep going? Check which words go with which side! |
 
 ## Before the lesson ends
 

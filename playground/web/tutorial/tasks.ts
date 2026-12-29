@@ -256,7 +256,7 @@ export const tasks: Lesson = {
                 {
                     case: "only the task's name",
                     when: a => refusedSaying(a, "a task's name is only used to wait for it"),
-                    lines: [grace("That's only what the task is called. What it gives back is `the awaited result of left`.")],
+                    lines: [grace("That's only what the task is called. For what it gives back, put `the awaited result of` in front.")],
                 },
                 {
                     case: "a variable with a task's name",
@@ -317,7 +317,7 @@ export const tasks: Lesson = {
                 {
                     case: 'the bush with fewer',
                     when: saysLeft,
-                    lines: [grace("There are 5 on the left one, and 7 on the right one. So that's the one with *fewer!* It's the wrong way round.")],
+                    lines: [grace("There are 5 on the left one, and 7 on the right one. So that's the one with *fewer!* It's the wrong way around.")],
                 },
                 {
                     case: 'the bush typed out',

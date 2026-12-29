@@ -340,6 +340,15 @@ export const files: Lesson = {
                     ],
                 },
                 {
+                    // With a line left over from an earlier try, two mornings on one line come to one too few (play-tested).
+                    case: 'two mornings on one line',
+                    when: a => usesAFile(a.code) && days(a)[0] === morning(a) - 1 && appends(a.code) && !texts(a.code).some(text => text.includes('\\n')),
+                    lines: [
+                        hopper("That's one too *few!* I'm awake, so today counts!"),
+                        grace('Two of the mornings are on the same line, so they count as one. End what you add with `\\n`, and the next one gets a line of its own.'),
+                    ],
+                },
+                {
                     case: 'counted before adding',
                     when: a => usesAFile(a.code) && days(a)[0] === morning(a) - 1,
                     lines: [

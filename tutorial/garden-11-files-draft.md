@@ -233,6 +233,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Ripe on the wrong day | **Hopper:** They're *RIPE!* **Grace:** They're green, Hopper. It should only say that when the number of mornings is 3. |
 | The third day, and the If said no | **Hopper:** It's the third day, and it didn't say they're *ripe!* **Grace:** Your `If` said no. Look at what it asks: it should be true when the number of mornings is 3. |
 | The third day, and it never said so | **Hopper:** It's the third day, and it didn't say they're *ripe!* **Grace:** Add an `If` for that: `If the number of mornings is 3`. Then we'll start again from the first day, and see. |
+| Two mornings on one line | **Hopper:** That's one too *few!* I'm awake, so today counts! **Grace:** Two of the mornings are on the same line, so they count as one. End what you add with `\n`, and the next one gets a line of its own. |
 | Counted before adding | **Hopper:** That's one too *few!* I'm awake, so today counts! **Grace:** It counted the lines before it added today's. Add the line first, and then count. |
 | The letters counted | **Grace:** That counts the letters in the file. We want the lines: `read all lines from the file`, and then `the number of` them. |
 | Read before there is a file | **Grace:** On the first morning there's no file yet, so there's nothing to read. `Append` makes one if it isn't there. So add the line first, and then read. |

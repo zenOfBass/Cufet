@@ -262,7 +262,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | A name and a tug with no 's | **Hopper:** It's *my* tug, so it needs an `'s`: `hopper's tug`! |
 | Nobody's tug | **Grace:** *Whose* tug? There are two of them: `hopper's tug`, and `grace's tug`. |
 | A tug with no cast | **Hopper:** A `tug` is a function, so it needs a `cast`: `cast hopper's tug on (turn)`! |
-| The tug of somebody | **Grace:** With a function, it's said the other way round: `cast hopper's tug on (turn)`. |
+| The tug of somebody | **Grace:** With a function, it's said the other way around: `cast hopper's tug on (turn)`. |
 | A tug with no on | **Grace:** The turn goes after an `on`: `cast hopper's tug on (turn)`. |
 | A tug on no turn | **Hopper:** On *which* turn? It matters! `cast hopper's tug on (turn)`. |
 | A curly mark in hopper's | **Hopper:** That mark's the curly kind! Cufet needs the straight one: `hopper's`. |

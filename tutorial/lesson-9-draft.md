@@ -187,7 +187,7 @@ void
 | `but void "Keep going!"`, no `is` | `Line 6, column 34: expected 'is', but found the text "Keep going!".` | **Grace:** It's `but void is`, with "is". |
 | `or "Keep going!"` | `That doesn't work: 'or' needs both sides to be the same kind of thing.` and more | **Grace:** `or` is for questions. For nothing, it's `but void is`. |
 | `but void is 0` | `That doesn't work: the default value is a number, but the voidable holds text.` and more | **Hopper:** `cheer` gives back text, so what you use instead has to be text too! |
-| The two casts the other way round | Runs, prints `Keep going!` first | **Hopper:** They swapped places! Five hops first, and then two. |
+| The two casts the other way around | Runs, prints `Keep going!` first | **Hopper:** They swapped places! Five hops first, and then two. |
 | `but void is` on the first cast | Runs, prints `Rest!`, then `void` | **Grace:** Right words, on the wrong line. The first cast has something to give back. It's the second one that gives back nothing. |
 | Handles the `void` with an `If`, or says the words by hand | Prints the right lines, but isn't done | **Grace:** That says the right thing. But this one's for trying `but void is`: put it after the second cast, with what to say instead. |
 | Changes `Return void.` to `Return "Keep going!".` | Prints the right lines, but isn't done | **Grace:** That works, but `cheer` was meant to stay as it is. Say what to use at the last line instead. |
@@ -240,19 +240,20 @@ Hop 2!
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| The first hops written out, and a loop for the rest | Runs, prints the right hops, but isn't done | **Grace:** Right hops, for three and for two. But ask `hop` for one, and it says the ones you wrote out, too. Let the loop say all of them, with a hole for the number. |
 | `Bind number to hop, …` | `That doesn't work: 'hop' is declared to give back a number, but it can reach its end without returning one.` and more | **Grace:** `hop` doesn't give anything back. That's `void`. |
 | `State cast hop on (3).` | `That doesn't work: 'hop' gives nothing back — it can't be used as a value.` and more | **Hopper:** `hop` says its own hops! Cast it on its own line, no `State`. |
-| `While hops is less than 3, …` | Prints three hops twice | **Hopper:** That's always three! Use `times`, so it hops as many as you ask. |
+| `While hops is less than 3, …` | Prints three hops twice | **Hopper:** That's always three! `hop` is *given* a number, so hop that many. |
 | Only one `Done.` | `this 'Bind' opens a block, and the file ended before its 'Done.'.` and more | **Hopper:** Two colons, two `Done.`s: one for the loop, one for the function. |
 | No function: the hops written out by hand | Prints the right lines, but isn't done | **Grace:** Right lines, but the task was `hop`. Put it in a `Bind`. |
 | No loop: just `State "Hop {times}!".` | Runs, prints `Hop 3!`, then `Hop 2!` | **Hopper:** That's only one hop each time! Count up from one, with a loop, like my hop counter. |
-| Every hop typed out inside `hop`, with an `If` for the third | Prints the right lines, but isn't done | **Grace:** Right hops, for three and for two. But ask `hop` for ten, and it can't get there. Count up to `times`, with a loop. |
+| Every hop typed out inside `hop`, with an `If` for the third | Prints the right lines, but isn't done | **Grace:** Right hops, for three and for two. But ask `hop` for ten, and it can't get there. Count up to the number it's given, with a loop. |
 | `State` before `becomes` | Runs, prints `Hop 0!` first | **Hopper:** Hop zero? Count the hop before you say it. |
 | Counts down from `times` | Runs, prints the hops backwards | **Hopper:** You're counting down! That's for rockets. Hops go up, from one. |
 | A `Return` inside `hop` | `That doesn't work: this function is declared void — it gives nothing back.` and more | **Grace:** `hop` gives nothing back, so it doesn't need a `Return`. Take that line out. |
 | `Define hops as 0.` above the `Bind` | `That doesn't work: 'hops' is a top-level value, but function and method bodies can't see top-level data.` and more | **Grace:** `hop` can't see what's outside it. Move that `Define` inside, under the `Bind` line. |
 | `Bind hop, given (the number times):` | `expected 'to', but found the mark ','.` | **Grace:** First what it gives back, then its name: `Bind void to hop`. |
-| `For each n in times, repeat:` | `That doesn't work: times is a number, not a series.` and more | **Grace:** `times` is one number, so there's nothing in it to go through. Count up to it with `While`. |
+| `For each n in times, repeat:` | `That doesn't work: times is a number, not a series.` and more | **Grace:** What `hop` is given is one number, so there's nothing in it to go through. Count up to it with `While`. |
 | No `given` at all | `That doesn't work: 'times' isn't defined.` and more | **Grace:** `hop` has to say what it needs: `given (the number times)`. |
 
 ## Before the lesson ends

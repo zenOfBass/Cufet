@@ -26,6 +26,9 @@ const asksForOne = (code: string) => /\b(?:If|when)\s+hops\s+is\s+\d+\s*[,:]/i.t
 /** Three hops or fewer to start with, which is the next exercise's: the answer is then the other side's. */
 const startsLow = (code: string) => /^\s*Define\s+hops\s+as\s+[0-3]\s*\./im.test(plainly(code));
 
+/** Hopper's question is still there, one way or the other: is it three? */
+const asksAboutThree = (code: string) => /\b(?:If|when)\s+(?:hops\s+(?:is|=)\s+(?:not\s+)?(?:equal\s+to\s+)?3\b|3\s+(?:is|=)\s+(?:not\s+)?hops\b)/i.test(plainly(code));
+
 const OTHER_WAY = ['Hop 2!', 'Keep going!'];
 const TIRED = ['Rest!'];
 const NOT_TIRED = ['Keep going!'];
@@ -100,7 +103,7 @@ export const lesson5: Lesson = {
         {
             kind: 'exercise',
             goal: OTHER_WAY,
-            done: a => sameWords(a, OTHER_WAY) && /^\s*Otherwise\b/im.test(a.code),
+            done: a => sameWords(a, OTHER_WAY) && /^\s*Otherwise\b/im.test(a.code) && asksAboutThree(a.code),
             hints: [
                 [hopper('Start a new line under the `If`, with the word `Otherwise`.')],
                 [grace('After `Otherwise`, a comma, then `state` and the words, just like the `If` line.')],
@@ -109,7 +112,7 @@ export const lesson5: Lesson = {
             reactions: [
                 {
                     case: 'when for Otherwise',
-                    when: a => sameWords(a, OTHER_WAY) && usesWhen(a.code),
+                    when: a => sameWords(a, OTHER_WAY) && usesWhen(a.code) && asksAboutThree(a.code),
                     lines: [grace("`when` and `otherwise`, all in one line. That's another way to choose, and it works just as well.")],
                     done: true,
                 },
@@ -127,6 +130,11 @@ export const lesson5: Lesson = {
                     case: 'Otherwise above the If',
                     when: a => refusedSaying(a, "'Otherwise' has to come straight after an 'If'"),
                     lines: [grace('`Otherwise` only makes sense after an `If`. Move it below.')],
+                },
+                {
+                    case: 'the question changed for the Otherwise',
+                    when: a => sameWords(a, OTHER_WAY) && (/^\s*Otherwise\b/im.test(a.code) || usesWhen(a.code)),
+                    lines: [hopper("Right for two hops! But you changed my question. I only rest after *three*: `If hops is 3`.")],
                 },
                 {
                     case: 'If hops is not',
@@ -277,6 +285,11 @@ export const lesson5: Lesson = {
                     case: 'the deciding gone',
                     when: a => sameWords(a, NOT_TIRED) && !decides(a.code) && !usesWhen(a.code),
                     lines: [hopper('That always says "Keep going!" Put the `If` and the `Otherwise` back, and change only the first line.')],
+                },
+                {
+                    case: 'two hops, further down',
+                    when: a => sameWords(a, NOT_TIRED) && !startsLow(a.code) && decides(a.code) && !asksForOne(a.code) && !wrongNumber(a.code),
+                    lines: [grace('That works! But the first line still says five. Change that one, to `Define hops as 2.`, and leave the rest as it was.')],
                 },
                 {
                     case: 'the question changed instead',

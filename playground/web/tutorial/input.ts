@@ -322,14 +322,14 @@ export const input: Lesson = {
                     lines: [grace("It says the taking away out loud, and doesn't do it. Put all of it in the curly brackets: `{6 - wanted}`.")],
                 },
                 {
-                    case: 'taken away the wrong way round',
+                    case: 'taken away the wrong way around',
                     when: a => lastNumber(to(a, '2')) === -4,
                     lines: [grace("If you answer 2, it says minus four! There are 6, and it's what you want that comes off: `6 - wanted`.")],
                 },
                 {
-                    case: 'only six, the wrong way round',
+                    case: 'only six, the wrong way around',
                     when: a => onlySix(to(a, '2')) && !onlySix(to(a, '7')),
-                    lines: [hopper("It's the wrong way round! It should only say that if you want *more* than six!")],
+                    lines: [hopper("It's the wrong way around! It should only say that if you want *more* than six!")],
                 },
                 {
                     case: 'only six, whatever the answer',

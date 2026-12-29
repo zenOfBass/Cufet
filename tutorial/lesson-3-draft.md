@@ -164,6 +164,7 @@ run it again." The player changes the first line and presses Run. Done when the 
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| `${answer}` | Runs, prints `The answer is $169.` | **Grace:** The `$` got said, too! A hole is only the curly brackets, with the name inside. |
 | Changes the hole to `{169}` instead | Runs, prints `The answer is 169.`, but isn't done | **Grace:** That's the right sentence, but now the hole doesn't follow the variable. Put `{answer}` back and change only the first line. |
 | Renames it: `Define result as 13 * 13.`, and `{result}` | Runs, prints the right sentence, but isn't done | **Grace:** That works, and the hole follows the new name. But only the math had to change. Call it `answer` again, so Hopper can find it. |
 | `Define answer as 169.` | Runs, prints the right sentence, but isn't done | **Grace:** That's the right number, but you worked it out yourself. Write `13 * 13`, and let Cufet do the work. |
@@ -203,6 +204,7 @@ The answer is 49.
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| `${answer}` | Runs, prints `The answer is $49.` | **Grace:** The `$` got said, too! A hole is only the curly brackets, with the name inside. |
 | No period in the sentence: `State "The answer is {answer}".` | Runs, prints `The answer is 49`, and is done | **Grace:** You've got it! One small thing: my sentence has a period of its own, inside the quote marks. The period at the very end is for Cufet, and it never gets said. |
 | No variable: `State "The answer is 49.".` | Runs, prints the right sentence, but isn't done | **Grace:** Right sentence! But this one needs a variable, so we can use the answer again. Keep `7 * 7` as `answer` first. |
 | `Define answer as 49.` | Runs, prints the right sentence, but isn't done | **Grace:** That's the right number, but you worked it out yourself. Write `7 * 7`, and let Cufet do the work. |

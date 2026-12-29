@@ -190,7 +190,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | The pile in the basket | **Hopper:** The whole pile won't *fit!* Go through it, and put the beans in one at a time. |
 | A basket that says nothing about what goes in it | **Grace:** There's nothing in it yet, so say what will be: `a series of text`. |
 | A series with nothing | **Grace:** A series with nothing in it says what it will hold: `a series of text`. |
-| The basket put in the bean | **Hopper:** You're putting the basket in the *bean!* **Grace:** The other way round: `insert thing into basket`. |
+| The basket put in the bean | **Hopper:** You're putting the basket in the *bean!* **Grace:** The other way around: `insert thing into basket`. |
 | A basket for one thing | **Grace:** A basket has to hold more than one thing, so make it a series: `Define basket as a series of text.` |
 | A second basket | **Grace:** You already have one of those. `Define` makes a new one. To put something in the one you have, use `Insert`. |
 | A basket for something else | **Grace:** Everything in the pile is a text, so the basket has to hold text: `a series of text`. |

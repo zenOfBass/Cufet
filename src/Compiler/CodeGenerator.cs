@@ -1952,16 +1952,16 @@ public sealed partial class CodeGenerator
             {
                 if (TaskCaptures.WriteIsObservable(_program, lts.Body, c))
                     throw new CompilerException(
-                        $"this task changes '{c}', which it captured from outside the task. A task gets its own copy of " +
-                        $"everything it captures — captures cross a thread boundary — so the change would not be visible " +
-                        $"outside the task, and two tasks changing it at once would race. Send the result back through a " +
-                        $"channel, or return it from a named task and await it.");
+                        $"this task changes '{c}', which was made outside the task. A task gets its own copy of whatever " +
+                        $"it uses from outside, so the change would be made to the copy, and nothing outside would see " +
+                        $"it. Give the new value back with 'Return', and ask for it with 'the awaited result of …'. Or " +
+                        $"send it through a channel.");
 
                 // Nothing outside the task ever looks at it, so the two backends cannot be told
                 // apart here: the write lands on the enclosing binding interpreted and on the
                 // task's own copy compiled, and either way nobody reads the result.
                 Diagnostics.Warn(
-                    $"this task changes '{c}', which it captured from outside the task, and nothing outside the task " +
+                    $"this task changes '{c}', which was made outside the task, and nothing outside the task " +
                     $"reads '{c}' afterwards — so the change is discarded. A task gets its own copy of everything it " +
                     $"captures. If the new value was meant to be seen, send it back through a channel, or return it " +
                     $"from a named task and await it.",

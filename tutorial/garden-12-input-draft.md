@@ -177,8 +177,8 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | The answer said back | **Grace:** It read your answer. Now make a number out of it, and work out how many are left. |
 | Answered, and nothing said | **Hopper:** So how many are *left?* It never said! |
 | The taking away said out loud | **Grace:** It says the taking away out loud, and doesn't do it. Put all of it in the curly brackets: `{6 - wanted}`. |
-| Taken away the wrong way round | **Grace:** If you answer 2, it says minus four! There are 6, and it's what you want that comes off: `6 - wanted`. |
-| Only six, the wrong way round | **Hopper:** It's the wrong way round! It should only say that if you want *more* than six! |
+| Taken away the wrong way around | **Grace:** If you answer 2, it says minus four! There are 6, and it's what you want that comes off: `6 - wanted`. |
+| Only six, the wrong way around | **Hopper:** It's the wrong way around! It should only say that if you want *more* than six! |
 | Only six, whatever the answer | **Hopper:** If you answer 2, it says there are only six! There's *plenty!* **Grace:** It should only say that when the answer's more than 6. |
 | How many you want, not how many are left | **Grace:** That's how many you want. We need to know how many are left: `6 - wanted`. |
 | How many are left typed in | **Grace:** That's right for 2, but it says the same for 5. Work it out from the answer, in curly brackets: `{6 - wanted}`. |

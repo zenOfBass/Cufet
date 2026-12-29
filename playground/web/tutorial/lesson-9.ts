@@ -2,7 +2,7 @@
 // tutorial/lesson-9-draft.md's, and that file is where they are agreed; change them there first,
 // then here.
 
-import { markMissing, outputLines, sameWords, words } from './judge';
+import { markMissing, outputLines, sameWords, typesOut, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -206,7 +206,7 @@ export const lesson9: Lesson = {
             kind: 'exercise',
             task: 'Write a function called `hop` above the two casts. Given a number, it says that many hops, from "Hop 1!", and gives nothing back.',
             goal: FIVE_HOPS,
-            done: a => sameWords(a, FIVE_HOPS) && hopIsAVoidFunction(a.code) && loops(a.code),
+            done: a => sameWords(a, FIVE_HOPS) && hopIsAVoidFunction(a.code) && loops(a.code) && !typesOut(a.code, FIVE_HOPS),
             hints: [
                 [grace('It starts `Bind void to hop, given (the number times):`')],
                 [hopper("Inside, it's the hop counter from lesson 6. But stop at `times`, not at 3!")],
@@ -227,7 +227,7 @@ export const lesson9: Lesson = {
                 {
                     case: 'always three hops',
                     when: a => lines(a).join(' ') === 'Hop 1! Hop 2! Hop 3! Hop 1! Hop 2! Hop 3!',
-                    lines: [hopper("That's always three! Use `times`, so it hops as many as you ask.")],
+                    lines: [hopper("That's always three! `hop` is *given* a number, so hop that many.")],
                 },
                 {
                     case: 'only one Done',
@@ -242,7 +242,13 @@ export const lesson9: Lesson = {
                 {
                     case: 'hop without a loop',
                     when: a => sameWords(a, FIVE_HOPS) && hopIsAVoidFunction(a.code) && !loops(a.code),
-                    lines: [grace("Right hops, for three and for two. But ask `hop` for ten, and it can't get there. Count up to `times`, with a loop.")],
+                    lines: [grace("Right hops, for three and for two. But ask `hop` for ten, and it can't get there. Count up to the number it's given, with a loop.")],
+                },
+                {
+                    // A loop only for the fourth and on: right for three and two, and wrong for one (play-tested).
+                    case: 'the first hops written out',
+                    when: a => sameWords(a, FIVE_HOPS) && hopIsAVoidFunction(a.code) && typesOut(a.code, FIVE_HOPS),
+                    lines: [grace("Right hops, for three and for two. But ask `hop` for one, and it says the ones you wrote out, too. Let the loop say all of them, with a hole for the number.")],
                 },
                 {
                     case: 'one hop each',
@@ -277,7 +283,7 @@ export const lesson9: Lesson = {
                 {
                     case: 'For each in a number',
                     when: a => refusedSaying(a, 'is a number, not a series'),
-                    lines: [grace('`times` is one number, so there\'s nothing in it to go through. Count up to it with `While`.')],
+                    lines: [grace('What `hop` is given is one number, so there\'s nothing in it to go through. Count up to it with `While`.')],
                 },
                 {
                     case: 'times never given',

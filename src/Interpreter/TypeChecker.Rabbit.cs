@@ -117,14 +117,13 @@ public sealed partial class TypeChecker
             if (lts.Binder == null && TaskCaptures.MayMutate(lts.Body, captured)
              && TaskCaptures.WriteIsObservable(_wholeProgram, lts.Body, captured))
                 throw TypeError(
-                    $"this task changes '{captured}', which it captured from outside the task",
-                    "A task gets its own copy of everything it captures, because captures cross a "
-                  + "thread boundary — so the change would not be visible outside, and two tasks "
-                  + "changing it at once would race",
+                    $"this task changes '{captured}', which was made outside the task",
+                    "A task gets its own copy of whatever it uses from outside, so the change would be "
+                  + "made to the copy, and nothing outside would see it",
                     lts.Line, lts.Column,
                     $"change '{captured}' from inside a task",
-                    $"Send the result back through a channel, or return it from a named task and "
-                  + $"await it.");
+                    "Give the new value back with 'Return', and ask for it with 'the awaited result of …'. "
+                  + "Or send it through a channel.");
 
         // ★★ Nor through a function value it captured. A task gets its own copy of a function value
         // and of what it captured, as of every other capture (since 2026-12-17), so one whose body

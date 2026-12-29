@@ -55,41 +55,8 @@ A game for learning Cufet, written in TypeScript, for someone who knows nothing 
   - The last rung is the answer.
   - The answer must be typed in by hand; no pasting. A player's own lines, copied or cut from the editor, may be pasted back: the rule is about the answer, not about repeating yourself. For play-testing, `?paste` in the address lets every paste in; nothing on the page links to it.
   - A close variation may follow, with no answer offered, but only where it adds something.
-- **Common slips:** one shared set of reactions to the slips any exercise can meet, said when the exercise has no reaction of its own for the attempt. Each is matched on Cufet's own message (`playground/web/tutorial/judge.ts`, `COMMON_SLIPS`). The words are first drafts:
-  - No period on the last line. **Grace:** "Every line ends with a period, the last one too."
-  - No period at the end of another line (Cufet names that line). **Grace:** "Every line ends with a period."
-  - No colon at the end of a line that needs one. **Grace:** "That line opens a block, so it ends with a colon."
-  - No closing quote mark. **Hopper:** "Quote marks come in pairs! One before the words, and one after."
-  - No partner for a parenthesis or a curly bracket. **Grace:** "Parentheses and curly brackets come in pairs: one opens, and one closes. One of them is missing there."
-  - A `Done.` with nothing to close. **Grace:** "That `Done.` has nothing to close. Is there one too many, or has the line that opens its block gone missing?"
-  - An `Otherwise` with no `If` right above it. **Grace:** "`Otherwise` comes straight after its `If`, with nothing in between."
-  - A `Return` outside its function. **Grace:** "`Return` goes inside its function. Is there a `Done.` above it that comes too soon?"
-  - More on a line than Cufet expected. **Grace:** "Cufet expected that line to end where it says, with a period. Is a word too many, or a mark missing?"
-  - `say`, `print` and the like. **Grace:** "Cufet's word for saying something is `State`."
-  - `Make`, `Let`, `Keep` and the like, for a new variable. **Grace:** "To make a new variable, the word is `Define`."
-  - `call` for a function. **Grace:** "The word for running a function is `cast`."
-  - `For every`, `For all`. **Hopper:** "The words are `For each`!"
-  - A block with nothing in it. **Grace:** "There's nothing in that block yet. What it does goes above its `Done.`"
-  - A loop's line with no `repeat`. **Grace:** "A loop's first line ends with `, repeat:`."
-  - `is more than`. **Grace:** "Cufet's words for that are `is greater than`."
-  - A question with no `is`. **Grace:** "The question needs its `is`: `is greater than`, or `is less than`."
-  - `is at least`, `is at most`, or `greater than or equal to`. **Grace:** "Cufet asks that in other words: `is greater than`, `is less than`, or something like `is 5 or more`."
-  - Another language's first word, like `Else`. **Grace:** "You have the right idea, but Cufet has another word for it. It says which."
-  - `=` or `==` in a question. **Grace:** "Cufet asks that with a word: `is`, as in `If hops is 3`."
-  - `=` to make a variable. **Grace:** "To make a new variable, say `Define`, as in `Define hops as 3.` To change one, say `becomes`."
-  - A misspelled first word. **Grace:** "Cufet doesn't know that first word. Check its spelling, capital letter and all."
-  - A name with a capital. **Hopper:** "Names start with a small letter! Cufet shows you how to write it."
-  - Words without quote marks. **Hopper:** "Words to say go in quote marks! Without them, Cufet thinks they're a variable."
-  - Curly quote marks, which phones type. **Hopper:** "Those quote marks are the curly kind! Cufet needs the straight ones: `"`."
-  - Single quote marks. **Hopper:** "Cufet's quote marks are the double kind: `"`, not `'`."
-  - Another mark where the period goes. **Grace:** "An instruction ends with a period. Any other mark goes inside the quote marks."
-  - Words or a number with no instruction. **Grace:** "Cufet needs to know what to do with that. Put `State` in front of it, to say it."
-  - A number in words. **Grace:** "Numbers are written in digits: `3`, not `three`."
-  - An `If` side without its own `Done.` **Hopper:** "Each side needs its own `Done.`, before the next one starts!"
-  - A name with a space in it. **Grace:** "Cufet sees two names side by side there. A name can't have a space in it."
-  - The same variable defined twice. **Grace:** "There's already a variable with that name here. Give this one a different name, or leave its `Define` out."
-  - A variable never defined, or misspelled. **Hopper:** "Cufet hasn't met that variable! It needs a `Define` above it, or it's spelled another way."
-  - A block without its `Done.` **Hopper:** "Every colon opens a block, and every block needs its `Done.`"
+- **Common slips:** one shared set of replies to the slips any exercise can meet, said when the exercise has none of its own for the attempt: a mark left out, a word from another language, a name spelled two ways. Each is matched on Cufet's own message, and says only what that message proves. They are in [`judge.ts`](../playground/web/tutorial/judge.ts), `COMMON_SLIPS`, and each has a sample program in the test.
+- **A reply never uses a name the player didn't.** `The hops becomes hops + 1.` is no help to somebody whose variable is `hop`, so the reply says it in words, unless the exercise set the name.
 
 ## The story
 

@@ -6314,6 +6314,9 @@ public sealed class Parser
                 throw new ParseException(thenWord.Line, thenWord.Column,
                     $"Cufet doesn't use '{thenWord.Lexeme}': the comma before it is enough.");
 
+            if (expected is TokenType.Becomes or TokenType.InterpolHoleClose && NamesWithADot(tok) is { } dotted)
+                throw dotted;
+
             // ★ `greet.` — a name standing alone as a whole instruction, the way other languages
             // run a function. Only when the name IS the instruction: nothing before it on its line.
             if (expected == TokenType.Becomes && tok.Type == TokenType.Dot && _pos > 0
@@ -6327,8 +6330,13 @@ public sealed class Parser
 
             // ★ `is greater 3` — the comparison's `than` left out.
             if (expected == TokenType.Than && _pos > 0 && _tokens[_pos - 1] is { Type: TokenType.Greater or TokenType.Less } side)
+            {
+                // ★ `is greater then 3`: the word is there, with an `e`, and `is greater than then` was the advice.
+                bool then = tok.Lexeme.Equals("then", StringComparison.OrdinalIgnoreCase);
                 throw new ParseException(tok.Line, tok.Column,
-                    $"'{side.Lexeme}' needs 'than' after it: 'is {side.Lexeme} than {(tok.Lexeme == "" ? "…" : tok.Lexeme)}'.");
+                    $"'{side.Lexeme}' needs 'than' after it{(then ? ", with an 'a'" : "")}: "
+                  + $"'is {side.Lexeme} than {(tok.Lexeme == "" || then ? "…" : tok.Lexeme)}'.");
+            }
 
             // ★ A block's colon left off the end of its line: named at that line, as a period is.
             if (expected == TokenType.Colon && _pos > 0 && (tok.Type == TokenType.Eof || tok.Line > LastWordBefore(tok).EndLine))
@@ -6404,6 +6412,35 @@ public sealed class Parser
         if (after == TokenType.Identifier)
             return $"reading a field needs 'the' in front: 'the {name} of …'.";
         return null;
+    }
+
+    /// <summary>
+    /// `plan.row` or `friends.append(…)`: two names with a dot between them and no space, as other
+    /// languages reach what belongs to something. Null for anything else.
+    /// </summary>
+    /// <remarks>
+    /// ⚠ `friends.append("Lettuce").` was told that 'friends' on its own doesn't do anything, and
+    /// `State plan.row.` the same of 'row': true of the two instructions Cufet had read, and no help to
+    /// somebody who had written one. Found by the tutorial's play-testers (2026-12-29). The dot is
+    /// either the token just met, or the one before the name just read.
+    /// </remarks>
+    private ParseException? NamesWithADot(Token tok)
+    {
+        int dot = tok.Type == TokenType.Dot && Touches(_pos - 1) && Touches(_pos) && IsName(_pos + 1) ? _pos : _pos - 2;
+        if (dot < 1 || dot + 1 >= _tokens.Count || _tokens[dot].Type != TokenType.Dot
+            || !IsName(dot - 1) || !IsName(dot + 1) || !Touches(dot - 1) || !Touches(dot)) return null;
+        var owner = _tokens[dot - 1];
+        string part = _tokens[dot + 1].Lexeme;
+        bool called = dot + 2 < _tokens.Count && _tokens[dot + 2].Type == TokenType.LParen;
+        return new(owner.Line, owner.Column,
+            $"a period ends an instruction, so it can't join '{owner.Lexeme}' and '{part}'. What belongs to "
+          + $"'{owner.Lexeme}' is reached with 's: '{owner.Lexeme}'s {part}'"
+          + (called ? $", and a function is run with 'cast': 'cast {owner.Lexeme}'s {part} on (…)'." : "."));
+
+        bool IsName(int at) => at >= 0 && at < _tokens.Count && char.IsLetter(_tokens[at].Lexeme.FirstOrDefault());
+        // Nothing between this token and the next one.
+        bool Touches(int at) => at >= 0 && at + 1 < _tokens.Count && _tokens[at].Line == _tokens[at + 1].Line
+            && _tokens[at].Column + _tokens[at].Lexeme.Length == _tokens[at + 1].Column;
     }
 
     /// <summary>

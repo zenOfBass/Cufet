@@ -179,8 +179,7 @@ public sealed class Lexer
     // Only the capitalized spelling is caught: that is the one that cannot be a name.
     private static readonly Dictionary<string, string> RenamedStatementWords = new(StringComparer.Ordinal)
     {
-        ["Add"] = "'Add' is not a statement any more — it became 'Insert … into'. "
-                + "Write 'Insert 4 into scores.' where you would have written 'Add 4 to scores.' before",
+        ["Add"] = "'Add' isn't a word Cufet uses. To put 4 in a series called scores, write 'Insert 4 into scores'",
     };
 
     // Reads exactly one logical token from the current position and appends it (or its

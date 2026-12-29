@@ -180,10 +180,11 @@ Hop 3!
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| `becomes` once, then `{hop + 1}` and `{hop + 2}` | Runs, prints the right hops, but isn't done | **Grace:** Right hops! But some of the adding is in the holes, and nothing keeps it. Make the variable itself one bigger before *every* hop. |
 | `Increment hops by 1.` for `becomes` | Runs, prints the right hops | **Done.** **Hopper:** Ooo, `Increment`! That's a shortcut for `becomes`. You're ahead of us, friend! |
 | A loop | Runs, prints the right hops | **Done.** **Hopper:** You got a loop to do it! We're coming to those. You're ahead of us, friend! |
 | No variable: three `State "Hop 1!".` lines | Runs, prints the right hops, but isn't done | **Grace:** Those are the right hops, but you counted them yourself. Make a variable, and let `becomes` do the counting. |
-| A variable that changes, beside three `State "Hop 1!".` lines | Runs, prints the right hops, but isn't done | **Hopper:** Right hops! But your variable isn't in them. Leave a hole for it: `Hop {hops}!` |
+| A variable that changes, beside three `State "Hop 1!".` lines | Runs, prints the right hops, but isn't done | **Hopper:** Right hops! But your variable isn't in them. Leave a hole for it, in curly brackets. |
 | `State` before `becomes` each time | Runs, prints `Hop 0!` first | **Hopper:** Hop zero? I haven't hopped yet! Make it one bigger *before* you say it. |
 | Starts at `Define hops as 1.` | Runs, the first line is `Hop 2!` | **Grace:** It's made one bigger before the first hop, so start one lower, at zero. |
 | Starts at 1, and adds only between the hops | Runs, prints the right hops, but isn't done | **Grace:** Right hops! But yours starts with one already counted. Start at zero, and make it one bigger before *every* hop, the first one too. |
@@ -193,11 +194,11 @@ Hop 3!
 | `Define hops as hops + 1.` | `That doesn't work: 'hops' is already defined in this scope.` and more | **Hopper:** That's the one Cufet refused before! `Define` is only for the first time. After that, it's `becomes`. |
 | A typo: `The hosp becomes hops + 1.` | `That doesn't work: 'hosp' isn't defined.` and more, ending `Did you mean 'hops'?` | **Hopper:** Cufet even guessed what you meant! |
 | `The hops become hops + 1.` | `'hops become' is two names side by side.` and more | **Hopper:** So close! It's `becomes`, with an s. |
-| `The hops becomes + 1.` | `expected a value, but found the mark '+'.` | **Grace:** One more than what? Say it in full: `hops + 1`. |
-| `hops + 1.` on its own line | `expected 'becomes', but found the mark '+'.` | **Grace:** That adds one, but nothing keeps it. The whole line is `The hops becomes hops + 1.` |
+| `The hops becomes + 1.` | `expected a value, but found the mark '+'.` | **Grace:** One more than what? The variable's name goes in front of the `+`, too. |
+| `hops + 1.` on its own line | `expected 'becomes', but found the mark '+'.` | **Grace:** That adds one, but nothing keeps it. Say what it becomes: `The`, the variable, `becomes`, and then the adding. |
 | All three `becomes` first, then one `State` | Runs, prints only `Hop 3!` | **Grace:** It went all the way to three before it said anything. Say the hop each time you make it one bigger. |
 | Only one or two hops | Runs, prints `Hop 1!` | **Hopper:** Good start! Keep going: one bigger, then say it, all the way to hop three. |
-| `State hops.` each time | Runs, prints `1`, `2`, `3` | **Hopper:** Right numbers! Now put each one in a sentence, with a hole: `"Hop {hops}!"`. |
+| `State hops.` each time | Runs, prints `1`, `2`, `3` | **Hopper:** Right numbers! Now put each one in a sentence: `Hop`, and then a hole for your variable. |
 
 ## Before the lesson ends
 

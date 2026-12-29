@@ -119,7 +119,7 @@ Done.
 Options: `by the wall`, then `in row three` (right); `in row three`, then `by the wall`; `void`, then `void`.
 
 - right: **Hopper:** That's supper! Both of it!
-- the other way round: **Grace:** The clover is first in the map, but we went through `supper`, and that starts with the beans.
+- the other way around: **Grace:** The clover is first in the map, but we went through `supper`, and that starts with the beans.
 - `void`, `void`: **Grace:** There are no quote marks around `snack`, so it's a variable. First it's `"beans"`, and then it's `"clover"`.
 
 *Whichever they chose:*
@@ -192,7 +192,7 @@ in row three
 | `the entry for "snack"` | Says `nowhere`, `nowhere`, `nowhere` | **Grace:** With quote marks, it looks for something called "snack", every time. Take them off, so it's the variable. |
 | No `but void is` | Says `by the gate`, `void`, `in row three` | **Grace:** The peas and the clover are right. But `void` isn't much of a place. Put `but void is` on the end, and then what to say instead. |
 | `State the entry for "peas" in garden.`, and no loop | Says `by the gate` | **Hopper:** That's the peas! Now the rest. Go through `supper`, and look up whichever snack's turn it is. |
-| Quote marks round the whole lookup | Says the words of it, three times | **Hopper:** It only said the words! Take off the quote marks round all that. Only `"nowhere"` needs them. |
+| Quote marks round the whole lookup | Says the words of it, three times | **Hopper:** It only said the words! Take off the quote marks around all that. Only `"nowhere"` needs them. |
 | The right answer, under a loop that was nearly right | Says six places, and the last three are right | **Grace:** That went through supper twice, and the second time was right. Take the first loop out. |
 | `the entry for "cake"` in the loop | Says `nowhere`, `nowhere`, `nowhere` | **Hopper:** That's the same one three times! Look up `snack`, and it's a new one each time around. |
 | `the entry for "Peas"` | Says `behind the shed`, `nowhere`, `in row three` | **Grace:** To a map, `"Peas"` and `"peas"` are two different keys. Mine has a small p. |

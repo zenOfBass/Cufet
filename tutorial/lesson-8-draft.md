@@ -235,7 +235,7 @@ Keep going!
 | `If` and `Otherwise` with no function, and the two `State cast` lines deleted | Prints the right lines, but isn't done | **Grace:** Right lines, but the task was a function called `cheer`. Put them inside a `Bind`. |
 | The two `State cast cheer` lines replaced by the words | Prints the right lines, but isn't done | **Grace:** Right lines, but they didn't come from `cheer`. Leave my two `State cast cheer` lines at the bottom, and let `cheer` give back the words. |
 | Another number: `is greater than 4`, `is greater than 2` | Prints the right lines, but isn't done | **Hopper:** Nearly! But I said more than *three* hops. Check the number in your question. |
-| "Rest!" and "Keep going!" the wrong way round | Prints `Keep going!`, then `Rest!` | **Hopper:** That's the wrong way round! More than three hops, and I need a rest. |
+| "Rest!" and "Keep going!" the wrong way around | Prints `Keep going!`, then `Rest!` | **Hopper:** That's the wrong way around! More than three hops, and I need a rest. |
 | `Return "Keep going!".` above the `If` | Runs, prints `Keep going!` twice | **Hopper:** `Return` leaves right there, so the `If` never gets a turn! The `If` goes first. |
 | `If hops is 5, …` | Prints the right lines, but isn't done | **Hopper:** It works for five and two. But six hops, and I'd get no rest! Ask whether it's *greater than* three. |
 | `Bind text to cheer (the number hops):` | `expected ':', but found the mark '('.` | **Grace:** What it needs comes after a comma and the word `given`: `cheer, given (the number hops):` |

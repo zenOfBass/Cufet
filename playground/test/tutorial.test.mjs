@@ -102,6 +102,18 @@ function play(step, code, wanted) {
 
 // The programs from the drafts' "Reactions" tables, keyed by each reaction's `case`.
 const SAMPLES = {
+    // What the play-testers got through with, or got the wrong reply for (2026-12-29).
+    'a dollar sign before the hole': 'Define answer as 13 * 13.\nState "The answer is ${answer}.".',
+    'a dollar sign before their own hole': 'Define answer as 7 * 7.\nState "The answer is ${answer}.".',
+    'one more in the hole': 'Define hop as 0.\nThe hop becomes hop + 1.\nState "Hop {hop}!".\nState "Hop {hop + 1}!".\nState "Hop {hop + 2}!".',
+    'the question changed for the Otherwise': 'Define hops as 2.\nState "Hop {hops}!".\nIf hops is 2, state "Keep going!".\nOtherwise, state "Rest!".',
+    'two hops, further down': 'Define hops as 5.\nThe hops becomes 2.\nIf hops is greater than 3, state "Rest!".\nOtherwise, state "Keep going!".',
+    'two marks for Lettuce': 'Define friends as a series with ("Grace", "Hopper", "friend", "Lettuce!").\nFor each name in friends, repeat:\n    State "Hello, {name}!".\nDone.',
+    'ten typed after a loop': 'Define hops as a series with (3, 5, 2).\nDefine total as 0.\nFor each count in hops, repeat:\n    The total becomes total + count.\nDone.\nState "I hopped 10 times!".',
+    'a loop that never looks at the days': 'Define hops as a series with (3, 5, 2).\nDefine total as 4.\nFor each hop in hops, repeat:\n    The total becomes total + 2.\nDone.\nState "I hopped {total} times!".',
+    'the first hops written out': 'Bind void to hop, given (the number hops):\n    State "Hop 1!".\n    State "Hop 2!".\n    If hops is greater than 2, state "Hop 3!".\n    Define count as 3.\n    While count is less than hops, repeat:\n        The count becomes count + 1.\n        State "Hop {count}!".\n    Done.\nDone.\nCast hop on (3).\nCast hop on (2).',
+    'cut at every space': 'Define sign as "Do not feed the rabbits.".\nDefine words as sign split by " ".\nState "{the first of words} {the third of words} {the fourth of words} {the last of words}".',
+    'two off, and no bite': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nState "It is {lunch\'s size - 2} long.".',
     // Channels (2026-12-28).
     'another word for Close': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Shut the water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
     'a Close with a word too many': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close the channel water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
@@ -122,7 +134,7 @@ const SAMPLES = {
     'things typed out': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    State "a boot".\n    State "an apple".\n    State "a pear".\nDone.',
     'closed after the loop': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\n    Close water.\nDone.',
     'never closed': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
-    'the question the wrong way round': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
+    'the question the wrong way around': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is void, repeat:\n        State arrival.\n        The arrival becomes the delivery from water.\n    Done.\nDone.',
     'nothing said of what came': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n    Done.\n    Define arrival as the delivery from water.\nDone.',
     'the first thing missed': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    While arrival is not void, repeat:\n        The arrival becomes the delivery from water.\n        State arrival.\n    Done.\nDone.',
     'a delivery asked for and not kept': 'Pull a rabbit.\n    Define water as a channel of text.\n    Have rabbit start a task:\n        Send "a boot" through water.\n        Send "an apple" through water.\n        Send "a pear" through water.\n        Close water.\n    Done.\n    Define arrival as the delivery from water.\n    State arrival.\n    While the delivery from water is not void, repeat:\n        State the delivery from water.\n    Done.\nDone.',
@@ -136,6 +148,7 @@ const SAMPLES = {
     // Files (2026-12-27). Each is run morning after morning, for as long as it is right so far.
     'every day said on the way': 'Try to:\n    Append "x\\n" to the file "days.txt".\n    Define n as 0.\n    For each line in read all lines from the file "days.txt", repeat:\n        The n becomes n + 1.\n        State "Day {n}.".\n    Done.\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     'the third day, and the If said no': 'Try to:\n    Append "x\\n" to the file "days.txt".\n    Define n as the number of read all lines from the file "days.txt".\n    State "Day {n}.".\n    If n is greater than 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
+    'two mornings on one line': 'Try to:\n    If the path "days.txt" is a file, append "morning" to the file "days.txt".\n    Otherwise, append "morning\n" to the file "days.txt".\n    Define days as read all lines from the file "days.txt".\n    State "Day {the number of days}.".\n    If the number of days is 3, state "They\'re ripe!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     'counted before adding': 'Define days as 0.\nTry to:\n    The days becomes the number of read all lines from the file "days.txt".\nDone.\nIn case of failure:\n    The days becomes 0.\nDone.\nTry to:\n    Append "x\\n" to the file "days.txt".\nDone.\nIn case of failure:\n    State "no".\nDone.\nState "Day {days}.".\nIf days is 3, state "They\'re ripe!".',
     'void for a file that is not there': 'Try to:\n    Define old as read all from the file "count.txt" but void is "0".\n    Define days as old + 1.\n    Write "{days}" to the file "count.txt".\n    State "Day {days}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
     'but on failure, where a Try has it': 'Try to:\n    Define old as read all from the file "count.txt" but on failure "0".\n    Define days as old + 1.\n    Write "{days}" to the file "count.txt".\n    State "Day {days}.".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.',
@@ -256,8 +269,8 @@ const SAMPLES = {
     'the answer said back': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nState answer.',
     'answered, and nothing said': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.',
     'the taking away said out loud': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "6 - wanted left for the rabbits!".',
-    'taken away the wrong way round': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{wanted - 6} left for the rabbits!".',
-    'only six, the wrong way round': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is less than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
+    'taken away the wrong way around': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{wanted - 6} left for the rabbits!".',
+    'only six, the wrong way around': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is less than 6, state "There are only 6!".\nOtherwise, state "{6 - wanted} left for the rabbits!".',
     'only six, whatever the answer': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nState "There are only 6!".',
     'how many you want, not how many are left': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "{wanted} left for the rabbits!".',
     'how many are left typed in': 'State "How many lettuces would you like?".\nDefine answer as read a line from the input but void is "0".\nDefine wanted as answer converted to number but void is 0.\nIf wanted is greater than 6, state "There are only 6!".\nOtherwise, state "4 left for the rabbits!".',
@@ -397,7 +410,7 @@ const SAMPLES = {
     'ten without its sentence': 'Define hops as a series with (3, 5, 2).\nDefine total as 0.\nFor each count in hops, repeat:\n    The total becomes total + count.\nDone.\nState total.',
     'For each without repeat': 'Define hops as a series with (3, 5, 2).\nDefine total as 0.\nFor each count in hops:\n    The total becomes total + count.\nDone.\nState "I hopped {total} times!".',
     'the total not kept': 'Define hops as a series with (3, 5, 2).\nDefine total as 0.\nFor each count in hops, repeat:\n    total + count.\nDone.\nState "I hopped {total} times!".',
-    'cheer the wrong way round': 'Bind text to cheer, given (the number hops):\n    If hops is greater than 3, return "Keep going!".\n    Otherwise, return "Rest!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
+    'cheer the wrong way around': 'Bind text to cheer, given (the number hops):\n    If hops is greater than 3, return "Keep going!".\n    Otherwise, return "Rest!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
     'cheer asks for five': 'Bind text to cheer, given (the number hops):\n    If hops is 5, return "Rest!".\n    Otherwise, return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
     'no given': 'Bind text to cheer (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Otherwise, return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
     'given without its kind': 'Bind text to cheer, given (hops):\n    If hops is greater than 3, return "Rest!".\n    Otherwise, return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
@@ -950,14 +963,13 @@ const DONE = {
     text: [
         [
             'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState the first of pieces joined to the second of pieces.',
+            'Define sign as "Do not feed the rabbits.".\nDefine words as sign split by " ".\nDefine line as "".\nFor each word in words, repeat:\n    If word is not "not", the line becomes line joined to word joined to " ".\nDone.\nState line.',
             'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState first of pieces joined to second of pieces.',
             'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState the first of pieces joined to the last of pieces.',
             'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by " not".\nState the first of pieces joined to the second of pieces.',
             'Define the text sign as "Do not feed the rabbits.".\nDefine halves as the sign split by "not ".\nState the first of halves joined to the second of halves.',
             'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nThe sign becomes the first of pieces joined to the second of pieces.\nState sign.',
             'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nDefine left as the first of pieces.\nDefine right as the second of pieces.\nState left joined to right.',
-            'Define sign as "Do not feed the rabbits.".\nDefine words as sign split by " ".\nDefine line as "".\nFor each word in words, repeat:\n    If word is not "not", the line becomes line joined to word joined to " ".\nDone.\nState line.',
-            'Define sign as "Do not feed the rabbits.".\nDefine words as sign split by " ".\nState "{the first of words} {the third of words} {item 4 of words} {item 5 of words}".',
         ],
     ],
     maps: [
@@ -1168,6 +1180,31 @@ test('a typed guess: the whole line, or its one number alone', () => {
 // The slips any exercise can meet, said where the exercise has no reaction of its own. Their
 // samples are the programs the messages were measured with (judge.ts, "The common slips").
 const COMMON_SAMPLES = {
+    'no comma before repeat, anywhere': 'Define hops as 0.\nWhile hops is less than 3 repeat:\n    The hops becomes hops + 1.\nDone.',
+    'no colon after repeat': 'Define hops as 0.\nWhile hops is less than 3, repeat.\n    The hops becomes hops + 1.\nDone.',
+    'equals for is': 'Define hops as 3.\nIf hops equals 3, state "Halfway!".',
+    'no comma after a question': 'Define hops as 3.\nIf hops is 3 state "Rest!".',
+    'two slashes to divide': 'State 10 // 4.\nState 2.',
+    'a comma missing between two things': 'State a series with (0 0 0).',
+    'the period inside the brackets': 'Define friends as a series with ("Grace", "Lettuce".)',
+    'a range to go through': 'For each hop in range(1, 7), repeat:\n    State hop.\nDone.',
+    'names joined with a dot': 'Define friends as a series with ("Grace", "Hopper").\nfriends.append("Lettuce").',
+    'a period straight after State': 'State. "Hello, Hopper!"',
+    'not equal to, in signs': 'Define hops as 5.\nIf hops != 3, state "Rest!".',
+    'question marks for but void is': 'Define friends as a map with ("a" : "b").\nState the entry for "c" in friends ?? "nobody".',
+    'another mark for a note': '# my program\nState 1.',
+    'a power': 'State 12 ** 2.',
+    'another word for Stop or Skip': 'For each hop in a series with (1, 2), repeat:\n    break.\nDone.',
+    'another word for Bind': 'def cheer(hops):\n    return "Rest!"',
+    'another word for void, anywhere': 'Define hops as 2.\nIf hops is null, state "Rest!".',
+    'a function nobody bound': 'Bind number to add-up, given (the number a1):\n    Return a1.\nDone.\nState cast addup on (3).',
+    'is for becomes, anywhere': 'Define hops as 2.\nThe hops is 4.',
+    'is for as': 'Define hops is 3.',
+    'changed, and not kept': 'Define hops as 0.\nThe hops += 1.',
+    'a function run without cast': 'Bind number to double, given (the number a1):\n    Return a1 * 2.\nDone.\nState double(3).',
+    'a word Cufet has taken': 'Define item as 3.',
+    'a series in square brackets': 'Define basket as [].\nState basket.',
+    'Append to a series': 'Define friends as a series with ("Grace", "Hopper").\nAppend "Lettuce" to friends.',
     'another word for State': 'Define hops as 3.\nIf hops is 3, say "Halfway!".',
     'another word for Define': 'Set hops to 5.\nState hops.',
     'another word for cast': 'Bind void to hop, given (the number times):\n    State times.\nDone.\nCall hop on (3).',
@@ -1200,6 +1237,7 @@ const COMMON_SAMPLES = {
     "another language's first word": 'Define hops as 2.\nIf hops is 2, state "a".\nElse, state "b".',
     'a misspelled first word': 'Defne x as 1.\nState x.',
     'a name with a capital': 'Define hops as 2.\nHops becomes 3.',
+    'a capital in a hole': 'Define answer as 7 * 7.\nState "The answer is {Answer}.".',
     'words without quote marks': 'State Keep going!.',
     'a block without its Done': 'If 2 is 2:\n    State "a".',
 };
@@ -1227,6 +1265,14 @@ test('the common slips: a mark left out is what the rabbits talk about, whatever
         [right.replace('on (2)', 'on (2'), 'a bracket missing'],
         [right.replace('hops):', 'hops)'), 'no colon at the end of a line'],
     ]) assert.equal(lessons.respond(cheer, attempt(code)).reaction?.case, wanted, code);
+    // Lesson 2: the whole output in one text, over two lines, isn't Cufet doing the sum.
+    const quiz = lessons.lesson2.steps.find(s => s.kind === 'exercise');
+    assert.equal(lessons.respond(quiz, attempt('State "What is 12 * 12?\n144".')).reaction?.case, 'worked it out by hand');
+    // Nor is a bracket missing just because Cufet wanted one there.
+    const bare = { done: () => false, reactions: [] };
+    for (const code of ['State a series with (0 0 0).', 'Define answer as 2.\nState "{answer.}".', 'State a series with ("a", "b".)', 'For each hop in range(1, 7), repeat:\n    State hop.\nDone.'])
+        assert.notEqual(lessons.respond(bare, attempt(code)).reaction?.case, 'a bracket missing', code);
+    assert.equal(lessons.respond(bare, attempt('State a series with (1, 2.')).reaction?.case, 'a bracket missing');
     const tasks = lessons.tasks.steps.find(s => s.kind === 'exercise');
     assert.equal(lessons.respond(tasks, attempt(tasks.hints.at(-1)[0].answer.replace('as right:', 'as right'))).reaction?.case, 'no colon at the end of a line');
 });

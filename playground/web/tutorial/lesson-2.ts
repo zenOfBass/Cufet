@@ -18,9 +18,9 @@ const QUIZ = ['What is 12 * 12?', '144'];
 
 /**
  * Beat 4 is done only when CUFET did the sum: `State 144.` prints the right thing, but the player
- * worked it out. True when `12 * 12` appears outside quote marks, with or without spaces.
+ * worked it out. True when `12 * 12` appears outside quote marks, with or without spaces. A text may run over two lines (play-tested: the question and `144` in one).
  */
-const cufetDidTheSum = (code: string) => /12\s*\*\s*12/.test(code.replace(/"[^"\n]*"/g, '""'));
+const cufetDidTheSum = (code: string) => /12\s*\*\s*12/.test(code.replace(/"[^"]*"/g, '""'));
 
 /** Beat 2's reaction to a wrong `+` or `-`: one line for either, said once. */
 const plusOrMinus = [grace('Have another look at that one. `+` adds, and `-` takes away.')];

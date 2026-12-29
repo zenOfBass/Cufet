@@ -1,7 +1,7 @@
 // Lesson 7: series. The words are tutorial/lesson-7-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, sameWords, words } from './judge';
+import { outputLines, sameWords, typesOut, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -22,6 +22,9 @@ const TEN = ['I hopped 10 times!'];
 /** Lettuce is in the series itself, not greeted by a line of her own. */
 const lettuceInTheSeries = (code: string) => /series\s+with\s*\([^)]*"Lettuce"[^)]*\)/.test(code);
 const usesForEach = (code: string) => /^\s*For\s+each\b/im.test(code);
+
+/** The loop adds up the days: the variable it makes is used after its line. It once came to ten without them (play-tested). */
+const usesEachDay = (code: string) => [...code.matchAll(/^\s*For\s+each\s+(?:(?:number|the)\s+)?([a-z][\w-]*)\s+in\b([\s\S]*)/gim)].some(([, day, rest]) => new RegExp(`\\b${day}\\b`).test(rest!.split('\n').slice(1).join('\n')));
 
 /** Ten is in the program already, or its sum is: the adding was done by the player. */
 const tenByHand = (code: string) => /\b10\b|\b3\s*\+\s*5\b/.test(code);
@@ -138,7 +141,7 @@ export const lesson7: Lesson = {
                 },
                 {
                     case: 'Add for Lettuce',
-                    when: a => refusedSaying(a, "'Add' is not a statement"),
+                    when: a => refusedSaying(a, "'Add' isn't a word Cufet uses"),
                     lines: [grace('You can do it without a new line. Put `"Lettuce"` in the first one, inside the parentheses, after `"friend"`.')],
                 },
                 {
@@ -161,6 +164,11 @@ export const lesson7: Lesson = {
                     case: 'lettuce without a capital',
                     when: a => sameWords(a, FOUR_HELLOS) && /series\s+with\s*\([^)]*"lettuce"/.test(a.code),
                     lines: [hopper("Lettuce has a big L! Cufet says exactly what's in the quote marks.")],
+                },
+                {
+                    case: 'two marks for Lettuce',
+                    when: a => sameWords(a, FOUR_HELLOS) && /series\s+with\s*\([^)]*"Lettuce[!.,?]+"/.test(a.code),
+                    lines: [hopper("*Two* marks after Lettuce! The loop says one already, so in the series she's only `\"Lettuce\"`.")],
                 },
                 {
                     case: 'Lettuce greeted by hand',
@@ -220,7 +228,7 @@ export const lesson7: Lesson = {
             kind: 'exercise',
             task: 'Add up the hops with `For each`, and say the total in a sentence.',
             goal: TEN,
-            done: a => sameWords(a, TEN) && usesForEach(a.code),
+            done: a => sameWords(a, TEN) && usesForEach(a.code) && usesEachDay(a.code) && !typesOut(a.code, TEN),
             hints: [
                 [grace('Start a total at zero, before the loop.')],
                 [hopper('Then go through `hops` with `For each`, and each time around, the total becomes the total plus that day\'s hops. Say it after `Done.`')],
@@ -245,7 +253,7 @@ export const lesson7: Lesson = {
                 },
                 {
                     case: 'Add to the total',
-                    when: a => refusedSaying(a, "'Add' is not a statement"),
+                    when: a => refusedSaying(a, "'Add' isn't a word Cufet uses"),
                     lines: [grace("To add to a variable, use `becomes`: `The total becomes`, and then the total plus that day's hops.")],
                 },
                 {
@@ -257,6 +265,16 @@ export const lesson7: Lesson = {
                     case: '"of" instead of "in"',
                     when: a => refusedSaying(a, "expected 'in', but found the word 'of'"),
                     lines: [grace('It\'s `For each count in hops`, with "in".')],
+                },
+                {
+                    case: 'ten typed after a loop',
+                    when: a => sameWords(a, TEN) && usesForEach(a.code) && typesOut(a.code, TEN),
+                    lines: [grace('Right number, but you typed it. Leave a hole for the total, and let Cufet say what it came to.')],
+                },
+                {
+                    case: 'a loop that never looks at the days',
+                    when: a => sameWords(a, TEN) && usesForEach(a.code) && !usesEachDay(a.code),
+                    lines: [grace("It comes to ten, but the loop never looks at the hops. Each time around, add that day's.")],
                 },
                 {
                     case: 'ten added up another way',
@@ -281,7 +299,7 @@ export const lesson7: Lesson = {
                 {
                     case: 'ten without its sentence',
                     when: a => lines(a).join(' ') === '10' && usesForEach(a.code),
-                    lines: [hopper("Ten! That's it! Now say it in a sentence: `\"I hopped {total} times!\"`")],
+                    lines: [hopper("Ten! That's it! Now say it in a sentence, with a hole for the total.")],
                 },
                 {
                     case: 'For each without repeat',

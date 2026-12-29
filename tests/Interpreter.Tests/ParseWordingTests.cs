@@ -225,6 +225,26 @@ public class ParseWordingTests
         Assert.StartsWith("Line 3, column 1: this line needs a period at the end.", ex.Message);
     }
 
+    // `friends.append("Lettuce").` was told that 'friends' on its own doesn't do anything, and `is greater then 3`
+    // to write 'is greater than then' (the tutorial's play-testers, 2026-12-29).
+    [Theory]
+    [InlineData("Define plan as 3.\nState plan.row.", "Line 2, column 7: a period ends an instruction, so it can't join 'plan' and 'row'. What belongs to 'plan' is reached with 's: 'plan's row'.")]
+    [InlineData("Define plan as 3.\nplan.row becomes 4.", "Line 2, column 1: a period ends an instruction, so it can't join 'plan' and 'row'.")]
+    [InlineData("Define plan as 3.\nThe plan.row becomes 4.", "Line 2, column 5: a period ends an instruction, so it can't join 'plan' and 'row'.")]
+    [InlineData("Define plan as 3.\nState \"x {plan.row}\".", "Line 2, column 11: a period ends an instruction, so it can't join 'plan' and 'row'.")]
+    [InlineData("Define friends as 3.\nfriends.append(4).", "Line 2, column 1: a period ends an instruction, so it can't join 'friends' and 'append'. What belongs to 'friends' is reached with 's: 'friends's append', and a function is run with 'cast': 'cast friends's append on (…)'.")]
+    [InlineData("Define x as 5.\nIf x is greater then 3, state 1.", "Line 2, column 17: 'greater' needs 'than' after it, with an 'a': 'is greater than …'.")]
+    public void AnotherLanguagesDot_AndThenForThan_AreToldWhatToWrite(string source, string expected)
+    {
+        Assert.StartsWith(expected, ParseFails(source).Message);
+    }
+
+    // A period with no space after it is still a period.
+    [Theory]
+    [InlineData("State 1.State 2.")]
+    [InlineData("Define hops as 2.State hops.State hops.")]
+    public void APeriodWithNoSpaceAfterIt_EndsItsInstruction(string source) => Assert.NotEmpty(Parses(source).Statements);
+
     // `The` is read past, so it was the last word before `hops`, and it sits on the next line: the
     // refusal was `Line 2, column 5: expected '.', but found the name 'hops'`, at a line with nothing
     // wrong with it. Found by the tutorial's audit (2026-12-28), where most lines that change something

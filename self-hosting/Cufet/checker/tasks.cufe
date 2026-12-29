@@ -196,10 +196,10 @@ Pull a book on collections.
         For each carried in cast one's task-captures on (body), repeat:
             If offered is false and cast may-mutate on (body, carried):
                 If cast one's write-is-observable on (statement, carried):
-                    Return a failure (cast refusal-of on ("this task changes '{carried}', which it captured from outside the task",
-                        "A task gets its own copy of everything it captures, because captures cross a thread boundary — so the change would not be visible outside, and two tasks changing it at once would race",
+                    Return a failure (cast refusal-of on ("this task changes '{carried}', which was made outside the task",
+                        "A task gets its own copy of whatever it uses from outside, so the change would be made to the copy, and nothing outside would see it",
                         at-row, "change '{carried}' from inside a task",
-                        "Send the result back through a channel, or return it from a named task and await it.")).
+                        "Give the new value back with 'Return', and ask for it with 'the awaited result of …'. Or send it through a channel.")).
                 Done.
             Done.
         Done.

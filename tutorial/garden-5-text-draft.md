@@ -120,6 +120,7 @@ Define sign as "Do not feed the rabbits.".
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| Splits at `" "`, and puts the other words in holes | Says the right line, but isn't done | **Grace:** Right words, and they all came out of the sign! But that's a lot of pieces. Cut it at the one word that's in the way, `not`, and there are only two to join. |
 | `replace "not " with "" in sign` | Right, and is done | **Grace:** You swapped the word for nothing at all. That's another way to do it! |
 | `"{the first of pieces}{the second of pieces}"` | Right, and is done | **Grace:** Two holes, side by side. That works too! |
 | `split sign by "not "` | `expected a value, but found the word 'split'` | **Hopper:** The sign goes first! `sign split by "not "`. |

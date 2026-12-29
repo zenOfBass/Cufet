@@ -227,9 +227,9 @@ export const lesson8: Lesson = {
                     lines: [hopper('Nearly! But I said more than *three* hops. Check the number in your question.')],
                 },
                 {
-                    case: 'cheer the wrong way round',
+                    case: 'cheer the wrong way around',
                     when: a => lines(a).join(' ') === 'Keep going! Rest!',
-                    lines: [hopper("That's the wrong way round! More than three hops, and I need a rest.")],
+                    lines: [hopper("That's the wrong way around! More than three hops, and I need a rest.")],
                 },
                 {
                     case: 'cheer asks for five',

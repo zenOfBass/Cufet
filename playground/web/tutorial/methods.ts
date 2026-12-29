@@ -239,6 +239,11 @@ export const methods: Lesson = {
                     lines: [grace("You counted that yourself! Leave a hole, and let the carrot say it: `{lunch's size}`.")],
                 },
                 {
+                    case: 'two off, and no bite',
+                    when: a => sameWords(a, SEVEN) && bindsBite(a.code) && casts(a.code) === 0,
+                    lines: [hopper("Seven! But I never got my *bites!* `Cast lunch's bite.`, twice.")],
+                },
+                {
                     case: 'one big bite',
                     when: a => sameWords(a, SEVEN) && casts(a.code) === 1 && !bitesTwice(a.code),
                     lines: [hopper("Seven! But that was one *big* bite, and I want two. One off each time!")],

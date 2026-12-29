@@ -121,7 +121,7 @@ public class PipelineEscapeTests : PipelineTestBase
             State data.
             """;
         var ex = Assert.Throws<TypeException>(() => Compile(src));
-        Assert.Contains("captured from outside the task", ex.Message);
+        Assert.Contains("made outside the task", ex.Message);
     }
 
     // ★ A captured NUMBER is refused on exactly the same terms, and this one was a live divergence
@@ -159,7 +159,7 @@ public class PipelineEscapeTests : PipelineTestBase
         var tokens  = new CufetLexer(src).Tokenize();
         var program = new Parser(tokens).Parse();
         var ex = Assert.Throws<TypeException>(() => new TypeChecker().Check(program));
-        Assert.Contains("captured from outside the task", ex.Message);
+        Assert.Contains("made outside the task", ex.Message);
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public class PipelineEscapeTests : PipelineTestBase
             State tally.
             """;
         var ex = Assert.Throws<TypeException>(() => Compile(src));
-        Assert.Contains("captured from outside the task", ex.Message);
+        Assert.Contains("made outside the task", ex.Message);
     }
 
     // ★ The same write, one `If` deep — which used to slip past the refusal entirely.
@@ -208,7 +208,7 @@ public class PipelineEscapeTests : PipelineTestBase
             State tally.
             """;
         var ex = Assert.Throws<TypeException>(() => Compile(src));
-        Assert.Contains("captured from outside the task", ex.Message);
+        Assert.Contains("made outside the task", ex.Message);
     }
 
     [Fact]
@@ -231,7 +231,7 @@ public class PipelineEscapeTests : PipelineTestBase
             State tally.
             """;
         var ex = Assert.Throws<TypeException>(() => Compile(src));
-        Assert.Contains("captured from outside the task", ex.Message);
+        Assert.Contains("made outside the task", ex.Message);
     }
 
     // ★ The same write, with the one thing that made it a divergence removed: nobody reads `tally`
@@ -298,7 +298,7 @@ public class PipelineEscapeTests : PipelineTestBase
             Done.
             """;
         var ex = Assert.Throws<TypeException>(() => Compile(src));
-        Assert.Contains("captured from outside the task", ex.Message);
+        Assert.Contains("made outside the task", ex.Message);
     }
 
     [Fact]
@@ -314,7 +314,7 @@ public class PipelineEscapeTests : PipelineTestBase
             State tally.
             """;
         var ex = Assert.Throws<TypeException>(() => Compile(src));
-        Assert.Contains("captured from outside the task", ex.Message);
+        Assert.Contains("made outside the task", ex.Message);
     }
 
     // The guard is about WRITING to a capture, not about captures being unusable: a task reads a
@@ -359,7 +359,7 @@ public class PipelineEscapeTests : PipelineTestBase
             State data.
             """;
         var ex = Assert.Throws<TypeException>(() => Compile(src));
-        Assert.Contains("captured from outside the task", ex.Message);
+        Assert.Contains("made outside the task", ex.Message);
     }
 
     // ── ESC.3b — two more escape holes, found by ASan-sweeping every example ───────────────────

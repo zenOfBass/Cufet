@@ -28,6 +28,9 @@ const holeForAnswer = (code: string) => /\{\s*answer\s*\}/.test(plainly(code));
 const keepsAnswer = (code: string) => /^\s*Define\s+answer\s+as\b/im.test(plainly(code));
 
 /** The number itself is written in the code, outside any text: worked out by the player, not by Cufet. */
+/** `${answer}`, as other languages write a hole: the `$` is said too, and judging on words can't see it. */
+const dollarHole = (code: string) => /\$\s*\{/.test(code);
+
 const holdsNumber = (code: string, number: number) => new RegExp(`\\b${number}\\b`).test(withoutTexts(code));
 
 const SENTENCE = 'State "The answer is {answer}.".';
@@ -115,9 +118,14 @@ export const lesson3: Lesson = {
             kind: 'exercise',
             task: 'Change just the first line to `13 * 13`, and run it again.',
             goal: FOLLOWED,
-            done: a => sameWords(a, FOLLOWED) && holeForAnswer(a.code) && !holdsNumber(a.code, 169),
+            done: a => sameWords(a, FOLLOWED) && holeForAnswer(a.code) && !holdsNumber(a.code, 169) && !dollarHole(a.code),
             hints: [],
             reactions: [
+                {
+                    case: 'a dollar sign before the hole',
+                    when: a => sameWords(a, FOLLOWED) && dollarHole(a.code),
+                    lines: [grace("The `$` got said, too! A hole is only the curly brackets, with the name inside.")],
+                },
                 {
                     case: 'the variable renamed',
                     when: a => sameWords(a, FOLLOWED) && !holeForAnswer(a.code) && !holdsNumber(a.code, 169) && /\{\s*[a-z][\w-]*\s*\}/.test(plainly(a.code)),
@@ -174,7 +182,7 @@ export const lesson3: Lesson = {
             kind: 'exercise',
             start: '',
             goal: FORTY_NINE,
-            done: a => sameWords(a, FORTY_NINE) && holeForAnswer(a.code) && !holdsNumber(a.code, 49),
+            done: a => sameWords(a, FORTY_NINE) && holeForAnswer(a.code) && !holdsNumber(a.code, 49) && !dollarHole(a.code),
             hints: [
                 [grace('Two lines. The first keeps the answer, with `Define`. The second says the sentence.')],
                 [hopper('The sentence needs a hole with the variable in curly brackets, so Cufet fills in the number!')],
@@ -182,9 +190,14 @@ export const lesson3: Lesson = {
             ],
             reactions: [
                 {
+                    case: 'a dollar sign before their own hole',
+                    when: a => sameWords(a, FORTY_NINE) && dollarHole(a.code),
+                    lines: [grace("The `$` got said, too! A hole is only the curly brackets, with the name inside.")],
+                },
+                {
                     // Play-tested: it counted as done with nothing said, and looked like a missed mistake.
                     case: 'no period in the sentence',
-                    when: a => lastLine(a) === 'The answer is 49' && sameWords(a, FORTY_NINE) && holeForAnswer(a.code) && !holdsNumber(a.code, 49),
+                    when: a => lastLine(a) === 'The answer is 49' && sameWords(a, FORTY_NINE) && holeForAnswer(a.code) && !holdsNumber(a.code, 49) && !dollarHole(a.code),
                     lines: [grace("You've got it! One small thing: my sentence has a period of its own, inside the quote marks. The period at the very end is for Cufet, and it never gets said.")],
                     done: true,
                 },

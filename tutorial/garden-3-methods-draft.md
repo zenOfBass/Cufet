@@ -201,6 +201,7 @@ Define lunch as a new carrot { the size 9, the taste "crunchy" }.
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| `bite` never cast, and `{lunch's size - 2}` | Runs, prints the right sentence, but isn't done | **Hopper:** Seven! But I never got my *bites!* `Cast lunch's bite.`, twice. |
 | The method under a line that ends in a period | `Line 5, column 1: expected an instruction (like 'State …' or 'Define …'), but found the word 'Done'.` | **Grace:** To put a method inside the carrot, its line ends with a colon, not a period. |
 | The change straight in the carrot, with no `Bind` | `an object's body holds only 'Bind …', 'Get …' and 'Set …' definitions …` | **Grace:** That change goes in a method, and the method goes in the carrot: `Bind void to bite:`, with a `Done.` of its own. |
 | No `Done.` for the carrot | `Line 5, column 1: an object's body holds only 'Bind …', 'Get …' and 'Set …' definitions …` | **Grace:** The carrot needs its own `Done.`, after the method's. Two colons, two `Done.`s. |

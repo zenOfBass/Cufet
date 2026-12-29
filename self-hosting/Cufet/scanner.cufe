@@ -282,8 +282,7 @@ Pull a book on collections.
             Done.
             If lexeme is "Add":
                 Return a failure (cast refusal on (one's row, column,
-                    "'Add' is not a statement any more — it became 'Insert … into'. "
-                    joined to "Write 'Insert 4 into scores.' where you would have written 'Add 4 to scores.' before")).
+                    "'Add' isn't a word Cufet uses. To put 4 in a series called scores, write 'Insert 4 into scores'")).
             Done.
             Return a failure (cast refusal on (one's row, column, cast one's capital-word-message on (lexeme))).
         Done.

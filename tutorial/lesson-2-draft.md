@@ -193,7 +193,7 @@ What is 12 * 12?
 | --- | --- | --- |
 | Only the question | Runs, prints the question alone | **Hopper:** There's my question! Now a second line, for Cufet's answer. |
 | Only the answer | Runs, prints `144` alone | **Hopper:** That's the answer! Now my question goes on the line above it, in quote marks. |
-| The two lines the other way round | Runs, prints the answer first | **Grace:** The answer came out before the question! Swap the two lines. |
+| The two lines the other way around | Runs, prints the answer first | **Grace:** The answer came out before the question! Swap the two lines. |
 | Last line `State "12 * 12".` | Runs, prints `12 * 12` | **Hopper:** That's just the question again! Take the quote marks off, so Cufet works it out. |
 | Last line `State 144.` | Runs, prints `144`, but isn't done | **Grace:** That's the right number, but you worked it out yourself. Write `12 * 12` and let Cufet do the work. |
 | Last line `State 12 times 12.` | `Line 2, column 10: expected '.', but found the name 'times'.` | **Hopper:** Cufet doesn't know "times" as a word. Use the star: `*`. |

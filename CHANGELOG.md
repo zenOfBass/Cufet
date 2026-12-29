@@ -29,6 +29,10 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 
 ### Fixed
 
+- **Names joined with a dot are told what to write.** `friends.append("Lettuce").` was told that 'friends' on its own doesn't do anything, and `State plan.row.` the same of 'row'. Both say that a period ends an instruction, and that what belongs to `plan` is reached with `'s`: `plan's row`. Both parsers.
+- **`is greater then 3` is told about `than`.** It was told to write 'is greater than then'. Both parsers.
+- **`Add 4 to scores.` is told what to write, and not what Cufet used to say.** The refusal spoke of an older Cufet that a newcomer has never seen. Both lexers.
+- **A task that changes something from outside it is refused in plain words.** The reason was that "captures cross a thread boundary". It says that a task gets its own copy of whatever it uses, so nothing outside would see the change, and to give the new value back with `Return`. Both checkers.
 - **A missing period is reported at its own line when the next line starts with `The`.** `Define hops as 0` above `The hops becomes hops + 1.` was refused with "expected '.', but found the name 'hops'", at the second line, which had nothing wrong with it. An article is read past, so it was taken for the last word before the mistake. A block's missing colon had the same fault. Both parsers.
 - **A failure can be held in a variable in a built program.** `Define err as a failure "not found".` is in the docs and worked interpreted, but the compiler refused it: a failure could be made only where a function returned one. It is a value now wherever it is interpreted: in a variable, a series, a map, a record or a choice, captured by a function or a task, and carried out of the rabbit it was made or caught in. An operator overload that returned one it held gave C that gcc refused.
 - **`but on failure` on a failure in a variable gives the stand-in, interpreted.** `(err but on failure 5) + 1` handed `err` on to the sum, though the check had promised a number.

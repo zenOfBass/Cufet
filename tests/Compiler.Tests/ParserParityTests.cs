@@ -321,6 +321,16 @@ public class ParserParityTests(ITestOutputHelper output, CompiledCufetParser com
         "If 2 is 2:\n    State \"a\".\nDone\nState \"b\".",
         "State \"Hi\"",
         "State 2 3.",
+        // Names joined with a dot, and `then` for `than` (2026-12-29).
+        "Define plan as 3.\nState plan.row.",
+        "Define plan as 3.\nplan.row becomes 4.",
+        "Define plan as 3.\nThe plan.row becomes 4.",
+        "Define plan as 3.\nState \"x {plan.row}\".",
+        "Define friends as 3.\nfriends.append(4).",
+        "Define x as 5.\nIf x is greater then 3, state 1.",
+        "State plan.row.\nState 2.",
+        "Define x as 5.\nIf x is less Then 3, state 1.",
+        "x. y.",
         // The same, and a missing colon, above a line that starts with an article, which is read past (2026-12-28).
         "Define hops as 0\nThe hops becomes hops + 1.",
         "Define hops as 0.\nState hops\n\nThe hops becomes 2.",

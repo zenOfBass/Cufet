@@ -251,6 +251,42 @@ Pull a book on collections.
         Return "".
     Done.
 
+    /// Whether the token at `spot` is a word, and whether nothing is between it and the next one.
+    Bind fact to is-a-word-at unto parser, given (the number spot):
+        If spot is less than 1 or spot is greater than the number of one's tokens, return false.
+        Return cast one's looks-like-a-word on (cast one's token-at on (spot)).
+    Done.
+    Bind fact to touches-next unto parser, given (the number spot):
+        If spot is less than 1 or spot is the number of one's tokens or spot is greater than the number of one's tokens, return false.
+        Define here as cast one's token-at on (spot).
+        Define after-it as cast one's token-at on (spot + 1).
+        Return here's row is after-it's row and here's column + (the length of here's lexeme) is after-it's column.
+    Done.
+
+    /// NamesWithADot — `plan.row` or `friends.append(…)`, as other languages reach what belongs to
+    /// something. The dot is the token just met, or the one before the name just read.
+    Bind text to names-with-a-dot unto parser:
+        Define dot as one's at - 2.
+        If cast one's peek-kind is "Dot" and cast one's touches-next on (one's at - 1) and cast one's touches-next on (one's at) and cast one's is-a-word-at on (one's at + 1):
+            The dot becomes one's at.
+        Done.
+        If dot is less than 2 or dot is the number of one's tokens, return "".
+        If (cast one's token-at on (dot))'s kind is not "Dot", return "".
+        If cast one's is-a-word-at on (dot - 1) is false or cast one's is-a-word-at on (dot + 1) is false, return "".
+        If cast one's touches-next on (dot - 1) is false or cast one's touches-next on (dot) is false, return "".
+        Define owner as cast one's token-at on (dot - 1).
+        Define part as (cast one's token-at on (dot + 1))'s lexeme.
+        Define ending as ".".
+        If dot + 2 is not greater than the number of one's tokens:
+            If (cast one's token-at on (dot + 2))'s kind is "LParen":
+                The ending becomes ", and a function is run with 'cast': 'cast {owner's lexeme}'s {part} on (…)'.".
+            Done.
+        Done.
+        Return cast one's refused on (owner, "a period ends an instruction, so it can't join '{owner's lexeme}' and '{part}'. What belongs to "
+            joined to "'{owner's lexeme}' is reached with 's: '{owner's lexeme}'s {part}'"
+            joined to ending).
+    Done.
+
     /// TwoNamesSideBySide — a name, then another word on its line where `.`, `becomes` or `as`
     /// belonged. A keyword counts only when the wanted token follows it (`my number as`).
     Bind text to two-names-side-by-side unto parser, given (the token got, the text wanted):
@@ -339,6 +375,10 @@ Pull a book on collections.
                     Return a failure (cast one's refused on (then-word, "Cufet doesn't use '{then-word's lexeme}': the comma before it is enough.")).
                 Done.
             Done.
+            If kind is "Becomes" or kind is "InterpolHoleClose":
+                Define dotted as cast one's names-with-a-dot.
+                If dotted is not "", return a failure (dotted).
+            Done.
             // `greet.` — a name standing alone as a whole instruction.
             If kind is "Becomes" and current's kind is "Dot" and one's at is greater than 1:
                 Define alone as cast one's token-at on (one's at - 1).
@@ -358,8 +398,10 @@ Pull a book on collections.
                 Define side as cast one's token-at on (one's at - 1).
                 If side's kind is "Greater" or side's kind is "Less":
                     Define compared as current's lexeme.
-                    If compared is "", the compared becomes "…".
-                    Return a failure (cast one's refused on (current, "'{side's lexeme}' needs 'than' after it: 'is {side's lexeme} than {compared}'.")).
+                    // `is greater then 3`: the word is there, with an `e`.
+                    Define hint as ", with an 'a'" when (current's lexeme in lowercase) is "then", otherwise "".
+                    If compared is "" or hint is not "", the compared becomes "…".
+                    Return a failure (cast one's refused on (current, "'{side's lexeme}' needs 'than' after it{hint}: 'is {side's lexeme} than {compared}'.")).
                 Done.
             Done.
             // A block's colon left off the end of its line: named at that line, as a period is.

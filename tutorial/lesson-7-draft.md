@@ -178,9 +178,10 @@ Hello, friend!
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| `"Lettuce!"` in the series | Runs, prints `Hello, Lettuce!!` | **Hopper:** *Two* marks after Lettuce! The loop says one already, so in the series she's only `"Lettuce"`. |
 | `Insert "Lettuce" into friends.` | Runs, prints the four greetings | **Done.** **Grace:** `Insert` adds to a series that's already made. That works too, and you never touched the loop. |
 | `Lettuce` without quote marks | `Line 1, column 63: 'Lettuce' starts with a capital letter, so it can't be a name. …` | **Grace:** Without quote marks, Cufet thinks `Lettuce` is a variable. Each friend in the series is text, in quote marks. |
-| `Add "Lettuce" to friends.` | `'Add' is not a statement any more — it became 'Insert … into'. …` | **Grace:** You can do it without a new line. Put `"Lettuce"` in the first one, inside the parentheses, after `"friend"`. |
+| `Add "Lettuce" to friends.` | `'Add' isn't a word Cufet uses. …` | **Grace:** You can do it without a new line. Put `"Lettuce"` in the first one, inside the parentheses, after `"friend"`. |
 | `"friend" and "Lettuce"` | `That doesn't work: 'and' needs both sides to be the same kind of thing.` and more | **Hopper:** No `and` in a series! Just a comma between each friend. |
 | No comma before `"Lettuce"` | `Line 1, column 62: expected ')', but found the text "Lettuce".` | **Hopper:** Every friend needs a comma between them and the next! |
 | A second `Define friends` line | `That doesn't work: 'friends' is already defined in this scope.` and more | **Grace:** One `Define` per variable. Add Lettuce to the line that's already there. |
@@ -269,17 +270,19 @@ I hopped 10 times!
 
 | They type | What Cufet does | The rabbits say |
 | --- | --- | --- |
+| A loop, and the sentence typed out | Runs, prints the right sentence, but isn't done | **Grace:** Right number, but you typed it. Leave a hole for the total, and let Cufet say what it came to. |
+| A loop that adds 2 each time to a total that starts at 4 | Runs, prints the right sentence, but isn't done | **Grace:** It comes to ten, but the loop never looks at the hops. Each time around, add that day's. |
 | The `State` inside the loop | Runs, prints `I hopped 3 times!`, then 8, then 10 | **Hopper:** Ha, a running score! The last one's right. Move the `State` after `Done.` so it only says the end. |
 | No `Define total as 0.` | `That doesn't work: 'total' isn't defined.` and more | **Grace:** The total has to start somewhere. Begin it at zero, before the loop. |
 | `Define total as 0.` inside the loop | `That doesn't work: 'total' was defined on line 3, inside a block that has ended.` and more | **Grace:** Cufet explains it: a variable made inside the loop is gone after `Done.` Define it before the loop starts. |
 | `The total becomes total + hops.` | `That doesn't work: arithmetic requires numbers on both sides.` and more | **Hopper:** `hops` is the whole series! Add the one whose turn it is, the variable after `For each`. |
-| `Add count to total.` | `'Add' is not a statement any more — it became 'Insert … into'. …` | **Grace:** To add to a variable, use `becomes`: `The total becomes`, and then the total plus that day's hops. |
+| `Add count to total.` | `'Add' isn't a word Cufet uses. …` | **Grace:** To add to a variable, use `becomes`: `The total becomes`, and then the total plus that day's hops. |
 | `For each count of hops, repeat:` | `Line 3, column 16: expected 'in', but found the word 'of'.` | **Grace:** It's `For each count in hops`, with "in". |
 | Adds them up without `For each` | Prints the right thing, but isn't done | **Grace:** That's ten, and Cufet did the adding. This one's for trying `For each`, though. Can you do it that way too? |
 | `State 10.` or `State "I hopped 10 times!".` | Prints the right thing, but isn't done | **Grace:** Right number, but you worked it out yourself. Let `For each` do the adding. |
 | `The total becomes count.` | Runs, prints `I hopped 2 times!` | **Grace:** Each day took the place of the one before, so only Wednesday is left. The total has to become the *total plus* that day. |
 | `The total becomes total + 1.` | Runs, prints `I hopped 3 times!` | **Hopper:** That counted the days! Add on that day's hops, not just one. |
-| `State total.` | Runs, prints `10` | **Hopper:** Ten! That's it! Now say it in a sentence: `"I hopped {total} times!"` |
+| `State total.` | Runs, prints `10` | **Hopper:** Ten! That's it! Now say it in a sentence, with a hole for the total. |
 | `For each count in hops:` | `expected ',', but found the mark ':'.` | **Grace:** A `For each` line ends with `, repeat:`. |
 | `State "I hopped total times!".` | Runs, prints `I hopped total times!` | **Hopper:** It said the *word* total! The variable needs a hole, in curly brackets: `{total}`. |
 | `For each count in hops, repeat, the total becomes …` | `expected ':', but found the mark ','.` | **Grace:** After `repeat` comes a colon. The adding goes on a line of its own under it, and `Done.` closes the loop. |

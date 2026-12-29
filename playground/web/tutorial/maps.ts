@@ -333,8 +333,9 @@ export const maps: Lesson = {
                 },
                 {
                     case: 'the lookup in quote marks',
-                    when: a => a.outcome === 'ran' && /"[^"{\n]*\bentry\s+for\b[^"{\n]*"/i.test(a.code),
-                    lines: [hopper("It only said the words! Take off the quote marks round all that. Only `\"nowhere\"` needs them.")],
+                    // Each text by itself: `"peas", state the entry for snack in garden but void is "nowhere"` isn't one (play-tested).
+                    when: a => a.outcome === 'ran' && (a.code.match(/"[^"\n]*"/g) ?? []).some(text => /\bentry\s+for\b/i.test(text) && !text.includes('{')),
+                    lines: [hopper("It only said the words! Take off the quote marks around all that. Only `\"nowhere\"` needs them.")],
                 },
                 // The hint's answer, typed under a loop that was nearly right (play-tested).
                 {

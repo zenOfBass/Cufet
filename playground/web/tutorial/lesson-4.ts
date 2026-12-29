@@ -21,6 +21,8 @@ const HOPS = ['Hop 1!', 'Hop 2!', 'Hop 3!'];
 const increments = (code: string) => /^\s*Increment\b/im.test(withoutTexts(code));
 /** Nothing counted yet, so that all three hops are counted: Grace says so at the end. */
 const startsAtZero = (code: string) => /^\s*Define\s+[a-z][\w-]*\s+as\s+0\s*\./im.test(plainly(code));
+/** One bigger before EVERY hop: `{hop + 2}` says the right thing, and the variable never gets there (play-tested). */
+const growsEachTime = (code: string) => (withoutTexts(code).match(/\bbecomes\b|^\s*Increment\b/gim) ?? []).length >= 3 || loops(code);
 const loops = (code: string) => /^\s*(While|Repeat|For\s+each)\b/im.test(code);
 
 export const lesson4: Lesson = {
@@ -141,7 +143,7 @@ export const lesson4: Lesson = {
             start: '',
             task: 'Start a variable at zero, and make it one bigger before each hop.',
             goal: HOPS,
-            done: a => sameWords(a, HOPS) && /\bbecomes\b/.test(a.code) && !typesOut(a.code, HOPS) && startsAtZero(a.code),
+            done: a => sameWords(a, HOPS) && /\bbecomes\b/.test(a.code) && growsEachTime(a.code) && !typesOut(a.code, HOPS) && startsAtZero(a.code),
             hints: [
                 [grace('Start with `Define hops as 0.` Then, for each hop, make it one bigger and say it.')],
                 [hopper('Making it bigger is `The hops becomes hops + 1.` Saying it needs a hole: `{hops}`!')],
@@ -151,7 +153,7 @@ export const lesson4: Lesson = {
             reactions: [
                 {
                     case: 'Increment for becomes',
-                    when: a => sameWords(a, HOPS) && increments(a.code) && startsAtZero(a.code),
+                    when: a => sameWords(a, HOPS) && increments(a.code) && growsEachTime(a.code) && !typesOut(a.code, HOPS) && startsAtZero(a.code),
                     lines: [hopper("Ooo, `Increment`! That's a shortcut for `becomes`. You're ahead of us, friend!")],
                     done: true,
                 },
@@ -169,7 +171,12 @@ export const lesson4: Lesson = {
                 {
                     case: 'a variable nobody says',
                     when: a => sameWords(a, HOPS) && typesOut(a.code, HOPS),
-                    lines: [hopper("Right hops! But your variable isn't in them. Leave a hole for it: `Hop {hops}!`")],
+                    lines: [hopper("Right hops! But your variable isn't in them. Leave a hole for it, in curly brackets.")],
+                },
+                {
+                    case: 'one more in the hole',
+                    when: a => sameWords(a, HOPS) && !growsEachTime(a.code) && startsAtZero(a.code),
+                    lines: [grace("Right hops! But some of the adding is in the holes, and nothing keeps it. Make the variable itself one bigger before *every* hop.")],
                 },
                 {
                     case: 'one already counted',
@@ -219,12 +226,12 @@ export const lesson4: Lesson = {
                 {
                     case: 'one more than nothing',
                     when: a => refusedSaying(a, "expected a value, but found the mark '+'"),
-                    lines: [grace('One more than what? Say it in full: `hops + 1`.')],
+                    lines: [grace("One more than what? The variable's name goes in front of the `+`, too.")],
                 },
                 {
                     case: 'added but not kept',
                     when: a => refusedSaying(a, "expected 'becomes', but found the mark '+'"),
-                    lines: [grace('That adds one, but nothing keeps it. The whole line is `The hops becomes hops + 1.`')],
+                    lines: [grace('That adds one, but nothing keeps it. Say what it becomes: `The`, the variable, `becomes`, and then the adding.')],
                 },
                 {
                     case: 'only the last hop',
@@ -239,7 +246,7 @@ export const lesson4: Lesson = {
                 {
                     case: 'the numbers alone',
                     when: a => lines(a).join(' ') === '1 2 3',
-                    lines: [hopper('Right numbers! Now put each one in a sentence, with a hole: `"Hop {hops}!"`.')],
+                    lines: [hopper('Right numbers! Now put each one in a sentence: `Hop`, and then a hole for your variable.')],
                 },
             ],
             success: [

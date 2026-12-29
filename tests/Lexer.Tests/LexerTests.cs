@@ -287,13 +287,13 @@ public class LexerTests
     }
 
     [Fact]
-    public void TheRenamedAdd_SaysWhatItBecame()
+    public void TheRenamedAdd_SaysWhatToWrite()
     {
         // `Add … to` became `Insert … into`, and `add` became an ordinary name — so the old
         // statement used to be told only that an identifier must start with a lowercase letter.
         var ex = Assert.Throws<LexerException>(() => Lex("Add 4 to scores."));
-        Assert.Contains("'Insert … into'", ex.Message);
-        Assert.Contains("Insert 4 into scores.", ex.Message);
+        // It says what to write, and nothing of what Cufet used to say: a newcomer never saw that (2026-12-29).
+        Assert.EndsWith(": 'Add' isn't a word Cufet uses. To put 4 in a series called scores, write 'Insert 4 into scores'.", ex.Message);
     }
 
     [Fact]

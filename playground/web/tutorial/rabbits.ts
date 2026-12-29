@@ -259,7 +259,7 @@ export const rabbits: Lesson = {
                 {
                     case: 'the basket put in the bean',
                     when: a => { const into = /([\w-]+) is a text, not a series/.exec(a.output)?.[1]; return refusedSaying(a, "can be the target of 'Insert") && into !== undefined && new RegExp(`\\bFor\\s+each\\s+${into}\\s+in\\b`, 'i').test(a.code); },
-                    lines: [hopper("You're putting the basket in the *bean!*"), grace('The other way round: `insert thing into basket`.')],
+                    lines: [hopper("You're putting the basket in the *bean!*"), grace('The other way around: `insert thing into basket`.')],
                 },
                 {
                     case: 'a basket for one thing',

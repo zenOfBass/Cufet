@@ -410,7 +410,7 @@ export const modules: Lesson = {
                 {
                     case: 'the tug of somebody',
                     when: a => a.outcome === 'refused' && /\btug\s+of\s+(?:hopper|grace)\b/i.test(using(a.code)),
-                    lines: [grace("With a function, it's said the other way round: `cast hopper's tug on (turn)`.")],
+                    lines: [grace("With a function, it's said the other way around: `cast hopper's tug on (turn)`.")],
                 },
                 {
                     case: 'a tug with no on',

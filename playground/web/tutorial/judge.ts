@@ -115,13 +115,14 @@ export const withoutTexts = (code: string) => code.replace(/"[^"\n]*"/g, '""');
  * right and the program did none of the work, so an exercise whose point is that work asks this too.
  */
 export function typesOut(code: string, goal: readonly string[]): boolean {
-    const texts = (code.match(/"[^"\n]*"/g) ?? []).map(words);
+    // A text may run over several lines, or have them in it as `\n`: each is a line typed out (play-tested).
+    const texts = (code.match(/"[^"]*"/g) ?? []).flatMap(text => text.split(/\n|\\n/)).map(words);
     return goal.some(line => texts.includes(words(line)));
 }
 
 /**
  * The first whole number on the high side of the code's question: 4 for `is greater than 3`, for
- * `is 4 or more`, and for `is less than 4` with the sides the other way round. Undefined for a
+ * `is 4 or more`, and for `is less than 4` with the sides the other way around. Undefined for a
  * question it can't read, which nobody should be told off for.
  *
  * Lessons 5 and 8 ask for "more than three" and run it with 5 and 2, so `greater than 4` and
@@ -181,7 +182,17 @@ const refused = (a: Attempt, fragment: string) => a.outcome === 'refused' && a.o
 const lineWithoutPeriod = (a: Attempt) => refused(a, 'this line needs a period at the end');
 const lineWithoutColon = (a: Attempt) => refused(a, 'this line needs a colon at the end');
 const quoteMarkMissing = (a: Attempt) => refused(a, 'Is its closing quote mark missing?');
-const bracketMissing = (a: Attempt) => a.outcome === 'refused' && /expected '[(){}]', but found|this '\{' never closes/.test(a.output);
+/**
+ * ★ Only where a bracket really is what's missing. Cufet wants one whenever a list or a hole doesn't go on as
+ * it should, so `(0 0 0)`, `{answer.}`, `"Lettuce".)` and `range(1, 7)` were all told that one was missing
+ * (play-tested 2026-12-29): the first three have replies of their own below.
+ */
+const bracketMissing = (a: Attempt) => a.outcome === 'refused' && /expected '[(){}]', but found|this '\{' never closes/.test(a.output)
+    && !/but found the mark ','/.test(a.output) && !commaMissing(a) && !periodInside(a);
+/** The line of the program that Cufet's message names. */
+const lineNamed = (a: Attempt) => a.code.split('\n')[Number((/\bHere on line (\d+)/.exec(a.output) ?? /\bline (\d+)/i.exec(a.output))?.[1]) - 1] ?? '';
+const commaMissing = (a: Attempt) => a.outcome === 'refused' && /expected '\)', but found (?:the number|the name|a text|the text)/.test(a.output);
+const periodInside = (a: Attempt) => a.outcome === 'refused' && /expected '[)}]', but found the mark '\.'/.test(a.output) && /\.\s*[)}]/.test(lineNamed(a));
 /** One mark left out, which Cufet names: whatever else the exercise is about, that is what to say. */
 export const markMissing = (a: Attempt) => lineWithoutPeriod(a) || lineWithoutColon(a) || quoteMarkMissing(a) || bracketMissing(a);
 const unknownFirstWord = (a: Attempt) => refused(a, "isn't a word Cufet knows to start a line with");
@@ -199,7 +210,7 @@ export const anotherWordForState = (a: Attempt) => strangeWord(a)
 /** `Make answer as 7 * 7.` or `Keep 7 * 7 as answer.`: a new variable, so not one that already has its `Define`. */
 export const anotherWordForDefine = (a: Attempt) => {
     if (!strangeWord(a)) return false;
-    const [, second] = /^\s*(?:make|let|set|create|keep|store|save|declare|var)\s+(?:the\s+)?([\w-]+)\b[^\n]*\s(?:as|be|is|to|=)\s/im.exec(withoutTexts(a.code)) ?? [];
+    const [, second] = /^\s*(?:make|let|set|create|keep|store|save|declare|var|const)\s+(?:the\s+)?([\w-]+)\b[^\n]*\s(?:as|be|is|to|=)\s/im.exec(withoutTexts(a.code)) ?? [];
     return second !== undefined && !new RegExp(`^\\s*Define\\s+${second}\\s+as\\b`, 'im').test(plainly(a.code));
 };
 
@@ -231,6 +242,32 @@ export const COMMON_SLIPS: Reaction[] = [
         lines: [{ who: 'grace', text: "A loop's first line ends with `, repeat:`." }],
     },
     {
+        case: 'no comma before repeat, anywhere',
+        when: a => refused(a, "Cufet needs a comma before 'repeat'"),
+        lines: [{ who: 'grace', text: 'A comma goes before `repeat`.' }],
+    },
+    {
+        case: 'no colon after repeat',
+        when: a => refused(a, "expected ':', but found the mark '.'") && /\brepeat\s*\./i.test(lineNamed(a)),
+        lines: [{ who: 'grace', text: 'After `repeat` comes a colon, not a period: the lines under it belong to the loop.' }],
+    },
+    {
+        case: 'equals for is',
+        when: a => a.outcome === 'refused' && /needs a comma or a colon before 'equals?'/.test(a.output),
+        lines: [{ who: 'grace', text: 'Cufet asks that with `is`, as in `If hops is 3`.' }],
+    },
+    {
+        case: 'no comma after a question',
+        when: a => a.outcome === 'refused' && /needs a comma or a colon before '(?:state|return|insert|cast|the|define)'/i.test(a.output),
+        lines: [{ who: 'grace', text: 'A comma goes after the question, before what to do.' }],
+    },
+    {
+        // Cufet reads past everything after `//`, so what it misses is the period (play-tested: "it HAS a period").
+        case: 'two slashes to divide',
+        when: a => lineWithoutPeriod(a) && /\/\//.test(withoutTexts(lineNamed(a))),
+        lines: [{ who: 'grace', text: 'After `//`, Cufet skips the rest of the line, so it never saw the period. To divide, use one `/`.' }],
+    },
+    {
         case: 'no period on the last line',
         when: a => lineWithoutPeriod(a) && a.output.includes('The file ended before one came'),
         lines: [{ who: 'grace', text: 'Every line ends with a period, the last one too.' }],
@@ -253,6 +290,26 @@ export const COMMON_SLIPS: Reaction[] = [
         lines: [{ who: 'hopper', text: 'Quote marks come in pairs! One before the words, and one after.' }],
     },
     {
+        case: 'a comma missing between two things',
+        when: commaMissing,
+        lines: [{ who: 'hopper', text: 'There has to be a comma between one thing and the next!' }],
+    },
+    {
+        case: 'the period inside the brackets',
+        when: periodInside,
+        lines: [{ who: 'grace', text: "That period is inside the brackets. It goes after them, at the end." }],
+    },
+    {
+        case: 'a range to go through',
+        when: a => a.outcome === 'refused' && /\bin\s+(?:the\s+)?range\b/i.test(withoutTexts(a.code)),
+        lines: [{ who: 'hopper', text: 'There\'s no `range` in Cufet! To count, start a number at zero, and make it one bigger inside a `While`.' }],
+    },
+    {
+        case: 'names joined with a dot',
+        when: a => refused(a, "a period ends an instruction, so it can't join"),
+        lines: [{ who: 'grace', text: "Cufet doesn't put a dot between two names. A period always ends the instruction." }],
+    },
+    {
         case: 'a bracket missing',
         when: bracketMissing,
         lines: [{ who: 'grace', text: 'Parentheses and curly brackets come in pairs: one opens, and one closes. One of them is missing there.' }],
@@ -271,6 +328,11 @@ export const COMMON_SLIPS: Reaction[] = [
         case: 'a Return outside its function',
         when: a => refused(a, "'Return' is used outside a function"),
         lines: [{ who: 'grace', text: '`Return` goes inside its function. Is there a `Done.` above it that comes too soon?' }],
+    },
+    {
+        case: 'a period straight after State',
+        when: a => refused(a, "expected a value, but found the mark '.'") && /^\s*State\s*\./i.test(lineNamed(a)),
+        lines: [{ who: 'grace', text: 'The period goes at the very end, after what to say.' }],
     },
     {
         case: 'more on a line than Cufet expected',
@@ -292,6 +354,12 @@ export const COMMON_SLIPS: Reaction[] = [
         case: 'a name with a capital',
         when: a => refused(a, 'names start with a lowercase letter'),
         lines: [{ who: 'hopper', text: 'Names start with a small letter! Cufet shows you how to write it.' }],
+    },
+    {
+        // Already in quote marks, so it isn't those (play-tested).
+        case: 'a capital in a hole',
+        when: a => capitalWord(a) && new RegExp(`\\{[^{}"]*\\b${/'([^']+)' starts with a capital letter/.exec(a.output)?.[1]}\\b`).test(lineNamed(a)),
+        lines: [{ who: 'hopper', text: 'Names start with a small letter, in a hole too!' }],
     },
     {
         case: 'words without quote marks',
@@ -319,9 +387,34 @@ export const COMMON_SLIPS: Reaction[] = [
         lines: [{ who: 'hopper', text: "Cufet's quote marks are the double kind: `\"`, not `'`." }],
     },
     {
+        case: 'not equal to, in signs',
+        when: a => refused(a, 'the character "!"') && /!=/.test(withoutTexts(a.code)),
+        lines: [{ who: 'grace', text: 'Cufet asks that in words: `is not`.' }],
+    },
+    {
+        case: 'question marks for but void is',
+        when: a => refused(a, 'the character "?"') && /\?\?/.test(withoutTexts(a.code)),
+        lines: [{ who: 'grace', text: 'Cufet says that in words: `but void is`.' }],
+    },
+    {
+        case: 'another mark for a note',
+        when: a => refused(a, 'the character "#"'),
+        lines: [{ who: 'grace', text: 'A note that Cufet should skip starts with `//`.' }],
+    },
+    {
+        case: 'a power',
+        when: a => refused(a, 'the character "^"') || refused(a, "expected a value, but found the mark '*'") && /\*\s*\*/.test(withoutTexts(a.code)),
+        lines: [{ who: 'grace', text: 'Cufet has no sign for that. Write the multiplying out, with one `*` each time.' }],
+    },
+    {
         case: 'another mark for the period',
         when: a => a.outcome === 'refused' && /the character "[;!?]"/.test(a.output),
         lines: [{ who: 'grace', text: 'An instruction ends with a period. Any other mark goes inside the quote marks.' }],
+    },
+    {
+        case: 'another word for Stop or Skip',
+        when: a => a.outcome === 'refused' && /'(?:break|continue)' on its own doesn't do anything/.test(a.output),
+        lines: [{ who: 'grace', text: "Cufet's words for that are `Stop`, to leave the loop, and `Skip`, to go on to the next time around." }],
     },
     {
         case: 'words with nothing to do',
@@ -339,6 +432,11 @@ export const COMMON_SLIPS: Reaction[] = [
         case: 'a side without its Done',
         when: a => a.outcome === 'refused' && /arrived on line \d+ before its 'Done\.'/.test(a.output),
         lines: [{ who: 'hopper', text: 'Each side needs its own `Done.`, before the next one starts!' }],
+    },
+    {
+        case: 'another word for Bind',
+        when: a => refused(a, 'is two names side by side') && /^\s*(?:def|function|func|fn|fun|sub)\b/im.test(withoutTexts(a.code)),
+        lines: [{ who: 'grace', text: 'In Cufet, a function starts with `Bind`: first what it gives back, and then its name.' }],
     },
     {
         case: 'a space in a name',
@@ -374,6 +472,51 @@ export const COMMON_SLIPS: Reaction[] = [
         case: 'a variable made with an equals sign',
         when: a => refused(a, "'=' is comparison, not assignment"),
         lines: [{ who: 'grace', text: "To make a new variable, say `Define`, as in `Define hops as 3.` To change one, say `becomes`." }],
+    },
+    {
+        case: 'another word for void, anywhere',
+        when: a => a.outcome === 'refused' && /'(?:null|nil|undefined|none)' isn't defined|'(?:None|Null|Nil)' starts with a capital letter/.test(a.output),
+        lines: [{ who: 'grace', text: "Cufet's word for nothing is `void`." }],
+    },
+    {
+        case: 'a function nobody bound',
+        when: a => refused(a, "isn't defined, so there is nothing to cast"),
+        lines: [{ who: 'hopper', text: "Cufet doesn't know that function! Is its name spelled the same way as in its `Bind`?" }],
+    },
+    {
+        case: 'is for becomes, anywhere',
+        when: a => refused(a, "write 'becomes' instead of 'is'"),
+        lines: [{ who: 'grace', text: 'To change something, the word is `becomes`, not `is`.' }],
+    },
+    {
+        case: 'is for as',
+        when: a => refused(a, "expected 'as', but found"),
+        lines: [{ who: 'grace', text: 'A variable and its value are joined by `as`.' }],
+    },
+    {
+        case: 'changed, and not kept',
+        when: a => a.outcome === 'refused' && /expected 'becomes', but found the mark '[-+*/]'/.test(a.output),
+        lines: [{ who: 'grace', text: 'That works something out, but nothing keeps it. Say what the variable `becomes`.' }],
+    },
+    {
+        case: 'a function run without cast',
+        when: a => refused(a, 'looks like a call'),
+        lines: [{ who: 'grace', text: 'To run a function, say `cast`, its name, and `on`. Then what to give it, in parentheses.' }],
+    },
+    {
+        case: 'a word Cufet has taken',
+        when: a => refused(a, 'is a word Cufet has taken'),
+        lines: [{ who: 'grace', text: 'Cufet already uses that word for something of its own. Pick another name.' }],
+    },
+    {
+        case: 'a series in square brackets',
+        when: a => refused(a, 'foreign source') || refused(a, 'a block in square brackets'),
+        lines: [{ who: 'grace', text: "Cufet doesn't use square brackets here. A series is `a series with`, and then the things in parentheses." }],
+    },
+    {
+        case: 'Append to a series',
+        when: a => refused(a, "after 'append <value> to'"),
+        lines: [{ who: 'grace', text: '`Append` is for files. A series takes what goes in it from the line that makes it, inside the parentheses.' }],
     },
     {
         case: 'a variable nobody defined',
