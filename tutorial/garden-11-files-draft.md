@@ -183,7 +183,7 @@ In case of failure:
 Done.
 ```
 
-> **Grace:** Now for the real one, friend. I've started it, and you finish it. I've thrown Hopper's file away, so this is the first morning.
+> **Grace:** Now for the real one, friend. I've started it, and you finish it. I've thrown Hopper's file away, so this is the first morning. `Append` makes a new one if there isn't any.
 >
 > **Grace:** Press Run once every morning. It should know which day it is by itself. If it gets one wrong, I'll throw the file away again, and we'll go back to the first day.
 >

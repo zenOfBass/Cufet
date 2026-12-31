@@ -83,15 +83,15 @@ State answer * 2.
 
 ```cufet
 Define the (number or text) answer as 12.
-If answer is a number, state answer * 2.
+If answer is a number, state "{answer * 2} hops".
 Otherwise, state answer.
 ```
 
 > **Grace:** What will it say now?
 
-Options: `24` (right); `12`; `24`, then `12`.
+Options: `24 hops` (right); `12`; `24 hops`, then `12`.
 
-- `24`: **Hopper:** Twelve there, and twelve back!
+- `24 hops`: **Hopper:** Twelve there, and twelve back!
 - `12`: **Grace:** The last line is for when it *isn't* a number. This one is, so it's doubled.
 - both: **Grace:** Only one of them is ever done, the `If` or the `Otherwise`. It's a number, so it's the `If`.
 
@@ -131,6 +131,20 @@ Options: `true`, then `false`, then `true` (right); `12`, then `too far`, then `
 
 ## Beat 5: there and back (Make)
 
+> **Hopper:** I'm *hungry.*
+>
+> **Grace:** Then we'll go to whatever's nearest. How far are the peas?
+>
+> **Hopper:** *Five* hops!
+>
+> **Grace:** And the pond?
+>
+> **Hopper:** *After lunch.*
+>
+> **Grace:** ...That isn't how far it is.
+>
+> **Hopper:** It's when I'm *going!*
+
 *Grace writes:*
 
 ```cufet
@@ -138,11 +152,7 @@ Define answers as a series of (number or text)
     with (5, "too far", 12, "after lunch").
 ```
 
-> **Hopper:** I'm *hungry.*
->
-> **Grace:** Then we'll go to whatever's nearest. I asked you about the peas, the beans, the strawberries and the pond, in that order.
->
-> **Hopper:** And I told you!
+> **Grace:** I've put them all down: the peas, the beans, the strawberries and the pond.
 >
 > **Grace:** How far is each one there and back, friend? Wherever he gave us a number, that is.
 >

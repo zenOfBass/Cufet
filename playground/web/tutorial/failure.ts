@@ -128,7 +128,7 @@ export const failure: Lesson = {
         { kind: 'say', lines: [hopper('I told you *why* I can\'t dig there, too! The reason\'s still in there. Watch!')] },
         {
             kind: 'write', who: 'hopper',
-            code: `${DIG_ONE}Try to:\n    State cast dig on ("by the wall").\n    State "Start digging!".\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.`,
+            code: `${DIG_ONE}Try to:\n    State cast dig on ("by the wall").\n    State "Start digging!".\nDone.\nIn case of failure:\n    State "Can't dig there: {the message of the failure}.".\nDone.`,
         },
         { kind: 'say', lines: [hopper('What will it say now?')] },
         {
@@ -148,12 +148,12 @@ export const failure: Lesson = {
         { kind: 'say', lines: [hopper("Let's do both places at once!")] },
         {
             kind: 'write', who: 'hopper',
-            code: `${DIG_ONE}Define spots as a series with ("by the wall", "by the gate").\nTry to:\n    For each spot in spots, repeat:\n        State cast dig on (spot).\n    Done.\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.`,
+            code: `${DIG_ONE}Define spots as a series with ("by the wall", "by the gate").\nTry to:\n    For each spot in spots, repeat:\n        State "{spot}: {cast dig on (spot)} minutes".\n    Done.\nDone.\nIn case of failure:\n    State the message of the failure.\nDone.`,
         },
         { kind: 'say', lines: [hopper("First the wall, then the gate. Bet you can't guess what it says!")] },
         {
             kind: 'predict',
-            options: ['`too many stones`', '`too many stones`, then `20`', '`20`'],
+            options: ['`too many stones`', '`too many stones`, then `by the gate: 20 minutes`', '`by the gate: 20 minutes`'],
             correct: 0,
             reactions: [
                 [hopper('You guessed! It never even *tried* the gate!')],
@@ -162,6 +162,7 @@ export const failure: Lesson = {
             ],
             after: [
                 grace('The whole loop is inside one `Try`. So one failure ends all of it.'),
+                hopper('Then give every place a `Try` of its *own!*'),
             ],
         },
 

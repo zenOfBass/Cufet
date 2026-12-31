@@ -55,6 +55,8 @@ Hop 3!
 *Whichever they chose, Grace sums it up:*
 
 > **Grace:** `While` asks its question. If the answer is true, Cufet does everything down to `Done.`, then goes back and asks again. When the answer is false, it moves on.
+>
+> **Grace:** Lines that repeat like that are called a **loop**.
 
 ## Beat 2: ten hops (Modify)
 

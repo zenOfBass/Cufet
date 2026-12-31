@@ -191,7 +191,9 @@ new line uses `cast add-up`.*
 
 > **Hopper:** Your turn, friend! Remember "Rest!" and "Keep going!"? Make it a function called `cheer`. Give it a number of hops, and it gives back the right one.
 >
-> **Grace:** It gives back text this time, so it's `Bind text`, not `Bind number`. I've written the last two lines for you. Write `cheer` above them.
+> **Grace:** It gives back text this time, so it's `Bind text`, not `Bind number`. And it's given one number, not a series: `given (the number hops)`.
+>
+> **Grace:** I've written the last two lines for you. Write `cheer` above them.
 
 *Grace clears the editor and writes two lines, before she says she has:*
 

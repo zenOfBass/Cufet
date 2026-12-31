@@ -54,7 +54,10 @@ export const lesson6: Lesson = {
                 [grace("Cufet didn't stop after one time around. It went back and asked again.")],
                 [grace("Cufet didn't stop after one time around. It went back and asked again.")],
             ],
-            after: [grace('`While` asks its question. If the answer is true, Cufet does everything down to `Done.`, then goes back and asks again. When the answer is false, it moves on.')],
+            after: [
+                grace('`While` asks its question. If the answer is true, Cufet does everything down to `Done.`, then goes back and asks again. When the answer is false, it moves on.'),
+                grace('Lines that repeat like that are called a **loop**.'),
+            ],
         },
 
         { kind: 'find', entries: ['while'] },

@@ -102,13 +102,13 @@ Try to:
     State "Start digging!".
 Done.
 In case of failure:
-    State the message of the failure.
+    State "Can't dig there: {the message of the failure}.".
 Done.
 ```
 
 > **Hopper:** What will it say now?
 
-*The player types what it will say: `too many stones`. A wrong guess is never a fail.*
+*The player types what it will say: `Can't dig there: too many stones.` A wrong guess is never a fail.*
 
 > **Grace:** The words after `return a failure` are its **message**. Inside `In case of failure`, you can ask for it.
 
@@ -128,7 +128,7 @@ Done.
 Define spots as a series with ("by the wall", "by the gate").
 Try to:
     For each spot in spots, repeat:
-        State cast dig on (spot).
+        State "{spot}: {cast dig on (spot)} minutes".
     Done.
 Done.
 In case of failure:
@@ -138,15 +138,17 @@ Done.
 
 > **Hopper:** First the wall, then the gate. Bet you can't guess what it says!
 
-Options: `too many stones` (right); `too many stones`, then `20`; `20`.
+Options: `too many stones` (right); `too many stones`, then `by the gate: 20 minutes`; `by the gate: 20 minutes`.
 
 - `too many stones`: **Hopper:** You guessed! It never even *tried* the gate!
-- `too many stones`, then `20`: **Grace:** It looks that way! But the wall comes first, and it fails. That skips the rest of the `Try`, and the gate is in there.
-- `20`: **Grace:** The wall comes first, and it fails. That skips the rest of the `Try`, and the gate is in there.
+- `too many stones`, then `by the gate: 20 minutes`: **Grace:** It looks that way! But the wall comes first, and it fails. That skips the rest of the `Try`, and the gate is in there.
+- `by the gate: 20 minutes`: **Grace:** The wall comes first, and it fails. That skips the rest of the `Try`, and the gate is in there.
 
 *Whichever they chose:*
 
 > **Grace:** The whole loop is inside one `Try`. So one failure ends all of it.
+>
+> **Hopper:** Then give every place a `Try` of its *own!*
 
 ## Beat 5: every place (Make)
 

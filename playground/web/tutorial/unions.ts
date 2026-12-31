@@ -98,11 +98,11 @@ export const unions: Lesson = {
         },
 
         // ── Beat 3: asking which kind ───────────────────────────────────────────────────────
-        { kind: 'write', who: 'grace', code: `${TWELVE}\nIf answer is a number, state answer * 2.\nOtherwise, state answer.` },
+        { kind: 'write', who: 'grace', code: `${TWELVE}\nIf answer is a number, state "{answer * 2} hops".\nOtherwise, state answer.` },
         { kind: 'say', lines: [grace('What will it say now?')] },
         {
             kind: 'predict',
-            options: ['`24`', '`12`', '`24`, then `12`'],
+            options: ['`24 hops`', '`12`', '`24 hops`, then `12`'],
             correct: 0,
             reactions: [
                 [hopper('Twelve there, and twelve back!')],
@@ -141,12 +141,21 @@ export const unions: Lesson = {
         // ── Beat 5: there and back (Make) ───────────────────────────────────────────────────
         // ★ The rabbits need it: they are going for something to eat, and what the program prints is
         // which one is near enough to walk to, there and back.
-        { kind: 'write', who: 'grace', code: ANSWERS },
         {
             kind: 'say', lines: [
                 hopper("I'm *hungry.*"),
-                grace("Then we'll go to whatever's nearest. I asked you about the peas, the beans, the strawberries and the pond, in that order."),
-                hopper('And I told you!'),
+                grace("Then we'll go to whatever's nearest. How far are the peas?"),
+                hopper('*Five* hops!'),
+                grace('And the pond?'),
+                hopper('*After lunch.*'),
+                grace("...That isn't how far it is."),
+                hopper("It's when I'm *going!*"),
+            ],
+        },
+        { kind: 'write', who: 'grace', code: ANSWERS },
+        {
+            kind: 'say', lines: [
+                grace("I've put them all down: the peas, the beans, the strawberries and the pond."),
                 grace("How far is each one there and back, friend? Wherever he gave us a number, that is."),
                 hopper('And say my other answers just the way I said them!'),
             ],
