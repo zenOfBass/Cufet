@@ -138,7 +138,13 @@ Pull a book on collections.
                 "declare a getter that can fail",
                 "Make it a method, 'Bind {cast type-words on (returned)} to {getter-name} unto {owner}:', and cast it.")).
         Done.
-        Cast one's check-member-body on (owner, self-row, cast listed, at-row, false, returned, body, "", false) or pass the failure off.
+        // What it changes is noted as a method's is (`changing.cufe`).
+        Define outer-changing as one's changing.
+        The one's changing becomes cast getter-key on (owner, getter-name).
+        In one's changes's known, the entry for one's changing becomes true.
+        Cast one's check-member-body on (owner, self-row, cast listed, at-row, false, returned, body, "", false,
+            cast getter-key on (owner, getter-name)) or pass the failure off.
+        The one's changing becomes outer-changing.
         If cast one's tracks-depth on (returned):
             In one's getter-signatures, the entry for "{owner}\t{getter-name}" becomes
                 cast one's return-depth-signature on (cast listed, body, true).
@@ -159,7 +165,7 @@ Pull a book on collections.
         Define parameters as cast listed.
         Cast parameters's add on (parameter).
         Cast one's check-member-body on (owner, self-row, parameters, cast setter-row on (setter), false, cast nothing,
-            cast field-of on (setter, 4), "", true) or pass the failure off.
+            cast field-of on (setter, 4), "", true, cast setter-key on (owner, cast unquoted on (cast field-of on (setter, 1)))) or pass the failure off.
     Done.
 
     /// What a getter or setter written outside its object says this checker cannot judge yet, or "".

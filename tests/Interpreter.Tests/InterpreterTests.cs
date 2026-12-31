@@ -7032,6 +7032,53 @@ public class InterpreterTests
             """)).Message);
     }
 
+    // Found 2026-12-31: nothing asked what a getter changes, so one that inserted into its object's series
+    // changed a permanent object for real.
+    [Theory]
+    [InlineData("State t's grown.", "changes it")]
+    [InlineData("State the grown of t.", "changes it")]
+    [InlineData("State t's fed.", "may change it")]
+    [InlineData("State cast t's peek.", "changes it")]
+    [InlineData("State cast t's pry.", "may change it")]
+    public void Permanent_GetterThatChangesOne_IsRefused(string read, string how)
+    {
+        var said = Assert.Throws<TypeException>(() => Run(Tally + read)).Message;
+        Assert.Contains("'t' is permanent, and '", said);
+        Assert.Contains(how, said);
+    }
+
+    [Theory]
+    [InlineData("State t's total.", "1")]
+    [InlineData("State cast t's look.", "2")]
+    [InlineData("Define mine as t.\nState mine's grown.\nState mine's items.\nState t's items.", "1\n(1, 6)\n(1)")]
+    public void Permanent_GetterThatOnlyReads_IsRead_AndACopyMayChange(string read, string says) =>
+        Assert.Equal(says, Run(Tally + read).Trim().Replace("\r\n", "\n"));
+
+    private const string Tally = """
+        Define object tally with (the series of number items):
+            Get grown as number:
+                Insert 6 into one's items.
+                Return 1.
+            Done.
+            Get fed as number:
+                Cast put-in on (one's items).
+                Return 1.
+            Done.
+            Get total as number:
+                Return cast count-of on (one's items).
+            Done.
+            Bind number to peek, one's grown + 1.
+            Bind number to pry, one's fed + 1.
+            Bind number to look, one's total + 1.
+        Done.
+        Bind void to put-in, given (the series of number s):
+            Insert 9 into s.
+        Done.
+        Bind number to count-of, given (the series of number s), the number of s.
+        Define t as a new tally { the items a series of number with (1) } permanently.
+
+        """;
+
     [Fact]
     // Found 2026-12-02: the checker read the receiver of every method cast in place, so a method
     // giving back one of its series handed out the permanent object's own, and an insert changed it.

@@ -155,9 +155,9 @@ Pull a book on collections.
             If field-read and field-in-place is false, cast note on (tree, ":CopiedOut", cast atom on ("true")).
             Otherwise, cast note on (tree, ":CopiedOut", cast nothing).
         Done.
-        // What a method cast runs, which only the checker reads (`gather-casts-on`).
-        If tree's kind is "CastExpression" or tree's kind is "CastStatement":
-            If cast bind-mark on (tree, ":CastOn") is not "", cast note on (tree, ":CastOn", cast nothing).
+        // What a cast or a getter runs, which only the checker reads (`gather-casts-on`).
+        If tree's kind is "CastExpression" or tree's kind is "CastStatement" or tree's kind is "PossessiveAccess" or tree's kind is "RecordNamedAccess":
+            If cast bind-mark on (tree, ":RunsOn") is not "", cast note on (tree, ":RunsOn", cast nothing).
         Done.
         For each child in tree's children, cast mark-copied-out on (child).
     Done.
@@ -593,7 +593,11 @@ Pull a book on collections.
 
         // An overloaded pair takes its overload, ahead of anything else.
         Define overloaded as cast one's overload-result on (op, lhs, rhs, at-row) or pass the failure off.
-        If cast is-none on (overloaded) is false, return overloaded.
+        If cast is-none on (overloaded) is false:
+            Cast one's note-shared-operands on (said, lhs, rhs,
+                "{cast operand-type-name on (lhs)} {cast op-symbol on (op)} {cast operand-type-name on (rhs)}", at-row) or pass the failure off.
+            Return overloaded.
+        Done.
 
         // Matrix arithmetic comes next.
         If op is "Plus" or op is "Minus" or op is "Star" or op is "Slash":

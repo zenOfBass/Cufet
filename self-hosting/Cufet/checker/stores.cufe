@@ -45,13 +45,14 @@ Pull a book on collections.
     Define object parameter-value with (the text owner, the number slot, the number line, the number column).
     /// The least of a depth and some names' numbers, each "own K" or "floor K" (O2).
     Define object depth-term with (the number least, the series of text keys).
-    /// One number no deeper than a term.
-    Define object depth-bound with (the text bounded, the depth-term term).
+    /// One number no deeper than a term. `sharing` is false for one that says how deep something lies and
+    /// not what it is: what a permanent field holds is copied when it moves (`sharing.cufe`).
+    Define object depth-bound with (the text bounded, the depth-term term, the fact sharing).
     /// The name a target starts from, and whether the target IS that name.
     Define object depth-reach with (the text key, the fact exact).
     Define object field-given with (the text field, the depth-term owned, the depth-term floored).
     Define object given-depths with (the depth-term owned, the depth-term floored, the series of text back,
-        the fact splitting, the series of field-given fields).
+        the fact splitting, the series of field-given fields, the fact copied).
     /// A cast written down: its callee, and the depth it stood at; its parts are kept beside it.
     Define object cast-floor-note with (the text callee, the number depth, the fact named).
     Define object cast-part with (the number note, the number slot, the text key, the fact exact, the depth-term term).
@@ -355,8 +356,9 @@ Pull a book on collections.
     Done.
 
     /// Each read of a member that is a getter.
-    Bind void to note-getter-read unto checker, given (the node said):
+    Bind void or failure to note-getter-read unto checker, given (the node said, the node target-type, the text getter):
         In one's stores's getter-reads, the entry for cast one's framed-place on (one's store-now, said, 3) becomes true.
+        Cast one's note-changes-at-read on (said, target-type, getter) or pass the failure off.
     Done.
 
     /// A value nothing traces may be a constant, when some function nothing can name hands one back: a
@@ -601,7 +603,7 @@ Pull a book on collections.
     /// Whether a body casts a method that may change `one` on this name's value, or on part of it.
     Bind fact to changed-by-method unto checker, given (the node body, the text name):
         For each found in cast one's methods-cast-on on (body, name), repeat:
-            If cast one's may-change-one on (found's behind), return true.
+            If cast one's likely-changes-one on (found's behind) or cast one's changes-what-it-runs-on on (found's behind), return true.
         Done.
         Return false.
     Done.
@@ -695,6 +697,7 @@ Pull a book on collections.
         // if asked.
         If frame's parent is greater than 0 or the size of frame's captured is greater than 0, cast one's trace-frame on (index).
         If frame's summary is not "", in one's stores's known, the entry for frame's summary becomes true.
+        Cast one's note-given-keys on (index).
         Insert index into one's stores's closed.
         The one's store-now becomes around.
     Done.
@@ -1707,15 +1710,43 @@ Pull a book on collections.
             "Make both inside that 'Pull', so they end together at its 'Done.', or make the cast before the 'Pull'.").
     Done.
 
-    Bind void or failure to refuse-at-pass unto checker, given (the call-note noted, the store-pass handing):
-        Define stored as cast one's pairs-of on (handing's handed).
-        If the number of stored is greater than 0 and cast one's is-wild on (noted's callee, handing's slot):
-            Return a failure (cast refusal-of on (
-                "this function stores into what it is given or what is around it, and it is handed to something that may cast it inside a 'Pull' of its own",
-                "It is handed to {noted's display}, which casts the function it is given inside a rabbit of its own, or keeps it, or has no body to read",
-                noted's line, "hand it over as argument {handing's slot + 1}",
-                "Hand over a function that gives its result back with 'Return', and store the result here.")).
+    /// A function that changes what it captured, where a task could reach it: a task gets its own copy of a
+    /// function value and of what it captured, so the change would be lost (`RefuseWhatChangesItsCaptures`).
+    Bind void or failure to refuse-what-changes-its-captures unto checker:
+        For each noticed in one's stores's values, repeat:
+            If (the entry for cast value-mark on (noticed's name, noticed's line, noticed's column) in one's stores's taken-back) is void:
+                Define changes as cast one's first-changed on (noticed's stored-as).
+                If changes is not "":
+                    Define naming as "'{noticed's name}'".
+                    If noticed's name is "this function", the naming becomes noticed's name.
+                    Return a failure (cast refusal-of on (
+                        "{naming} changes '{changes}', which it captured, so it cannot be handed on as a value",
+                        "A cast through a value does not say which function it reaches, and a task that reaches it gets its own copy of it and of what it captured: the change would be made there, and nothing outside the task would see it",
+                        noticed's line, "keep it where nothing can follow it",
+                        "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.")).
+                Done.
+            Done.
         Done.
+        // A task gets its own copy of a function value and of what it captured: one that changes any of
+        // that would change the task's copy, which nothing outside sees, so it may not be used there (B33).
+        For each noticed in one's stores's task-uses, repeat:
+            Define changes as cast one's first-changed on (noticed's stored-as).
+            If changes is not "":
+                Return a failure (cast refusal-of on (
+                    "this task uses '{noticed's name}', a function that changes '{changes}' from outside the task",
+                    "A task gets its own copy of a function value and of what it captured — so the change would be made to the task's copy, and nothing outside the task would see it",
+                    noticed's line, "use '{noticed's name}' inside a task",
+                    "Make the change outside the task, from what the task sends back or returns.")).
+            Done.
+        Done.
+        For each noted in one's stores's calls, repeat:
+            For each handing in noted's passes, repeat:
+                Cast one's refuse-changing-at-pass on (noted, handing) or pass the failure off.
+            Done.
+        Done.
+    Done.
+
+    Bind void or failure to refuse-changing-at-pass unto checker, given (the call-note noted, the store-pass handing):
         // A function with no name that changes what it captured, handed to one that casts it in a
         // task: the race of SOUNDNESS §8, reached through a parameter (2026-12-11, as in C#).
         Define changes as cast one's first-changed on (handing's handed).
@@ -1725,6 +1756,17 @@ Pull a book on collections.
                 "It is handed to {noted's display}, which casts the function it is given inside a task, or keeps it, or has no body to read. A task gets its own copy of a function value and of what it captured, so the change would be made to the task's copy, and nothing outside the task would see it",
                 noted's line, "hand it over as argument {handing's slot + 1}",
                 "Make the change outside the task, from what the task sends back or returns.")).
+        Done.
+    Done.
+
+    Bind void or failure to refuse-at-pass unto checker, given (the call-note noted, the store-pass handing):
+        Define stored as cast one's pairs-of on (handing's handed).
+        If the number of stored is greater than 0 and cast one's is-wild on (noted's callee, handing's slot):
+            Return a failure (cast refusal-of on (
+                "this function stores into what it is given or what is around it, and it is handed to something that may cast it inside a 'Pull' of its own",
+                "It is handed to {noted's display}, which casts the function it is given inside a rabbit of its own, or keeps it, or has no body to read",
+                noted's line, "hand it over as argument {handing's slot + 1}",
+                "Hand over a function that gives its result back with 'Return', and store the result here.")).
         Done.
         If the number of stored is 0, return.
         // As though cast here: what it makes is as deep as this cast, and what it is given is as
@@ -1875,7 +1917,7 @@ Pull a book on collections.
         Done.
 
         For each noted in one's changes's by-method, repeat:
-            If cast one's may-change-one on (noted's behind):
+            If cast one's likely-changes-one on (noted's behind):
                 Define news as cast one's add-changed on (noted's stored-as, noted's name).
             Done.
         Done.
@@ -1987,30 +2029,6 @@ Pull a book on collections.
                         noticed's line, "keep it where nothing can follow it",
                         "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.")).
                 Done.
-                Define changes as cast one's first-changed on (noticed's stored-as).
-                If changes is not "":
-                    Define naming as "'{noticed's name}'".
-                    If noticed's name is "this function", the naming becomes noticed's name.
-                    Return a failure (cast refusal-of on (
-                        "{naming} changes '{changes}', which it captured, so it cannot be handed on as a value",
-                        "A cast through a value does not say which function it reaches, and a task that reaches it gets its own copy of it and of what it captured: the change would be made there, and nothing outside the task would see it",
-                        noticed's line, "keep it where nothing can follow it",
-                        "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.")).
-                Done.
-            Done.
-        Done.
-
-        Cast one's refuse-methods-cast-in-tasks or pass the failure off.
-        // A task gets its own copy of a function value and of what it captured: one that changes any of
-        // that would change the task's copy, which nothing outside sees, so it may not be used there (B33).
-        For each noticed in one's stores's task-uses, repeat:
-            Define changes as cast one's first-changed on (noticed's stored-as).
-            If changes is not "":
-                Return a failure (cast refusal-of on (
-                    "this task uses '{noticed's name}', a function that changes '{changes}' from outside the task",
-                    "A task gets its own copy of a function value and of what it captured — so the change would be made to the task's copy, and nothing outside the task would see it",
-                    noticed's line, "use '{noticed's name}' inside a task",
-                    "Make the change outside the task, from what the task sends back or returns.")).
             Done.
         Done.
 
@@ -2021,13 +2039,32 @@ Pull a book on collections.
                 Done.
             Done.
             For each handing in noted's passes, repeat:
-                If cast one's stores-anything on (handing's handed) or cast one's first-changed on (handing's handed) is not "":
+                If cast one's stores-anything on (handing's handed):
                     Cast one's refuse-at-pass on (noted, handing) or pass the failure off.
                 Done.
             Done.
         Done.
 
         Cast one's judge-floor-stores or pass the failure off.
+        Cast one's settle-shared-changes.
+        // A getter that hands what it runs on to a function is known by now to change it, or not.
+        Define regrown as false.
+        For each noted in one's changes's by-method, repeat:
+            If cast one's changes-what-it-runs-on on (noted's behind):
+                If cast one's add-changed on (noted's stored-as, noted's name), the regrown becomes true.
+            Done.
+        Done.
+        While regrown, repeat:
+            The regrown becomes false.
+            For each frame-index in one's stores's closed, repeat:
+                If (item frame-index of one's stores's frames)'s summary is not "":
+                    If cast one's grow-changed on (frame-index), the regrown becomes true.
+                Done.
+            Done.
+        Done.
+        Cast one's refuse-methods-cast-in-tasks or pass the failure off.
+        Cast one's refuse-what-changes-its-captures or pass the failure off.
+        Cast one's refuse-shared-changes-in-tasks or pass the failure off.
     Done.
 
     // ── Where a store's target really lives (docs/SOUNDNESS.md, obligation O2) ──
@@ -2089,6 +2126,7 @@ Pull a book on collections.
         Define key as "{name}@{found's serial}".
         If (the entry for key in one's stores's depth-starts) is void:
             In one's stores's depth-starts, the entry for key becomes cast start-depth on (name, found).
+            If found's permanent and found's parameter is false, in one's shares's frozen-keys, the entry for key becomes true.
         Done.
         Return key.
     Done.
@@ -2182,7 +2220,22 @@ Pull a book on collections.
     Done.
 
     Bind void to bound unto checker, given (the text bounded, the depth-term term):
-        Insert (a new depth-bound { the bounded bounded, the term term }) into one's stores's depth-bounds.
+        Insert (a new depth-bound { the bounded bounded, the term term, the sharing true }) into one's stores's depth-bounds.
+    Done.
+
+    /// The same, for a value that may be `copied` as it moves.
+    Bind void to bound-given unto checker, given (the text bounded, the depth-term term, the fact copied):
+        Insert (a new depth-bound { the bounded bounded, the term term, the sharing copied is false }) into one's stores's depth-bounds.
+    Done.
+
+    /// A value read out of a permanent field, which is copied when it moves.
+    Bind fact to reads-frozen, given (the node said):
+        Define reached as said.
+        While cast is-access on (reached's kind), repeat:
+            If cast bind-mark on (reached, ":PermanentRead") is "true", return true.
+            The reached becomes cast accessed on (reached).
+        Done.
+        Return false.
     Done.
 
     Bind fact to is-made-here, given (the text kind):
@@ -2413,24 +2466,26 @@ Pull a book on collections.
                 Done.
             Done.
         Done.
-        Return a new given-depths { the owned owned, the floored floored, the back back, the splitting splitting, the fields fields }.
+        Return a new given-depths { the owned owned, the floored floored, the back back, the splitting splitting, the fields fields,
+            the copied cast reads-frozen on (said) }.
     Done.
 
     /// A name given a value: its numbers are no deeper than the value's.
     Bind void to note-given unto checker, given (the text name, the given-depths depths-given, the fact replacing):
         Define key as cast one's depth-key on (name).
         If key is "", return.
-        Cast one's bound on ("own {key}", depths-given's owned).
-        Cast one's bound on ("floor {key}", depths-given's floored).
+        Define copied as depths-given's copied.
+        Cast one's bound-given on ("own {key}", depths-given's owned, copied).
+        Cast one's bound-given on ("floor {key}", depths-given's floored, copied).
         For each back-target in depths-given's back, repeat:
-            Cast one's bound on (back-target, cast term-ref on ("floor {key}")).
+            Cast one's bound-given on (back-target, cast term-ref on ("floor {key}"), copied).
         Done.
         If replacing:
             Define held-fields as the entry for key in one's stores's split-fields.
             If held-fields is not void:
                 For each one-field in held-fields, repeat:
-                    Cast one's bound on ("own {key}.{one-field}", depths-given's floored).
-                    Cast one's bound on ("floor {key}.{one-field}", depths-given's floored).
+                    Cast one's bound-given on ("own {key}.{one-field}", depths-given's floored, copied).
+                    Cast one's bound-given on ("floor {key}.{one-field}", depths-given's floored, copied).
                 Done.
             Done.
         Done.
@@ -2684,6 +2739,11 @@ Pull a book on collections.
         If noted's named is false:
             Cast one's bound on (owned-key, cast depth-term-of on (0)).
             Cast one's bound on (floored-key, cast depth-term-of on (0)).
+            // Already as low as can be: these only say what it may share.
+            For each part in parts, repeat:
+                Cast one's bound on (owned-key, part's term).
+                Cast one's bound on (floored-key, part's term).
+            Done.
             Return.
         Done.
         Define known-callee as cast one's stores-known on (noted's callee).

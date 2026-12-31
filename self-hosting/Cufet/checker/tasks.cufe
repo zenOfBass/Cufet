@@ -269,7 +269,10 @@ Pull a book on collections.
                 the established-by cast placed-reference on (binder, at-row, cast number-of on (cast field-of on (statement, 4))),
                 the line at-row, the permanent false, the module false, the depth one's rabbit-depth, the parameter false, the judged false }).
         Done.
+        // Not an automatic rabbit's, which runs on the rabbit's own flow.
+        If offered is false, cast one's open-task on (statement).
         Cast one's check-block on (body) or pass the failure off.
+        If offered is false, cast one's close-task.
         If marked, item modes of one's rabbit-modes becomes "automatic".
         Cast one's exit-scope.
         If marked:
@@ -662,7 +665,7 @@ Pull a book on collections.
         Done.
         If known's calls and known's harmless is false and (kind is "CastExpression" or kind is "CastStatement"):
             // What a method is cast on is judged by the method, once every body is checked (`gather-casts-on`).
-            Define skipping as (cast field-of on (tree, 1))'s kind is "VariableReference" and cast bind-mark on (tree, ":CastOn") is not "".
+            Define skipping as (cast field-of on (tree, 1))'s kind is "VariableReference" and cast bind-mark on (tree, ":RunsOn") is not "".
             For each argument in (cast field-of on (tree, 2))'s children, repeat:
                 If skipping is false and cast hands-over on (argument, name, true), return true.
                 The skipping becomes false.

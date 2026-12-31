@@ -1021,9 +1021,19 @@ Pull a book on collections.
             Increment counted by 1.
             Insert (the entry for "argument {counted}" in memo but void is cast unknown-type) into shapes.
         Done.
-        Cast one's note-changes-at-call on (said, callee, validated, shapes, receiver, filled, at-row) or pass the failure off.
+        // The method it runs, by its key: the filling's own name for one with a blank.
+        Define behind as "".
+        If cast is-none on (receiver) is false and cast is-none on (receiver-type) is false:
+            Define called as filled.
+            If called is "" and callee's kind is "PossessiveAccess", the called becomes cast unquoted on (cast field-of on (callee, 2)).
+            If called is "" and callee's kind is "VariableReference", the called becomes cast unquoted on (cast field-of on (callee, 1)).
+            If called is not "", the behind becomes cast one's method-depth-key on (receiver-type, called).
+        Done.
+        Cast one's note-changes-at-call on (said, callee, validated, shapes, receiver, behind, at-row) or pass the failure off.
         Cast one's note-call on (callee, cast one's store-key-of on (reached's depth-key), reached's display,
             validated, receiver, receiver-type, at-row, memo, cast node-place on (said, 3)).
+        Cast one's note-shared-call on (callee, cast one's store-key-of on (reached's depth-key), validated, shapes,
+            receiver, receiver-type, behind, at-row) or pass the failure off.
     Done.
 
     /// `cast f on (…)`, as a statement or a value. Gives back what it returns, or `none`.

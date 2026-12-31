@@ -621,6 +621,8 @@ public record TypeInfo(CufetType Type, IExpression EstablishingExpr, int Establi
     /// <summary>Its own number, kept by every copy of it: what the region rules know a name by.</summary>
     internal int Serial { get; } = System.Threading.Interlocked.Increment(ref _serials);
     private static int _serials;
+    /// <summary>The number the last one made was given.</summary>
+    internal static int LastSerial => System.Threading.Volatile.Read(ref _serials);
 }
 
 // Line/Column point at the violation — the position the message's "Here on line N" sentence
@@ -3034,7 +3036,11 @@ public sealed partial class TypeChecker
 
     private void CheckStatement(IStatement stmt)
     {
-        try { CheckStatementItself(stmt); }
+        try
+        {
+            CheckStatementItself(stmt);
+            if (WrittenInto(stmt) is { } target && PlaceOf(stmt) is var at) NoteSharedWrite(stmt, target, at.Line, at.Column);
+        }
         catch (TypeException e) when (IsUnplaced(e) && PlaceOf(stmt) is { Line: > 0 } place)
         {
             throw Placed(e, place.Line, place.Column);
@@ -4806,6 +4812,7 @@ public sealed partial class TypeChecker
             if (OperandTypeName(l) is { } ln && OperandTypeName(r) is { } rn &&
                 _overloadReturnTypes.TryGetValue((ln, rn, bin.Op), out var overloadReturn))
             {
+                NoteSharedOperands(bin, l, r, ln, rn);
                 if (overloadReturn is FailureType ft)
                 {
                     if (!_inTryBlock && !_inFailureHandledContext)

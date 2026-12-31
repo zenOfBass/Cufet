@@ -104,7 +104,8 @@ Pull a book on collections.
         the series of dead-arm dead-arms,
         the fact awaiting-task-name,
         the text changing,
-        the change-book changes).
+        the change-book changes,
+        the share-book shares).
 
     /// An `If` arm whose test can never come out true — said after checking, by where the test is.
     Define object dead-arm with (the number line, the number column, the text message).
@@ -447,6 +448,9 @@ Pull a book on collections.
         // A value typed ahead of its statement may have been refused inside a body and the refusal
         // set aside; the store rule starts from outside every body all the same.
         The one's store-now becomes 0.
+        While the number of one's shares's open-tasks is greater than 0, repeat:
+            Remove item 1 from one's shares's open-tasks.
+        Done.
         Cast one's check-block on (program) or pass the failure off.
         // Every body has been checked, so what each function stores is known whatever order they
         // were written in. Not on a pass that filled a template: its filled bodies are checked on
@@ -707,6 +711,7 @@ Pull a book on collections.
     Bind void or failure to check-statement unto checker, given (the node statement):
         Try to:
             Cast one's check-statement-itself on (statement).
+            Cast one's note-shared-write on (statement).
         Done.
         In case of failure:
             Define raw as the message of the failure.
@@ -1791,7 +1796,8 @@ Pull a book on collections.
             the dead-arms a series of dead-arm,
             the awaiting-task-name false,
             the changing "",
-            the changes cast fresh-change-book }.
+            the changes cast fresh-change-book,
+            the shares cast fresh-share-book }.
         Cast walker's register-prelude on (prelude).
         Return walker.
     Done.

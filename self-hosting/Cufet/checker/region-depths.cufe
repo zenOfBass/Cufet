@@ -484,4 +484,15 @@ Pull a book on collections.
         If embedded is "", return "".
         Return cast one's getter-owner on (embedded, getter-name).
     Done.
+
+    Bind text to setter-owner unto checker, given (the text owner, the text setter-name):
+        Define definition as cast one's definition-of on (owner).
+        If definition is void, return "".
+        For each setter in cast one's all-setters on (definition), repeat:
+            If cast unquoted on (cast field-of on (setter, 1)) is setter-name, return owner.
+        Done.
+        Define embedded as cast embedded-name on (definition).
+        If embedded is "", return "".
+        Return cast one's setter-owner on (embedded, setter-name).
+    Done.
 Done.

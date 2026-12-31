@@ -55,6 +55,8 @@ public sealed partial class TypeChecker
         finally { ExitScope(); _rabbitDepth--; }
     }
 
+    private const string OwnCopyInATask =
+        "A task gets its own copy of whatever it uses from outside, so the change would be made to the copy, and nothing outside would see it";
     private const string SendItBack =
         "Give the new value back with 'Return', and ask for it with 'the awaited result of …'. Or send it through a channel.";
 
@@ -123,8 +125,7 @@ public sealed partial class TypeChecker
             if (lts.Binder == null && TaskCaptures.WriteIsObservable(_wholeProgram, lts.Body, captured))
                 throw TypeError(
                     $"this task changes '{captured}', which was made outside the task",
-                    "A task gets its own copy of whatever it uses from outside, so the change would be "
-                  + "made to the copy, and nothing outside would see it",
+                    OwnCopyInATask,
                     lts.Line, lts.Column,
                     $"change '{captured}' from inside a task",
                     SendItBack);
@@ -197,6 +198,8 @@ public sealed partial class TypeChecker
         }
         var narrowed = markedTask ? NarrowForDone(_heldToDone[^1]!.Value) : null;
         int givenBefore = _given.Count;
+        // Not an automatic rabbit's, which runs on the rabbit's own flow.
+        if (lts.Binder == null) _openTasks.Add(new OpenTask(lts.Body, TypeInfo.LastSerial));
         if (lts.Binder is { } binder && guardType != null)
             Scope[binder] = new TypeInfo(guardType, new DeliveryExpression(lts.Source!, lts.Line, lts.Column),
                                          lts.Line, false, _rabbitDepth);
@@ -207,6 +210,7 @@ public sealed partial class TypeChecker
         }
         finally
         {
+            if (lts.Binder == null) _openTasks.RemoveAt(_openTasks.Count - 1);
             _inFunction              = prevInFunction;
             _expectedReturnType      = prevExpectedReturn;
             _functionDeclarationLine = prevFunctionLine;

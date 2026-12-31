@@ -143,6 +143,8 @@ public sealed partial class TypeChecker
     {
         /// <summary>Where the pairs go. Null for a body no call can ask: a function value, a getter.</summary>
         public StoreSummary? Summary;
+        /// <summary>For a getter, a setter or an operator: what TypeChecker.Sharing knows it by.</summary>
+        public string? Key;
         /// <summary>Pairs such a body may make all the same, because the place that uses it checks them.</summary>
         public HashSet<(int, int)> Allowed = [];
         public required IReadOnlyList<IStatement> Body;
@@ -370,6 +372,9 @@ public sealed partial class TypeChecker
         // top level will not still have at the end, so it waits, and is traced only if asked.
         if (frame.Parent != null || frame.Captured.Count > 0) Trace(frame);
         if (frame.Summary != null) frame.Summary.Known = true;
+        if (frame.Summary is { } method && _changingKey is { } methodKey && frame.ParamIdx.ContainsKey("one")) _methodStores[methodKey] = method;
+        foreach (var (name, index) in frame.ParamIdx)
+            if (DepthKey(name) is { } key) _givenKeys[key] = ((object?)frame.Summary ?? frame.Key ?? (object)frame, index);
         _storeFrames.Add(frame);
     }
 
@@ -570,6 +575,7 @@ public sealed partial class TypeChecker
         var types = args.Select(InferType).ToList();
         NoteChangesAtCall(args, types, receiver, function, filled, line, col);
         var castFloor = NoteCallFloors(callee, args, types, receiver, function, out var parts);
+        NoteSharedCall(callee.Stores, args, types, receiver, function, line, col);
         var note = new CallNote
         {
             Callee = callee.Stores, Display = display, Args = args, Receiver = receiver,
@@ -965,7 +971,7 @@ public sealed partial class TypeChecker
             var held = frame.Holds != null && frame.Holds.TryGetValue(name, out var inside) ? inside : [];
             bool byMethod = (locals[name].Any(IsShared) || held.Any(IsShared))
                          && frame.Calls.Any(call => call.Receiver != null)
-                         && MethodsCastOn(frame.Body, name).Any(cast => cast.Behind.Any(MayChangeOne));
+                         && MethodsCastOn(frame.Body, name).Any(cast => cast.Behind.Any(MayChangeWhatItRunsOn));
             var reached = locals[name].Any(IsShared) && (byMethod || TaskCaptures.MayMutateInPlace(frame.Body, name, HandingOf(name))) ? locals[name]
                         : held.Any(IsShared) && (byMethod || TaskCaptures.MayMutateWithin(frame.Body, name, HandingOf(name))) ? held : null;
             if (reached == null) continue;
@@ -1006,7 +1012,7 @@ public sealed partial class TypeChecker
 
             SettleChanges();
             foreach (var (function, name, cast) in _changedByMethod)
-                if (cast.Behind.Any(MayChangeOne)) function.Changed.Add(name);
+                if (cast.Behind.Any(LikelyChangesOne)) function.Changed.Add(name);
 
             // What each body stores, to a fixed point: a function that hands its parameter on to
             // one that stores into it stores into it too. The same for a function parameter handed
@@ -1063,23 +1069,6 @@ public sealed partial class TypeChecker
                         line, column,
                         "keep it where nothing can follow it",
                         "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.");
-                else if (stores.ChangesCaptured is { } changed)
-                    throw TypeError(
-                        (name == "this function" ? name : $"'{name}'")
-                      + $" changes '{changed}', which it captured, so it cannot be handed on as a value",
-                        "A cast through a value does not say which function it reaches, and a task that reaches it "
-                      + "gets its own copy of it and of what it captured: the change would be made there, and nothing "
-                      + "outside the task would see it",
-                        line, column,
-                        "keep it where nothing can follow it",
-                        "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.");
-
-            RefuseMethodsCastInTasks();
-            foreach (var (stores, name, line, column) in _taskUses)
-                if (stores.ChangesCaptured is { } changedName)
-                    throw UsedInTask(name, $"changes '{changedName}'",
-                        "the change would be made to the task's copy, and nothing outside the task would see it", line, column,
-                        "Make the change outside the task, from what the task sends back or returns.");
 
             foreach (var call in _callNotes)
             {
@@ -1090,6 +1079,20 @@ public sealed partial class TypeChecker
             }
 
             JudgeFloorStores();
+            SettleSharedChanges();
+            // A getter that hands what it runs on to a function is known by now to change it, or not.
+            bool more = false;
+            foreach (var (function, name, cast) in _changedByMethod)
+                if (cast.Behind.Any(ChangesWhatItRunsOn)) more |= function.Changed.Add(name);
+            while (more)
+            {
+                more = false;
+                foreach (var frame in _storeFrames)
+                    if (frame.Summary is { } growing) more |= GrowChanged(frame, growing);
+            }
+            RefuseMethodsCastInTasks();
+            RefuseWhatChangesItsCaptures();
+            RefuseSharedChangesInTasks();
         }
         finally
         {
@@ -1100,6 +1103,10 @@ public sealed partial class TypeChecker
             _taskUses.Clear();
             _changedByMethod.Clear();
             _castsInTasks.Clear();
+            _sharedChanges.Clear();
+            _givenKeys.Clear();
+            _frozenKeys.Clear();
+            _leadsTo.Clear();
             _depthStarts.Clear();
             _depthBounds.Clear();
             _splitFields.Clear();
@@ -1116,6 +1123,47 @@ public sealed partial class TypeChecker
         }
     }
 
+    /// <summary>A function that changes what it captured, where a task could reach it: a task gets its own copy
+    /// of a function value and of what it captured, so the change would be lost.</summary>
+    private void RefuseWhatChangesItsCaptures()
+    {
+        foreach (var (stores, name, line, column) in _functionValues)
+            if (stores.ChangesCaptured is { } changed)
+                throw TypeError(
+                    (name == "this function" ? name : $"'{name}'")
+                  + $" changes '{changed}', which it captured, so it cannot be handed on as a value",
+                    "A cast through a value does not say which function it reaches, and a task that reaches it "
+                  + "gets its own copy of it and of what it captured: the change would be made there, and nothing "
+                  + "outside the task would see it",
+                    line, column,
+                    "keep it where nothing can follow it",
+                    "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.");
+
+        foreach (var (stores, name, line, column) in _taskUses)
+            if (stores.ChangesCaptured is { } changedName)
+                throw UsedInTask(name, $"changes '{changedName}'",
+                    "the change would be made to the task's copy, and nothing outside the task would see it", line, column,
+                    "Make the change outside the task, from what the task sends back or returns.");
+
+        foreach (var call in _callNotes)
+            foreach (var (argument, function) in call.Passes)
+                RefuseChangingAtPass(call, argument, function);
+    }
+
+    private void RefuseChangingAtPass(CallNote call, int argument, StoreSummary function)
+    {
+        // ★ A function with no name that changes what it captured, handed to one that casts it in a
+        // task: the race of SOUNDNESS §8, reached through a parameter (2026-12-11).
+        if (function.ChangesCaptured is { } changed && IsTasked(call.Callee, argument))
+            throw TypeError(
+                $"this function changes '{changed}', which it captured, and it is handed to something that may cast it in a task",
+                $"It is handed to {call.Display}, which casts the function it is given inside a task, or keeps it, or has no body to read. "
+              + "A task gets its own copy of a function value and of what it captured, so the change would be made to the task's copy, and nothing outside the task would see it",
+                call.Line, call.Column,
+                $"hand it over as argument {argument + 1}",
+                "Make the change outside the task, from what the task sends back or returns.");
+    }
+
     private void RefuseAtPass(CallNote call, int argument, StoreSummary function)
     {
         var stored = PairsOf(function);
@@ -1127,16 +1175,6 @@ public sealed partial class TypeChecker
                 $"hand it over as argument {argument + 1}",
                 "Hand over a function that gives its result back with 'Return', and store the result here.");
 
-        // ★ A function with no name that changes what it captured, handed to one that casts it in a
-        // task: the race of SOUNDNESS §8, reached through a parameter (2026-12-11).
-        if (function.ChangesCaptured is { } changed && IsTasked(call.Callee, argument))
-            throw TypeError(
-                $"this function changes '{changed}', which it captured, and it is handed to something that may cast it in a task",
-                $"It is handed to {call.Display}, which casts the function it is given inside a task, or keeps it, or has no body to read. "
-              + "A task gets its own copy of a function value and of what it captured, so the change would be made to the task's copy, and nothing outside the task would see it",
-                call.Line, call.Column,
-                $"hand it over as argument {argument + 1}",
-                "Make the change outside the task, from what the task sends back or returns.");
         if (stored.Count == 0) return;
 
         // As though cast here: what it makes is as deep as this call, and what it is given is as
@@ -1324,7 +1362,9 @@ public sealed partial class TypeChecker
     private sealed record CastFloorNote(StoreSummary Callee, List<CastPart> Parts, int Depth, string Result, bool Named);
 
     private readonly Dictionary<string, int> _depthStarts = new(StringComparer.Ordinal);
-    private readonly List<(string Bounded, DepthTerm Term)> _depthBounds = [];
+    // `Shares` is false for one that says how deep something lies and not what it is: what a permanent
+    // field holds is copied when it moves (TypeChecker.Sharing).
+    private readonly List<(string Bounded, DepthTerm Term, bool Shares)> _depthBounds = [];
     // A field of an object written out, by the object's key: its own name, `key.field`.
     private readonly Dictionary<string, HashSet<string>> _splitFields = new(StringComparer.Ordinal);
     // What each cast hands back can reach no deeper than this.
@@ -1343,6 +1383,7 @@ public sealed partial class TypeChecker
     {
         if (!TryLookup(name, out var info)) return null;
         string key = $"{name}@{info!.Serial}";
+        if (info.Permanent && !info.IsParameter) _frozenKeys.Add(key);
         _depthStarts.TryAdd(key, StartDepth(name, info));
         return key;
     }
@@ -1396,7 +1437,7 @@ public sealed partial class TypeChecker
     private List<string> TargetsOf(string key, bool exact, bool fieldsReplaced) =>
         key.Contains('.') || !exact ? ["floor " + key] : WholeTargets(key, fieldsReplaced);
 
-    private void Bound(string bounded, DepthTerm term) => _depthBounds.Add((bounded, term));
+    private void Bound(string bounded, DepthTerm term, bool shares = true) => _depthBounds.Add((bounded, term, shares));
 
     private static bool IsMadeHere(IExpression expr) =>
         expr is SeriesLiteral or MapLiteral or SetLiteral or ChaseLiteral or ObjectLiteral or MatrixLiteral or MatrixSized
@@ -1529,7 +1570,15 @@ public sealed partial class TypeChecker
     /// <summary>What a `Define`, a `becomes`, an element or a judged subject gives a name, read
     /// where it stands — before the name is bound, since a shadow's value names the one it hides.</summary>
     private sealed record GivenDepths(DepthTerm Own, DepthTerm Floor, List<string> Back,
-                                      List<(string Field, DepthTerm Own, DepthTerm Floor)>? Fields);
+                                      List<(string Field, DepthTerm Own, DepthTerm Floor)>? Fields, bool Copied);
+
+    /// <summary>A value read out of a permanent field, which is copied when it moves.</summary>
+    private bool ReadsFrozen(IExpression value)
+    {
+        for (var at = value; IsAccess(at); at = Accessed(at))
+            if (_permanentReads.Contains(at)) return true;
+        return false;
+    }
 
     private GivenDepths GivenOf(IExpression value, CufetType? type, bool element, bool defining)
     {
@@ -1557,21 +1606,21 @@ public sealed partial class TypeChecker
                 if (CarriedField(madeType, name) is var (carries, fieldType) && carries)
                     fields.Add((name, OwnTerm(fieldValue, fieldType), FloorTerm(fieldValue, fieldType)));
         }
-        return new GivenDepths(own, floor, back, fields);
+        return new GivenDepths(own, floor, back, fields, ReadsFrozen(value));
     }
 
     /// <summary>A name given a value: its numbers are no deeper than the value's.</summary>
     private void NoteGiven(string name, GivenDepths given, bool replacing)
     {
         if (DepthKey(name) is not { } key) return;
-        Bound("own " + key, given.Own);
-        Bound("floor " + key, given.Floor);
-        foreach (var back in given.Back) Bound(back, DepthTerm.Ref("floor " + key));
+        Bound("own " + key, given.Own, !given.Copied);
+        Bound("floor " + key, given.Floor, !given.Copied);
+        foreach (var back in given.Back) Bound(back, DepthTerm.Ref("floor " + key), !given.Copied);
         if (replacing && _splitFields.TryGetValue(key, out var held))
             foreach (var field in held.Order(StringComparer.Ordinal))
             {
-                Bound($"own {key}.{field}", given.Floor);
-                Bound($"floor {key}.{field}", given.Floor);
+                Bound($"own {key}.{field}", given.Floor, !given.Copied);
+                Bound($"floor {key}.{field}", given.Floor, !given.Copied);
             }
         if (given.Fields is { } fields)
         {
@@ -1723,6 +1772,12 @@ public sealed partial class TypeChecker
         {
             Bound(own, DepthTerm.Of(0));
             Bound(floor, DepthTerm.Of(0));
+            // Already as low as can be: these only say what it may share.
+            foreach (var part in note.Parts)
+            {
+                Bound(own, part.Term);
+                Bound(floor, part.Term);
+            }
             return;
         }
         bool known = StoresKnown(note.Callee);
@@ -1770,7 +1825,7 @@ public sealed partial class TypeChecker
         for (bool changed = true; changed;)
         {
             changed = false;
-            foreach (var (bounded, term) in _depthBounds)
+            foreach (var (bounded, term, _) in _depthBounds)
             {
                 int lowered = DepthEval(values, term);
                 if (lowered < DepthValue(values, bounded))

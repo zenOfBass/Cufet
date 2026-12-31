@@ -1,0 +1,389 @@
+/*  A change made in a task to something from outside it, through another name for it —
+    `TypeChecker.Sharing.cs` in `src/Interpreter/`, where the whole rule and its reasons are written.
+
+    A series and a map are shared by every name they are given, so a change to one through a name made
+    in the task, or to one that has another name around the task, changes the task's own copy and is
+    lost. Asked of the bounds the region rules keep (`stores.cufe`), where only WHICH names those lead
+    to matters, and not how deep they lie. A function handed one is followed: it is refused when it may
+    change it, or what it holds, and not when it only reads.
+*/
+
+Pull a book on collections.
+    /// Something a body does that changes, or may change, what another name may share. `owned` is where
+    /// the container itself may be, and `floored` where whatever it holds may. `by-name` is the name it
+    /// is reached through and `key` that name's; both are "" for what a call hands back. `callee` is
+    /// what it is handed to, as `slot`, or ""; `behind` the method cast on it where it stands in a
+    /// container, or "". `quiet` says that a callee whose body was not checked changes nothing. `task`
+    /// is the task it is done in, or 0.
+    Define object shared-change with (
+        the depth-term owned, the depth-term floored, the text by-name, the text key,
+        the text callee, the number slot, the fact quiet, the text behind,
+        the number within-task, the number line, the text does, the text attempt).
+
+    /// What a parameter's key, or `one`'s, is given to: the body, and which it is there.
+    Define object given-place with (the text body, the number slot).
+
+    /// Where the container a change lands in may be; `found` is false when that is a copy the name
+    /// itself holds, an object's or a record's own field.
+    Define object changed-place with (the fact found, the depth-term place).
+
+    /// What the rule keeps for the length of one check, each part a series or a map. A task is known by
+    /// its place in `tasks`. A name made before it has a number up to the one in `begins`, and nothing in it
+    /// can lead to one made after it.
+    Define object share-book with (
+        the series of shared-change noted,
+        the map from text to given-place given-keys,
+        the map from text to fact frozen-keys,
+        the map from number to text frame-keys,
+        the series of node tasks,
+        the series of number begins,
+        the series of number open-tasks,
+        the map from text to fact changes-itself,
+        the map from text to fact changes-within,
+        the map from text to series of text leads).
+
+    Bind share-book to fresh-share-book:
+        Return a new share-book {
+            the noted a series of shared-change,
+            the given-keys a map from text to given-place,
+            the frozen-keys a map from text to fact,
+            the frame-keys a map from number to text,
+            the tasks a series of node,
+            the begins a series of number,
+            the open-tasks a series of number,
+            the changes-itself a map from text to fact,
+            the changes-within a map from text to fact,
+            the leads a map from text to series of text }.
+    Done.
+
+    // ── What is written down as a body is checked ─────────────────────────
+
+    /// A task whose body is about to be checked.
+    Bind void to open-task unto checker, given (the node statement):
+        Insert statement into one's shares's tasks.
+        Insert one's binding-count into one's shares's begins.
+        Insert the number of one's shares's tasks into one's shares's open-tasks.
+    Done.
+
+    Bind void to close-task unto checker:
+        Remove the last from one's shares's open-tasks.
+    Done.
+
+    Bind fact to held-by-value, given (the node shape):
+        Define kind as shape's kind.
+        If kind is "VoidableType", the kind becomes (cast field-of on (shape, 1))'s kind.
+        Return kind is "ObjectType" or kind is "RecordType" or kind is "InterfaceType".
+    Done.
+
+    /// `ChangedPlace`: where the container that a change to this lands in may be.
+    Bind changed-place or failure to place-changed unto checker, given (the node target):
+        Define reached as target.
+        Define shape as cast one's infer on (reached) or pass the failure off.
+        While cast held-by-value on (shape), repeat:
+            If cast is-access on (reached's kind) is false:
+                Return a new changed-place { the found false, the place cast depth-term-of on (0) }.
+            Done.
+            The reached becomes cast accessed on (reached).
+            The shape becomes cast one's infer on (reached) or pass the failure off.
+        Done.
+        Return a new changed-place { the found true, the place cast one's own-term on (reached, shape) }.
+    Done.
+
+    Bind void to note-shared-change unto checker, given (the depth-term owned, the depth-term floored, the node reached,
+            the text callee, the number slot, the fact quiet, the text behind, the number at-row, the text does, the text attempt):
+        Define by-name as cast root-name on (reached).
+        Define key as "".
+        If by-name is not "", the key becomes cast one's depth-key on (by-name).
+        Define within-task as 0.
+        Define count as the number of one's shares's open-tasks.
+        If count is greater than 0, the within-task becomes item count of one's shares's open-tasks.
+        Insert (a new shared-change { the owned owned, the floored floored, the by-name by-name, the key key,
+            the callee callee, the slot slot, the quiet quiet, the behind behind,
+            the within-task within-task, the line at-row, the does does, the attempt attempt }) into one's shares's noted.
+    Done.
+
+    /// `NoteShared`: something handed to a function, or what a method, a getter or a setter runs on.
+    Bind void or failure to note-shared unto checker, given (the node handed, the node shape, the text callee, the number slot,
+            the fact quiet, the text behind, the number at-row, the text does, the text attempt):
+        If shape's kind is not "ChannelType" and cast one's leads-to-container on (shape):
+            Cast one's note-shared-change on (cast one's own-term on (handed, shape), cast one's floor-term on (handed, shape), handed,
+                callee, slot, quiet, "", at-row, does, attempt).
+        Done.
+        // An object in a series or a map is changed where it stands there, whatever it holds itself.
+        If behind is not "" and cast held-by-value on (shape):
+            Define landing as cast one's place-changed on (handed) or pass the failure off.
+            If landing's found, cast one's note-shared-change on (landing's place, landing's place, handed, "", 0, false, behind, at-row, does, attempt).
+        Done.
+    Done.
+
+    /// A write that has been checked: `NoteSharedWrite`.
+    Bind void or failure to note-shared-write unto checker, given (the node statement):
+        Define kind as statement's kind.
+        Define target-place as 0.
+        If kind is "SeriesInsertStatement" or kind is "RecordNamedSetStatement", the target-place becomes 2.
+        If kind is "SeriesRemoveAtStatement" or kind is "SeriesRemoveValueStatement" or kind is "SeriesSetStatement", the target-place becomes 1.
+        If kind is "MatrixSetStatement" or kind is "PossessiveSetStatement" or kind is "MapSetStatement", the target-place becomes 1.
+        If target-place is 0, return.
+        Define target as cast field-of on (statement, target-place).
+        Define at-row as cast number-of on (cast field-of on (statement, (the entry for kind in cast line-places) but void is 1)).
+        // A setter may change what the object holds, and not only the object.
+        If kind is "PossessiveSetStatement" or kind is "RecordNamedSetStatement":
+            Define member as cast unquoted on (cast field-of on (statement, 3 - target-place)).
+            Define shape as cast one's infer on (target) or pass the failure off.
+            If shape's kind is "ObjectType":
+                Define owner as cast one's setter-owner on (cast unquoted on (cast field-of on (shape, 1)), member).
+                If owner is not "":
+                    Cast one's note-shared on (target, shape, cast setter-key on (owner, member), -1, true, "", at-row,
+                        "'{member}' may change the object it is set on", "set '{member}' inside a task") or pass the failure off.
+                Done.
+            Done.
+        Done.
+        Define landing as cast one's place-changed on (target) or pass the failure off.
+        If landing's found is false, return.
+        Define name as cast root-name on (target).
+        Define attempt as "change it inside a task".
+        If name is not "", the attempt becomes "change '{name}' inside a task".
+        Cast one's note-shared-change on (landing's place, landing's place, target, "", 0, false, "", at-row, "", attempt).
+    Done.
+
+    /// What a cast hands over, and what it runs on: `NoteSharedCall`. `behind` is the method's key, or "".
+    Bind void or failure to note-shared-call unto checker, given (the node callee, the text callee-key, the series of node handed-args,
+            the series of node shapes, the node receiver, the node receiver-type, the text behind, the number at-row):
+        Define called as "".
+        If callee's kind is "VariableReference", the called becomes cast unquoted on (cast field-of on (callee, 1)).
+        If callee's kind is "PossessiveAccess", the called becomes cast unquoted on (cast field-of on (callee, 2)).
+        Define shown as "'{called}'".
+        If called is "", the shown becomes "this function".
+        // The bodies of a bundled book are not checked by this checker. None changes what it is given.
+        Define quiet as false.
+        If cast is-none on (receiver) is false:
+            If receiver's kind is "VariableReference":
+                Define held as cast one's look-up on (cast unquoted on (cast field-of on (receiver, 1))).
+                If held is not void, the quiet becomes held's module.
+            Done.
+        Done.
+        Define place as 0.
+        For each argument in handed-args, repeat:
+            Increment place by 1.
+            Define name as cast root-name on (argument).
+            Define attempt as "cast {shown} inside a task".
+            If name is not "", the attempt becomes "hand '{name}' to {shown} inside a task".
+            Cast one's note-shared on (argument, item place of shapes, callee-key, place - 1, quiet, "", at-row,
+                "{shown} may change what it is given", attempt) or pass the failure off.
+        Done.
+        If cast is-none on (receiver), return.
+        Cast one's note-shared on (receiver, receiver-type, callee-key, -1, quiet, behind, at-row,
+            "{shown} may change what it is cast on", "cast {shown} inside a task") or pass the failure off.
+    Done.
+
+    /// An operator of the program's own, on its two operands. `named` is `<type> <operator> <type>`.
+    Bind void or failure to note-shared-operands unto checker, given (the node said, the node left-shape, the node right-shape,
+            the text named, the number at-row):
+        Define does as "'{named}' may change what it is given".
+        Define attempt as "use '{named}' inside a task".
+        Cast one's note-shared on (cast field-of on (said, 1), left-shape, named, 0, true, "", at-row, does, attempt) or pass the failure off.
+        Cast one's note-shared on (cast field-of on (said, 3), right-shape, named, 1, true, "", at-row, does, attempt) or pass the failure off.
+    Done.
+
+    /// The names a body was given, as it ends: what each one's key is given to.
+    Bind void to note-given-keys unto checker, given (the number index):
+        Define frame as item index of one's stores's frames.
+        Define body as frame's summary.
+        If body is "", the body becomes the entry for index in one's shares's frame-keys but void is "frame\t{index}".
+        For each pair in frame's positions, repeat:
+            Define key as cast one's depth-key on (the key of pair).
+            If key is not "", in one's shares's given-keys, the entry for key becomes a new given-place { the body body, the slot the value of pair }.
+        Done.
+    Done.
+
+    // ── Judging, once every body has been checked ─────────────────────────
+
+    /// `mine@12.log` is a field of `mine@12` written out in its `Define`: the name's own key.
+    Bind text to base-key, given (the text key):
+        Define named as key.
+        If key starts with "own ", the named becomes the characters from 5 to the end of key.
+        Otherwise if key starts with "floor ", the named becomes the characters from 7 to the end of key.
+        Define parted as named split by "@".
+        If the number of parted is less than 2, return named.
+        Return "{item 1 of parted}@{item 1 of (item 2 of parted split by ".")}".
+    Done.
+
+    /// A name's own number, or 0 for what is no name: what a call hands back, a getter's.
+    Bind number to serial-of, given (the text key):
+        Define parted as (cast base-key on (key)) split by "@".
+        If the number of parted is less than 2, return 0.
+        Return item 2 of parted converted to number but void is 0.
+    Done.
+
+    Bind fact to made-outside unto checker, given (the text key, the number task-index):
+        Define number-of-it as cast serial-of on (key).
+        Return number-of-it is greater than 0 and number-of-it is not greater than (item task-index of one's shares's begins).
+    Done.
+
+    /// Those of the keys not met before, and not of a name that is copied when it moves.
+    Bind series of text to unmet-keys unto checker, given (the series of text keys, the map from text to fact met):
+        Define unmet as a series of text.
+        For each key in keys, repeat:
+            If (the entry for key in met) is void and (the entry for (cast base-key on (key)) in one's shares's frozen-keys) is void:
+                In met, the entry for key becomes true.
+                Insert key into unmet.
+            Done.
+        Done.
+        Return unmet.
+    Done.
+
+    /// Where those keys lead, one step on.
+    Bind series of text to led-to unto checker, given (the series of text keys):
+        Define reached as a series of text.
+        For each key in keys, repeat:
+            For each next-key in (the entry for key in one's shares's leads) but void is (a series of text), repeat:
+                Insert next-key into reached.
+            Done.
+        Done.
+        Return reached.
+    Done.
+
+    /// The nearest name made outside the task that these keys lead to, `besides` aside, as its key; or "".
+    Bind text to nearest-outside unto checker, given (the series of text keys, the number task-index, the text besides):
+        Define met as a map from text to fact.
+        Define here as cast one's unmet-keys on (keys, met).
+        While the number of here is greater than 0, repeat:
+            Define best as "".
+            Define best-number as 0.
+            For each key in here, repeat:
+                Define whose as cast base-key on (key).
+                If whose is not besides and cast one's made-outside on (whose, task-index):
+                    Define its-number as cast serial-of on (whose).
+                    If best is "" or its-number is less than best-number:
+                        The best becomes whose.
+                        The best-number becomes its-number.
+                    Done.
+                Done.
+            Done.
+            If best is not "", return best.
+            The here becomes cast one's unmet-keys on (cast one's led-to on (here), met).
+        Done.
+        Return "".
+    Done.
+
+    /// The keys that say where a change lands, once what it is handed to is known; none for no change.
+    Bind series of text to landing-keys unto checker, given (the shared-change noted):
+        If noted's behind is not "":
+            If cast one's likely-changes-one on (noted's behind) or cast one's changes-what-it-runs-on on (noted's behind), return noted's owned's keys.
+            Return a series of text.
+        Done.
+        If noted's callee is "", return noted's owned's keys.
+        Define itself as false.
+        For each body in cast one's behind-key on (noted's callee), repeat:
+            If noted's quiet is false and cast one's stores-known on (body) is false, return noted's floored's keys.
+            If (the entry for "{body}\t{noted's slot}" in one's shares's changes-within) is not void, return noted's floored's keys.
+            If (the entry for "{body}\t{noted's slot}" in one's shares's changes-itself) is not void, the itself becomes true.
+        Done.
+        If itself, return noted's owned's keys.
+        Return a series of text.
+    Done.
+
+    /// Once every store has been judged: which of what it is given each body may change, itself or what it
+    /// holds, to a fixed point. Asked for only by a task, by something permanent, and by a function that
+    /// captured something.
+    Bind void to settle-shared-changes unto checker:
+        Define wanted as the number of one's shares's tasks + the number of one's changes's frozen-casts + the number of one's changes's by-method.
+        If wanted is 0, return.
+        For each bounding in one's stores's depth-bounds, repeat:
+            If bounding's sharing and the number of bounding's term's keys is greater than 0:
+                If (the entry for bounding's bounded in one's shares's leads) is void:
+                    In one's shares's leads, the entry for bounding's bounded becomes a series of text.
+                Done.
+                Define led as the entry for bounding's bounded in one's shares's leads.
+                If led is not void:
+                    For each key in bounding's term's keys, repeat: Insert key into led. Done.
+                Done.
+            Done.
+        Done.
+        Define grew as true.
+        While grew, repeat:
+            The grew becomes false.
+            For each noted in one's shares's noted, repeat:
+                Define met as a map from text to fact.
+                Define here as cast one's unmet-keys on (cast one's landing-keys on (noted), met).
+                While the number of here is greater than 0, repeat:
+                    For each key in here, repeat:
+                        Define holder as the entry for (cast base-key on (key)) in one's shares's given-keys.
+                        If holder is not void:
+                            Define mark as "{holder's body}\t{holder's slot}".
+                            If key starts with "own ":
+                                If (the entry for mark in one's shares's changes-itself) is void:
+                                    In one's shares's changes-itself, the entry for mark becomes true.
+                                    The grew becomes true.
+                                Done.
+                            Done.
+                            Otherwise if (the entry for mark in one's shares's changes-within) is void:
+                                In one's shares's changes-within, the entry for mark becomes true.
+                                The grew becomes true.
+                            Done.
+                        Done.
+                    Done.
+                    The here becomes cast one's unmet-keys on (cast one's led-to on (here), met).
+                Done.
+            Done.
+        Done.
+    Done.
+
+    /// Refuses the first change in a task, by its line, to something that another name outside the task
+    /// may share, or that whoever called this function may.
+    Bind void or failure to refuse-shared-changes-in-tasks unto checker:
+        Define best-line as 0.
+        Define best-says as "".
+        For each noted in one's shares's noted, repeat:
+            If noted's within-task is greater than 0 and (best-says is "" or noted's line is less than best-line):
+                Define says as cast one's shared-refusal on (noted).
+                If says is not "":
+                    The best-says becomes says.
+                    The best-line becomes noted's line.
+                Done.
+            Done.
+        Done.
+        If best-says is not "", return a failure best-says.
+    Done.
+
+    /// What to say of one change in a task; or "" when nothing outside would look for it.
+    Bind text to shared-refusal unto checker, given (the shared-change noted):
+        Define keys as cast one's landing-keys on (noted).
+        If the number of keys is 0, return "".
+        // What a permanent name holds is copied as it moves, in a task and out of one.
+        If noted's key is not "" and (the entry for noted's key in one's shares's frozen-keys) is not void, return "".
+        Define itself as false.
+        If noted's key is not "", the itself becomes cast one's made-outside on (noted's key, noted's within-task).
+        Define besides as "".
+        If itself, the besides becomes noted's key.
+        Define other as cast one's nearest-outside on (keys, noted's within-task, besides).
+        If other is not "", the other becomes item 1 of (other split by "@").
+        Define named as noted's by-name.
+        Define why as "".
+        If itself is false:
+            If other is "", return "".
+            The named becomes other.
+            If noted's by-name is not "", the why becomes "'{noted's by-name}' is another name for it, or for something in it".
+        Done.
+        Otherwise if other is not "":
+            The why becomes "'{named}' is another name for '{other}', or for something in it".
+        Done.
+        Otherwise if (the entry for noted's key in one's shares's given-keys) is not void:
+            The why becomes "'{named}' was handed to this function from outside it".
+            If named is "one", the why becomes "'one' is the object this was cast on".
+        Done.
+        Otherwise if cast one's write-is-observable on ((item (noted's within-task) of one's shares's tasks), named) is false:
+            Return "".
+        Done.
+        Define verb as "changes".
+        If noted's does is not "", the verb becomes "may change".
+        Define because as noted's does.
+        If because is not "" and why is not "", the because becomes "{because}, and {why}".
+        Otherwise if why is not "", the because becomes why.
+        If because is not "", the because becomes "{because}. ".
+        Return cast refusal-of on ("this task {verb} '{named}', which was made outside the task",
+            "{because}A task gets its own copy of whatever it uses from outside, so the change would be made to the copy, and nothing outside would see it",
+            noted's line, noted's attempt,
+            "Give the new value back with 'Return', and ask for it with 'the awaited result of …'. Or send it through a channel.").
+    Done.
+Done.

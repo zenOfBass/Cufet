@@ -166,6 +166,7 @@ public sealed partial class TypeChecker
             if (getterType != null)
             {
                 _getterReads.Add(rna);
+                NoteGetterRead(rna.Record, ot, rna.FieldName, rna.Line, rna.Column);
                 if (TracksDepth(getterType))
                     _rnaDepthCache[rna] = ComputeMemberAccessDepth(ot, rna.FieldName, rna.Record);
                 return getterType;

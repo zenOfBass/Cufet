@@ -817,6 +817,10 @@ public sealed partial class TypeChecker
         _functionDeclarationLine = getter.Line;
         _rabbitDepth             = 0;
         var storeFrame = OpenStoreFrame(null, getter.Body, [], true, null);
+        // What it changes is noted as a method's is (TypeChecker.ChangesOne).
+        var outerChanging = _changingKey;
+        _changingKey = storeFrame.Key = GetterKey(objType.Name, getter.Name);
+        _ = Changing;
 
         try
         {
@@ -840,6 +844,7 @@ public sealed partial class TypeChecker
         }
         finally
         {
+            _changingKey             = outerChanging;
             _storeFrame              = storeFrame.Parent;
             _inFunction              = prevInFunction;
             _expectedReturnType      = prevReturnType;
@@ -884,6 +889,7 @@ public sealed partial class TypeChecker
         // The one store a setter is FOR, its value into its object, is checked where the field is
         // set, as the store it is.
         var storeFrame = OpenStoreFrame(null, setter.Body, [(setter.ParamName, (CufetType?)setter.ParamType)], true, null);
+        storeFrame.Key = SetterKey(objType.Name, setter.Name);
         storeFrame.Allowed.Add((0, ReceiverDepthIndex));
 
         try
@@ -1314,6 +1320,7 @@ public sealed partial class TypeChecker
         if (getterType != null)
         {
             _getterReads.Add(poss);
+            NoteGetterRead(poss.Target, ot, poss.Member, poss.Line, poss.Column);
             if (TracksDepth(getterType))
                 _possessiveDepthCache[poss] = ComputeMemberAccessDepth(ot, poss.Member, poss.Target);
             return getterType;
@@ -1465,6 +1472,7 @@ public sealed partial class TypeChecker
         _failureReturned         = false;
         var storeFrame = OpenStoreFrame(
             null, oad.Body, [(oad.LeftName, (CufetType?)leftType), (oad.RightName, (CufetType?)rightType)], false, null);
+        storeFrame.Key = OperatorKey(oad.LeftTypeName, oad.Operator, oad.RightTypeName);
 
         try
         {

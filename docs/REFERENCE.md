@@ -1389,6 +1389,7 @@ The display of sensor becomes 100.    ← runs the setter
 
 - Outside the object body: `Get <name> unto <type> as <type>:` and `Set <name> unto <type> given (…):`.
 - A getter must give back a value, cannot share a name with a field, and cannot fail.
+- A getter may change its object. One that does cannot be read from something permanent, nor in a task from an object made outside it, as with a method.
 - A setter cannot fail either. It may clamp, convert or ignore a value; a value that must be refused is refused by the caller first.
 - Inside a setter, `one's <its name> becomes X` writes the stored field directly, without running the setter again.
 
@@ -2691,7 +2692,21 @@ State tally.
 
 The task holds its own copy, so the change would never be seen, and two tasks doing it at once would race. Send the result back through a channel, or `return` it from a named task. A change nothing outside reads is allowed, and `cufet build` warns about it. A task in an automatic rabbit may change what it uses.
 
-Handing a series, a map or a set to a function counts as changing it, even when the function only reads it. A number, a text or a channel may be handed to any function:
+Another name doesn't get around this. A series or a map is shared by every variable it is given to, so changing it through one of those is refused as well:
+
+```cufet-refused
+Define grid as a series with (a series with (1), a series with (2)).
+Pull a rabbit.
+    Have rabbit start a task:
+        For each row in grid, insert 5 into row.      ← refused: 'row' is something in 'grid'
+    Done.
+Done.
+State grid.
+```
+
+The same goes for a series that was handed to the function the task is in, since whoever cast the function still has it. An object is a copy when it is given to a variable, so its own fields can be changed there, but not a series that it holds. To work on a series, make one in the task and put the values in it.
+
+Handing a series, a map or a set from outside to a function counts as changing it, even when the function only reads it. A loop's variable may be handed over when the function only reads it, as in `For each row in grid, state cast add-up on (row).` A number, a text or a channel may be handed to any function:
 
 ```cufet
 Bind number to double, given (the number n):
@@ -2710,7 +2725,7 @@ State scores.
 (1, 2, 3)
 ```
 
-A method is judged by what it does. Cast on an object from outside the task, one that changes its object is refused, and one that only reads is fine, whether it is written `cast snack's bite` or `cast bite on (snack)`:
+A method is judged by what it does. Cast on an object from outside the task, one that changes its object is refused, and one that only reads is fine, whether it is written `cast snack's bite` or `cast bite on (snack)`. A getter is judged the same way:
 
 ```cufet-refused
 Define object carrot with (the number petals):

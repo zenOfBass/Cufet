@@ -221,7 +221,8 @@ public static class TaskCaptures
     /// <param name="IsReceiver">A method is cast ON this, and changes it in place: judged by that method (<see cref="CastOn"/>).</param>
     public sealed record Handing(bool Harmless, Func<IExpression, bool> OnlyLooked, Func<IExpression, bool> IsReceiver);
 
-    /// <summary>Each method cast in a body on the name's value, or on part of it, in the order written.</summary>
+    /// <summary>Each method cast in a body on the name's value, or on part of it, and each getter read from it,
+    /// in the order written.</summary>
     /// <remarks>
     /// ★ Both ways of writing one: `Cast snack's bite.` and `Cast bite on (snack).` Only the second was
     /// looked at until 2026-12-31, and was refused in a task whatever the method did, while the first
@@ -235,16 +236,20 @@ public static class TaskCaptures
             ? root.Name == name
             : !handing.Harmless && HandsOver(start, name, handing with { OnlyLooked = _ => false });
         var found = new List<(IExpression, int, int)>();
+        void Add(IExpression? on, int line, int column)
+        {
+            if (on != null && handing.IsReceiver(on) && RunsOnIt(on)) found.Add((on, line, column));
+        }
         AstSearch.Visit(body, node =>
         {
-            var (function, args, line, column) = node switch
+            switch (node)
             {
-                CastExpression ce => (ce.Function, ce.Args, ce.Line, ce.Column),
-                CastStatement cs  => (cs.Function, cs.Args, cs.Line, cs.Column),
-                _                 => (null, null, 0, 0),
-            };
-            var on = function is PossessiveAccess method ? method.Target : args is [var first, ..] ? first : null;
-            if (on != null && handing.IsReceiver(on) && RunsOnIt(on)) found.Add((on, line, column));
+                // The method in `snack's bite` is met below, as a getter in `snack's grown` is.
+                case CastExpression { Function: VariableReference } ce: Add(ce.Args.FirstOrDefault(), ce.Line, ce.Column); break;
+                case CastStatement { Function: VariableReference } cs:  Add(cs.Args.FirstOrDefault(), cs.Line, cs.Column); break;
+                case PossessiveAccess read:  Add(read.Target, read.Line, read.Column); break;
+                case RecordNamedAccess read: Add(read.Record, read.Line, read.Column); break;
+            }
         });
         return found;
     }

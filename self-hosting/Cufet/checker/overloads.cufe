@@ -178,6 +178,7 @@ Pull a book on collections.
         Cast operands's add on (left-operand).
         Cast operands's add on (right-operand).
         Define store-around as cast one's open-store-frame on ("", false, body, operands, false, a map from text to number).
+        In one's shares's frame-keys, the entry for one's store-now becomes "{left-name} {cast op-symbol on (op)} {right-name}".
         Cast one's check-block on (body) or pass the failure off.
         Cast one's close-store-frame on (store-around).
         If cast definitely-returns on (body) is false:
