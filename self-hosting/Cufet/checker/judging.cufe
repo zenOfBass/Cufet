@@ -78,8 +78,6 @@ Pull a book on collections.
         // themselves whether it can fail; and whether one has given back a failure from a variable.
         the number returns-say-at,
         the fact failure-returned,
-        // Where each cast of a method that names what it runs on first stands: `cast bite on (snack)`.
-        the map from text to fact casts-on,
         the node whole-program,
         the map from text to node free-binds,
         the node pipe-input,
@@ -477,8 +475,9 @@ Pull a book on collections.
         Done.
         // Last, as in C#: the blocks stay while anything could still ask where they stand.
         Cast drop-cufet-blocks on (one's checked-program).
-        // Every body is checked: which methods change `one` is settled (C#'s Check).
-        Cast one's refuse-casts-that-change-frozen or pass the failure off.
+        // Every body is checked: which methods change `one` is settled (C#'s Check). Not when a template
+        // was filled: the filled bodies were checked by the pass that judged every cast, these included.
+        If one's rechecked is false, cast one's refuse-casts-that-change-frozen or pass the failure off.
         // A book's type written outside its pull, asked of the program as written (C#'s Check).
         If one's rechecked is false, cast refuse-book-types-outside-their-pull on (written-copy) or pass the failure off.
         // Every body is checked: which reads of a permanent value are copies is settled (C#'s Check).
@@ -1767,7 +1766,6 @@ Pull a book on collections.
             the overload-fallible false,
             the returns-say-at 0,
             the failure-returned false,
-            the casts-on a map from text to fact,
             the whole-program cast listed,
             the free-binds a map from text to node,
             the pipe-input cast unknown-type,

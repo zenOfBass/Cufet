@@ -569,24 +569,41 @@ Pull a book on collections.
                 Done.
             Done.
         Done.
+        // A method cast on such a name changes what it leads to as well as a function handed it does.
+        Define casting as false.
+        For each call-index in frame's calls, repeat:
+            If cast is-none on ((item call-index of one's stores's calls)'s receiver) is false, the casting becomes true.
+        Done.
         Define front as "{index}\t".
         Define found as a series of text.
         For each pair in one's stores's shared-locals, repeat:
             If the key of pair starts with front:
                 Define name as item 2 of (the key of pair split by "\t").
-                If cast may-mutate-in-place on (frame's body, name, cast one's handing-of on (name)), insert (the value of pair) into found.
+                If (casting and cast one's changed-by-method on (frame's body, name)) or cast may-mutate-in-place on (frame's body, name, cast one's handing-of on (name)):
+                    Insert (the value of pair) into found.
+                Done.
             Done.
         Done.
         For each pair in one's stores's shared-inside, repeat:
             If the key of pair starts with front:
                 Define name as item 2 of (the key of pair split by "\t").
-                If cast may-mutate-within on (frame's body, name, cast one's handing-of on (name)), insert (the value of pair) into found.
+                If (casting and cast one's changed-by-method on (frame's body, name)) or cast may-mutate-within on (frame's body, name, cast one's handing-of on (name)):
+                    Insert (the value of pair) into found.
+                Done.
             Done.
         Done.
         For each name in found, repeat:
             If cast one's add-changed on (own, name), the grew becomes true.
         Done.
         Return grew.
+    Done.
+
+    /// Whether a body casts a method that may change `one` on this name's value, or on part of it.
+    Bind fact to changed-by-method unto checker, given (the node body, the text name):
+        For each found in cast one's methods-cast-on on (body, name), repeat:
+            If cast one's may-change-one on (found's behind), return true.
+        Done.
+        Return false.
     Done.
 
     /// Begins a body. `summary` is the key its pairs go under, or "" for a body no cast can ask;
@@ -1857,6 +1874,12 @@ Pull a book on collections.
             Done.
         Done.
 
+        For each noted in one's changes's by-method, repeat:
+            If cast one's may-change-one on (noted's behind):
+                Define news as cast one's add-changed on (noted's stored-as, noted's name).
+            Done.
+        Done.
+
         // What each body stores, to a fixed point: a function that hands its parameter on to one
         // that stores into it stores into it too. The same for a function parameter handed on to a
         // function that casts it deeper.
@@ -1977,6 +2000,7 @@ Pull a book on collections.
             Done.
         Done.
 
+        Cast one's refuse-methods-cast-in-tasks or pass the failure off.
         // A task gets its own copy of a function value and of what it captured: one that changes any of
         // that would change the task's copy, which nothing outside sees, so it may not be used there (B33).
         For each noticed in one's stores's task-uses, repeat:

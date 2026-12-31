@@ -351,11 +351,7 @@ Pull a book on collections.
         // Once the body is checked, when what it hands to other functions is known.
         If storing-as is not "":
             If the size of opened's captured is greater than 0:
-                For each changed in cast one's changed-through on (cast field-of on (statement, 3), cast field-of on (statement, 4)), repeat:
-                    If (the entry for changed in opened's captured) is not void:
-                        Define news as cast one's add-changed on (storing-as, changed).
-                    Done.
-                Done.
+                Cast one's note-changed on (storing-as, cast field-of on (statement, 3), cast field-of on (statement, 4), true, opened's captured).
             Done.
         Done.
         Cast one's close-store-frame on (store-around).
@@ -487,9 +483,7 @@ Pull a book on collections.
         // function is kept where nothing follows it.
         Cast one's note-lambda-value on (storing-as, at-row, at-column).
         // What it changes of what it captured goes wherever it goes, into a task too (SOUNDNESS §8).
-        For each changed in cast one's changed-through on (cast field-of on (said, 1), body), repeat:
-            Define news as cast one's add-changed on (storing-as, changed).
-        Done.
+        Cast one's note-changed on (storing-as, cast field-of on (said, 1), body, false, a map from text to number).
 
         Define inferred as item (the number of one's expected-returns) of one's expected-returns.
         Remove item (the number of one's expected-returns) from one's expected-returns.
@@ -1002,8 +996,8 @@ Pull a book on collections.
 
     /// Hands a checked cast to the store rule: its arguments without the object a method is cast
     /// on, and that object, as `record-call-depth` splits them.
-    Bind void or failure to note-cast unto checker, given (the node callee, the call reached, the node call-args, the number at-row,
-            the map from text to node memo, the text call-place):
+    Bind void or failure to note-cast unto checker, given (the node said, the node callee, the call reached, the node call-args,
+            the text filled, the number at-row, the map from text to node memo):
         Define receiver as cast unknown-type.
         Define given-args as call-args's children.
         Define validated as a series of node.
@@ -1027,10 +1021,9 @@ Pull a book on collections.
             Increment counted by 1.
             Insert (the entry for "argument {counted}" in memo but void is cast unknown-type) into shapes.
         Done.
-        Cast one's note-changes-at-call on (callee, validated, shapes, receiver, at-row) or pass the failure off.
-        If reached's receivers is greater than 0, in one's casts-on, the entry for call-place becomes true.
+        Cast one's note-changes-at-call on (said, callee, validated, shapes, receiver, filled, at-row) or pass the failure off.
         Cast one's note-call on (callee, cast one's store-key-of on (reached's depth-key), reached's display,
-            validated, receiver, receiver-type, at-row, memo, call-place).
+            validated, receiver, receiver-type, at-row, memo, cast node-place on (said, 3)).
     Done.
 
     /// `cast f on (…)`, as a statement or a value. Gives back what it returns, or `none`.
@@ -1078,7 +1071,7 @@ Pull a book on collections.
         Define reached as cast one's resolve-cast on (callee, call-args, at-row, filled, memo) or pass the failure off.
         If cast is-none on (reached's shape), return reached's shape.
         Cast one's check-arguments on (reached, call-args, at-row, memo) or pass the failure off.
-        Cast one's note-cast on (callee, reached, call-args, at-row, memo, cast node-place on (said, 3)) or pass the failure off.
+        Cast one's note-cast on (said, callee, reached, call-args, filled, at-row, memo) or pass the failure off.
         Define gives as cast field-of on (reached's shape, 2).
         Define display as reached's display.
         If as-value is false:

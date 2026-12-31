@@ -288,6 +288,13 @@ Pull a book on collections.
             For each carried in cast one's task-captures on (body), repeat:
                 If cast may-mutate on (body, carried, cast one's handing-of on (carried)), cast one's refuse-change on (statement, carried, at-row) or pass the failure off.
             Done.
+            // A method it casts on something captured is judged once every body has been checked.
+            For each carried in cast one's task-captures on (body), repeat:
+                For each found in cast one's methods-cast-on on (body, carried), repeat:
+                    Insert (a new noted-cast { the stored-as "", the statement statement, the name carried, the method found's method,
+                        the behind found's behind, the line found's line }) into one's changes's in-tasks.
+                Done.
+            Done.
         Done.
 
         If cast is-none on (inferred) is false and cast definitely-returns on (body) is false:
@@ -575,10 +582,10 @@ Pull a book on collections.
     /// `calls` is false to ask only for the changes the body makes by hand, and `harmless` says
     /// nothing a function is handed of this name can be changed through it. A function gets a number, a
     /// text, or an object of nothing but those, as a copy.
-    Define object handing-over with (the fact calls, the fact harmless, the map from text to fact casts-on).
+    Define object handing-over with (the fact calls, the fact harmless).
 
     Bind handing-over to by-hand:
-        Return a new handing-over { the calls false, the harmless true, the casts-on a map from text to fact }.
+        Return a new handing-over { the calls false, the harmless true }.
     Done.
 
     /// ★ A channel is shared on purpose: what a function sends through one is no change to it.
@@ -591,7 +598,7 @@ Pull a book on collections.
                 The harmless becomes shape's kind is "ChannelType" or cast one's field-holds-container on (shape, a map from text to fact) is false.
             Done.
         Done.
-        Return a new handing-over { the calls true, the harmless harmless, the casts-on one's casts-on }.
+        Return a new handing-over { the calls true, the harmless harmless }.
     Done.
 
     /// `HandsOver`: whether an argument's value may BE the name's value, or part of it. Only a
@@ -653,16 +660,12 @@ Pull a book on collections.
             Define target as cast field-of on (tree, written-into).
             If (within is false or target's kind is not "VariableReference") and cast mentions-name on (target, name), return true.
         Done.
-        If known's calls and (kind is "CastExpression" or kind is "CastStatement"):
-            // What a method is cast on is judged without what is known: it is changed in place.
-            Define on-first as (the entry for cast node-place on (tree, 3) in known's casts-on) is not void.
-            Define place as 0.
+        If known's calls and known's harmless is false and (kind is "CastExpression" or kind is "CastStatement"):
+            // What a method is cast on is judged by the method, once every body is checked (`gather-casts-on`).
+            Define skipping as (cast field-of on (tree, 1))'s kind is "VariableReference" and cast bind-mark on (tree, ":CastOn") is not "".
             For each argument in (cast field-of on (tree, 2))'s children, repeat:
-                Increment place by 1.
-                If on-first and place is 1:
-                    If cast hands-over on (argument, name, false), return true.
-                Done.
-                Otherwise if known's harmless is false and cast hands-over on (argument, name, true), return true.
+                If skipping is false and cast hands-over on (argument, name, true), return true.
+                The skipping becomes false.
             Done.
         Done.
         For each child in tree's children, repeat:

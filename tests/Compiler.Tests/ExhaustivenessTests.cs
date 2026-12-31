@@ -352,6 +352,10 @@ public class ExhaustivenessTests
         // move and is repointed rather than loosened, exactly as the note above prescribes.
         "TaskCaptures.cs: CollectRefsDefs",
         "TaskCaptures.cs: MayMutate",
+        // What an argument hands on, a function of MayMutate's own until 2026-12-31. An expression holds
+        // an arm only inside a function with no name. Proof it is seen there: PipelineEscapeTests.
+        // TaskCapture_HandedOverOnlyInAnArmOfAFunction_IsRefused, once for each kind of arm.
+        "TaskCaptures.cs: HandsOver",
         "TaskCaptures.cs: WriteIsObservable",
         // The one walk behind every question StashTransform asks — does this bury, does it return,
         // does a `Stop` escape it, is this name mentioned — and the type checker's burying-function

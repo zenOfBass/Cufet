@@ -218,56 +218,88 @@ public static class TaskCaptures
     /// </remarks>
     /// <param name="Harmless">Nothing a function is handed of this name can be changed through it.</param>
     /// <param name="OnlyLooked">This read hands on nothing that could be changed: `scores` in `item 1 of scores`.</param>
-    /// <param name="IsReceiver">The method cast here runs ON this argument, and may change it whatever it holds.</param>
+    /// <param name="IsReceiver">A method is cast ON this, and changes it in place: judged by that method (<see cref="CastOn"/>).</param>
     public sealed record Handing(bool Harmless, Func<IExpression, bool> OnlyLooked, Func<IExpression, bool> IsReceiver);
+
+    /// <summary>Each method cast in a body on the name's value, or on part of it, in the order written.</summary>
+    /// <remarks>
+    /// ★ Both ways of writing one: `Cast snack's bite.` and `Cast bite on (snack).` Only the second was
+    /// looked at until 2026-12-31, and was refused in a task whatever the method did, while the first
+    /// was let through and what it changed was lost.
+    /// </remarks>
+    public static List<(IExpression On, int Line, int Column)> CastOn(object? body, string name, Handing handing)
+    {
+        // What starts at a name is changed where it stands. Anything else — what a call hands back, one of
+        // two chosen — is a copy, and shares only what it holds.
+        bool RunsOnIt(IExpression on) => TypeChecker.AccessRoot(on) is var start && start is VariableReference root
+            ? root.Name == name
+            : !handing.Harmless && HandsOver(start, name, handing with { OnlyLooked = _ => false });
+        var found = new List<(IExpression, int, int)>();
+        AstSearch.Visit(body, node =>
+        {
+            var (function, args, line, column) = node switch
+            {
+                CastExpression ce => (ce.Function, ce.Args, ce.Line, ce.Column),
+                CastStatement cs  => (cs.Function, cs.Args, cs.Line, cs.Column),
+                _                 => (null, null, 0, 0),
+            };
+            var on = function is PossessiveAccess method ? method.Target : args is [var first, ..] ? first : null;
+            if (on != null && handing.IsReceiver(on) && RunsOnIt(on)) found.Add((on, line, column));
+        });
+        return found;
+    }
+
+    /// <summary>Whether a value may BE the name's value, or part of it: the name itself, what is read out
+    /// of it, or what a call made from it hands back.</summary>
+    /// <remarks>
+    /// Only a call's NAME is passed over — `cast f1 on (…)` as an argument hands on f1's result, not f1,
+    /// and counting it refused a task that only called f1 (2026-11-19, found by
+    /// docs/soundness/model/fuzz_cufet.py). A lambda stays judged by everything it mentions: what it
+    /// captures goes with it.
+    /// </remarks>
+    private static bool HandsOver(object? val, string name, Handing? known)
+    {
+        switch (val)
+        {
+            case null or string or CufetType: return false;
+            case VariableReference v: return v.Name == name && known?.OnlyLooked(v) != true;
+            case PossessiveAccess read when known?.OnlyLooked(read) == true: return false;
+            case LambdaLiteral lambda: return Mentions(lambda, name);
+            // The question chooses between the two; only they are handed on.
+            case ConditionalExpression choice: return HandsOver(choice.Value, name, known) || HandsOver(choice.Alternative, name, known);
+            case CastExpression call:
+                return call.Args.Any(arg => HandsOver(arg, name, known)) || (call.Function is not VariableReference && HandsOver(call.Function, name, known));
+            case System.Runtime.CompilerServices.ITuple tup:
+                for (int i = 0; i < tup.Length; i++) if (HandsOver(tup[i], name, known)) return true;
+                return false;
+            case System.Collections.IEnumerable items:
+                foreach (var item in items) if (HandsOver(item, name, known)) return true;
+                return false;
+            default:
+                if (val.GetType().Namespace != typeof(IStatement).Namespace) return false;
+                foreach (var prop in AstShape.PartsOf(val))
+                    if (prop.GetIndexParameters().Length == 0 && HandsOver(prop.GetValue(val), name, known)) return true;
+                return false;
+        }
+    }
+
+    private static bool Mentions(IExpression said, string name)
+    {
+        var refs = new HashSet<string>();
+        CollectRefsDefs(said, refs, new HashSet<string>());
+        return refs.Contains(name);
+    }
 
     /// <param name="handing">Null when nothing is known: then every value handed over may be changed.</param>
     /// <param name="calls">False to ask only for the changes the body makes by hand.</param>
     public static bool MayMutate(object? node, string name, bool within = false, bool rebinding = true,
                                  Handing? handing = null, bool calls = true)
     {
-        bool Touches(IExpression? e)
-        {
-            if (e == null || within && e is VariableReference) return false;
-            var refs = new HashSet<string>();
-            CollectRefsDefs(e, refs, new HashSet<string>());
-            return refs.Contains(name);
-        }
+        bool Touches(IExpression? e) => e != null && !(within && e is VariableReference) && Mentions(e, name);
 
-        // Whether an argument's value may BE the name's value, or part of it: the name itself, what is
-        // read out of it, or what a call made from it hands back. Only a call's NAME is passed over —
-        // `cast f1 on (…)` as an argument hands on f1's result, not f1, and counting it refused a
-        // task that only called f1 (2026-11-19, found by docs/soundness/model/fuzz_cufet.py). A
-        // lambda stays judged by everything it mentions: what it captures goes with it.
-        bool HandsOver(object? val, Handing? known)
-        {
-            switch (val)
-            {
-                case null or string or CufetType: return false;
-                case VariableReference v: return v.Name == name && known?.OnlyLooked(v) != true;
-                case PossessiveAccess read when known?.OnlyLooked(read) == true: return false;
-                case LambdaLiteral lambda: return Touches(lambda);
-                // The question chooses between the two; only they are handed on.
-                case ConditionalExpression choice: return HandsOver(choice.Value, known) || HandsOver(choice.Alternative, known);
-                case CastExpression call:
-                    return call.Args.Any(arg => HandsOver(arg, known)) || (call.Function is not VariableReference && HandsOver(call.Function, known));
-                case System.Runtime.CompilerServices.ITuple tup:
-                    for (int i = 0; i < tup.Length; i++) if (HandsOver(tup[i], known)) return true;
-                    return false;
-                case System.Collections.IEnumerable items:
-                    foreach (var item in items) if (HandsOver(item, known)) return true;
-                    return false;
-                default:
-                    if (val.GetType().Namespace != typeof(IStatement).Namespace) return false;
-                    foreach (var prop in AstShape.PartsOf(val))
-                        if (prop.GetIndexParameters().Length == 0 && HandsOver(prop.GetValue(val), known)) return true;
-                    return false;
-            }
-        }
-
-        // What a method is cast on is judged without what is known: it is changed in place.
+        // What a method is cast on is judged by the method, once every body is checked (CastOn).
         bool AnyHandedOver(IReadOnlyList<IExpression> args) => calls && args.Any(arg =>
-            handing == null || handing.IsReceiver(arg) ? HandsOver(arg, null) : !handing.Harmless && HandsOver(arg, handing));
+            handing?.IsReceiver(arg) != true && handing?.Harmless != true && HandsOver(arg, name, handing));
 
         switch (node)
         {

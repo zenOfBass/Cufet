@@ -6984,6 +6984,55 @@ public class InterpreterTests
     }
 
     [Fact]
+    // Found 2026-12-31: a method taken from another type, and one with a blank, were looked for under
+    // the wrong name, not found, and so refused as ones that "may change it".
+    public void Permanent_MethodThatOnlyReads_FromAnotherTypeOrWithABlank_Runs()
+    {
+        var output = Run("""
+            Define object animal with (the number naps):
+                Bind number to rested:
+                    Return one's naps.
+                Done.
+                Bind number to pick-of, given (the element first, the element second):
+                    Return one's naps.
+                Done.
+            Done.
+            Define object bunny with (the number ears) and as an animal.
+            Define hop as a new bunny { the naps 3, the ears 2 } permanently.
+            Define cat as a new animal { the naps 4 } permanently.
+            State cast hop's rested.
+            State cast cat's pick-of on ("x", "y").
+            """);
+        Assert.Equal("3\n4", output.Trim().Replace("\r\n", "\n"));
+    }
+
+    [Fact]
+    public void Permanent_MethodThatChangesOne_FromAnotherTypeOrWithABlank_IsRefused()
+    {
+        const string types = """
+            Define object animal with (the number naps):
+                Bind void to nap:
+                    Increment one's naps by 1.
+                Done.
+                Bind number to put-of, given (the element first, the element second):
+                    Increment one's naps by 1.
+                    Return one's naps.
+                Done.
+            Done.
+            Define object bunny with (the number ears) and as an animal.
+
+            """;
+        Assert.Contains("'hop' is permanent, and 'nap' changes it", Assert.Throws<TypeException>(() => Run(types + """
+            Define hop as a new bunny { the naps 3, the ears 2 } permanently.
+            Cast hop's nap.
+            """)).Message);
+        Assert.Contains("'cat' is permanent, and 'put-of' changes it", Assert.Throws<TypeException>(() => Run(types + """
+            Define cat as a new animal { the naps 4 } permanently.
+            State cast cat's put-of on ("x", "y").
+            """)).Message);
+    }
+
+    [Fact]
     // Found 2026-12-02: the checker read the receiver of every method cast in place, so a method
     // giving back one of its series handed out the permanent object's own, and an insert changed it.
     public void Permanent_MethodGivingBackItsSeries_GivesACopy()

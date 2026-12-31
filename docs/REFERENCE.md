@@ -2710,6 +2710,23 @@ State scores.
 (1, 2, 3)
 ```
 
+A method is judged by what it does. Cast on an object from outside the task, one that changes its object is refused, and one that only reads is fine, whether it is written `cast snack's bite` or `cast bite on (snack)`:
+
+```cufet-refused
+Define object carrot with (the number petals):
+    Bind void to bite:
+        The one's petals becomes one's petals - 1.
+    Done.
+Done.
+Define snack as a new carrot { the petals 5 }.
+Pull a rabbit.
+    Have rabbit start a task:
+        Cast snack's bite.          ← refused: 'bite' changes 'snack'
+    Done.
+Done.
+State snack's petals.
+```
+
 A function the task captures is copied too, with its own copy of what it captured. A task may use one that reads them, or gives one of them back, but not one that changes them, for the same reason:
 
 ```cufet-refused

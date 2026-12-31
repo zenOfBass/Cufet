@@ -36,7 +36,7 @@ Done.
 
 **Calling one**: `Cast <method> on (<object>, …)` or `Cast <object>'s <method> on (…)` (see Cast). A method on an embedded object is reached through the one embedding it.
 
-**On a permanent object**, a method runs on a copy, and a method that changes `one` is refused (see Permanence).
+**On a permanent object**, a method runs on a copy, and a method that changes `one` is refused (see Permanence). The same goes for a method cast in a task on an object made outside it (see Tasks).
 
 **A method may bury**, as a function does, and its state belongs to the object it was called on.
 

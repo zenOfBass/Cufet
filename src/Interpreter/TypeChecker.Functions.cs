@@ -475,8 +475,7 @@ public sealed partial class TypeChecker
             // One written inside another shares what it captured just as a function with no name does.
             // Once the body is checked, when what it hands to other functions is known.
             if (storeFrame.Summary is { } ownStores && storeFrame.Captured.Count > 0)
-                ownStores.Changed.UnionWith(ChangedThrough(bind.Body, bind.Parameters.Select(p => p.Name))
-                                            .Where(storeFrame.Captured.ContainsKey));
+                NoteChanged(ownStores, bind.Body, bind.Parameters.Select(p => p.Name), storeFrame.Captured.ContainsKey);
             CloseStoreFrame(storeFrame);
 
             // Compute return-depth signature so call sites can propagate rabbit depth through
@@ -634,7 +633,7 @@ public sealed partial class TypeChecker
         try
         {
             CheckBlock(lambda.Body);
-            lambdaStores.Changed.UnionWith(ChangedThrough(lambda.Body, lambda.Parameters.Select(p => p.Name)));
+            NoteChanged(lambdaStores, lambda.Body, lambda.Parameters.Select(p => p.Name));
             CloseStoreFrame(storeFrame);
         }
         finally
@@ -1011,7 +1010,7 @@ public sealed partial class TypeChecker
         NoteCastTerm(cast, NoteCall(funcType, displayName, argsToValidate,
                  argsToValidate.Count < cast.Args.Count ? cast.Args[0]
                  : cast.Function is PossessiveAccess calledOn ? calledOn.Target : null,
-                 cast.Line, cast.Column, cast.Function, cast));
+                 cast.Line, cast.Column, cast.Function, cast.ResolvedFunctionName, cast));
 
         if (funcType.ReturnType == null)
             throw TypeError(

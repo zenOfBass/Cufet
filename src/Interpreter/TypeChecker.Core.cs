@@ -1322,7 +1322,9 @@ public sealed partial class TypeChecker
         try
         {
             var checkedProgram = CheckProgram(program);
-            RefuseCastsThatChangeFrozen();
+            // A pass that filled a template leaves its casts to the pass that checked the filled bodies.
+            if (_instantiated.Count == 0 && _instantiatedFunctions.Count == 0 && _instantiatedMethods.Count == 0)
+                RefuseCastsThatChangeFrozen();
             RefuseBookTypesOutsideTheirPull(program.Statements);
             MarkCopiedOut();
             foreach (var ((line, column), message) in _armsThatCannotRun) Diagnostics.Warn(message, line, column);
@@ -3559,7 +3561,7 @@ public sealed partial class TypeChecker
                     NoteCall(funcType, displayName, argsToValidate,
                              argsToValidate.Count < cs.Args.Count ? cs.Args[0]
                              : cs.Function is PossessiveAccess calledOn ? calledOn.Target : null,
-                             cs.Line, cs.Column, cs.Function);
+                             cs.Line, cs.Column, cs.Function, cs.ResolvedFunctionName);
                     cs.GivesAFailure = funcType.ReturnType is FailureMarkerType;
                     if (cs.PassesFailureOff)
                         CheckPassOffStatement(cs, funcType, displayName);

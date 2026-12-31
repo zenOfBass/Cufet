@@ -155,6 +155,10 @@ Pull a book on collections.
             If field-read and field-in-place is false, cast note on (tree, ":CopiedOut", cast atom on ("true")).
             Otherwise, cast note on (tree, ":CopiedOut", cast nothing).
         Done.
+        // What a method cast runs, which only the checker reads (`gather-casts-on`).
+        If tree's kind is "CastExpression" or tree's kind is "CastStatement":
+            If cast bind-mark on (tree, ":CastOn") is not "", cast note on (tree, ":CastOn", cast nothing).
+        Done.
         For each child in tree's children, cast mark-copied-out on (child).
     Done.
 

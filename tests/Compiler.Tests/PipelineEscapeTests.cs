@@ -428,19 +428,48 @@ public class PipelineEscapeTests : PipelineTestBase
         Assert.Equal("3", Compile(src));
     }
 
-    /// <summary>What a method is cast on is changed in place, whatever it holds.</summary>
-    [Theory]
-    [InlineData("snack", "Cast bite on (snack).")]
-    [InlineData("snacks", "Cast bite on (item 1 of snacks).")]
-    public void TaskCapture_AMethodCastOnACapture_IsStillRefused(string changed, string cast)
-    {
-        var src = $$"""
-            Define object carrot with (the number petals).
-            Bind void to bite unto carrot:
+    // ── A method cast in a task, judged by the method (2026-12-31) ─────────────────────────────
+    // `Cast bite on (snack).` was refused whatever `bite` did, and `Cast snack's bite.`, the same cast,
+    // was let through: both backends changed the task's copy, and the change was lost without a word.
+
+    private const string Carrot = """
+        Define object carrot with (the number petals, the series of number log):
+            Bind void to bite:
                 The one's petals becomes one's petals - 1.
             Done.
-            Define snack as a new carrot { the petals 5 }.
-            Define snacks as a series with (snack).
+            Bind void to chomp:
+                Cast one's bite.
+            Done.
+            Bind void to jot:
+                Insert 7 into one's log.
+            Done.
+            Bind number to left:
+                Return one's petals.
+            Done.
+            Bind number to lines:
+                Return cast count-of on (one's log).
+            Done.
+        Done.
+        Bind number to count-of, given (the series of number xs):
+            Return the number of xs.
+        Done.
+        Define snack as a new carrot { the petals 5, the log a series of number }.
+        Define snacks as a series with (snack).
+
+        """;
+
+    [Theory]
+    [InlineData("changes", "snack", "bite", "Cast bite on (snack).")]
+    [InlineData("changes", "snack", "bite", "Cast snack's bite.")]
+    [InlineData("changes", "snack", "chomp", "Cast snack's chomp.")]
+    [InlineData("changes", "snack", "jot", "Cast snack's jot.")]
+    [InlineData("changes", "snacks", "bite", "Cast bite on (item 1 of snacks).")]
+    [InlineData("changes", "snacks", "bite", "Cast (item 1 of snacks)'s bite.")]
+    // One that hands what `one` holds to a function may change it, and the words claim no more.
+    [InlineData("may change", "snack", "lines", "State cast snack's lines.")]
+    public void TaskCapture_AMethodThatChangesACapture_IsRefused(string does, string changed, string method, string cast)
+    {
+        var src = Carrot + $$"""
             Pull a rabbit.
                 Have rabbit start a task:
                     {{cast}}
@@ -450,7 +479,119 @@ public class PipelineEscapeTests : PipelineTestBase
             State snacks.
             """;
         var ex = Assert.Throws<TypeException>(() => Compile(src));
-        Assert.Contains($"this task changes '{changed}', which was made outside the task", ex.Message);
+        Assert.Contains($"this task {does} '{changed}', which was made outside the task", ex.Message);
+        Assert.Contains($"'{method}' {does} what it is cast on", ex.Message);
+        Assert.Contains($"you're trying to cast '{method}' inside a task", ex.Message);
+    }
+
+    /// <summary>One that only reads is accepted, both ways of writing it, and so is one cast on the task's own.</summary>
+    [Fact]
+    public void TaskCapture_AMethodThatOnlyReads_IsAccepted()
+    {
+        const string src = Carrot + """
+            Pull a rabbit.
+                Have rabbit start a task:
+                    State cast snack's left.
+                    State cast left on (snack).
+                    State cast (item 1 of snacks)'s left.
+                    Define mine as a new carrot { the petals 9, the log a series of number }.
+                    Cast mine's bite.
+                    Cast jot on (mine).
+                    State "{mine's petals} {mine's log}".
+                Done.
+            Done.
+            State snack's petals.
+            State snacks.
+            """;
+        Assert.StartsWith("5\n5\n5\n8 (7)\n5\n", Interpret(src));
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
+    }
+
+    /// <summary>Nor through a function the task uses: it has a copy of that, and of what it captured.</summary>
+    [Theory]
+    [InlineData("Cast snack's jot.", true)]
+    [InlineData("Cast jot on (snack).", true)]
+    [InlineData("State cast snack's left.", false)]
+    [InlineData("State cast left on (snack).", false)]
+    public void TaskCapture_AFunctionThatCastsAMethodOnACapture(string cast, bool refused)
+    {
+        var src = Carrot.Replace("Define snacks as a series with (snack).", "") + $$"""
+            Bind void to run-it, given (the carrot snack-two):
+                Define food as snack-two.
+                Bind void to nibble:
+                    {{cast.Replace("snack", "food")}}
+                Done.
+                Pull a rabbit.
+                    Have rabbit start a task:
+                        Cast nibble.
+                    Done.
+                Done.
+                State food's log.
+            Done.
+            Cast run-it on (snack).
+            """;
+        if (refused)
+            Assert.Contains("this task uses 'nibble', a function that changes 'food' from outside the task",
+                Assert.Throws<TypeException>(() => Compile(src)).Message);
+        else
+            Assert.Equal(InterpretRaw(src), CompileRaw(src));
+    }
+
+    /// <summary>Seen where it stands only in the body of an `If` arm or of a `Judge` arm.</summary>
+    [Theory]
+    [InlineData("If 1 is 1, cast snack's bite.")]
+    [InlineData("Judge 1, where it is: 1, cast snack's bite. Otherwise, state 2. Done.")]
+    public void TaskCapture_AMethodCastOnlyInAnArm_IsRefused(string body)
+    {
+        var src = Carrot + $$"""
+            Pull a rabbit.
+                Have rabbit start a task:
+                    {{body}}
+                Done.
+            Done.
+            State snack's petals.
+            """;
+        Assert.Contains("this task changes 'snack', which was made outside the task",
+            Assert.Throws<TypeException>(() => Compile(src)).Message);
+    }
+
+    /// <summary>A function with no name hands on what it mentions, and so one that gives it back only from
+    /// the body of an `If` arm or of a `Judge` arm.</summary>
+    [Theory]
+    [InlineData("If 1 is 1, return row. Return a series of number.")]
+    [InlineData("Judge 1, where it is: 1, return row. Otherwise, return a series of number. Done.")]
+    public void TaskCapture_HandedOverOnlyInAnArmOfAFunction_IsRefused(string body)
+    {
+        var src = $$"""
+            Bind void to fill, given (the series of number function giver):
+                Define given-row as cast giver.
+                Insert 9 into given-row.
+            Done.
+            Define row as a series with (1, 2).
+            Pull a rabbit.
+                Have rabbit start a task:
+                    Cast fill on (a function: {{body}} Done).
+                Done.
+            Done.
+            State row.
+            """;
+        Assert.Contains("this task changes 'row', which was made outside the task",
+            Assert.Throws<TypeException>(() => Compile(src)).Message);
+    }
+
+    /// <summary>Nothing outside looks for the change: the two backends agree, and the compiler says it is lost.</summary>
+    [Fact]
+    public void TaskCapture_AMethodThatChangesWhatNothingReads_IsAccepted()
+    {
+        const string src = Carrot + """
+            State 1.
+            Pull a rabbit.
+                Have rabbit start a task:
+                    Cast (item 1 of snacks)'s bite.
+                Done.
+            Done.
+            """;
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
     }
 
     // ── ESC.3b — two more escape holes, found by ASan-sweeping every example ───────────────────

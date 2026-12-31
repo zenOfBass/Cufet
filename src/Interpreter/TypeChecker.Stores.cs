@@ -565,11 +565,10 @@ public sealed partial class TypeChecker
     /// can reach (O2's floor of the cast).</summary>
     private DepthTerm NoteCall(
         FunctionType callee, string display, IReadOnlyList<IExpression> args, IExpression? receiver,
-        int line, int col, IExpression function, CastExpression? cast = null)
+        int line, int col, IExpression function, string? filled, CastExpression? cast = null)
     {
         var types = args.Select(InferType).ToList();
-        NoteChangesAtCall(args, types, receiver, function, line, col);
-        if (receiver != null && function is VariableReference) _castOn.Add(receiver);
+        NoteChangesAtCall(args, types, receiver, function, filled, line, col);
         var castFloor = NoteCallFloors(callee, args, types, receiver, function, out var parts);
         var note = new CallNote
         {
@@ -964,8 +963,11 @@ public sealed partial class TypeChecker
         {
             if (frame.Captured.ContainsKey(name) || frame.ParamIdx.ContainsKey(name) || !frame.Leading.Contains(name)) continue;
             var held = frame.Holds != null && frame.Holds.TryGetValue(name, out var inside) ? inside : [];
-            var reached = locals[name].Any(IsShared) && TaskCaptures.MayMutateInPlace(frame.Body, name, HandingOf(name)) ? locals[name]
-                        : held.Any(IsShared) && TaskCaptures.MayMutateWithin(frame.Body, name, HandingOf(name)) ? held : null;
+            bool byMethod = (locals[name].Any(IsShared) || held.Any(IsShared))
+                         && frame.Calls.Any(call => call.Receiver != null)
+                         && MethodsCastOn(frame.Body, name).Any(cast => cast.Behind.Any(MayChangeOne));
+            var reached = locals[name].Any(IsShared) && (byMethod || TaskCaptures.MayMutateInPlace(frame.Body, name, HandingOf(name))) ? locals[name]
+                        : held.Any(IsShared) && (byMethod || TaskCaptures.MayMutateWithin(frame.Body, name, HandingOf(name))) ? held : null;
             if (reached == null) continue;
             grew |= own.Changed.Add(NameAt(own, reached) ?? name);
         }
@@ -1001,6 +1003,10 @@ public sealed partial class TypeChecker
             if (!judge) return;
             // A function parameter read as a value and not simply handed on is kept somewhere.
             foreach (var (owner, parameter, _, _) in _parameterValues) { owner.Wild.Add(parameter); owner.Tasked.Add(parameter); }
+
+            SettleChanges();
+            foreach (var (function, name, cast) in _changedByMethod)
+                if (cast.Behind.Any(MayChangeOne)) function.Changed.Add(name);
 
             // What each body stores, to a fixed point: a function that hands its parameter on to
             // one that stores into it stores into it too. The same for a function parameter handed
@@ -1068,6 +1074,7 @@ public sealed partial class TypeChecker
                         "keep it where nothing can follow it",
                         "Hold it in a name with 'Define' and cast it by that name, or hand it straight to the function that casts it.");
 
+            RefuseMethodsCastInTasks();
             foreach (var (stores, name, line, column) in _taskUses)
                 if (stores.ChangesCaptured is { } changedName)
                     throw UsedInTask(name, $"changes '{changedName}'",
@@ -1091,6 +1098,8 @@ public sealed partial class TypeChecker
             _functionValues.Clear();
             _parameterValues.Clear();
             _taskUses.Clear();
+            _changedByMethod.Clear();
+            _castsInTasks.Clear();
             _depthStarts.Clear();
             _depthBounds.Clear();
             _splitFields.Clear();
@@ -1795,7 +1804,7 @@ public sealed partial class TypeChecker
     }
 
     /// <summary>What an item, an entry or a field is read out of, followed to its start.</summary>
-    private static IExpression AccessRoot(IExpression expr)
+    internal static IExpression AccessRoot(IExpression expr)
     {
         while (true)
         {

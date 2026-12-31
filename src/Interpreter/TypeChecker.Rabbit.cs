@@ -55,6 +55,9 @@ public sealed partial class TypeChecker
         finally { ExitScope(); _rabbitDepth--; }
     }
 
+    private const string SendItBack =
+        "Give the new value back with 'Return', and ask for it with 'the awaited result of …'. Or send it through a channel.";
+
     // "Have rabbit start a task [as <name>]: ... Done."
     // Static checks:
     //   1. Must be inside an active rabbit (_rabbitDepth > 0) — enforced redundantly here
@@ -124,8 +127,7 @@ public sealed partial class TypeChecker
                   + "made to the copy, and nothing outside would see it",
                     lts.Line, lts.Column,
                     $"change '{captured}' from inside a task",
-                    "Give the new value back with 'Return', and ask for it with 'the awaited result of …'. "
-                  + "Or send it through a channel.");
+                    SendItBack);
         }
         foreach (var captured in TaskCaptures.Of(lts.Body, n => TryLookup(n, out _)))
             if (TaskCaptures.MayMutate(lts.Body, captured, calls: false)) RefuseChange(captured);
@@ -220,6 +222,10 @@ public sealed partial class TypeChecker
         lts.Changes = [.. TaskCaptures.Of(lts.Body, n => TryLookup(n, out _))
             .Where(name => TaskCaptures.MayMutate(lts.Body, name, handing: HandingOf(name)))];
         foreach (var captured in lts.Changes) RefuseChange(captured);
+        // A method it casts on something captured is judged once every body has been checked.
+        if (lts.Binder == null)
+            foreach (var captured in TaskCaptures.Of(lts.Body, n => TryLookup(n, out _)))
+                foreach (var cast in MethodsCastOn(lts.Body, captured)) _castsInTasks.Add((lts, captured, cast));
 
         // A task that returns a value on some path must return on every path — same rule as
         // lambdas (whose result type is likewise inferred). Otherwise a task could fall off its
@@ -455,15 +461,24 @@ public sealed partial class TypeChecker
                 yield return name;
     }
 
-    /// <summary>What each cast of a method that names it first runs on: `snack` in `cast bite on (snack)`.</summary>
-    private readonly HashSet<IExpression> _castOn = new(ReferenceEqualityComparer.Instance);
+    /// <summary>Notes what a function whose body has been checked changes of what it captured, and each
+    /// method it casts on something captured, to be judged once every body has been checked.</summary>
+    private void NoteChanged(StoreSummary function, IReadOnlyList<IStatement> body, IEnumerable<string> parameters,
+                             Func<string, bool>? captured = null)
+    {
+        var own = parameters.ToHashSet(StringComparer.Ordinal);
+        function.Changed.UnionWith(ChangedThrough(body, own).Where(name => captured?.Invoke(name) != false));
+        foreach (var name in TaskCaptures.Of(body, n => TryLookup(n, out _)))
+            if (!own.Contains(name) && captured?.Invoke(name) != false)
+                foreach (var cast in MethodsCastOn(body, name)) _changedByMethod.Add((function, name, cast));
+    }
 
     /// <summary>What a body that has been checked hands to functions of this name's value.</summary>
     /// <remarks>★ A channel is shared on purpose: what a function sends through one is no change to it.</remarks>
     private TaskCaptures.Handing HandingOf(string name) => new(
         TryLookup(name, out var info) && info!.Type is { } type
             && (type is ChannelType || !FieldHoldsContainer(type, new HashSet<string>(StringComparer.Ordinal))),
-        _readsInPlace.Contains, _castOn.Contains);
+        _readsInPlace.Contains, _castOn.ContainsKey);
 
     /// <summary>A name the program says the function of: bound by `Bind`, or defined as one with no name,
     /// and never given another.</summary>
