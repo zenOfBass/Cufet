@@ -330,9 +330,10 @@ Pull a book on collections.
     /// The methods a body that has been checked casts on this name's value, or on part of it.
     Bind series of method-cast to methods-cast-on unto checker, given (the node body, the text name):
         Define found as a series of method-cast.
+        // A module holds nothing a method of its own could change. Said here, unlike in C#, because the
+        // bodies of a bundled book are not checked by this checker, and so are not known to change nothing.
         Define held as cast one's look-up on (name).
         If held is not void:
-            // A module holds nothing a method of its own could change.
             If held's module, return found.
         Done.
         Cast gather-casts-on on (body, name, (cast one's handing-of on (name))'s harmless, found).

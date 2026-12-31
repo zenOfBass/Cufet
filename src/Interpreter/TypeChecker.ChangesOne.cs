@@ -119,9 +119,7 @@ public sealed partial class TypeChecker
 
     /// <summary>The methods a body that has been checked casts on this name's value, or on part of it.</summary>
     private List<MethodCast> MethodsCastOn(IReadOnlyList<IStatement> body, string name) =>
-        // A module holds nothing a method of its own could change.
-        TryLookup(name, out var info) && info!.IsPulledModule ? []
-        : [.. TaskCaptures.CastOn(body, name, HandingOf(name))
+        [.. TaskCaptures.CastOn(body, name, HandingOf(name))
             .Select(cast => new MethodCast(_castOn[cast.On].Method, _castOn[cast.On].Behind, cast.Line, cast.Column))];
 
     /// <summary>What to say when a method that changes `one` is cast on <paramref name="receiver"/>; null when it is not frozen.</summary>
