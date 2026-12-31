@@ -35,6 +35,15 @@ public class ParseWordingTests
         Assert.DoesNotContain("expected Dot", ex.Message);
     }
 
+    /// <remarks>★ It said "expected '.', but found the word 'but'", of a line whose fault is where its
+    /// parentheses are (2026-12-30).</remarks>
+    [Theory]
+    [InlineData("Define hops as read a line from the input but void is \"\" converted to number but void is 0.")]
+    [InlineData("Define hops as read all from the file \"n.txt\" but on failure \"\" converted to number but void is 0.")]
+    public void ASecondBut_SaysWhereTheParenthesesGo(string source) =>
+        Assert.Contains("Put parentheses around the first one: '(answer but void is \"\") converted to number but void is 0'.",
+                        ParseFails(source).Message);
+
     // —— The rest of the tutorial's list (2026-11-22) ——————————————————————————————————————
 
     [Theory]

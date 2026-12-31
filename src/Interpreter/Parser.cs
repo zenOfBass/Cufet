@@ -3249,6 +3249,7 @@ public sealed class Parser
                     throw new ParseException(Peek().Line, Peek().Column,
                         $"'but on failure' has no 'is' after it, just the value to use instead: 'but on failure {ShownAhead(1)}'.");
                 left = new FailureFallback(left, ParseExprOr(), line, col);
+                RefuseASecondBut();
                 return ParseWhenSuffix(left);
             }
             Consume(TokenType.Void);
@@ -3259,6 +3260,7 @@ public sealed class Parser
             Advance();
             SkipNoise();
             left = new ButVoidDefault(left, ParseExprOr(), line, col);
+            RefuseASecondBut();
             return ParseWhenSuffix(left);
         }
 
@@ -3277,6 +3279,17 @@ public sealed class Parser
         }
 
         return ParseWhenSuffix(left);
+    }
+
+    /// <summary>`answer but void is "" converted to number but void is 0`: the first default took the
+    /// conversion with it, so the second has nothing of its own to stand in for.</summary>
+    private void RefuseASecondBut()
+    {
+        SkipNoise();
+        if (Peek().Type == TokenType.But)
+            throw new ParseException(Peek().Line, Peek().Column,
+                "there is a 'but' here already, and what comes after it is part of it. Put parentheses around the first one: "
+              + "'(answer but void is \"\") converted to number but void is 0'.");
     }
 
     // `<value> when <condition>, otherwise <alternative>`
@@ -4798,7 +4811,9 @@ public sealed class Parser
                 {
                     // General stream source — 'the input' is a pre-defined stream of text binding.
                     // SkipNoise() above already consumed 'the', so we parse the rest of the expression.
-                    var sourceExpr = ParseExprOr();
+                    // ★ The source alone: nothing done to a stream gives a stream, so what follows is
+                    // done to what was READ — `read a line from the input converted to number`.
+                    var sourceExpr = ParseCorePrimary();
                     baseExpr = new ReadExpression(stdinForm, sourceExpr, readLine, readCol);
                 }
 

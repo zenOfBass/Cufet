@@ -2344,6 +2344,8 @@ public sealed partial class Interpreter
         // Bits to number is total — 64 bits always fits a 96-bit mantissa — so it yields the
         // quantity directly rather than a voidable.
         if (value is BitsValue bits) return (object)(decimal)bits.Value;
+        // A text that isn't there is no number.
+        if (value is VoidValue) return value;
 
         var text    = (string)value;
         var trimmed = text.Trim();

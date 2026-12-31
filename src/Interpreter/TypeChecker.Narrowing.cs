@@ -311,7 +311,7 @@ public sealed partial class TypeChecker
                 case UnaryExpression { Op: TokenType.Minus } less when Number(less.Operand): return CufetType.Number;
                 case BinaryExpression { Op: TokenType.Plus or TokenType.Minus or TokenType.Star or TokenType.Slash or TokenType.Percent } sum
                     when Number(sum.Left) && Number(sum.Right): return CufetType.Number;
-                case NumberConvert { Value: var from } when Of(from) is TextType: return new VoidableType(CufetType.Number);
+                case NumberConvert { Value: var from } when Of(from) is TextType or VoidableType { Inner: TextType }: return new VoidableType(CufetType.Number);
                 case ButVoidDefault either when Of(either.Voidable) is VoidableType { Inner: var there }: return there;
                 case ConditionalExpression either when Of(either.Value) is { } one && Of(either.Alternative) is { } other && one.Equals(other):
                     return one;

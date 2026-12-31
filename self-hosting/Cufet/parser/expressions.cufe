@@ -54,6 +54,7 @@ Pull a book on collections.
                         "'but on failure' has no 'is' after it, just the value to use instead: 'but on failure {cast one's shown-ahead on (1)}'.")).
                 Done.
                 Define fallback as cast one's expr-or or pass the failure off.
+                Cast one's refuse-a-second-but or pass the failure off.
                 Return cast one's when-suffix on (cast placed on ("FailureFallback", a series with (left, fallback), but-tok))
                     or pass the failure off.
             Done.
@@ -66,6 +67,7 @@ Pull a book on collections.
             Cast one's advance.
             Cast one's skip-noise.
             Define fallback as cast one's expr-or or pass the failure off.
+            Cast one's refuse-a-second-but or pass the failure off.
             Return cast one's when-suffix on (cast placed on ("ButVoidDefault", a series with (left, fallback), but-tok))
                 or pass the failure off.
         Done.
@@ -83,6 +85,17 @@ Pull a book on collections.
         Done.
 
         Return cast one's when-suffix on (left) or pass the failure off.
+    Done.
+
+    /// `answer but void is "" converted to number but void is 0`: the first default took the conversion
+    /// with it, so the second has nothing of its own to stand in for.
+    Bind void or failure to refuse-a-second-but unto parser:
+        Cast one's skip-noise.
+        If cast one's peek-kind is "But":
+            Return a failure (cast one's refused on (cast one's peek,
+                "there is a 'but' here already, and what comes after it is part of it. Put parentheses around the first one: "
+                joined to "'(answer but void is \"\") converted to number but void is 0'.")).
+        Done.
     Done.
 
     /// `<value> when <condition>, otherwise <alternative>` — right-associative.

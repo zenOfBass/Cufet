@@ -209,6 +209,8 @@ public class ParserParityTests(ITestOutputHelper output, CompiledCufetParser com
     /// <summary>Refusals no cut or deletion of the corpus reaches.</summary>
     private static readonly string[] Refused =
     [
+        "Define answer as read a line from the input but void is \"\" converted to number but void is 0.",
+        "Define x as 1.\nState x but on failure 2 but void is 3.",
         // Comparisons in words Cufet doesn't use, the two stand-ins, and a second thing on a pull (2026-12-27).
         "Define hops as 3.\nIf hops is more than 2, state \"yes\".",
         "Define hops as 3.\nIf hops is at least 2, state \"yes\".",

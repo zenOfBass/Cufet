@@ -61,8 +61,13 @@ Pull a book on collections.
 
     /// The operand is only looked at: a read of it hands nothing changeable on.
     Bind void to read-in-place, given (the node operand):
-        If operand's kind is "VariableReference" or operand's kind is "PossessiveAccess":
-            Cast note on (operand, ":ReadInPlace", cast atom on ("true")).
+        // Through one read after another, `item 1 of item 2 of grid`, to what they start from.
+        Define reached as operand.
+        While reached's kind is "SeriesAccess" or reached's kind is "MapLookup" or reached's kind is "RecordNamedAccess", repeat:
+            The reached becomes cast accessed on (reached).
+        Done.
+        If reached's kind is "VariableReference" or reached's kind is "PossessiveAccess":
+            Cast note on (reached, ":ReadInPlace", cast atom on ("true")).
         Done.
     Done.
 
@@ -837,7 +842,11 @@ Pull a book on collections.
         Define operand as cast one's infer on (cast field-of on (said, 1)) or pass the failure off.
         Define at-row as cast number-of on (cast field-of on (said, 2)).
         If operand's kind is "BitsType", return cast plain-type on ("NumberType").
-        If cast is-none on (operand) is false and operand's kind is not "TextType":
+        // A text that may not be there converts as well: void is no number either, and one `but void
+        // is` answers for both.
+        Define maybe-text as false.
+        If operand's kind is "VoidableType", the maybe-text becomes (cast field-of on (operand, 1))'s kind is "TextType".
+        If cast is-none on (operand) is false and operand's kind is not "TextType" and maybe-text is false:
             If cast beyond-types on (operand), return a failure (cast not-judged on ("converting a {operand's kind} to number")).
             Return a failure (cast refusal-of on ("'converted to number' expects text or bits", "", at-row,
                 "convert a {cast type-words on (operand)} to number",

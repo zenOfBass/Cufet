@@ -422,7 +422,11 @@ Pull a book on collections.
             Return gives.
         Done.
         Define source-type as cast one's glance-type on (source, own, proved).
-        If kind is "NumberConvert" and source-type's kind is "TextType", return cast wrapped on ("VoidableType", cast plain-type on ("NumberType")).
+        If kind is "NumberConvert":
+            Define read-type as source-type.
+            If source-type's kind is "VoidableType", the read-type becomes cast field-of on (source-type, 1).
+            If read-type's kind is "TextType", return cast wrapped on ("VoidableType", cast plain-type on ("NumberType")).
+        Done.
         If kind is "ButVoidDefault" and source-type's kind is "VoidableType", return cast field-of on (source-type, 1).
         If kind is "SeriesAccess" and source-type's kind is "SeriesType", return cast field-of on (source-type, 1).
         If kind is "MapLookup" and source-type's kind is "MapType":

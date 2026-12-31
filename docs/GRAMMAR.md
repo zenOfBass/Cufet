@@ -441,7 +441,7 @@ State 0xFF converted to number.   // 255
 State 0xFF converted to text.   // "0xFF"
 ```
 
-- `<bits> converted to number` is a plain `number`; it cannot fail.
+- `<bits> converted to number` is a plain `number`; it cannot fail. `<text> converted to number` is a `voidable number`, and the text may be a `voidable text`: void converts to void.
 - `<number> converted to hex` (or `binary`, `octal`) is plain `bits`. A number that is negative, not whole, or 2⁶⁴ or more raises an exception.
 - To change base, go through a number: `x converted to number converted to binary`.
 
@@ -810,7 +810,7 @@ State "after".
 - `the awaited result of` takes only the task, and `the delivery from` only the channel, as `the length of` takes only what it measures. What comes after is said of the result or the delivery: `the awaited result of left is greater than 3`, `the delivery from orders but void is 0`.
 - A task may await another, and several may await the same one, but only one declared earlier.
 - In an automatic rabbit, each task says what it waits on: `Have dispatcher start a task for an order in orders:`. `order` is the delivery, a `voidable T`; `orders` is the channel. Such a task has no name, runs as the rabbit's own code at its `Done.`, may change names around it, may not `return`, and may not use a name from a block already ended.
-- A task gets a copy of what it captures. Changing a captured name is refused when something outside the task reads that name afterwards; in an automatic rabbit it is allowed.
+- A task gets a copy of what it captures. Changing a captured name is refused when something outside the task reads that name afterwards; in an automatic rabbit it is allowed. Handing one to a function counts as changing it, unless what is handed over cannot be changed there: a number, a text, a fact, bits, a record or an object of nothing but those, or a channel, which is shared. So `cast double on (item 1 of scores)` is accepted, and `cast add-up on (scores)` is refused, whether or not `add-up` changes what it is given.
 - A function value a task captures is copied too, with what it captured. A task may not use a function it captured that changes what that function captured: by its own hand, through a function it casts, or through another name. In an automatic rabbit it is allowed.
 - A function that stores into what it is given or what it captured, or a function with no name, or one written inside another, that changes what it captured, cannot be handed on as a value: not put in a series, given a second name with `becomes`, or handed back. It may be held in a name with `Define` and cast by it, or handed straight to a function, which is judged by what that function does with it: one that changes what it captured is refused when that function may cast it in a task, or keep it.
 - Interpreted, tasks take turns on one thread; compiled, each is a thread of its own. Which order they run in is not specified.
@@ -1288,6 +1288,9 @@ Cast area on (2, the height 5).
 - A function with no name says nowhere that it can fail. One that returns only a failure gives it as its value, and nothing has to be handled.
 - `<expr> or pass the failure off` hands a failure to the caller; so does `Cast f on (x) or pass the failure off.`, which drops the value. The call must be able to fail, the function around it too, and neither may be inside `Try`. Inside `Try to:`, a failing call's value is already unwrapped.
 - In `<voidable> but void is <default>`, the default must fit the voidable's type.
+- The default reaches as far as it can: `answer but void is "" converted to number` converts the `""`. A second `but` after it is refused, and the refusal says to put parentheses around the first.
+- `read … from` takes only the stream, and what comes after is done to what was read: `read a line from the input converted to number but void is 0`, `read all lines from the input sorted`. In `read all from the file <path>` it belongs to the path.
+- A task and an operator overload declare nothing: each can fail when a return of its own gives back a failure, written there or held in a variable.
 - A statement that can fail and gives nothing back must be inside a `Try`, or it is refused: `Run X.`, `Write`/`Append … to the file`, `Make the directory`, `Remove the file`/`directory`, `With the file … open`, and `The current directory becomes …`.
 
 ### Words that read as statements

@@ -193,14 +193,11 @@ Pull a book on collections.
         // ★ Not for an automatic rabbit's task: it runs on the rabbit's own flow, with nothing
         // beside it, so a change to what it uses lands where everyone sees it.
         Define offered as cast is-nothing on (cast field-of on (statement, 6)) is false.
-        For each carried in cast one's task-captures on (body), repeat:
-            If offered is false and cast may-mutate on (body, carried):
-                If cast one's write-is-observable on (statement, carried):
-                    Return a failure (cast refusal-of on ("this task changes '{carried}', which was made outside the task",
-                        "A task gets its own copy of whatever it uses from outside, so the change would be made to the copy, and nothing outside would see it",
-                        at-row, "change '{carried}' from inside a task",
-                        "Give the new value back with 'Return', and ask for it with 'the awaited result of …'. Or send it through a channel.")).
-                Done.
+        // ★ What it changes by hand here; what it hands to a function below, once the body has been
+        // checked and the kind of each value handed over is known.
+        If offered is false:
+            For each carried in cast one's task-captures on (body), repeat:
+                If cast may-mutate on (body, carried, cast by-hand), cast one's refuse-change on (statement, carried, at-row) or pass the failure off.
             Done.
         Done.
         // Nor through a function value it captured: the task gets its own copy of it and of what it
@@ -242,10 +239,14 @@ Pull a book on collections.
         Define earlier-line as one's function-line.
         Define earlier-inferring as one's inferring-lambda.
         Define earlier-fallible as one's overload-fallible.
+        Define earlier-say-at as one's returns-say-at.
+        Define earlier-returned as one's failure-returned.
         The one's in-function becomes true.
         The one's inferring-lambda becomes true.
         The one's overload-fallible becomes fallible.
         Insert cast unknown-type into one's expected-returns.
+        The one's returns-say-at becomes the number of one's expected-returns.
+        The one's failure-returned becomes false.
         The one's function-line becomes at-row.
         Cast one's enter-scope.
         // Inside a task of an automatic rabbit, that rabbit is marked, so a task given to it from in
@@ -275,12 +276,19 @@ Pull a book on collections.
             The one's narrowed becomes earlier-narrowed.
             Cast one's forget-given-since on (given-before).
         Done.
-        Define inferred as item (the number of one's expected-returns) of one's expected-returns.
-        Remove item (the number of one's expected-returns) from one's expected-returns.
+        Define inferred as cast one's inferred-return.
+        The one's returns-say-at becomes earlier-say-at.
+        The one's failure-returned becomes earlier-returned.
         The one's in-function becomes earlier-in-function.
         The one's inferring-lambda becomes earlier-inferring.
         The one's overload-fallible becomes earlier-fallible.
         The one's function-line becomes earlier-line.
+
+        If offered is false:
+            For each carried in cast one's task-captures on (body), repeat:
+                If cast may-mutate on (body, carried, cast one's handing-of on (carried)), cast one's refuse-change on (statement, carried, at-row) or pass the failure off.
+            Done.
+        Done.
 
         If cast is-none on (inferred) is false and cast definitely-returns on (body) is false:
             Return a failure (cast refusal-of on (
@@ -308,6 +316,16 @@ Pull a book on collections.
             the shape handle,
             the established-by cast placed-reference on (name, at-row, cast number-of on (cast field-of on (statement, 4))),
             the line at-row, the permanent false, the module false, the depth 0, the parameter false, the judged false }).
+    Done.
+
+    /// Refuses a change to a name from outside the task, where something outside would look for it.
+    Bind void or failure to refuse-change unto checker, given (the node statement, the text carried, the number at-row):
+        If cast one's write-is-observable on (statement, carried):
+            Return a failure (cast refusal-of on ("this task changes '{carried}', which was made outside the task",
+                "A task gets its own copy of whatever it uses from outside, so the change would be made to the copy, and nothing outside would see it",
+                at-row, "change '{carried}' from inside a task",
+                "Give the new value back with 'Return', and ask for it with 'the awaited result of …'. Or send it through a channel.")).
+        Done.
     Done.
 
     /// The rules a rabbit's mode puts on its tasks (`CheckTaskMode`): what the task's delivery is
@@ -439,7 +457,7 @@ Pull a book on collections.
             For each parameter-name in own, repeat:
                 If parameter-name is name, the its-own becomes true.
             Done.
-            If its-own is false and cast may-mutate on (body, name), insert name into changing.
+            If its-own is false and cast may-mutate on (body, name, cast one's handing-of on (name)), insert name into changing.
         Done.
         Return changing.
     Done.
@@ -553,49 +571,76 @@ Pull a book on collections.
         Return (the entry for name in refs) is not void.
     Done.
 
+    /// What is known of the values a body hands to functions, once it has been checked (`Handing`).
+    /// `calls` is false to ask only for the changes the body makes by hand, and `harmless` says
+    /// nothing a function is handed of this name can be changed through it. A function gets a number, a
+    /// text, or an object of nothing but those, as a copy.
+    Define object handing-over with (the fact calls, the fact harmless, the map from text to fact casts-on).
+
+    Bind handing-over to by-hand:
+        Return a new handing-over { the calls false, the harmless true, the casts-on a map from text to fact }.
+    Done.
+
+    /// ★ A channel is shared on purpose: what a function sends through one is no change to it.
+    Bind handing-over to handing-of unto checker, given (the text name):
+        Define harmless as false.
+        Define held as cast one's look-up on (name).
+        If held is not void:
+            Define shape as held's shape.
+            If cast is-none on (shape) is false:
+                The harmless becomes shape's kind is "ChannelType" or cast one's field-holds-container on (shape, a map from text to fact) is false.
+            Done.
+        Done.
+        Return a new handing-over { the calls true, the harmless harmless, the casts-on one's casts-on }.
+    Done.
+
     /// `HandsOver`: whether an argument's value may BE the name's value, or part of it. Only a
     /// call's NAME is passed over — `cast f1 on (…)` hands on f1's result, not f1 (2026-11-19). A
-    /// lambda stays judged by everything it mentions.
-    Bind fact to hands-over, given (the node said, the text name):
+    /// lambda stays judged by everything it mentions. With `looking`, a read that hands on nothing
+    /// that could be changed is passed over: `scores` in `item 1 of scores`.
+    Bind fact to hands-over, given (the node said, the text name, the fact looking):
         Define kind as said's kind.
         If kind is "atom", return false.
+        If looking and (kind is "VariableReference" or kind is "PossessiveAccess"):
+            If cast bind-mark on (said, ":ReadInPlace") is "true", return false.
+        Done.
         If kind is "VariableReference", return cast unquoted on (cast field-of on (said, 1)) is name.
         If kind is "LambdaLiteral", return cast mentions-name on (said, name).
         // The question chooses between the two; only they are handed on.
         If kind is "ConditionalExpression":
-            Return cast hands-over on (cast field-of on (said, 1), name) or cast hands-over on (cast field-of on (said, 3), name).
+            Return cast hands-over on (cast field-of on (said, 1), name, looking) or cast hands-over on (cast field-of on (said, 3), name, looking).
         Done.
         If kind is "CastExpression":
             For each argument in (cast field-of on (said, 2))'s children, repeat:
-                If cast hands-over on (argument, name), return true.
+                If cast hands-over on (argument, name, looking), return true.
             Done.
             Define callee as cast field-of on (said, 1).
             If callee's kind is "VariableReference", return false.
-            Return cast hands-over on (callee, name).
+            Return cast hands-over on (callee, name, looking).
         Done.
         For each child in said's children, repeat:
-            If cast hands-over on (child, name), return true.
+            If cast hands-over on (child, name, looking), return true.
         Done.
         Return false.
     Done.
 
     /// `MayMutate`: the tree rebinds the name, writes into it, or hands it to a function. It
     /// over-approximates on purpose — a missed write ships a divergence, an extra one only a refusal.
-    Bind fact to may-mutate, given (the node tree, the text name):
-        Return cast may-change on (tree, name, false, true).
+    Bind fact to may-mutate, given (the node tree, the text name, the handing-over known):
+        Return cast may-change on (tree, name, false, true, known).
     Done.
 
     /// The same, when giving the NAME another value is no change to what it led to.
-    Bind fact to may-mutate-in-place, given (the node tree, the text name):
-        Return cast may-change on (tree, name, false, false).
+    Bind fact to may-mutate-in-place, given (the node tree, the text name, the handing-over known):
+        Return cast may-change on (tree, name, false, false, known).
     Done.
 
     /// The same, for something the name's value HOLDS, and not for that value itself.
-    Bind fact to may-mutate-within, given (the node tree, the text name):
-        Return cast may-change on (tree, name, true, false).
+    Bind fact to may-mutate-within, given (the node tree, the text name, the handing-over known):
+        Return cast may-change on (tree, name, true, false, known).
     Done.
 
-    Bind fact to may-change, given (the node tree, the text name, the fact within, the fact rebinding):
+    Bind fact to may-change, given (the node tree, the text name, the fact within, the fact rebinding, the handing-over known):
         Define kind as tree's kind.
         If kind is "atom", return false.
         If rebinding and kind is "BecomesStatement" and cast unquoted on (cast field-of on (tree, 1)) is name, return true.
@@ -608,13 +653,20 @@ Pull a book on collections.
             Define target as cast field-of on (tree, written-into).
             If (within is false or target's kind is not "VariableReference") and cast mentions-name on (target, name), return true.
         Done.
-        If kind is "CastExpression" or kind is "CastStatement":
+        If known's calls and (kind is "CastExpression" or kind is "CastStatement"):
+            // What a method is cast on is judged without what is known: it is changed in place.
+            Define on-first as (the entry for cast node-place on (tree, 3) in known's casts-on) is not void.
+            Define place as 0.
             For each argument in (cast field-of on (tree, 2))'s children, repeat:
-                If cast hands-over on (argument, name), return true.
+                Increment place by 1.
+                If on-first and place is 1:
+                    If cast hands-over on (argument, name, false), return true.
+                Done.
+                Otherwise if known's harmless is false and cast hands-over on (argument, name, true), return true.
             Done.
         Done.
         For each child in tree's children, repeat:
-            If cast may-change on (child, name, within, rebinding), return true.
+            If cast may-change on (child, name, within, rebinding, known), return true.
         Done.
         Return false.
     Done.

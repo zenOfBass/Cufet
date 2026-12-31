@@ -450,6 +450,8 @@ public sealed partial class TypeChecker
         // first return of a lambda or a task it is written in.
         var prevInferring = _inferringLambdaReturn;
         _inferringLambdaReturn = false;
+        var prevSaysItFails = _returnsSayItFails;
+        _returnsSayItFails = false;
         var prevRecordingStash    = _recordingStashFn;
         // Only this body's own locals belong to this body's state machine. A nested Bind sets its
         // own name here (or clears it), so its locals never leak into the enclosing slot table.
@@ -466,14 +468,15 @@ public sealed partial class TypeChecker
             TryLookup(bind.Name, out var ownInfo) && ownInfo!.Type is FunctionType ownType ? ownType.Stores : null,
             bind.Body, bind.Parameters.Select(p => (p.Name, (CufetType?)ResolveParamType(p.Type))), false,
             isNested ? CapturedNames(saved.V) : null);
-        // One written inside another shares what it captured just as a function with no name does.
-        if (storeFrame.Summary is { } ownStores && storeFrame.Captured.Count > 0)
-            ownStores.Changed.UnionWith(ChangedThrough(bind.Body, bind.Parameters.Select(p => p.Name))
-                                        .Where(storeFrame.Captured.ContainsKey));
 
         try
         {
             CheckBlock(bind.Body);
+            // One written inside another shares what it captured just as a function with no name does.
+            // Once the body is checked, when what it hands to other functions is known.
+            if (storeFrame.Summary is { } ownStores && storeFrame.Captured.Count > 0)
+                ownStores.Changed.UnionWith(ChangedThrough(bind.Body, bind.Parameters.Select(p => p.Name))
+                                            .Where(storeFrame.Captured.ContainsKey));
             CloseStoreFrame(storeFrame);
 
             // Compute return-depth signature so call sites can propagate rabbit depth through
@@ -509,6 +512,7 @@ public sealed partial class TypeChecker
             _rabbitDepth              = prevRabbitDepth;
             _hiddenTopLevelData       = prevHidden;
             _inferringLambdaReturn = prevInferring;
+            _returnsSayItFails = prevSaysItFails;
             _recordingStashFn         = prevRecordingStash;
             _storeFrame               = storeFrame.Parent;
             RestoreScopes(saved);
@@ -596,6 +600,7 @@ public sealed partial class TypeChecker
         var prevInferring         = _inferringLambdaReturn;
         var prevRabbitDepth       = _rabbitDepth;
         var prevOverloadFallible  = _overloadBodyIsFallible;
+        var prevSaysItFails       = _returnsSayItFails;
         var prevHidden            = _hiddenTopLevelData;
         var prevRecordingStash    = _recordingStashFn;
         var prevInTry             = _inTryBlock;
@@ -617,10 +622,10 @@ public sealed partial class TypeChecker
         _inferringLambdaReturn    = true;
         _rabbitDepth              = 0; // lambda bodies start outside any rabbit region
         _overloadBodyIsFallible   = false; // nested lambdas are standalone, not part of the overload
+        _returnsSayItFails        = false;
         // Made before the body is checked, and given to the type afterwards: a function value
         // carries what it stores exactly as a named one does.
         var lambdaStores = new StoreSummary { IsValue = true };
-        lambdaStores.Changed.UnionWith(ChangedThrough(lambda.Body, lambda.Parameters.Select(p => p.Name)));
         var storeFrame = OpenStoreFrame(
             lambdaStores, lambda.Body, lambda.Parameters.Select(p => (p.Name, (CufetType?)ResolveParamType(p.Type))), false,
             CapturedNames(saved.V));
@@ -629,6 +634,7 @@ public sealed partial class TypeChecker
         try
         {
             CheckBlock(lambda.Body);
+            lambdaStores.Changed.UnionWith(ChangedThrough(lambda.Body, lambda.Parameters.Select(p => p.Name)));
             CloseStoreFrame(storeFrame);
         }
         finally
@@ -641,6 +647,7 @@ public sealed partial class TypeChecker
             _expectedReturnType      = prevReturnType;
             _rabbitDepth             = prevRabbitDepth;
             _overloadBodyIsFallible  = prevOverloadFallible;
+            _returnsSayItFails       = prevSaysItFails;
             _hiddenTopLevelData      = prevHidden;
             _recordingStashFn        = prevRecordingStash;
             _inTryBlock              = prevInTry;

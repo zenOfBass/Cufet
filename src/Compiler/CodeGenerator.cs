@@ -1948,7 +1948,7 @@ public sealed partial class CodeGenerator
         foreach (var c in caps) if (_varTypes[c] is TaskHandleType) _usesConcurrency = true;
 
         foreach (var c in caps)
-            if (TaskCaptures.MayMutate(lts.Body, c))
+            if (lts.Changes.Contains(c))
             {
                 if (TaskCaptures.WriteIsObservable(_program, lts.Body, c))
                     throw new CompilerException(

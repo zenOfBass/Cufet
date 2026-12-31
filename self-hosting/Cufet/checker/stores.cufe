@@ -574,13 +574,13 @@ Pull a book on collections.
         For each pair in one's stores's shared-locals, repeat:
             If the key of pair starts with front:
                 Define name as item 2 of (the key of pair split by "\t").
-                If cast may-mutate-in-place on (frame's body, name), insert (the value of pair) into found.
+                If cast may-mutate-in-place on (frame's body, name, cast one's handing-of on (name)), insert (the value of pair) into found.
             Done.
         Done.
         For each pair in one's stores's shared-inside, repeat:
             If the key of pair starts with front:
                 Define name as item 2 of (the key of pair split by "\t").
-                If cast may-mutate-within on (frame's body, name), insert (the value of pair) into found.
+                If cast may-mutate-within on (frame's body, name, cast one's handing-of on (name)), insert (the value of pair) into found.
             Done.
         Done.
         For each name in found, repeat:

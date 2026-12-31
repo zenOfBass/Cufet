@@ -715,6 +715,8 @@ Otherwise, state "not a number".
 
 Define m as ("abc" converted to number but void is 0).     → 0
 ```
+A text that may be void converts too, and void gives void.
+
 After trimming spaces, it must look like a Cufet number: digits, an optional leading `-`, an optional fraction and an optional exponent (`"1.24E-16"`). Anything else, or a number too large, is void. Too many places rounds, as the same literal would.
 
 **Splitting**, `split by`, gives a `series of text`:
@@ -2083,7 +2085,12 @@ Define all   as read all from the input.         ← text (empty string at EOF)
 Define lines as read all lines from the input.   ← series of text (empty at EOF)
 ```
 
-`read a line` strips the trailing newline; `void` means the input has ended. The usual loop:
+`read a line` strips the trailing newline; `void` means the input has ended. What follows a read is done to what was read, so a number is read in one line. The 0 stands in for an answer that isn't a number, and for no answer at all:
+```cufet
+Define wanted as read a line from the input converted to number but void is 0.
+```
+
+The usual loop:
 ```cufet
 Repeat:
     Define line as read a line from the input.
@@ -2683,6 +2690,25 @@ State tally.
 ```
 
 The task holds its own copy, so the change would never be seen, and two tasks doing it at once would race. Send the result back through a channel, or `return` it from a named task. A change nothing outside reads is allowed, and `cufet build` warns about it. A task in an automatic rabbit may change what it uses.
+
+Handing a series, a map or a set to a function counts as changing it, even when the function only reads it. A number, a text or a channel may be handed to any function:
+
+```cufet
+Bind number to double, given (the number n):
+    Return n * 2.
+Done.
+Define scores as a series with (1, 2, 3).
+Pull a rabbit.
+    Have rabbit start a task:
+        State cast double on (item 3 of scores).
+    Done.
+Done.
+State scores.
+```
+```output
+6
+(1, 2, 3)
+```
 
 A function the task captures is copied too, with its own copy of what it captured. A task may use one that reads them, or gives one of them back, but not one that changes them, for the same reason:
 

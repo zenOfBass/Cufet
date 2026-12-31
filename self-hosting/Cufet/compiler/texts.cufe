@@ -83,8 +83,13 @@ Pull books on collections, and the c-language.
         Done.
         // `converted to number` — of a text; void when it is no number.
         If kind is "NumberConvert":
-            If (cast one's kind-of on (cast field-of on (expression, 1)) or pass the failure off) is "bits":
-                Return call-of-one on ("cufet_bits_to_number", text-c).
+            Define converted-from as cast one's kind-of on (cast field-of on (expression, 1)) or pass the failure off.
+            If converted-from is "bits", return call-of-one on ("cufet_bits_to_number", text-c).
+            // One that may not be there: void is no number.
+            If converted-from is "voidable text":
+                Define c-language maybe-parsed, given (the c-language axiom held),
+                    as [({ cvo_text cf_pt = the held; CufetDec cf_pn; cf_pt.has && cufet_parse_number(cf_pt.value, &cf_pn) ? cvo_number_some(cf_pn) : cvo_number_none(); })].
+                Return maybe-parsed on (text-c).
             Done.
             Define c-language number-parsed, given (the c-language axiom written),
                 as [({ CufetDec cf_pn; cufet_parse_number(the written, &cf_pn) ? cvo_number_some(cf_pn) : cvo_number_none(); })].

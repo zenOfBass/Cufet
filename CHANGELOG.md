@@ -12,6 +12,8 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 - **`'s` reads a field of anything that has named ones.** `plan's row` is `the row of plan`, on a record, a failure, an exception and a map loop's pair as on an object, and `plan's row becomes 4.` sets a record's. `car's first` reads a record's field named `first`, which had no way to be read, since `the first of car` is a position. On a value with no fields, the refusal gives the line to write: `w's length` says "Write 'the length of w'." Both checkers and compilers.
 - **`cast hopper's tug on 3`.** One argument may go without brackets whatever is being cast; only a plain name could be. Both parsers.
 
+- **A number is read in one line.** `Define wanted as read a line from the input converted to number but void is 0.` converted the input itself, and was refused with a message about a stream. What follows a read is done to what was read now, so `read all lines from the input sorted` and `read a line from the input is void` work too. A text that may be void converts to a number, and void gives void, so one `but void is` answers for no text and for no number. Both parsers, both checkers, the interpreter and both compilers.
+
 ### Changed
 
 - **A comparison in other words is told what to write.** `is at least 2`, `is at most 2`, `is more than 2`, `is no less than 2`, `is greater than or equal to 2`, `is 2 or greater`, `is 2 or fewer` and the rest were refused as a slip in the grammar. Each names the line now: "Cufet doesn't say 'is at least'. Write 'is 2 or more'." So do the two stand-ins, which refused each other's form without saying so: `but void 0` is told `but void is 0`, and `but on failure is 0` is told `but on failure 0`. Both parsers.
@@ -29,6 +31,9 @@ All notable changes to Cufet are documented here. Format follows [Keep a Changel
 
 ### Fixed
 
+- **A task may hand a function what the function can't change.** `State cast double on (hops).` in a task, with `hops` used again afterwards, was refused as changing `hops`, though a function gets a copy of a number. So was handing over a text, an item, a count, an object of nothing but those, or a channel, with the advice to send the value through a channel. A series, a map or a set handed over is still refused, and so is what a method is cast on. Both checkers.
+- **A failure held in a variable says a task can fail.** A task that said `Return why.` in one place and `Return "fine".` in another, with a failure in `why`, was told that it had declared that it gives back a failure, when a task declares nothing. It gives back `text or failure`, as it does with `Return a failure "…".` The same for an operator overload, and for a failure returned inside a `Judge`. Both checkers.
+- **A second `but` is told where the parentheses go.** `answer but void is "" converted to number but void is 0` was refused with "expected '.', but found the word 'but'". Both parsers.
 - **Names joined with a dot are told what to write.** `friends.append("Lettuce").` was told that 'friends' on its own doesn't do anything, and `State plan.row.` the same of 'row'. Both say that a period ends an instruction, and that what belongs to `plan` is reached with `'s`: `plan's row`. Both parsers.
 - **`is greater then 3` is told about `than`.** It was told to write 'is greater than then'. Both parsers.
 - **`Add 4 to scores.` is told what to write, and not what Cufet used to say.** The refusal spoke of an older Cufet that a newcomer has never seen. Both lexers.

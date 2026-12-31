@@ -272,6 +272,58 @@ public class PipelineStreamTests : PipelineTestBase
         Assert.StartsWith("a" + (char)10 + "b", InterpretRaw(src));
     }
 
+    /// <remarks>★ What follows a read is done to what was read: it was done to the input itself, and
+    /// refused (2026-12-30). Void converts to void, so one `but void is` answers for both.</remarks>
+    [Fact]
+    public void ANumber_IsReadInOneLine()
+    {
+        const string src = """
+            Define hops as read a line from the input converted to number but void is 0.
+            State hops.
+            Define again as (read a line from the input) converted to number but void is -1.
+            State again.
+            Define shout as read a line from the input is void.
+            State shout.
+            Define rest as read all lines from the input sorted.
+            State rest.
+            State read a line from the input converted to number but void is -2.
+            """;
+        const string typed = "7\nabc\nhello\npear\napple\n";
+        Assert.Equal("7\n-1\nfalse\n(apple, pear)\n-2", Interpret(src, typed));
+        Assert.Equal(InterpretRaw(src, typed), CompileRaw(src, typed));
+    }
+
+    [Fact]
+    public void ATextThatMayNotBeThere_ConvertsToANumber()
+    {
+        const string src = """
+            Define ages as a map with ("ann": "12", "bob": "x").
+            For each who in a series with ("ann", "bob", "cy"), repeat:
+                State ((the entry for who in ages) converted to number) but void is 0.
+            Done.
+            Define words as read all from the input split by " ".
+            State words.
+            """;
+        Assert.Equal("12\n0\n0\n(one, two)", Interpret(src, "one two"));
+        Assert.Equal(InterpretRaw(src, "one two"), CompileRaw(src, "one two"));
+    }
+
+    [Fact]
+    public void AStreamInAField_IsReadInOneLine()
+    {
+        const string src = """
+            Define object well with (the readable stream of text source).
+            Define hole as a new well { the source the input }.
+            State read a line from hole's source converted to number but void is 0.
+            Bind voidable text to next, given (the readable stream of text src):
+                Return read a line from src.
+            Done.
+            State cast next on (the input) but void is "none".
+            """;
+        Assert.Equal("7\nabc", Interpret(src, "7\nabc\n"));
+        Assert.Equal(InterpretRaw(src, "7\nabc\n"), CompileRaw(src, "7\nabc\n"));
+    }
+
     /// <remarks>
     /// ★ The direction check was already there for file streams, so `the output` inherits it — no
     /// code was written to refuse this. The test exists because inheriting a refusal is exactly

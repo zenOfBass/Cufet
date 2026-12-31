@@ -155,7 +155,9 @@ public sealed partial class TypeChecker
         // voidable one — unlike text, which may simply not be a number at all.
         if (operand == CufetType.Bits) return CufetType.Number;
 
-        if (operand != null && operand != CufetType.Text)
+        // ★ A text that may not be there converts as well: void is no number either, and one
+        // `but void is` answers for both. `read a line from the input converted to number` is one.
+        if (operand != null && operand != CufetType.Text && operand is not VoidableType { Inner: TextType })
             throw TypeError(
                 "'converted to number' expects text or bits",
                 null,

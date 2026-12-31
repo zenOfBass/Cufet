@@ -569,6 +569,7 @@ public sealed partial class TypeChecker
     {
         var types = args.Select(InferType).ToList();
         NoteChangesAtCall(args, types, receiver, function, line, col);
+        if (receiver != null && function is VariableReference) _castOn.Add(receiver);
         var castFloor = NoteCallFloors(callee, args, types, receiver, function, out var parts);
         var note = new CallNote
         {
@@ -963,8 +964,8 @@ public sealed partial class TypeChecker
         {
             if (frame.Captured.ContainsKey(name) || frame.ParamIdx.ContainsKey(name) || !frame.Leading.Contains(name)) continue;
             var held = frame.Holds != null && frame.Holds.TryGetValue(name, out var inside) ? inside : [];
-            var reached = locals[name].Any(IsShared) && TaskCaptures.MayMutateInPlace(frame.Body, name) ? locals[name]
-                        : held.Any(IsShared) && TaskCaptures.MayMutateWithin(frame.Body, name) ? held : null;
+            var reached = locals[name].Any(IsShared) && TaskCaptures.MayMutateInPlace(frame.Body, name, HandingOf(name)) ? locals[name]
+                        : held.Any(IsShared) && TaskCaptures.MayMutateWithin(frame.Body, name, HandingOf(name)) ? held : null;
             if (reached == null) continue;
             grew |= own.Changed.Add(NameAt(own, reached) ?? name);
         }

@@ -1195,6 +1195,11 @@ public sealed partial class TypeChecker
     // _inferringLambdaReturn so the success type drives _expectedReturnType, and the
     // success type is immediately wrapped in FailureType(T) once found.
     private bool       _overloadBodyIsFallible  = false;
+    // ★ True in the body of a task or an overload, whose type is read off its returns: a failure
+    // returned from a variable says it can fail as much as `return a failure` does. That is not known
+    // until the variable's type is, so it is noted as the returns are met (`_failureReturned`).
+    private bool       _returnsSayItFails       = false;
+    private bool       _failureReturned         = false;
     // When true, CastExpression results of type FailureType(T) are auto-unwrapped to T
     // because control only reaches the next line inside a Try block if the call succeeded.
     private bool       _inTryBlock              = false;
@@ -4014,13 +4019,19 @@ public sealed partial class TypeChecker
             if (_overloadBodyIsFallible &&
                 (retType is FailureMarkerType || IsFailureExpr(ret.Value)))
                 return;
+            if (_returnsSayItFails && retType is FailureMarkerType)
+            {
+                _failureReturned = true;
+                return;
+            }
+            bool fails = _overloadBodyIsFallible || _failureReturned;
             // For fallible overload bodies, wrap the inferred success type immediately so
             // subsequent failure returns validate against FailureType(T) rather than T.
-            _expectedReturnType    = _overloadBodyIsFallible && retType != null
-                                        ? new FailureType(retType)
-                                        : retType;
+            // One that only ever gave back a failure has that for its type, and a bare return is measured against it.
+            _expectedReturnType    = retType == null ? (_failureReturned ? CufetType.FailureMarker : null)
+                                   : fails ? new FailureType(retType) : retType;
             _inferringLambdaReturn = false;
-            return;
+            if (retType != null || !_failureReturned) return;
         }
 
         if (_expectedReturnType == null) // void function (or _inFunction guard is parser-level)
@@ -4093,6 +4104,8 @@ public sealed partial class TypeChecker
                     null, ret.Line, ret.Column,
                     "return a rabbit from a function",
                     "Pass the rabbit as an argument instead, or return a value that lives in it (a handle into the rabbit).");
+            if (_returnsSayItFails && returnType is FailureMarkerType && !IsAssignable(_expectedReturnType!, returnType))
+                _expectedReturnType = new FailureType(_expectedReturnType!);
             // ★ Returning a FAILURE from a function that did not say it can fail is almost always
             // "I want this to be able to fail", and the general advice below — change the returned
             // value to a number — told that writer to stop failing. Found by writing the tutorial's
@@ -4261,6 +4274,14 @@ public sealed partial class TypeChecker
     /// <summary>The operand is only looked at here: a read of it hands nothing changeable on.</summary>
     private void ReadInPlace(IExpression operand)
     {
+        // Through one read after another, `item 1 of item 2 of grid`, to what they start from.
+        while (operand is SeriesAccess or MapLookup or RecordNamedAccess)
+            operand = operand switch
+            {
+                SeriesAccess access => access.Target,
+                MapLookup lookup    => lookup.Map,
+                _                   => ((RecordNamedAccess)operand).Record,
+            };
         if (operand is VariableReference or PossessiveAccess) _readsInPlace.Add(operand);
     }
 

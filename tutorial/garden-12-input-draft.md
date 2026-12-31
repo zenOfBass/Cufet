@@ -160,8 +160,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | A sum with a text | **Grace:** What you type is a text, even when it's `2`. Make a number out of it first, with `converted to number`. |
 | A text compared with six | **Grace:** That's asking if a text is more than 6. Make a number out of it first, with `converted to number`. |
 | Asking after a void that's gone | **Grace:** It can't be `void` anymore: your `but void is` has already put something in its place. So there's nothing to ask. |
-| The input converted | **Grace:** That converts the input itself, before anything's been read from it. Read the line and give it a name, and then convert that. |
-| Read and converted in one line | **Grace:** That's a lot for one line. Read the answer on one, and convert it on the next. |
+| Read and converted in one line | **Grace:** You only need the last `but`. It's for no answer *and* for an answer that isn't a number: `read a line from the input converted to number but void is 0`. |
 | One variable for both | **Grace:** A variable that holds a text always will. Give the number a name of its own. |
 | Minus in words | **Grace:** To take one number from another, use `-`: `6 - wanted`. |
 | Another way to ask | **Hopper:** Asking takes two lines! `State` says the question, and then `read a line from the input` waits for the answer. |

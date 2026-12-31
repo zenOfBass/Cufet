@@ -1298,6 +1298,9 @@ public sealed record LaunchTaskStatement(
 {
     /// <summary>What the checker worked out a named task hands back, so the compiler does not work it out again.</summary>
     public CufetType? Gives { get; internal set; }
+
+    /// <summary>What the task uses from outside and may change, as the checker worked it out.</summary>
+    public IReadOnlyList<string> Changes { get; internal set; } = [];
 }
 
 // a matrix with ((r1e1, r1e2, ...), (r2e1, r2e2, ...), ...)

@@ -113,9 +113,11 @@ public sealed partial class TypeChecker
         // refusing it would be a rule wider than its reason.
         // ★ Not for an automatic rabbit's task: it runs on the rabbit's own flow, with nothing
         // beside it, so a change to what it uses lands where everyone sees it. See CheckTaskMode.
-        foreach (var captured in TaskCaptures.Of(lts.Body, n => TryLookup(n, out _)))
-            if (lts.Binder == null && TaskCaptures.MayMutate(lts.Body, captured)
-             && TaskCaptures.WriteIsObservable(_wholeProgram, lts.Body, captured))
+        // ★ What it changes by hand here; what it hands to a function below, once the body has been
+        // checked and the kind of each value handed over is known.
+        void RefuseChange(string captured)
+        {
+            if (lts.Binder == null && TaskCaptures.WriteIsObservable(_wholeProgram, lts.Body, captured))
                 throw TypeError(
                     $"this task changes '{captured}', which was made outside the task",
                     "A task gets its own copy of whatever it uses from outside, so the change would be "
@@ -124,6 +126,9 @@ public sealed partial class TypeChecker
                     $"change '{captured}' from inside a task",
                     "Give the new value back with 'Return', and ask for it with 'the awaited result of …'. "
                   + "Or send it through a channel.");
+        }
+        foreach (var captured in TaskCaptures.Of(lts.Body, n => TryLookup(n, out _)))
+            if (TaskCaptures.MayMutate(lts.Body, captured, calls: false)) RefuseChange(captured);
 
         // ★★ Nor through a function value it captured. A task gets its own copy of a function value
         // and of what it captured, as of every other capture (since 2026-12-17), so one whose body
@@ -169,12 +174,16 @@ public sealed partial class TypeChecker
         var prevFunctionLine     = _functionDeclarationLine;
         var prevInferring        = _inferringLambdaReturn;
         var prevOverloadFallible = _overloadBodyIsFallible;
+        var prevSaysItFails      = _returnsSayItFails;
+        var prevFailureReturned  = _failureReturned;
 
         _inFunction              = true;
         _expectedReturnType      = null;
         _inferringLambdaReturn   = true;
         _functionDeclarationLine = lts.Line;
         _overloadBodyIsFallible  = bodyIsFallible;
+        _returnsSayItFails       = true;
+        _failureReturned         = false;
 
         CufetType? inferredResultType = null;
         EnterScope();
@@ -192,7 +201,7 @@ public sealed partial class TypeChecker
         try
         {
             CheckBlock(lts.Body);
-            inferredResultType = _expectedReturnType;
+            inferredResultType = _expectedReturnType ?? (_failureReturned ? CufetType.FailureMarker : null);
         }
         finally
         {
@@ -201,10 +210,16 @@ public sealed partial class TypeChecker
             _functionDeclarationLine = prevFunctionLine;
             _inferringLambdaReturn   = prevInferring;
             _overloadBodyIsFallible  = prevOverloadFallible;
+            _returnsSayItFails       = prevSaysItFails;
+            _failureReturned         = prevFailureReturned;
             if (markedTask) _rabbitModes[^1] = (_rabbitModes[^1].Mode, false);
             ExitScope();
             if (narrowed != null) { PutAllNarrowings(narrowed); EndNarrowingsGivenSince(givenBefore); }
         }
+
+        lts.Changes = [.. TaskCaptures.Of(lts.Body, n => TryLookup(n, out _))
+            .Where(name => TaskCaptures.MayMutate(lts.Body, name, handing: HandingOf(name)))];
+        foreach (var captured in lts.Changes) RefuseChange(captured);
 
         // A task that returns a value on some path must return on every path — same rule as
         // lambdas (whose result type is likewise inferred). Otherwise a task could fall off its
@@ -436,9 +451,19 @@ public sealed partial class TypeChecker
     {
         var own = parameters.ToHashSet(StringComparer.Ordinal);
         foreach (var name in TaskCaptures.Of(body, n => TryLookup(n, out _)))
-            if (!own.Contains(name) && TaskCaptures.MayMutate(body, name))
+            if (!own.Contains(name) && TaskCaptures.MayMutate(body, name, handing: HandingOf(name)))
                 yield return name;
     }
+
+    /// <summary>What each cast of a method that names it first runs on: `snack` in `cast bite on (snack)`.</summary>
+    private readonly HashSet<IExpression> _castOn = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>What a body that has been checked hands to functions of this name's value.</summary>
+    /// <remarks>★ A channel is shared on purpose: what a function sends through one is no change to it.</remarks>
+    private TaskCaptures.Handing HandingOf(string name) => new(
+        TryLookup(name, out var info) && info!.Type is { } type
+            && (type is ChannelType || !FieldHoldsContainer(type, new HashSet<string>(StringComparer.Ordinal))),
+        _readsInPlace.Contains, _castOn.Contains);
 
     /// <summary>A name the program says the function of: bound by `Bind`, or defined as one with no name,
     /// and never given another.</summary>

@@ -203,12 +203,28 @@ public static class TaskCaptures
     }
 
     /// <summary>The same, for something the name's value HOLDS, and not for that value itself.</summary>
-    public static bool MayMutateWithin(object? node, string name) => MayMutate(node, name, within: true);
+    public static bool MayMutateWithin(object? node, string name, Handing? handing = null) =>
+        MayMutate(node, name, within: true, handing: handing);
 
     /// <summary>The same, when giving the NAME another value is no change to what it led to.</summary>
-    public static bool MayMutateInPlace(object? node, string name) => MayMutate(node, name, rebinding: false);
+    public static bool MayMutateInPlace(object? node, string name, Handing? handing = null) =>
+        MayMutate(node, name, rebinding: false, handing: handing);
 
-    public static bool MayMutate(object? node, string name, bool within = false, bool rebinding = true)
+    /// <summary>What is known of the values a body hands to functions, once it has been checked.</summary>
+    /// <remarks>
+    /// ★ A function gets a number, a text, or an object of nothing but those, as a copy: it can change
+    /// nothing outside itself. Judged by the NAME alone, `cast double on (hops)` in a task was refused
+    /// as changing `hops`, and `cast fill on (water)` as changing a channel (2026-12-30).
+    /// </remarks>
+    /// <param name="Harmless">Nothing a function is handed of this name can be changed through it.</param>
+    /// <param name="OnlyLooked">This read hands on nothing that could be changed: `scores` in `item 1 of scores`.</param>
+    /// <param name="IsReceiver">The method cast here runs ON this argument, and may change it whatever it holds.</param>
+    public sealed record Handing(bool Harmless, Func<IExpression, bool> OnlyLooked, Func<IExpression, bool> IsReceiver);
+
+    /// <param name="handing">Null when nothing is known: then every value handed over may be changed.</param>
+    /// <param name="calls">False to ask only for the changes the body makes by hand.</param>
+    public static bool MayMutate(object? node, string name, bool within = false, bool rebinding = true,
+                                 Handing? handing = null, bool calls = true)
     {
         bool Touches(IExpression? e)
         {
@@ -223,30 +239,35 @@ public static class TaskCaptures
         // `cast f1 on (…)` as an argument hands on f1's result, not f1, and counting it refused a
         // task that only called f1 (2026-11-19, found by docs/soundness/model/fuzz_cufet.py). A
         // lambda stays judged by everything it mentions: what it captures goes with it.
-        bool HandsOver(object? val)
+        bool HandsOver(object? val, Handing? known)
         {
             switch (val)
             {
                 case null or string or CufetType: return false;
-                case VariableReference v: return v.Name == name;
+                case VariableReference v: return v.Name == name && known?.OnlyLooked(v) != true;
+                case PossessiveAccess read when known?.OnlyLooked(read) == true: return false;
                 case LambdaLiteral lambda: return Touches(lambda);
                 // The question chooses between the two; only they are handed on.
-                case ConditionalExpression choice: return HandsOver(choice.Value) || HandsOver(choice.Alternative);
+                case ConditionalExpression choice: return HandsOver(choice.Value, known) || HandsOver(choice.Alternative, known);
                 case CastExpression call:
-                    return call.Args.Any(HandsOver) || (call.Function is not VariableReference && HandsOver(call.Function));
+                    return call.Args.Any(arg => HandsOver(arg, known)) || (call.Function is not VariableReference && HandsOver(call.Function, known));
                 case System.Runtime.CompilerServices.ITuple tup:
-                    for (int i = 0; i < tup.Length; i++) if (HandsOver(tup[i])) return true;
+                    for (int i = 0; i < tup.Length; i++) if (HandsOver(tup[i], known)) return true;
                     return false;
                 case System.Collections.IEnumerable items:
-                    foreach (var item in items) if (HandsOver(item)) return true;
+                    foreach (var item in items) if (HandsOver(item, known)) return true;
                     return false;
                 default:
                     if (val.GetType().Namespace != typeof(IStatement).Namespace) return false;
                     foreach (var prop in AstShape.PartsOf(val))
-                        if (prop.GetIndexParameters().Length == 0 && HandsOver(prop.GetValue(val))) return true;
+                        if (prop.GetIndexParameters().Length == 0 && HandsOver(prop.GetValue(val), known)) return true;
                     return false;
             }
         }
+
+        // What a method is cast on is judged without what is known: it is changed in place.
+        bool AnyHandedOver(IReadOnlyList<IExpression> args) => calls && args.Any(arg =>
+            handing == null || handing.IsReceiver(arg) ? HandsOver(arg, null) : !handing.Harmless && HandsOver(arg, handing));
 
         switch (node)
         {
@@ -262,8 +283,8 @@ public static class TaskCaptures
             case PossessiveSetStatement s      when Touches(s.Target):  return true;
             case MapSetStatement s             when Touches(s.Map):     return true;
             // Handing the value to a function — the callee may mutate through its parameter.
-            case CastExpression ce when ce.Args.Any(a => HandsOver(a)): return true;
-            case CastStatement cs when cs.Args.Any(a => HandsOver(a)):  return true;
+            case CastExpression ce when AnyHandedOver(ce.Args): return true;
+            case CastStatement cs when AnyHandedOver(cs.Args):  return true;
         }
 
         // Otherwise descend into every child statement/expression (same reflection walk as
@@ -294,7 +315,7 @@ public static class TaskCaptures
                     // extra refusal only costs a clean error. Descending into everything in the AST
                     // namespace is the safe direction.
                     if (val.GetType().Namespace == typeof(IStatement).Namespace
-                        && MayMutate(val, name, within, rebinding)) found = true;
+                        && MayMutate(val, name, within, rebinding, handing, calls)) found = true;
                     break;
             }
         }

@@ -21,7 +21,7 @@
 
 **To text**: a number, a fact, bits, a chase, or a series of any of those but a chase, or of texts. A number gives its shortest form, bits their base and digits, a series what `State` prints, `(1, 2, 3)`, and a chase its characters as one text. A record, an object, a map, a set or a matrix does not convert, though `State` prints one: convert one of its parts, `plan's row converted to text`. A failure doesn't either, since its message is a text already, and a union has to be narrowed first.
 
-**Text to number** gives a `voidable number`. After trimming spaces, the text must look like a Cufet number: digits, an optional leading `-`, an optional fraction and an optional exponent (`"1.24E-16"`). Anything else, or a number too large, is `void`. Too many places rounds, as the same literal would.
+**Text to number** gives a `voidable number`. A `voidable text` converts too, and `void` gives `void`, so one `but void is` answers for both. After trimming spaces, the text must look like a Cufet number: digits, an optional leading `-`, an optional fraction and an optional exponent (`"1.24E-16"`). Anything else, or a number too large, is `void`. Too many places rounds, as the same literal would.
 
 **Bits to number** is a plain `number`, and cannot fail.
 

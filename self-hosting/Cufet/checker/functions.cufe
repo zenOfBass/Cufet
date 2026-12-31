@@ -345,9 +345,11 @@ Pull a book on collections.
         If nested, the reached-names becomes cast one's captured-names on (saved).
         Define store-around as cast one's open-store-frame on (storing-as, false, cast field-of on (statement, 4),
             cast field-of on (statement, 3), false, reached-names).
+        Define opened as item (one's store-now) of one's stores's frames.
+        Cast one's check-block on (cast field-of on (statement, 4)) or pass the failure off.
         // One written inside another shares what it captured just as a function with no name does.
+        // Once the body is checked, when what it hands to other functions is known.
         If storing-as is not "":
-            Define opened as item (one's store-now) of one's stores's frames.
             If the size of opened's captured is greater than 0:
                 For each changed in cast one's changed-through on (cast field-of on (statement, 3), cast field-of on (statement, 4)), repeat:
                     If (the entry for changed in opened's captured) is not void:
@@ -356,7 +358,6 @@ Pull a book on collections.
                 Done.
             Done.
         Done.
-        Cast one's check-block on (cast field-of on (statement, 4)) or pass the failure off.
         Cast one's close-store-frame on (store-around).
         The one's recording-stash becomes earlier-recording.
         // Which parameters' depth reaches what it gives back, for the calls checked after it.
@@ -519,6 +520,21 @@ Pull a book on collections.
         Return shape.
     Done.
 
+    /// In the body of a task or an overload itself, whose type is read off its returns: a failure
+    /// returned from a variable says it can fail as much as `return a failure` does (C#'s
+    /// `_returnsSayItFails`). Not known until the variable's type is, so noted as the returns are met.
+    Bind fact to returns-say-it-fails unto checker:
+        Return one's returns-say-at is greater than 0 and one's returns-say-at is the number of one's expected-returns.
+    Done.
+
+    /// What that body gives back, once it is checked, and taken off.
+    Bind node to inferred-return unto checker:
+        Define inferred as item (the number of one's expected-returns) of one's expected-returns.
+        Remove item (the number of one's expected-returns) from one's expected-returns.
+        If cast is-none on (inferred) and one's failure-returned, return cast plain-type on ("FailureMarkerType").
+        Return inferred.
+    Done.
+
     Bind void or failure to check-return unto checker, given (the node statement):
         Define value as cast field-of on (statement, 1).
         Define at-row as cast number-of on (cast field-of on (statement, 2)).
@@ -532,15 +548,21 @@ Pull a book on collections.
                 If cast is-nothing on (value) is false:
                     If cast is-failure-expression on (value), return.
                 Done.
-                If cast is-none on (handed) is false:
-                    Define as-fallible as cast plain-type on ("FailureType").
-                    Cast as-fallible's add on (handed).
-                    The handed becomes as-fallible.
-                Done.
+            Done.
+            If cast one's returns-say-it-fails and handed's kind is "FailureMarkerType":
+                The one's failure-returned becomes true.
+                Return.
+            Done.
+            Define bare as cast is-none on (handed).
+            If one's overload-fallible or one's failure-returned:
+                If bare is false, the handed becomes cast made on ("FailureType", a series with (handed)).
+                // One that only ever gave back a failure has that for its type, and a bare return is
+                // measured against it.
+                Otherwise if one's failure-returned, the handed becomes cast plain-type on ("FailureMarkerType").
             Done.
             The item (the number of one's expected-returns) of one's expected-returns becomes handed.
             The one's inferring-lambda becomes false.
-            Return.
+            If bare is false or one's failure-returned is false, return.
         Done.
         Define expected as item (the number of one's expected-returns) of one's expected-returns.
         Define gives-value as cast is-nothing on (value) is false.
@@ -598,6 +620,10 @@ Pull a book on collections.
         Done.
         If cast is-none on (value-type), return.
         If cast assignable on (expected, value-type), return.
+        If cast one's returns-say-it-fails and value-type's kind is "FailureMarkerType":
+            The item (the number of one's expected-returns) of one's expected-returns becomes cast made on ("FailureType", a series with (expected)).
+            Return.
+        Done.
         If cast beyond-types on (value-type), return a failure (cast not-judged on ("returning a {value-type's kind}")).
         If value's kind is "FailureLiteral":
             Return a failure (cast refusal-of on ("this function is declared to give back a {promised}, and a failure is not one",
@@ -1002,6 +1028,7 @@ Pull a book on collections.
             Insert (the entry for "argument {counted}" in memo but void is cast unknown-type) into shapes.
         Done.
         Cast one's note-changes-at-call on (callee, validated, shapes, receiver, at-row) or pass the failure off.
+        If reached's receivers is greater than 0, in one's casts-on, the entry for call-place becomes true.
         Cast one's note-call on (callee, cast one's store-key-of on (reached's depth-key), reached's display,
             validated, receiver, receiver-type, at-row, memo, call-place).
     Done.

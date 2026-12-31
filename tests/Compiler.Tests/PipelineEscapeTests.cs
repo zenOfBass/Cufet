@@ -362,6 +362,97 @@ public class PipelineEscapeTests : PipelineTestBase
         Assert.Contains("made outside the task", ex.Message);
     }
 
+    // ── What a function is handed cannot always be changed (2026-12-30) ─────────────────────────
+    // A number, a text, an object of nothing but those: a function gets a copy. Judged by the name
+    // alone, `cast double on (hops)` in a task was refused as changing `hops`. A channel is shared on
+    // purpose, and was refused with advice to send the value through a channel.
+
+    [Fact]
+    public void TaskCapture_HandingOverWhatCannotBeChanged_IsAccepted()
+    {
+        const string src = """
+            Bind number to double, given (the number n):
+                Return n * 2.
+            Done.
+            Bind number to add-up, given (the series of number days):
+                Define total as 0.
+                For each day in days, the total becomes total + day.
+                Return total.
+            Done.
+            Define object carrot with (the number petals).
+            Bind void to nibble, given (the carrot food):
+                The food's petals becomes food's petals - 1.
+            Done.
+            Define hops as 4.
+            Define days as a series with (3, 5, 2).
+            Define grid as a series with (a series with (1, 2), a series with (3, 4)).
+            Define ages as a map with ("ann": 6).
+            Define snack as a new carrot { the petals 5 }.
+            Define word as "hi".
+            Pull a rabbit.
+                Have rabbit start a task:
+                    State cast double on (hops).
+                    State cast double on (item 2 of days).
+                    State cast double on (the number of days).
+                    State cast double on (item 1 of item 2 of grid).
+                    State cast double on (snack's petals).
+                    State cast double on ((the entry for "ann" in ages) but void is 0).
+                    State cast add-up on (a series with (hops, item 1 of days, item 1 of item 1 of grid)).
+                    Cast nibble on (snack).
+                    State "{cast double on (hops + the number of days)}".
+                Done.
+            Done.
+            State hops. State days. State grid. State ages. State snack's petals. State word.
+            """;
+        Assert.Equal("8|10|6|6|10|12|8|14|4|(3, 5, 2)|((1, 2), (3, 4))|map {ann: 6}|5|hi", Interpret(src).Replace("\n", "|"));
+        Assert.Equal(InterpretRaw(src), CompileRaw(src));
+    }
+
+    [Fact]
+    public void TaskCapture_HandingAChannelToAFunction_IsAccepted()
+    {
+        const string src = """
+            Bind void to fill, given (the channel of number pipe):
+                Send 3 through pipe.
+                Close pipe.
+            Done.
+            Pull a rabbit.
+                Define water as a channel of number.
+                Have rabbit start a task:
+                    Cast fill on (water).
+                Done.
+                State the delivery from water but void is 0.
+            Done.
+            """;
+        Assert.Equal("3", Interpret(src));
+        Assert.Equal("3", Compile(src));
+    }
+
+    /// <summary>What a method is cast on is changed in place, whatever it holds.</summary>
+    [Theory]
+    [InlineData("snack", "Cast bite on (snack).")]
+    [InlineData("snacks", "Cast bite on (item 1 of snacks).")]
+    public void TaskCapture_AMethodCastOnACapture_IsStillRefused(string changed, string cast)
+    {
+        var src = $$"""
+            Define object carrot with (the number petals).
+            Bind void to bite unto carrot:
+                The one's petals becomes one's petals - 1.
+            Done.
+            Define snack as a new carrot { the petals 5 }.
+            Define snacks as a series with (snack).
+            Pull a rabbit.
+                Have rabbit start a task:
+                    {{cast}}
+                Done.
+            Done.
+            State snack's petals.
+            State snacks.
+            """;
+        var ex = Assert.Throws<TypeException>(() => Compile(src));
+        Assert.Contains($"this task changes '{changed}', which was made outside the task", ex.Message);
+    }
+
     // ── ESC.3b — two more escape holes, found by ASan-sweeping every example ───────────────────
     // examples/concurrency/parallelsum.cufe was a heap-use-after-free. The escape annotation drives two
     // different things — deep-copying the stored VALUE, and redirecting the destination

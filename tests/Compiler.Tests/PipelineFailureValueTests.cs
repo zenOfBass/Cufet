@@ -31,6 +31,49 @@ public class PipelineFailureValueTests : PipelineTestBase
             State the message of (a failure "loose").
             """);
 
+    /// <remarks>★ A task's type is read off its returns, and one holding a failure said "you declared
+    /// that this gives back a failure" of a task that declared nothing (2026-12-30).</remarks>
+    [Fact]
+    public void ReturnedFromAVariable_ItFailsTheTask_WhicheverReturnComesFirst() =>
+        AssertBoth("failed|fine|0", """
+            Pull a rabbit.
+                Have rabbit start a task as job:
+                    Define why as a failure "stones".
+                    If 1 is 2, return "fine".
+                    Return why.
+                Done.
+                State the awaited result of job but on failure "failed".
+                Have rabbit start a task as other:
+                    Define why as a failure "stones".
+                    If 1 is 2, return why.
+                    Return "fine".
+                Done.
+                State the awaited result of other but on failure "failed".
+                Have rabbit start a task as third:
+                    Judge 3, where it is:
+                        3, return a failure "three".
+                        Otherwise, return 4.
+                    Done.
+                Done.
+                State the awaited result of third but on failure 0.
+            Done.
+            """);
+
+    [Fact]
+    public void ReturnedFromAVariable_ItFailsTheOperator() =>
+        AssertBoth("12|0", """
+            Define object rope with (the number feet).
+            Bind overloading +, given (the lhs is a rope, the rhs is a rope):
+                Define why as a failure "too long".
+                If lhs's feet is greater than 5, return why.
+                Return lhs's feet + rhs's feet.
+            Done.
+            Define a-rope as a new rope { the feet 3 }.
+            Define b-rope as a new rope { the feet 9 }.
+            State a-rope + b-rope but on failure 0.
+            State b-rope + a-rope but on failure 0.
+            """);
+
     [Fact]
     public void ReturnedFromAVariable_ItFailsTheCall() =>
         AssertBoth("1|bad 2 (kind)|ok|bad 0 (-)", """

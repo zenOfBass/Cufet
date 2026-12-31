@@ -303,7 +303,10 @@ public sealed partial class CodeGenerator
         string cvd = RegisterVoidableStruct(new VoidableType(TNumber));
         string s = EmitExpr(nc.Value);
         int id = _freshId++;
-        _preEmits.Add($"CufetDec cf_pn{id}; int cf_pnok{id} = cufet_parse_number({s}, &cf_pn{id});");
+        // A text that may not be there: void is no number.
+        _preEmits.Add(TypeOf(nc.Value) is VoidableType held
+            ? $"{RegisterVoidableStruct(held)} cf_pt{id} = {s}; CufetDec cf_pn{id}; int cf_pnok{id} = cf_pt{id}.has && cufet_parse_number(cf_pt{id}.val, &cf_pn{id});"
+            : $"CufetDec cf_pn{id}; int cf_pnok{id} = cufet_parse_number({s}, &cf_pn{id});");
         return $"(cf_pnok{id} ? ({cvd}){{ .has = 1, .val = cf_pn{id} }} : ({cvd}){{ .has = 0 }})";
     }
 

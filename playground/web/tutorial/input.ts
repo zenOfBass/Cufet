@@ -194,8 +194,7 @@ export const input: Lesson = {
                 // Reading the answer
                 {
                     case: 'the answer might be void',
-                    when: a => refusedSaying(a, 'convert a voidable text to number')
-                        || (refusedSaying(a, 'might be void') && !/\bconverted\s+to\s+(?:a\s+)?number\s*\./i.test(withoutTexts(a.code))),
+                    when: a => refusedSaying(a, 'might be void') && !/\bconverted\s+to\s+(?:a\s+)?number\s*\./i.test(withoutTexts(a.code)),
                     lines: [grace("There might be no answer, and then it's `void`. Say what to use in its place: `read a line from the input but void is \"\"`.")],
                 },
                 {
@@ -235,14 +234,9 @@ export const input: Lesson = {
                     lines: [grace("It can't be `void` anymore: your `but void is` has already put something in its place. So there's nothing to ask.")],
                 },
                 {
-                    case: 'the input converted',
-                    when: a => refusedSaying(a, 'convert a readable stream of text to number'),
-                    lines: [grace("That converts the input itself, before anything's been read from it. Read the line and give it a name, and then convert that.")],
-                },
-                {
                     case: 'read and converted in one line',
-                    when: a => refusedSaying(a, "but found the word 'but'") && slipThere(a, /\bread\b.*\bconverted\b/i),
-                    lines: [grace("That's a lot for one line. Read the answer on one, and convert it on the next.")],
+                    when: a => refusedSaying(a, "there is a 'but' here already") && slipThere(a, /\bread\b.*\bconverted\b/i),
+                    lines: [grace("You only need the last `but`. It's for no answer *and* for an answer that isn't a number: `read a line from the input converted to number but void is 0`.")],
                 },
                 {
                     case: 'one variable for both',
