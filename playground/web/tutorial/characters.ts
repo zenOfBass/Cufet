@@ -1490,12 +1490,7 @@ export class Characters {
 
             let filled = 0, theirs = 0, light = 0, red = 0, green = 0, blue = 0;
             for (let i = 0; i < 6; i++) {
-                let seen: ReturnType<typeof look> = null, whose: Figure | null = null;
-                for (const figure of figures) {
-                    if (figure.frog && !arrived) continue;
-                    seen = look(figure, worldX(x + cellWidth * (i % 2 ? 0.75 : 0.25)), worldY(y + font * ((i >> 1) + 0.5) / 3));
-                    if (seen) { whose = figure; break; }
-                }
+                const at = lit(i % 2 ? 0.75 : 0.25, i >> 1), seen = at?.seen, whose = at?.whose;
                 want[i] = seen ? seen.light ** 1.25 : 0;
                 if (!seen) continue;
                 filled++;
@@ -1506,7 +1501,7 @@ export class Characters {
             // The helper is behind what was picked, and the other two are in front of it.
             if (filled && theirs === 0 && (pickings() || onTheBank())) continue;
             if (filled) {
-                const letter = inks.nearest(want), k = (0.42 + 0.75 * light / filled) / filled;
+                const letter = bowed(inks.nearest(want)), k = (0.42 + 0.75 * light / filled) / filled;
                 if (letter !== ' ') put(letter, rgb(red * k, green * k, blue * k));
             } else if (arrived && wy < 0.12 && Math.abs(wx) < 2.5 - 0.5 * wy - 0.25 * scatter(row * 5)) {
                 const wave = Math.sin(wx * 2.2 + row * 1.9 + clock * 0.7) + Math.sin(wx * 5.1 - clock * 1.1 + row);
@@ -1524,6 +1519,23 @@ export class Characters {
                 if (bare && wy > 0) sky();
             }
             continue;
+            // Whoever is seen `across` this letter, in the top, middle or bottom third of it. Null is air.
+            function lit(across: number, third: number): { seen: NonNullable<ReturnType<typeof look>>; whose: Figure } | null {
+                for (const whose of figures) {
+                    if (whose.frog && !arrived) continue;
+                    const seen = look(whose, worldX(x + cellWidth * across), worldY(y + font * (third + 0.5) / 3));
+                    if (seen) return { seen, whose };
+                }
+                return null;
+            }
+            // ★ A curve bows out towards the air, as the edge it is on does. By its ink alone, a `)` was the best
+            // fit for the LEFT of somebody, and it bowed into Hopper's back (play-tested).
+            function bowed(letter: string): string {
+                if (letter !== '(' && letter !== ')') return letter;
+                const air = (across: number) => [0, 1, 2].filter(third => !lit(across, third)).length;
+                const way = air(0.25) - air(0.75) || air(-0.25) - air(1.25);
+                return way > 0 ? '(' : way < 0 ? ')' : letter;
+            }
             // Behind everything: the sun with its rays, or the moon and a few stars.
             function sky(): void {
                 const show = (letter: string, color: string) => { inTheSky.push({ letter, color, x: x + cellWidth / 2, y: y + font / 2 }); };
