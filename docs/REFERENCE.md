@@ -2706,16 +2706,18 @@ State grid.
 
 The same goes for a series that was handed to the function the task is in, since whoever cast the function still has it. An object is a copy when it is given to a variable, so its own fields can be changed there, but not a series that it holds. To work on a series, make one in the task and put the values in it.
 
-Handing a series, a map or a set from outside to a function counts as changing it, even when the function only reads it. A loop's variable may be handed over when the function only reads it, as in `For each row in grid, state cast add-up on (row).` A number, a text or a channel may be handed to any function:
+A function handed something from outside is judged by what it does with it. One that only reads is fine, and one that changes it, or hands it to something that does, is refused:
 
 ```cufet
-Bind number to double, given (the number n):
-    Return n * 2.
+Bind number to add-up, given (the series of number numbers):
+    Define total as 0.
+    For each one-number in numbers, the total becomes total + one-number.
+    Return total.
 Done.
 Define scores as a series with (1, 2, 3).
 Pull a rabbit.
     Have rabbit start a task:
-        State cast double on (item 3 of scores).
+        State cast add-up on (scores).
     Done.
 Done.
 State scores.
@@ -2725,7 +2727,9 @@ State scores.
 (1, 2, 3)
 ```
 
-A method is judged by what it does. Cast on an object from outside the task, one that changes its object is refused, and one that only reads is fine, whether it is written `cast snack's bite` or `cast bite on (snack)`. A getter is judged the same way:
+A function that a parameter holds has no body to read, so it is taken to change any series, map or set it is handed.
+
+A method is judged the same way. Cast on an object from outside the task, one that changes its object is refused, and one that only reads is fine, whether it is written `cast snack's bite` or `cast bite on (snack)`. A getter is judged the same way:
 
 ```cufet-refused
 Define object carrot with (the number petals):

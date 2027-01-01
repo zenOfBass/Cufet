@@ -10,8 +10,12 @@ namespace Cufet.Compiler.Tests;
 /// through another name for it was lost without a word, in both backends: `Define mine as scores.` in the
 /// task, a loop over rows, a second name or a parameter around it (TypeChecker.Sharing).
 ///
+/// ★ Every function is followed, and held to what it does. Until then handing something from outside to one
+/// counted as changing it, so a task could not even ask `cast add-up on (scores)`.
+///
 /// ★ The rule was settled against random programs, each run with its task and with the task's body in the
-/// task's place: about 20,000, and no accepted one printed anything different.
+/// task's place, over 30,000 of them: no accepted one printed anything different, but for what a function
+/// from outside the task hands back, which is the task's own (ruled 2026-12-17).
 public class PipelineTaskSharingTests : PipelineTestBase
 {
     private const string Given = """
@@ -82,13 +86,13 @@ public class PipelineTaskSharingTests : PipelineTestBase
     [InlineData("changes", "snack", "mine", "Define mine as snack.\nInsert 5 into mine's log.")]
     [InlineData("changes", "snacks", "mine", "Define mine as snacks.\nThe bites of item 1 of mine becomes 3.")]
     // Through what it is handed to, or what runs on it.
-    [InlineData("may change", "grid", "row", "For each row in grid, cast put-in on (row).")]
-    [InlineData("may change", "grid", "row", "For each row in grid, cast relay on (row, 2).")]
-    [InlineData("may change", "snack", "mine", "Define mine as snack.\nCast mine's jot.")]
-    [InlineData("may change", "snacks", "mine", "Define mine as snacks.\nCast (item 1 of mine)'s bite.")]
-    [InlineData("may change", "snack", "mine", "Define mine as snack.\nState mine's grown.")]
-    [InlineData("may change", "snack", "mine", "Define mine as snack.\nState mine's fed.")]
-    [InlineData("may change", "snack", "mine", "Define mine as snack.\nmine's size becomes 4.")]
+    [InlineData("changes", "grid", "row", "For each row in grid, cast put-in on (row).")]
+    [InlineData("changes", "grid", "row", "For each row in grid, cast relay on (row, 2).")]
+    [InlineData("changes", "snack", "mine", "Define mine as snack.\nCast mine's jot.")]
+    [InlineData("changes", "snacks", "mine", "Define mine as snacks.\nCast (item 1 of mine)'s bite.")]
+    [InlineData("changes", "snack", "mine", "Define mine as snack.\nState mine's grown.")]
+    [InlineData("changes", "snack", "mine", "Define mine as snack.\nState mine's fed.")]
+    [InlineData("changes", "snack", "mine", "Define mine as snack.\nmine's size becomes 4.")]
     public void AChangeThroughAnotherName_IsRefused(string does, string changed, string byName, string body)
     {
         var said = Assert.Throws<TypeException>(() => Interpret(Given + InATask(body))).Message;
@@ -109,6 +113,118 @@ public class PipelineTaskSharingTests : PipelineTestBase
         string source = Given + InATask(body);
         Assert.Equal(says + "\n(1, 2)\n((1), (2))\nmap {ann: (6)}\ncarrot(bites: 0, log: (3))\n(carrot(bites: 0, log: (3)))", Interpret(source));
         Assert.Equal(InterpretRaw(source), CompileRaw(source));
+    }
+
+    /// <summary>Handed straight to a function by its own name: refused when the function changes it.</summary>
+    [Theory]
+    [InlineData("State cast add-up on (scores).", null)]
+    [InlineData("State cast add-up on (item 1 of grid) + cast snack's left.", null)]
+    [InlineData("Define mine as cast copy-of on (scores).\nCast put-in on (mine).\nState mine.", null)]
+    [InlineData("Define ours as a series with (a series with (4)).\nInsert 5 into item spot of ours.\nState ours.", null)]
+    [InlineData("Cast put-in on (scores).", "'put-in' changes what it is given")]
+    [InlineData("Cast relay on (scores, 2).", "'relay' changes what it is given")]
+    [InlineData("Cast put-in on (item 1 of grid).", "'put-in' changes what it is given")]
+    [InlineData("Cast put-in on (snack's log).", "'put-in' changes what it is given")]
+    [InlineData("Cast put-in on (cast same-one on (scores)).", "'put-in' changes what it is given")]
+    [InlineData("Insert 5 into cast same-one on (scores).", "this task changes 'scores'")]
+    public void SomethingHandedToAFunction_IsHeldToWhatTheFunctionDoes(string body, string? refusal)
+    {
+        string source = Given + """
+            Bind series of number to copy-of, given (the series of number s):
+                Define t as a series of number.
+                For each x in s, insert x into t.
+                Return t.
+            Done.
+            Bind series of number to same-one, given (the series of number s):
+                Return s.
+            Done.
+            Define spot as 1.
+
+            """ + InATask(body) + "\nState spot.";
+        if (refusal != null)
+            Assert.Contains(refusal, Assert.Throws<TypeException>(() => Interpret(source)).Message);
+        else
+            Assert.Equal(InterpretRaw(source), CompileRaw(source));
+    }
+
+    /// <summary>A function with no body to read may change whatever it is given, and the words say no more.</summary>
+    [Fact]
+    public void SomethingHandedToAFunctionWithNoBody_MayBeChanged()
+    {
+        string source = Given + """
+            Bind void to go, given (the void function h given (the series of number)):
+                Define mine as a series with (1).
+                Pull a rabbit.
+                    Have rabbit start a task:
+                        Cast h on (mine).
+                    Done.
+                Done.
+                State mine.
+            Done.
+            Cast go on (put-in).
+            """;
+        string said = Assert.Throws<TypeException>(() => Interpret(source)).Message;
+        Assert.Contains("this task may change 'mine', which was made outside the task", said);
+        Assert.Contains("'h' may change what it is given", said);
+    }
+
+    /// <summary>What a function made in the task hands back may be something from outside: another name for it.</summary>
+    [Theory]
+    [InlineData("Define giver as a function: Return scores. Done.\nDefine mine as cast giver.\nInsert 5 into mine.", "'mine' is another name for it")]
+    [InlineData("Define giver as a function: Return scores. Done.\nInsert 5 into cast giver.", "this task changes 'scores'")]
+    [InlineData("Cast fill on (a function: Return scores. Done).", "'fill' changes what the function it is given hands back")]
+    [InlineData("Define giver as a function: Return scores. Done.\nCast pass-on on (giver).", "'pass-on' changes what the function it is given hands back")]
+    [InlineData("State cast peer on (a function: Return scores. Done).", null)]
+    [InlineData("Cast fill on (a function: Return a series with (4). Done).", null)]
+    public void WhatAFunctionMadeInTheTaskHandsBack(string body, string? refusal)
+    {
+        string source = Given + """
+            Bind void to fill, given (the series of number function giver):
+                Define given-row as cast giver.
+                Insert 9 into given-row.
+            Done.
+            Bind void to pass-on, given (the series of number function giver):
+                Cast fill on (giver).
+            Done.
+            Bind number to peer, given (the series of number function giver):
+                Return the number of (cast giver).
+            Done.
+
+            """ + InATask(body);
+        if (refusal != null)
+            Assert.Contains(refusal, Assert.Throws<TypeException>(() => Interpret(source)).Message);
+        else
+            Assert.Equal(InterpretRaw(source), CompileRaw(source));
+    }
+
+    /// <summary>A function of the block's own that a task uses is held to what it does with what it captured.</summary>
+    [Theory]
+    [InlineData("State cast add-up on (held).", false)]
+    [InlineData("Define mine as held.\n        State cast add-up on (mine).", false)]
+    [InlineData("Cast put-in on (held).", true)]
+    [InlineData("Define mine as held.\n        Cast relay on (mine, 1).", true)]
+    public void AFunctionThatHandsOnWhatItCaptured_InATask(string body, bool refused)
+    {
+        string source = Given + $$"""
+            Bind void to go:
+                Define held as a series with (1, 2).
+                Bind void to tell:
+                    {{body}}
+                Done.
+                Pull a rabbit.
+                    Have rabbit start a task:
+                        Cast tell.
+                    Done.
+                Done.
+                State held.
+            Done.
+            Cast go.
+            """;
+        if (refused)
+            Assert.Contains("this task uses 'tell', a function that changes 'held' from outside the task",
+                Assert.Throws<TypeException>(() => Interpret(source)).Message);
+        else
+            Assert.Equal(InterpretRaw(source), CompileRaw(source));
     }
 
     /// <summary>The other name is the one around the task: a second one, a loop's, or a parameter.</summary>
@@ -149,7 +265,7 @@ public class PipelineTaskSharingTests : PipelineTestBase
     /// <summary>`one` is the object the method was cast on, which whoever cast it still has.</summary>
     [Fact]
     public void AChangeToOne_InATaskOfAMethod_IsRefused() =>
-        Assert.Contains("this task may change 'one', which was made outside the task",
+        Assert.Contains("this task changes 'one', which was made outside the task",
             Assert.Throws<TypeException>(() => Interpret("""
                 Define object box with (the series of number log):
                     Get fed as number:
@@ -283,7 +399,7 @@ public class PipelineTaskSharingTests : PipelineTestBase
             State red's marks.
             """;
         if (refused)
-            Assert.Contains("'rope + rope' may change what it is given", Assert.Throws<TypeException>(() => Interpret(source)).Message);
+            Assert.Contains("'rope + rope' changes what it is given", Assert.Throws<TypeException>(() => Interpret(source)).Message);
         else
             Assert.Equal(InterpretRaw(source), CompileRaw(source));
     }

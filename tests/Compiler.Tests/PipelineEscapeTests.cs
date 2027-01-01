@@ -465,8 +465,6 @@ public class PipelineEscapeTests : PipelineTestBase
     [InlineData("changes", "snack", "jot", "Cast snack's jot.")]
     [InlineData("changes", "snacks", "bite", "Cast bite on (item 1 of snacks).")]
     [InlineData("changes", "snacks", "bite", "Cast (item 1 of snacks)'s bite.")]
-    // One that hands what `one` holds to a function may change it, and the words claim no more.
-    [InlineData("may change", "snack", "lines", "State cast snack's lines.")]
     public void TaskCapture_AMethodThatChangesACapture_IsRefused(string does, string changed, string method, string cast)
     {
         var src = Carrot + $$"""
@@ -494,6 +492,7 @@ public class PipelineEscapeTests : PipelineTestBase
                     State cast snack's left.
                     State cast left on (snack).
                     State cast (item 1 of snacks)'s left.
+                    State cast snack's lines.
                     Define mine as a new carrot { the petals 9, the log a series of number }.
                     Cast mine's bite.
                     Cast jot on (mine).
@@ -503,7 +502,7 @@ public class PipelineEscapeTests : PipelineTestBase
             State snack's petals.
             State snacks.
             """;
-        Assert.StartsWith("5\n5\n5\n8 (7)\n5\n", Interpret(src));
+        Assert.StartsWith("5\n5\n5\n0\n8 (7)\n5\n", Interpret(src));
         Assert.Equal(InterpretRaw(src), CompileRaw(src));
     }
 

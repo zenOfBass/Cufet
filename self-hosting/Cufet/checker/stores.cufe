@@ -54,7 +54,8 @@ Pull a book on collections.
     Define object given-depths with (the depth-term owned, the depth-term floored, the series of text back,
         the fact splitting, the series of field-given fields, the fact copied).
     /// A cast written down: its callee, and the depth it stood at; its parts are kept beside it.
-    Define object cast-floor-note with (the text callee, the number depth, the fact named).
+    /// `asked` is the key of the function parameter it casts, or ""; `within-task` the task it is in, or 0.
+    Define object cast-floor-note with (the text callee, the number depth, the fact named, the text asked, the number within-task).
     Define object cast-part with (the number note, the number slot, the text key, the fact exact, the depth-term term).
     /// A store judged at the end (O2): how deep the value may be, and what it may be no deeper than.
     Define object floor-store with (the number upper, the depth-term limit, the number line, the text action).
@@ -118,7 +119,6 @@ Pull a book on collections.
         the map from text to fact captured-functions,
         the map from text to fact leading,
         the map from text to text shared-locals,
-        the map from text to text shared-inside,
         the series of function-value task-uses,
         the map from text to fact getter-reads,
         the map from text to fact loose,
@@ -177,7 +177,6 @@ Pull a book on collections.
             the captured-functions a map from text to fact,
             the leading a map from text to fact,
             the shared-locals a map from text to text,
-            the shared-inside a map from text to text,
             the task-uses a series of function-value,
             the getter-reads a map from text to fact,
             the loose a map from text to fact,
@@ -524,8 +523,8 @@ Pull a book on collections.
         Return handing-back.
     Done.
 
-    /// A name of a body's own that leads to something captured, or, with `inside`, holds it: which.
-    Bind void to note-shared-local unto checker, given (the number index, the text name, the series of number places, the fact inside):
+    /// A name of a body's own that leads to something captured: which.
+    Bind void to note-shared-local unto checker, given (the number index, the text name, the series of number places):
         Define frame as item index of one's stores's frames.
         Define shared-key as "{index}\t{name}".
         If (the entry for shared-key in one's stores's leading) is void, return.
@@ -537,12 +536,12 @@ Pull a book on collections.
         If leads-out is false, return.
         Define called as cast one's name-at on (frame's summary, places).
         If called is "", the called becomes name.
-        If inside, in one's stores's shared-inside, the entry for shared-key becomes called.
-        Otherwise, in one's stores's shared-locals, the entry for shared-key becomes called.
+        In one's stores's shared-locals, the entry for shared-key becomes called.
     Done.
 
-    /// What a body changes of what it captured, beyond the names it changes by hand: through a function
-    /// it casts or hands on, and through a name of its own that leads there. Whether that was news.
+    /// What a body changes of what it captured through a function that captured it too, which it casts or
+    /// hands on; whether that was news. What it does itself is known already (`note-changed`,
+    /// `settle-shared-changes`).
     Bind fact to grow-changed unto checker, given (the number index):
         Define frame as item index of one's stores's frames.
         If the size of frame's captured is 0, return false.
@@ -571,41 +570,7 @@ Pull a book on collections.
                 Done.
             Done.
         Done.
-        // A method cast on such a name changes what it leads to as well as a function handed it does.
-        Define casting as false.
-        For each call-index in frame's calls, repeat:
-            If cast is-none on ((item call-index of one's stores's calls)'s receiver) is false, the casting becomes true.
-        Done.
-        Define front as "{index}\t".
-        Define found as a series of text.
-        For each pair in one's stores's shared-locals, repeat:
-            If the key of pair starts with front:
-                Define name as item 2 of (the key of pair split by "\t").
-                If (casting and cast one's changed-by-method on (frame's body, name)) or cast may-mutate-in-place on (frame's body, name, cast one's handing-of on (name)):
-                    Insert (the value of pair) into found.
-                Done.
-            Done.
-        Done.
-        For each pair in one's stores's shared-inside, repeat:
-            If the key of pair starts with front:
-                Define name as item 2 of (the key of pair split by "\t").
-                If (casting and cast one's changed-by-method on (frame's body, name)) or cast may-mutate-within on (frame's body, name, cast one's handing-of on (name)):
-                    Insert (the value of pair) into found.
-                Done.
-            Done.
-        Done.
-        For each name in found, repeat:
-            If cast one's add-changed on (own, name), the grew becomes true.
-        Done.
         Return grew.
-    Done.
-
-    /// Whether a body casts a method that may change `one` on this name's value, or on part of it.
-    Bind fact to changed-by-method unto checker, given (the node body, the text name):
-        For each found in cast one's methods-cast-on on (body, name), repeat:
-            If cast one's likely-changes-one on (found's behind) or cast one's changes-what-it-runs-on on (found's behind), return true.
-        Done.
-        Return false.
     Done.
 
     /// Begins a body. `summary` is the key its pairs go under, or "" for a body no cast can ask;
@@ -648,6 +613,7 @@ Pull a book on collections.
         Done.
         If summary is not "":
             In one's stores's defined-in, the entry for summary becomes around.
+            In one's shares's made-at, the entry for summary becomes one's binding-count.
             In one's stores's captures, the entry for summary becomes the size of captured is greater than 0.
             If (the entry for summary in one's stores's pairs) is void:
                 In one's stores's pairs, the entry for summary becomes a series of store-pair.
@@ -776,10 +742,7 @@ Pull a book on collections.
             Define locals as cast one's local-depths on (gathered, frame's positions, frame's referenced, frame's captured, true, index, holds, split-names).
             If following:
                 For each pair in locals, repeat:
-                    Cast one's note-shared-local on (index, the key of pair, the value of pair, false).
-                Done.
-                For each pair in holds, repeat:
-                    Cast one's note-shared-local on (index, the key of pair, the value of pair, true).
+                    Cast one's note-shared-local on (index, the key of pair, the value of pair).
                 Done.
             Done.
             For each store in frame's stores, repeat:
@@ -962,6 +925,9 @@ Pull a book on collections.
         If cast is-none on (value-type) is false and cast one's leads-to-container on (value-type) is false, return.
         Define frame as item (one's store-now) of one's stores's frames.
         Insert value into frame's given-back.
+        If frame's summary is not "" and the number of ((the entry for frame's summary in one's stores's captured-as) but void is (a series of captured-note)) is greater than 0:
+            Cast one's note-shared-return on (frame's summary, value, value-type).
+        Done.
     Done.
 
     /// A literal with something in it that leads to a container, and what it is.
@@ -1253,6 +1219,7 @@ Pull a book on collections.
                         Define found as cast one's look-up on (name).
                         If found is not void:
                             Insert (a new store-pass { the slot place - 1, the handed cast one's store-key-of on ("{name}@{found's line}") }) into passes.
+                            Cast one's note-shared-pass on (callee, callee-key, place - 1, cast one's store-key-of on ("{name}@{found's line}"), at-row).
                         Done.
                     Done.
                 Done.
@@ -1261,6 +1228,7 @@ Pull a book on collections.
                     Define at-column as cast number-of on (cast field-of on (argument, 4)).
                     In one's stores's taken-back, the entry for cast value-mark on ("this function", at-line, at-column) becomes true.
                     Insert (a new store-pass { the slot place - 1, the handed "lambda@{at-line}:{at-column}" }) into passes.
+                    Cast one's note-shared-pass on (callee, callee-key, place - 1, "lambda@{at-line}:{at-column}", at-row).
                 Done.
             Done.
         Done.
@@ -1916,12 +1884,6 @@ Pull a book on collections.
             Done.
         Done.
 
-        For each noted in one's changes's by-method, repeat:
-            If cast one's likely-changes-one on (noted's behind):
-                Define news as cast one's add-changed on (noted's stored-as, noted's name).
-            Done.
-        Done.
-
         // What each body stores, to a fixed point: a function that hands its parameter on to one
         // that stores into it stores into it too. The same for a function parameter handed on to a
         // function that casts it deeper.
@@ -1960,9 +1922,6 @@ Pull a book on collections.
             Done.
             For each frame-index in one's stores's closed, repeat:
                 Define frame as item frame-index of one's stores's frames.
-                If frame's summary is not "":
-                    If cast one's grow-changed on (frame-index), the changed becomes true.
-                Done.
                 If frame's summary is not "" and the number of frame's given-back is greater than 0:
                     Cast one's trace-frame on (frame-index).
                     Define kept-reaches as the entry for frame's summary in one's stores's reaches.
@@ -2047,13 +2006,12 @@ Pull a book on collections.
 
         Cast one's judge-floor-stores or pass the failure off.
         Cast one's settle-shared-changes.
-        // A getter that hands what it runs on to a function is known by now to change it, or not.
-        Define regrown as false.
         For each noted in one's changes's by-method, repeat:
-            If cast one's changes-what-it-runs-on on (noted's behind):
-                If cast one's add-changed on (noted's stored-as, noted's name), the regrown becomes true.
+            If cast one's may-change-one on (noted's behind):
+                Define news as cast one's add-changed on (noted's stored-as, noted's name).
             Done.
         Done.
+        Define regrown as true.
         While regrown, repeat:
             The regrown becomes false.
             For each frame-index in one's stores's closed, repeat:
@@ -2127,6 +2085,7 @@ Pull a book on collections.
         If (the entry for key in one's stores's depth-starts) is void:
             In one's stores's depth-starts, the entry for key becomes cast start-depth on (name, found).
             If found's permanent and found's parameter is false, in one's shares's frozen-keys, the entry for key becomes true.
+            If found's parameter and found's shape's kind is "FunctionType", in one's shares's function-keys, the entry for key becomes true.
         Done.
         Return key.
     Done.
@@ -2578,7 +2537,13 @@ Pull a book on collections.
         // A name of its own for what it hands back, bounded once it is known what that can reach.
         Define result-key as "cast#{note-index}".
         In one's stores's depth-starts, the entry for result-key becomes one's rabbit-depth.
-        Insert (a new cast-floor-note { the callee callee-key, the depth one's rabbit-depth, the named named }) into one's stores's cast-floor-notes.
+        Define asked as "".
+        If callee's kind is "VariableReference":
+            Define asked-name as cast unquoted on (cast field-of on (callee, 1)).
+            If cast one's function-parameter-frame on (asked-name) is greater than 0, the asked becomes cast one's depth-key on (asked-name).
+        Done.
+        Insert (a new cast-floor-note { the callee callee-key, the depth one's rabbit-depth, the named named,
+            the asked asked, the within-task cast one's task-now }) into one's stores's cast-floor-notes.
         Define cast-term as cast term-ref on ("floor {result-key}").
         Define kept-term as the entry for call-place in one's stores's cast-terms.
         If kept-term is not void, the cast-term becomes cast term-with on (kept-term, cast-term).
@@ -2736,16 +2701,6 @@ Pull a book on collections.
     Bind void to bound-result unto checker, given (the cast-floor-note noted, the number note-index, the series of cast-part parts):
         Define owned-key as "own cast#{note-index}".
         Define floored-key as "floor cast#{note-index}".
-        If noted's named is false:
-            Cast one's bound on (owned-key, cast depth-term-of on (0)).
-            Cast one's bound on (floored-key, cast depth-term-of on (0)).
-            // Already as low as can be: these only say what it may share.
-            For each part in parts, repeat:
-                Cast one's bound on (owned-key, part's term).
-                Cast one's bound on (floored-key, part's term).
-            Done.
-            Return.
-        Done.
         Define known-callee as cast one's stores-known on (noted's callee).
         Define reaches as a series of number.
         Define hands-back as a series of number.
@@ -2753,10 +2708,21 @@ Pull a book on collections.
             The reaches becomes cast one's places-of on (noted's callee, one's stores's reaches).
             The hands-back becomes cast one's places-of on (noted's callee, one's stores's hands-back).
         Done.
+        // One with no name to say which it is may hand back anything from outside: as low as can be. What it
+        // shares with what it is given is said all the same (`sharing.cufe`).
+        If noted's named is false:
+            Cast one's bound on (owned-key, cast depth-term-of on (0)).
+            Cast one's bound on (floored-key, cast depth-term-of on (0)).
+        Done.
+        If noted's asked is not "":
+            Cast one's bound on (owned-key, cast term-ref on ("floor {noted's asked}")).
+            Cast one's bound on (floored-key, cast term-ref on ("floor {noted's asked}")).
+        Done.
         For each part in parts, repeat:
             If known-callee is false or cast holds-number on (reaches, part's slot), cast one's bound on (floored-key, part's term).
             If known-callee is false or cast holds-number on (hands-back, part's slot), cast one's bound on (owned-key, part's term).
         Done.
+        If noted's named is false, return.
         For each place in reaches, repeat:
             If cast is-outer on (place), cast one's bound on (floored-key, cast depth-term-of on (0)).
         Done.

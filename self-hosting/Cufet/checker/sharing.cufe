@@ -1,24 +1,30 @@
-/*  A change made in a task to something from outside it, through another name for it —
+/*  What a body does with what another name may share, by whatever name and through whatever function —
     `TypeChecker.Sharing.cs` in `src/Interpreter/`, where the whole rule and its reasons are written.
 
-    A series and a map are shared by every name they are given, so a change to one through a name made
-    in the task, or to one that has another name around the task, changes the task's own copy and is
-    lost. Asked of the bounds the region rules keep (`stores.cufe`), where only WHICH names those lead
-    to matters, and not how deep they lie. A function handed one is followed: it is refused when it may
-    change it, or what it holds, and not when it only reads.
+    A series and a map are shared by every name they are given to, so a change to one through a name made
+    in a task, or to one that has another name around the task, changes the task's own copy and is lost.
+    Asked of the bounds the region rules keep (`stores.cufe`), where only WHICH names those lead to
+    matters, and not how deep they lie. Every function is followed, and held to what it does: handing
+    something to one that only reads it is no change. One with no body to read may change whatever it is
+    given.
+
+    The same answers say which methods change what `one` holds (`changing.cufe`), and which functions
+    change what they captured.
 */
 
 Pull a book on collections.
-    /// Something a body does that changes, or may change, what another name may share. `owned` is where
-    /// the container itself may be, and `floored` where whatever it holds may. `by-name` is the name it
-    /// is reached through and `key` that name's; both are "" for what a call hands back. `callee` is
-    /// what it is handed to, as `slot`, or ""; `behind` the method cast on it where it stands in a
-    /// container, or "". `quiet` says that a callee whose body was not checked changes nothing. `task`
-    /// is the task it is done in, or 0.
+    /// Something a body does that changes, or may change, what another name may share. `owned` are the keys
+    /// that say where the container itself may be, and `floored` where whatever it holds may. `by-name` is
+    /// the name it is reached through and `key` that name's; both are "" for what a call hands back.
+    /// `callee` is what it is handed to, as `slot`, or ""; `behind` the method cast on it where it stands
+    /// in a container, or "". `quiet` says that a callee whose body was not checked changes nothing.
+    /// `handed` is the function handed over, or "": what that one hands back is what may be changed.
+    /// `within-task` is the task it is done in, or 0, and `frame` the body. `doer` is who does it, in
+    /// quotes, and `done-to` what it does it to; "" for one done by hand.
     Define object shared-change with (
-        the depth-term owned, the depth-term floored, the text by-name, the text key,
-        the text callee, the number slot, the fact quiet, the text behind,
-        the number within-task, the number line, the text does, the text attempt).
+        the series of text owned, the series of text floored, the text by-name, the text key,
+        the text callee, the number slot, the fact quiet, the text behind, the text handed,
+        the number within-task, the number frame, the number line, the text doer, the text done-to, the text attempt).
 
     /// What a parameter's key, or `one`'s, is given to: the body, and which it is there.
     Define object given-place with (the text body, the number slot).
@@ -28,8 +34,10 @@ Pull a book on collections.
     Define object changed-place with (the fact found, the depth-term place).
 
     /// What the rule keeps for the length of one check, each part a series or a map. A task is known by
-    /// its place in `tasks`. A name made before it has a number up to the one in `begins`, and nothing in it
-    /// can lead to one made after it.
+    /// its place in `tasks`. A name made before it has a number below the one in `begins`, and nothing in it
+    /// can lead to one made after it. `function-keys` are those of parameters that hold a function: what one
+    /// of those hands back may be new. `returns-owned` and `returns-floored` say, by a function's key, what
+    /// one that captured something hands back, and `made-at` the number of the last name made before its body.
     Define object share-book with (
         the series of shared-change noted,
         the map from text to given-place given-keys,
@@ -38,9 +46,16 @@ Pull a book on collections.
         the series of node tasks,
         the series of number begins,
         the series of number open-tasks,
+        the map from text to fact function-keys,
+        the map from text to number made-at,
+        the map from text to series of text returns-owned,
+        the map from text to series of text returns-floored,
         the map from text to fact changes-itself,
         the map from text to fact changes-within,
-        the map from text to series of text leads).
+        the map from text to fact surely-itself,
+        the map from text to fact surely-within,
+        the map from text to series of text leads,
+        the map from text to fact led-already).
 
     Bind share-book to fresh-share-book:
         Return a new share-book {
@@ -51,9 +66,16 @@ Pull a book on collections.
             the tasks a series of node,
             the begins a series of number,
             the open-tasks a series of number,
+            the function-keys a map from text to fact,
+            the made-at a map from text to number,
+            the returns-owned a map from text to series of text,
+            the returns-floored a map from text to series of text,
             the changes-itself a map from text to fact,
             the changes-within a map from text to fact,
-            the leads a map from text to series of text }.
+            the surely-itself a map from text to fact,
+            the surely-within a map from text to fact,
+            the leads a map from text to series of text,
+            the led-already a map from text to fact }.
     Done.
 
     // ── What is written down as a body is checked ─────────────────────────
@@ -61,12 +83,21 @@ Pull a book on collections.
     /// A task whose body is about to be checked.
     Bind void to open-task unto checker, given (the node statement):
         Insert statement into one's shares's tasks.
+        // A number of its own, so that what was made before it and what is made after it can be told apart.
+        Increment one's binding-count by 1.
         Insert one's binding-count into one's shares's begins.
         Insert the number of one's shares's tasks into one's shares's open-tasks.
     Done.
 
     Bind void to close-task unto checker:
         Remove the last from one's shares's open-tasks.
+    Done.
+
+    /// The task whose body is being checked, or 0.
+    Bind number to task-now unto checker:
+        Define count as the number of one's shares's open-tasks.
+        If count is 0, return 0.
+        Return item count of one's shares's open-tasks.
     Done.
 
     Bind fact to held-by-value, given (the node shape):
@@ -89,30 +120,32 @@ Pull a book on collections.
         Return a new changed-place { the found true, the place cast one's own-term on (reached, shape) }.
     Done.
 
-    Bind void to note-shared-change unto checker, given (the depth-term owned, the depth-term floored, the node reached,
-            the text callee, the number slot, the fact quiet, the text behind, the number at-row, the text does, the text attempt):
-        Define by-name as cast root-name on (reached).
+    /// `reached` is `none` for what no name reaches.
+    Bind void to note-shared-change unto checker, given (the series of text owned, the series of text floored, the node reached,
+            the text callee, the number slot, the fact quiet, the text behind, the text handed, the number at-row,
+            the text doer, the text done-to, the text attempt):
+        Define by-name as "".
+        If cast is-none on (reached) is false, the by-name becomes cast root-name on (reached).
         Define key as "".
         If by-name is not "", the key becomes cast one's depth-key on (by-name).
-        Define within-task as 0.
-        Define count as the number of one's shares's open-tasks.
-        If count is greater than 0, the within-task becomes item count of one's shares's open-tasks.
         Insert (a new shared-change { the owned owned, the floored floored, the by-name by-name, the key key,
-            the callee callee, the slot slot, the quiet quiet, the behind behind,
-            the within-task within-task, the line at-row, the does does, the attempt attempt }) into one's shares's noted.
+            the callee callee, the slot slot, the quiet quiet, the behind behind, the handed handed,
+            the within-task cast one's task-now, the frame one's store-now, the line at-row,
+            the doer doer, the done-to done-to, the attempt attempt }) into one's shares's noted.
     Done.
 
     /// `NoteShared`: something handed to a function, or what a method, a getter or a setter runs on.
-    Bind void or failure to note-shared unto checker, given (the node handed, the node shape, the text callee, the number slot,
-            the fact quiet, the text behind, the number at-row, the text does, the text attempt):
-        If shape's kind is not "ChannelType" and cast one's leads-to-container on (shape):
-            Cast one's note-shared-change on (cast one's own-term on (handed, shape), cast one's floor-term on (handed, shape), handed,
-                callee, slot, quiet, "", at-row, does, attempt).
+    Bind void or failure to note-shared unto checker, given (the node handed-over, the node shape, the text callee, the number slot,
+            the fact quiet, the text behind, the number at-row, the text doer, the text done-to, the text attempt):
+        If shape's kind is not "ChannelType" and shape's kind is not "FunctionType" and cast one's leads-to-container on (shape):
+            Cast one's note-shared-change on ((cast one's own-term on (handed-over, shape))'s keys, (cast one's floor-term on (handed-over, shape))'s keys,
+                handed-over, callee, slot, quiet, "", "", at-row, doer, done-to, attempt).
         Done.
         // An object in a series or a map is changed where it stands there, whatever it holds itself.
         If behind is not "" and cast held-by-value on (shape):
-            Define landing as cast one's place-changed on (handed) or pass the failure off.
-            If landing's found, cast one's note-shared-change on (landing's place, landing's place, handed, "", 0, false, behind, at-row, does, attempt).
+            Define landing as cast one's place-changed on (handed-over) or pass the failure off.
+            If landing's found, cast one's note-shared-change on (landing's place's keys, landing's place's keys, handed-over,
+                "", 0, false, behind, "", at-row, doer, done-to, attempt).
         Done.
     Done.
 
@@ -134,7 +167,7 @@ Pull a book on collections.
                 Define owner as cast one's setter-owner on (cast unquoted on (cast field-of on (shape, 1)), member).
                 If owner is not "":
                     Cast one's note-shared on (target, shape, cast setter-key on (owner, member), -1, true, "", at-row,
-                        "'{member}' may change the object it is set on", "set '{member}' inside a task") or pass the failure off.
+                        "'{member}'", "the object it is set on", "set '{member}' inside a task") or pass the failure off.
                 Done.
             Done.
         Done.
@@ -143,17 +176,47 @@ Pull a book on collections.
         Define name as cast root-name on (target).
         Define attempt as "change it inside a task".
         If name is not "", the attempt becomes "change '{name}' inside a task".
-        Cast one's note-shared-change on (landing's place, landing's place, target, "", 0, false, "", at-row, "", attempt).
+        Cast one's note-shared-change on (landing's place's keys, landing's place's keys, target, "", 0, false, "", "", at-row, "", "", attempt).
+    Done.
+
+    /// Who a cast calls, in quotes.
+    Bind text to shown-callee, given (the node callee):
+        If callee's kind is "VariableReference", return "'{cast unquoted on (cast field-of on (callee, 1))}'".
+        If callee's kind is "PossessiveAccess", return "'{cast unquoted on (cast field-of on (callee, 2))}'".
+        Return "this function".
+    Done.
+
+    Bind text to what-it-gives-back:
+        Return "what the function it is given hands back".
+    Done.
+
+    /// A function handed over in a cast: what it hands back of what it captured may be changed there.
+    Bind void to note-shared-pass unto checker, given (the node callee, the text callee-key, the number slot, the text handed, the number at-row):
+        Define shown as cast shown-callee on (callee).
+        Cast one's note-shared-change on (a series of text, a series of text, cast unknown-type, callee-key, slot, false, "", handed, at-row,
+            shown, cast what-it-gives-back, "hand a function to {shown} inside a task").
+    Done.
+
+    /// What a function that captured something hands back.
+    Bind void to note-shared-return unto checker, given (the text function-key, the node value, the node shape):
+        If (the entry for function-key in one's shares's returns-owned) is void:
+            In one's shares's returns-owned, the entry for function-key becomes a series of text.
+            In one's shares's returns-floored, the entry for function-key becomes a series of text.
+        Done.
+        Define owned as the entry for function-key in one's shares's returns-owned.
+        Define floored as the entry for function-key in one's shares's returns-floored.
+        If owned is not void:
+            For each key in (cast one's own-term on (value, shape))'s keys, repeat: Insert key into owned. Done.
+        Done.
+        If floored is not void:
+            For each key in (cast one's floor-term on (value, shape))'s keys, repeat: Insert key into floored. Done.
+        Done.
     Done.
 
     /// What a cast hands over, and what it runs on: `NoteSharedCall`. `behind` is the method's key, or "".
     Bind void or failure to note-shared-call unto checker, given (the node callee, the text callee-key, the series of node handed-args,
             the series of node shapes, the node receiver, the node receiver-type, the text behind, the number at-row):
-        Define called as "".
-        If callee's kind is "VariableReference", the called becomes cast unquoted on (cast field-of on (callee, 1)).
-        If callee's kind is "PossessiveAccess", the called becomes cast unquoted on (cast field-of on (callee, 2)).
-        Define shown as "'{called}'".
-        If called is "", the shown becomes "this function".
+        Define shown as cast shown-callee on (callee).
         // The bodies of a bundled book are not checked by this checker. None changes what it is given.
         Define quiet as false.
         If cast is-none on (receiver) is false:
@@ -166,23 +229,34 @@ Pull a book on collections.
         For each argument in handed-args, repeat:
             Increment place by 1.
             Define name as cast root-name on (argument).
-            Define attempt as "cast {shown} inside a task".
-            If name is not "", the attempt becomes "hand '{name}' to {shown} inside a task".
-            Cast one's note-shared on (argument, item place of shapes, callee-key, place - 1, quiet, "", at-row,
-                "{shown} may change what it is given", attempt) or pass the failure off.
+            Define relayed as false.
+            If argument's kind is "VariableReference", the relayed becomes cast one's function-parameter-frame on (name) is greater than 0.
+            If relayed:
+                // A function parameter handed on: whoever gives it one is asked what that hands back.
+                Define relayed-keys as a series with ("floor {cast one's depth-key on (name)}").
+                Cast one's note-shared-change on (relayed-keys, relayed-keys, cast unknown-type, callee-key, place - 1, false, "", "", at-row,
+                    shown, cast what-it-gives-back, "").
+            Done.
+            Otherwise:
+                Define attempt as "cast {shown} inside a task".
+                If name is not "", the attempt becomes "hand '{name}' to {shown} inside a task".
+                Cast one's note-shared on (argument, item place of shapes, callee-key, place - 1, quiet, "", at-row,
+                    shown, "what it is given", attempt) or pass the failure off.
+            Done.
         Done.
         If cast is-none on (receiver), return.
         Cast one's note-shared on (receiver, receiver-type, callee-key, -1, quiet, behind, at-row,
-            "{shown} may change what it is cast on", "cast {shown} inside a task") or pass the failure off.
+            shown, "what it is cast on", "cast {shown} inside a task") or pass the failure off.
     Done.
 
     /// An operator of the program's own, on its two operands. `named` is `<type> <operator> <type>`.
     Bind void or failure to note-shared-operands unto checker, given (the node said, the node left-shape, the node right-shape,
             the text named, the number at-row):
-        Define does as "'{named}' may change what it is given".
+        Define doer as "'{named}'".
+        Define done-to as "what it is given".
         Define attempt as "use '{named}' inside a task".
-        Cast one's note-shared on (cast field-of on (said, 1), left-shape, named, 0, true, "", at-row, does, attempt) or pass the failure off.
-        Cast one's note-shared on (cast field-of on (said, 3), right-shape, named, 1, true, "", at-row, does, attempt) or pass the failure off.
+        Cast one's note-shared on (cast field-of on (said, 1), left-shape, named, 0, true, "", at-row, doer, done-to, attempt) or pass the failure off.
+        Cast one's note-shared on (cast field-of on (said, 3), right-shape, named, 1, true, "", at-row, doer, done-to, attempt) or pass the failure off.
     Done.
 
     /// The names a body was given, as it ends: what each one's key is given to.
@@ -217,7 +291,8 @@ Pull a book on collections.
 
     Bind fact to made-outside unto checker, given (the text key, the number task-index):
         Define number-of-it as cast serial-of on (key).
-        Return number-of-it is greater than 0 and number-of-it is not greater than (item task-index of one's shares's begins).
+        Return number-of-it is greater than 0 and number-of-it is less than (item task-index of one's shares's begins)
+            and (the entry for key in one's shares's function-keys) is void.
     Done.
 
     /// Those of the keys not met before, and not of a name that is copied when it moves.
@@ -266,67 +341,237 @@ Pull a book on collections.
         Return "".
     Done.
 
-    /// The keys that say where a change lands, once what it is handed to is known; none for no change.
-    Bind series of text to landing-keys unto checker, given (the shared-change noted):
+    /// The keys that say where a change lands, once what it is handed to is known; none for no change. With
+    /// `surely`, only for a change that a body that was read makes.
+    Bind series of text to landing-keys unto checker, given (the shared-change noted, the fact surely):
         If noted's behind is not "":
-            If cast one's likely-changes-one on (noted's behind) or cast one's changes-what-it-runs-on on (noted's behind), return noted's owned's keys.
+            Define runs as false.
+            If surely, the runs becomes cast one's surely-changes-one on (noted's behind).
+            Otherwise, the runs becomes cast one's may-change-one on (noted's behind).
+            If runs, return noted's owned.
             Return a series of text.
         Done.
-        If noted's callee is "", return noted's owned's keys.
+        If noted's callee is "", return noted's owned.
         Define itself as false.
+        Define within as false.
+        Define every-one as true.
         For each body in cast one's behind-key on (noted's callee), repeat:
-            If noted's quiet is false and cast one's stores-known on (body) is false, return noted's floored's keys.
-            If (the entry for "{body}\t{noted's slot}" in one's shares's changes-within) is not void, return noted's floored's keys.
-            If (the entry for "{body}\t{noted's slot}" in one's shares's changes-itself) is not void, the itself becomes true.
+            Define mark as "{body}\t{noted's slot}".
+            Define does-itself as false.
+            Define does-within as false.
+            If noted's quiet is false and cast one's stores-known on (body) is false:
+                The does-itself becomes surely is false.
+                The does-within becomes surely is false.
+            Done.
+            Otherwise if surely:
+                The does-itself becomes (the entry for mark in one's shares's surely-itself) is not void.
+                The does-within becomes (the entry for mark in one's shares's surely-within) is not void.
+            Done.
+            Otherwise:
+                The does-itself becomes (the entry for mark in one's shares's changes-itself) is not void.
+                The does-within becomes (the entry for mark in one's shares's changes-within) is not void.
+            Done.
+            If does-itself, the itself becomes true.
+            If does-within, the within becomes true.
+            If does-itself is false and does-within is false, the every-one becomes false.
         Done.
-        If itself, return noted's owned's keys.
+        // Through an interface it is certain only when every method behind it does.
+        If surely and every-one is false, return a series of text.
+        Define owned as noted's owned.
+        Define floored as noted's floored.
+        If noted's handed is not "":
+            The owned becomes the entry for noted's handed in one's shares's returns-owned but void is a series of text.
+            The floored becomes the entry for noted's handed in one's shares's returns-floored but void is a series of text.
+        Done.
+        If within, return floored.
+        If itself, return owned.
         Return a series of text.
+    Done.
+
+    /// Whether one is news among what a key leads to.
+    Bind fact to lead unto checker, given (the text from-key, the text to-key):
+        If (the entry for "{from-key}\t{to-key}" in one's shares's led-already) is not void, return false.
+        In one's shares's led-already, the entry for "{from-key}\t{to-key}" becomes true.
+        If (the entry for from-key in one's shares's leads) is void, in one's shares's leads, the entry for from-key becomes a series of text.
+        Define led as the entry for from-key in one's shares's leads.
+        If led is not void, insert to-key into led.
+        Return true.
+    Done.
+
+    /// Every key these lead to, themselves included.
+    Bind series of text to all-led-to unto checker, given (the series of text keys):
+        Define met as a map from text to fact.
+        Define all-keys as a series of text.
+        Define here as cast one's unmet-keys on (keys, met).
+        While the number of here is greater than 0, repeat:
+            For each key in here, repeat: Insert key into all-keys. Done.
+            The here becomes cast one's unmet-keys on (cast one's led-to on (here), met).
+        Done.
+        Return all-keys.
+    Done.
+
+    /// The names a function captured, by their keys.
+    Bind map from text to text to captured-keys unto checker, given (the text function-key):
+        Define names as a map from text to text.
+        For each captured-one in (the entry for function-key in one's stores's captured-as) but void is (a series of captured-note), repeat:
+            In names, the entry for captured-one's key becomes captured-one's name.
+        Done.
+        Return names.
+    Done.
+
+    /// Whether some function captured something that leads to a container.
+    Bind fact to any-captures unto checker:
+        For each frame-index in one's stores's closed, repeat:
+            Define summary as (item frame-index of one's stores's frames)'s summary.
+            If summary is not "" and the number of ((the entry for summary in one's stores's captured-as) but void is (a series of captured-note)) is greater than 0, return true.
+        Done.
+        Return false.
     Done.
 
     /// Once every store has been judged: which of what it is given each body may change, itself or what it
     /// holds, to a fixed point. Asked for only by a task, by something permanent, and by a function that
     /// captured something.
     Bind void to settle-shared-changes unto checker:
-        Define wanted as the number of one's shares's tasks + the number of one's changes's frozen-casts + the number of one's changes's by-method.
-        If wanted is 0, return.
+        If the number of one's shares's tasks is 0 and the number of one's changes's frozen-casts is 0 and cast one's any-captures is false, return.
         For each bounding in one's stores's depth-bounds, repeat:
-            If bounding's sharing and the number of bounding's term's keys is greater than 0:
-                If (the entry for bounding's bounded in one's shares's leads) is void:
-                    In one's shares's leads, the entry for bounding's bounded becomes a series of text.
-                Done.
-                Define led as the entry for bounding's bounded in one's shares's leads.
-                If led is not void:
-                    For each key in bounding's term's keys, repeat: Insert key into led. Done.
+            If bounding's sharing:
+                For each key in bounding's term's keys, repeat: Define led-on as cast one's lead on (bounding's bounded, key). Done.
+            Done.
+        Done.
+        Cast one's settle-shared-returns.
+        For each surely in a series with (true, false), repeat:
+            Define grew as true.
+            While grew, repeat:
+                The grew becomes false.
+                For each noted in one's shares's noted, repeat:
+                    For each key in cast one's all-led-to on (cast one's landing-keys on (noted, surely)), repeat:
+                        Define holder as the entry for (cast base-key on (key)) in one's shares's given-keys.
+                        If holder is not void:
+                            If cast one's mark-changed on ("{holder's body}\t{holder's slot}", key starts with "own ", surely), the grew becomes true.
+                        Done.
+                    Done.
                 Done.
             Done.
+        Done.
+        // What a function changes of what it captured, through another name or a function it casts.
+        For each noted in one's shares's noted, repeat:
+            If noted's frame is greater than 0:
+                Define summary as (item (noted's frame) of one's stores's frames)'s summary.
+                If summary is not "":
+                    Define captured as cast one's captured-keys on (summary).
+                    If the size of captured is greater than 0, cast one's note-captured-change on (summary, captured, cast one's landing-keys on (noted, false)).
+                Done.
+            Done.
+        Done.
+    Done.
+
+    /// Marks that a body changes one of the things it is given; whether that was news.
+    Bind fact to mark-changed unto checker, given (the text mark, the fact itself, the fact surely):
+        If surely and itself:
+            If (the entry for mark in one's shares's surely-itself) is not void, return false.
+            In one's shares's surely-itself, the entry for mark becomes true.
+            Return true.
+        Done.
+        If surely:
+            If (the entry for mark in one's shares's surely-within) is not void, return false.
+            In one's shares's surely-within, the entry for mark becomes true.
+            Return true.
+        Done.
+        If itself:
+            If (the entry for mark in one's shares's changes-itself) is not void, return false.
+            In one's shares's changes-itself, the entry for mark becomes true.
+            Return true.
+        Done.
+        If (the entry for mark in one's shares's changes-within) is not void, return false.
+        In one's shares's changes-within, the entry for mark becomes true.
+        Return true.
+    Done.
+
+    /// The nearest names a function captured that these keys lead to: it changes those.
+    Bind void to note-captured-change unto checker, given (the text function-key, the map from text to text captured, the series of text keys):
+        Define met as a map from text to fact.
+        Define here as cast one's unmet-keys on (keys, met).
+        While the number of here is greater than 0, repeat:
+            Define hit as false.
+            For each key in here, repeat:
+                Define name as the entry for (cast base-key on (key)) in captured but void is "".
+                If name is not "":
+                    Define news as cast one's add-changed on (function-key, name).
+                    The hit becomes true.
+                Done.
+            Done.
+            If hit, return.
+            The here becomes cast one's unmet-keys on (cast one's led-to on (here), met).
+        Done.
+    Done.
+
+    /// What a function that captured something hands back, as far as the names it captured, and so what each
+    /// cast of it does. One may cast another, so to a fixed point.
+    /// ⚠ Not in a task, of a function made outside it: the task has its own copy of that and of what it
+    /// captured, and may change what it hands back (ruled 2026-12-17; fixture `task-changes-what-a-
+    /// captured-function-gives-back-legal`).
+    Bind void to settle-shared-returns unto checker:
+        Define functions as a series of text.
+        Define written-owned as a map from text to series of text.
+        Define written-floored as a map from text to series of text.
+        For each pair in one's shares's returns-owned, repeat:
+            Insert the key of pair into functions.
+            In written-owned, the entry for the key of pair becomes the value of pair.
+            In written-floored, the entry for the key of pair becomes the entry for the key of pair in one's shares's returns-floored but void is a series of text.
+        Done.
+        For each function-key in functions, repeat:
+            In one's shares's returns-owned, the entry for function-key becomes a series of text.
+            In one's shares's returns-floored, the entry for function-key becomes a series of text.
         Done.
         Define grew as true.
         While grew, repeat:
             The grew becomes false.
-            For each noted in one's shares's noted, repeat:
-                Define met as a map from text to fact.
-                Define here as cast one's unmet-keys on (cast one's landing-keys on (noted), met).
-                While the number of here is greater than 0, repeat:
-                    For each key in here, repeat:
-                        Define holder as the entry for (cast base-key on (key)) in one's shares's given-keys.
-                        If holder is not void:
-                            Define mark as "{holder's body}\t{holder's slot}".
-                            If key starts with "own ":
-                                If (the entry for mark in one's shares's changes-itself) is void:
-                                    In one's shares's changes-itself, the entry for mark becomes true.
-                                    The grew becomes true.
-                                Done.
-                            Done.
-                            Otherwise if (the entry for mark in one's shares's changes-within) is void:
-                                In one's shares's changes-within, the entry for mark becomes true.
-                                The grew becomes true.
-                            Done.
+            For each function-key in functions, repeat:
+                Define captured as cast one's captured-keys on (function-key).
+                If cast one's grow-returns on ((the entry for function-key in written-owned) but void is (a series of text), captured,
+                    (the entry for function-key in one's shares's returns-owned) but void is (a series of text)), the grew becomes true.
+                If cast one's grow-returns on ((the entry for function-key in written-floored) but void is (a series of text), captured,
+                    (the entry for function-key in one's shares's returns-floored) but void is (a series of text)), the grew becomes true.
+            Done.
+            Define note-index as 0.
+            For each cast-note in one's stores's cast-floor-notes, repeat:
+                Increment note-index by 1.
+                Define owned as the entry for cast-note's callee in one's shares's returns-owned.
+                If owned is not void:
+                    Define followed as cast-note's within-task is 0.
+                    If followed is false:
+                        The followed becomes ((the entry for cast-note's callee in one's shares's made-at) but void is 0)
+                            is not less than (item (cast-note's within-task) of one's shares's begins).
+                    Done.
+                    If followed:
+                        For each key in owned, repeat:
+                            If cast one's lead on ("own cast#{note-index}", key), the grew becomes true.
+                        Done.
+                        For each key in (the entry for cast-note's callee in one's shares's returns-floored) but void is (a series of text), repeat:
+                            If cast one's lead on ("floor cast#{note-index}", key), the grew becomes true.
                         Done.
                     Done.
-                    The here becomes cast one's unmet-keys on (cast one's led-to on (here), met).
                 Done.
             Done.
         Done.
+    Done.
+
+    /// Puts into `back` each captured key these lead to that is not there; whether there was one.
+    Bind fact to grow-returns unto checker, given (the series of text keys, the map from text to text captured, the series of text back):
+        Define grew as false.
+        For each key in cast one's all-led-to on (keys), repeat:
+            If (the entry for (cast base-key on (key)) in captured) is not void:
+                Define present as false.
+                For each held-key in back, repeat:
+                    If held-key is key, the present becomes true.
+                Done.
+                If present is false:
+                    Insert key into back.
+                    The grew becomes true.
+                Done.
+            Done.
+        Done.
+        Return grew.
     Done.
 
     /// Refuses the first change in a task, by its line, to something that another name outside the task
@@ -348,7 +593,7 @@ Pull a book on collections.
 
     /// What to say of one change in a task; or "" when nothing outside would look for it.
     Bind text to shared-refusal unto checker, given (the shared-change noted):
-        Define keys as cast one's landing-keys on (noted).
+        Define keys as cast one's landing-keys on (noted, false).
         If the number of keys is 0, return "".
         // What a permanent name holds is copied as it moves, in a task and out of one.
         If noted's key is not "" and (the entry for noted's key in one's shares's frozen-keys) is not void, return "".
@@ -356,14 +601,20 @@ Pull a book on collections.
         If noted's key is not "", the itself becomes cast one's made-outside on (noted's key, noted's within-task).
         Define besides as "".
         If itself, the besides becomes noted's key.
-        Define other as cast one's nearest-outside on (keys, noted's within-task, besides).
-        If other is not "", the other becomes item 1 of (other split by "@").
+        Define other-key as cast one's nearest-outside on (keys, noted's within-task, besides).
+        Define other as "".
+        If other-key is not "", the other becomes item 1 of (other-key split by "@").
         Define named as noted's by-name.
+        Define blamed as noted's key.
         Define why as "".
         If itself is false:
             If other is "", return "".
             The named becomes other.
+            The blamed becomes other-key.
             If noted's by-name is not "", the why becomes "'{noted's by-name}' is another name for it, or for something in it".
+        Done.
+        Otherwise if cast one's write-is-observable on ((item (noted's within-task) of one's shares's tasks), named):
+            The why becomes "".
         Done.
         Otherwise if other is not "":
             The why becomes "'{named}' is another name for '{other}', or for something in it".
@@ -372,12 +623,14 @@ Pull a book on collections.
             The why becomes "'{named}' was handed to this function from outside it".
             If named is "one", the why becomes "'one' is the object this was cast on".
         Done.
-        Otherwise if cast one's write-is-observable on ((item (noted's within-task) of one's shares's tasks), named) is false:
-            Return "".
+        Otherwise, return "".
+        // It is certain when what a body that was read changes is the very thing named.
+        Define verb as "may change".
+        For each key in cast one's all-led-to on (cast one's landing-keys on (noted, true)), repeat:
+            If cast base-key on (key) is blamed, the verb becomes "changes".
         Done.
-        Define verb as "changes".
-        If noted's does is not "", the verb becomes "may change".
-        Define because as noted's does.
+        Define because as "".
+        If noted's doer is not "", the because becomes "{noted's doer} {verb} {noted's done-to}".
         If because is not "" and why is not "", the because becomes "{because}, and {why}".
         Otherwise if why is not "", the because becomes why.
         If because is not "", the because becomes "{because}. ".

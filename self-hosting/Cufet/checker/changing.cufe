@@ -1,38 +1,32 @@
 /*  Which methods change `one`, so none is cast on something permanent, nor in a task on something
     made outside it — `TypeChecker.ChangesOne.cs` in `src/Interpreter/`, where the whole rule and
-    its reasons are written.
+    its reasons are written. A getter runs on its object as a method does, and is held to the same.
 
     A permanent value's contents are frozen, and a method cast on one runs on a copy: a method that
     changes `one` would change only the copy and lose it without a word, so the cast is refused. A
     task has its own copy of what it uses from outside, so the same is true there.
-    What a method changes is decided from its own body and its own type's other methods, never from
-    anything further away (ruled 2026-12-02). ⚠ PROVISIONAL: a method that only hands `one`'s
-    contents to a helper which only reads them is refused too.
+
+    Two halves. Here: the method writes into something that starts at `one`, or runs one that does on
+    it. In `sharing.cufe`: what `one` HOLDS is changed through another name for it, or by a function it
+    is handed to.
 */
 
 Pull a book on collections.
     /// What the rule keeps for the length of one check. Each part is a series or a map, so a copy
-    /// of the book still reaches the one set of them. A method is known by `<owner>'s <name>`.
-    /// `written` and `passed` are a method and a name it writes into, or hands to a call, as `<method>|<name>`;
-    /// the alias and sibling series are kept side by side, one entry each.
+    /// of the book still reaches the one set of them. A method is known by `<owner>'s <name>`, a getter
+    /// by `<owner>'s get <name>`. `writes` holds those that write into something that starts at `one`, and
+    /// `runners` and `run-keys`, one entry each side by side, what a method runs on `one` or on
+    /// something that starts at it.
     Define object change-book with (
         the map from text to fact known,
-        the map from text to fact written,
-        the map from text to fact passed,
-        the series of text alias-methods,
-        the series of text alias-names,
-        the series of text alias-roots,
-        the series of text sibling-callers,
-        the series of text sibling-callees,
-        the series of getter-read reads,
+        the map from text to fact writes,
+        the series of text runners,
+        the series of text run-keys,
         the series of changing-cast frozen-casts,
         the series of noted-cast by-method,
         the series of noted-cast in-tasks,
         the map from text to fact surely,
         the map from text to fact likely).
-
-    /// A getter read in a method's body from something that starts at `root`, other than `one` itself.
-    Define object getter-read with (the text method, the text root, the text getter).
 
     /// A method cast on something frozen, judged once every body is checked. `behind` is the method's
     /// key, `<owner>'s <name>`, or an interface's, as `method-depth-key` gives it.
@@ -50,14 +44,9 @@ Pull a book on collections.
     Bind change-book to fresh-change-book:
         Return a new change-book {
             the known a map from text to fact,
-            the written a map from text to fact,
-            the passed a map from text to fact,
-            the alias-methods a series of text,
-            the alias-names a series of text,
-            the alias-roots a series of text,
-            the sibling-callers a series of text,
-            the sibling-callees a series of text,
-            the reads a series of getter-read,
+            the writes a map from text to fact,
+            the runners a series of text,
+            the run-keys a series of text,
             the frozen-casts a series of changing-cast,
             the by-method a series of noted-cast,
             the in-tasks a series of noted-cast,
@@ -100,64 +89,33 @@ Pull a book on collections.
         The one's changing becomes outer-changing.
     Done.
 
-    /// A name the method being checked writes into (`writes`), or hands to a call.
-    Bind void to note-touched unto checker, given (the node said, the fact writes):
-        If one's changing is "", return.
-        Define name as cast root-name on (said).
-        If name is "", return.
-        If writes, in one's changes's written, the entry for "{one's changing}|{name}" becomes true.
-        Otherwise, in one's changes's passed, the entry for "{one's changing}|{name}" becomes true.
+    /// A write into something, inside the method being checked.
+    Bind void to note-write-in-method unto checker, given (the node target):
+        If one's changing is not "" and cast root-name on (target) is "one", in one's changes's writes, the entry for one's changing becomes true.
     Done.
 
-    /// `name` now holds `value`: shared with the name it starts from when it holds a container.
-    Bind void to note-alias unto checker, given (the text name, the node value, the node shape):
-        If one's changing is "" or name is "", return.
-        Define root as cast root-name on (value).
-        If root is "", return.
-        If cast one's copied-when-it-moves on (shape) is false, return.
-        Insert one's changing into one's changes's alias-methods.
-        Insert name into one's changes's alias-names.
-        Insert root into one's changes's alias-roots.
+    /// A method or a getter run on something, inside the method being checked. What a getter gives back
+    /// is no part of the object it is read from.
+    Bind void to note-run-in-method unto checker, given (the node standing, the text behind):
+        If one's changing is "" or behind is "" or cast root-name on (standing) is not "one", return.
+        If cast one's reads-through-getter on (standing, one's store-now), return.
+        For each method in cast one's behind-key on (behind), repeat:
+            Insert one's changing into one's changes's runners.
+            Insert method into one's changes's run-keys.
+        Done.
     Done.
 
-    /// A call checked: what it hands over, and, for a method cast on something frozen, the cast to
-    /// judge at the end. `receiver` is `none` for a call of a function; `shapes` are the types of
-    /// `handed-args`, one each. `behind` is the method's key, or "".
-    Bind void or failure to note-changes-at-call unto checker, given (the node said, the node callee, the series of node handed-args,
-            the series of node shapes, the node receiver, the text behind, the number at-row):
+    /// `NoteMethodCast`: a method cast, what it runs on, and, when that is frozen, the cast to judge at the
+    /// end. `receiver` is `none` for a call of a function. `behind` is the method's key, or "".
+    Bind void or failure to note-method-cast unto checker, given (the node said, the node callee, the node receiver,
+            the text behind, the number at-row):
+        If cast is-none on (receiver), return.
         Define member as "".
-        If cast is-none on (receiver) is false:
-            If callee's kind is "PossessiveAccess", the member becomes cast unquoted on (cast field-of on (callee, 2)).
-            Otherwise if callee's kind is "VariableReference", the member becomes cast unquoted on (cast field-of on (callee, 1)).
-        Done.
-
-        If one's changing is not "":
-            Define place as 0.
-            For each argument in handed-args, repeat:
-                Increment place by 1.
-                If cast one's copied-when-it-moves on (item place of shapes), cast one's note-touched on (argument, false).
-            Done.
-            Define sibling as false.
-            If member is not "" and receiver's kind is "VariableReference":
-                If cast unquoted on (cast field-of on (receiver, 1)) is "one":
-                    Define receiver-binding as cast one's look-up on ("one").
-                    If receiver-binding is not void:
-                        If receiver-binding's shape's kind is "ObjectType":
-                            Define own-type as cast unquoted on (cast field-of on (receiver-binding's shape, 1)).
-                            If cast one's method-type-of on (own-type, member) is not void:
-                                Insert one's changing into one's changes's sibling-callers.
-                                Insert cast change-key on (own-type, member) into one's changes's sibling-callees.
-                                The sibling becomes true.
-                            Done.
-                        Done.
-                    Done.
-                Done.
-            Done.
-            If sibling is false and cast is-none on (receiver) is false, cast one's note-touched on (receiver, false).
-        Done.
-
-        If member is "" or cast is-none on (receiver), return.
+        If callee's kind is "PossessiveAccess", the member becomes cast unquoted on (cast field-of on (callee, 2)).
+        Otherwise if callee's kind is "VariableReference", the member becomes cast unquoted on (cast field-of on (callee, 1)).
+        If member is "", return.
         Define receiver-type as cast one's infer on (receiver) or pass the failure off.
+        Cast one's note-run-in-method on (receiver, behind).
         // Which method runs on it, written where it is said: `gather-casts-on` reads it there.
         If behind is not "":
             If callee's kind is "PossessiveAccess", cast note on (callee, ":RunsOn", cast quoted on (behind)).
@@ -172,18 +130,11 @@ Pull a book on collections.
         Define reached as cast accessed on (said).
         Define at-row as cast number-of on (cast field-of on (said, 3)).
         Define behind as cast getter-key on (cast one's getter-owner on (cast unquoted on (cast field-of on (owner-type, 1)), getter), getter).
-        If one's changing is not "":
-            Define root as cast root-name on (reached).
-            If reached's kind is "VariableReference" and root is "one":
-                Insert one's changing into one's changes's sibling-callers.
-                Insert behind into one's changes's sibling-callees.
-            Done.
-            Otherwise if root is not "", insert (a new getter-read { the method one's changing, the root root, the getter behind }) into one's changes's reads.
-        Done.
+        Cast one's note-run-in-method on (reached, behind).
         Cast note on (said, ":RunsOn", cast quoted on (behind)).
         Cast one's note-on-frozen on (reached, getter, behind, at-row) or pass the failure off.
         Cast one's note-shared on (reached, owner-type, behind, -1, true, behind, at-row,
-            "'{getter}' may change what it is read from", "read '{getter}' inside a task") or pass the failure off.
+            "'{getter}'", "what it is read from", "read '{getter}' inside a task") or pass the failure off.
     Done.
 
     /// A method cast on something frozen, or a getter read from it, noted to be judged at the end.
@@ -235,66 +186,22 @@ Pull a book on collections.
         Done.
     Done.
 
-    /// `one`, and every name in a method that shares what it holds.
-    Bind map from text to fact to sharing-of, given (the change-book kept, the text method):
-        Define sharing as a map from text to fact.
-        In sharing, the entry for "one" becomes true.
-        Define grew as true.
-        While grew, repeat:
-            The grew becomes false.
-            Define index as 0.
-            For each alias-method in kept's alias-methods, repeat:
-                Increment index by 1.
-                If alias-method is method:
-                    Define alias as item index of kept's alias-names.
-                    If (the entry for (item index of kept's alias-roots) in sharing) is not void and (the entry for alias in sharing) is void:
-                        In sharing, the entry for alias becomes true.
-                        The grew becomes true.
-                    Done.
-                Done.
-            Done.
-        Done.
-        Return sharing.
-    Done.
-
-    /// Writes into what `one` holds — or, unless `only-writes`, hands it over — through any name that shares it.
-    Bind fact to changes-directly, given (the change-book kept, the text method, the fact only-writes):
-        For each pair in cast sharing-of on (kept, method), repeat:
-            If (the entry for "{method}|{the key of pair}" in kept's written) is not void, return true.
-            If only-writes is false and (the entry for "{method}|{the key of pair}" in kept's passed) is not void, return true.
-        Done.
-        Return false.
-    Done.
-
-    /// The methods that change `one` directly, or by casting a sibling that does — and, with
-    /// `unknown-changes`, a sibling never checked here. A getter counts only when it writes.
-    Bind map from text to fact to settled-changes, given (the change-book kept, the fact only-writes, the fact unknown-changes):
+    /// The methods that write into `one`, or run one that does on it or on something that starts at it —
+    /// and, with `unknown-changes`, one never checked here.
+    Bind map from text to fact to settled-changes, given (the change-book kept, the fact unknown-changes):
         Define changing-ones as a map from text to fact.
-        For each pair in kept's known, repeat:
-            Define writes-only as only-writes or cast is-getter-key on (the key of pair).
-            If cast changes-directly on (kept, the key of pair, writes-only), in changing-ones, the entry for (the key of pair) becomes true.
-        Done.
+        For each pair in kept's writes, repeat: In changing-ones, the entry for the key of pair becomes true. Done.
         Define grew as true.
         While grew, repeat:
             The grew becomes false.
             Define index as 0.
-            For each caller in kept's sibling-callers, repeat:
+            For each runner in kept's runners, repeat:
                 Increment index by 1.
-                Define sibling as item index of kept's sibling-callees.
-                If (the entry for caller in changing-ones) is void:
-                    If (the entry for sibling in changing-ones) is not void or (unknown-changes and (the entry for sibling in kept's known) is void):
-                        In changing-ones, the entry for caller becomes true.
+                Define run-key as item index of kept's run-keys.
+                If (the entry for runner in changing-ones) is void:
+                    If (the entry for run-key in changing-ones) is not void or (unknown-changes and (the entry for run-key in kept's known) is void):
+                        In changing-ones, the entry for runner becomes true.
                         The grew becomes true.
-                    Done.
-                Done.
-            Done.
-            For each reading in kept's reads, repeat:
-                If (the entry for reading's method in changing-ones) is void:
-                    If (the entry for reading's getter in changing-ones) is not void or (unknown-changes and (the entry for reading's getter in kept's known) is void):
-                        If (the entry for reading's root in cast sharing-of on (kept, reading's method)) is not void:
-                            In changing-ones, the entry for reading's method becomes true.
-                            The grew becomes true.
-                        Done.
                     Done.
                 Done.
             Done.
@@ -308,16 +215,13 @@ Pull a book on collections.
         Define kept as one's changes.
         If (the entry for "" in kept's surely) is not void, return.
         In kept's surely, the entry for "" becomes true.
-        For each pair in cast settled-changes on (kept, true, false), repeat: In kept's surely, the entry for the key of pair becomes true. Done.
-        For each pair in cast settled-changes on (kept, false, true), repeat: In kept's likely, the entry for the key of pair becomes true. Done.
+        For each pair in cast settled-changes on (kept, false), repeat: In kept's surely, the entry for the key of pair becomes true. Done.
+        For each pair in cast settled-changes on (kept, true), repeat: In kept's likely, the entry for the key of pair becomes true. Done.
     Done.
 
-    /// Whether a method may change `one`: one whose body was never checked here counts as changing.
-    /// Through an interface, whether one of the methods behind it may.
-    /// ⚠ Not yet of a getter that only hands `one`'s contents to a function. That one is followed, so
-    /// `Get total as number, cast add-up on (one's log).` is no change: `changes-what-it-runs-on` knows,
-    /// once it is settled what every function does with what it is given.
-    Bind fact to likely-changes-one unto checker, given (the text behind):
+    /// Whether a method writes into `one`: one whose body was never checked here counts as changing it.
+    /// Through an interface, whether one of the methods behind it does.
+    Bind fact to writes-into-one unto checker, given (the text behind):
         Cast one's settle-changes.
         For each method in cast one's behind-key on (behind), repeat:
             If (the entry for method in one's changes's likely) is not void or (the entry for method in one's changes's known) is void, return true.
@@ -325,27 +229,31 @@ Pull a book on collections.
         Return false.
     Done.
 
-    /// Whether a method or a getter may change what the object it runs on holds (`sharing.cufe`).
-    Bind fact to changes-what-it-runs-on unto checker, given (the text behind):
+    /// Whether a method may change `one`, or what it holds, by any way: known once it is settled what every
+    /// function does with what it is given (`sharing.cufe`).
+    Bind fact to may-change-one unto checker, given (the text behind):
+        If cast one's writes-into-one on (behind), return true.
         For each method in cast one's behind-key on (behind), repeat:
             If (the entry for "{method}\t-1" in one's shares's changes-itself) is not void or (the entry for "{method}\t-1" in one's shares's changes-within) is not void, return true.
         Done.
         Return false.
     Done.
 
-    /// Whether it does so for certain, by what it writes: whichever of the methods behind it is run.
+    /// Whether a cast changes `one` for certain: whichever of the methods behind it is run.
     Bind fact to surely-changes-one unto checker, given (the text behind):
         Cast one's settle-changes.
         For each method in cast one's behind-key on (behind), repeat:
-            If (the entry for method in one's changes's surely) is void, return false.
+            If (the entry for method in one's changes's surely) is void
+                    and (the entry for "{method}\t-1" in one's shares's surely-itself) is void
+                    and (the entry for "{method}\t-1" in one's shares's surely-within) is void, return false.
         Done.
         Return true.
     Done.
 
     /// Once every body is checked: refuses the first cast on something frozen of a method that
-    /// changes `one` — the first by its line, and on one line the first noted. A method whose body
-    /// was never checked here counts as changing. The words say it CHANGES `one` only when a body
-    /// writes into it; otherwise it MAY — the provisional part, and the words claim no more.
+    /// changes `one` — the first by its line, and on one line the first noted. The words say it CHANGES
+    /// it when a body that was read does; one that reaches a function or a method with no body to read MAY,
+    /// and the words claim no more.
     Bind void or failure to refuse-casts-that-change-frozen unto checker:
         Define kept as one's changes.
         If the number of kept's frozen-casts is 0, return.
@@ -353,7 +261,7 @@ Pull a book on collections.
         Define index as 0.
         For each frozen in kept's frozen-casts, repeat:
             Increment index by 1.
-            If cast one's likely-changes-one on (frozen's behind) or cast one's changes-what-it-runs-on on (frozen's behind):
+            If cast one's may-change-one on (frozen's behind):
                 If best is 0, the best becomes index.
                 Otherwise if frozen's line is less than (item best of kept's frozen-casts)'s line, the best becomes index.
             Done.
@@ -367,18 +275,9 @@ Pull a book on collections.
 
     // ── A method cast on something from outside the body ──────────────────
 
-    /// Whether what a method is cast on may be the name's value, or part of it. What starts at a name is
-    /// changed where it stands. Anything else — what a call hands back, one of two chosen — is a copy,
-    /// and shares only what it holds: nothing, when `harmless`.
-    Bind fact to runs-on, given (the node said, the text name, the fact harmless):
-        Define reached as cast access-root on (said).
-        If reached's kind is "VariableReference", return cast unquoted on (cast field-of on (reached, 1)) is name.
-        Return harmless is false and cast hands-over on (reached, name, false).
-    Done.
-
     /// `CastOn`: each method cast in a body on the name's value, or on part of it, and each getter read
     /// from it, in the order written — `Cast snack's bite.` and `Cast bite on (snack).` alike.
-    Bind void to gather-casts-on, given (the node tree, the text name, the fact harmless, the series of method-cast found):
+    Bind void to gather-casts-on, given (the node tree, the text name, the series of method-cast found):
         If tree's kind is "atom", return.
         Define kind as tree's kind.
         If kind is "CastExpression" or kind is "CastStatement" or kind is "PossessiveAccess" or kind is "RecordNamedAccess":
@@ -394,13 +293,13 @@ Pull a book on collections.
                     The method becomes cast unquoted on (cast field-of on (cast field-of on (tree, 1), 1)).
                     The standing becomes item 1 of (cast field-of on (tree, 2))'s children.
                 Done.
-                If cast runs-on on (standing, name, harmless):
+                If cast root-name on (standing) is name:
                     Insert (a new method-cast { the method method, the behind behind,
                         the line cast number-of on (cast field-of on (tree, 3)) }) into found.
                 Done.
             Done.
         Done.
-        For each child in tree's children, cast gather-casts-on on (child, name, harmless, found).
+        For each child in tree's children, cast gather-casts-on on (child, name, found).
     Done.
 
     /// The methods a body that has been checked casts on this name's value, or on part of it.
@@ -412,7 +311,7 @@ Pull a book on collections.
         If held is not void:
             If held's module, return found.
         Done.
-        Cast gather-casts-on on (body, name, (cast one's handing-of on (name))'s harmless, found).
+        Cast gather-casts-on on (body, name, found).
         Return found.
     Done.
 
@@ -449,8 +348,8 @@ Pull a book on collections.
             Define sooner as best is 0.
             If sooner is false, the sooner becomes noted's line is less than (item best of one's changes's in-tasks)'s line.
             If sooner:
-                // A getter that hands it on is judged with what is shared (`refuse-shared-changes-in-tasks`).
-                If cast one's likely-changes-one on (noted's behind) and cast one's write-is-observable on (noted's statement, noted's name), the best becomes index.
+                // One that changes only what `one` holds is judged with what is shared (`refuse-shared-changes-in-tasks`).
+                If cast one's writes-into-one on (noted's behind) and cast one's write-is-observable on (noted's statement, noted's name), the best becomes index.
             Done.
         Done.
         If best is 0, return.

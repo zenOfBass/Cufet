@@ -7037,9 +7037,13 @@ public class InterpreterTests
     [Theory]
     [InlineData("State t's grown.", "changes it")]
     [InlineData("State the grown of t.", "changes it")]
-    [InlineData("State t's fed.", "may change it")]
+    [InlineData("State t's fed.", "changes it")]
     [InlineData("State cast t's peek.", "changes it")]
-    [InlineData("State cast t's pry.", "may change it")]
+    [InlineData("State cast t's pry.", "changes it")]
+    // A function with no body to read may do anything with what it is given.
+    [InlineData("State cast t's hand-to on (put-in).", "may change it")]
+    [InlineData("Cast t's feed.", "changes it")]
+    [InlineData("Cast t's feed-again.", "changes it")]
     public void Permanent_GetterThatChangesOne_IsRefused(string read, string how)
     {
         var said = Assert.Throws<TypeException>(() => Run(Tally + read)).Message;
@@ -7050,6 +7054,10 @@ public class InterpreterTests
     [Theory]
     [InlineData("State t's total.", "1")]
     [InlineData("State cast t's look.", "2")]
+    // Refused as ones that "may change it" until 2026-12-31: a function handed what `one` holds is followed now.
+    [InlineData("State cast t's size.", "1")]
+    [InlineData("State cast t's size-again.", "1")]
+    [InlineData("State cast t's copy-size.", "2")]
     [InlineData("Define mine as t.\nState mine's grown.\nState mine's items.\nState t's items.", "1\n(1, 6)\n(1)")]
     public void Permanent_GetterThatOnlyReads_IsRead_AndACopyMayChange(string read, string says) =>
         Assert.Equal(says, Run(Tally + read).Trim().Replace("\r\n", "\n"));
@@ -7070,6 +7078,28 @@ public class InterpreterTests
             Bind number to peek, one's grown + 1.
             Bind number to pry, one's fed + 1.
             Bind number to look, one's total + 1.
+            Bind number to size, cast count-of on (one's items).
+            Bind number to size-again:
+                Define mine as one's items.
+                Return cast one's size + cast count-of on (mine) - cast one's size.
+            Done.
+            Bind number to copy-size:
+                Define mine as a series of number.
+                For each x in one's items, insert x into mine.
+                Cast put-in on (mine).
+                Return cast count-of on (mine).
+            Done.
+            Bind void to feed:
+                Cast put-in on (one's items).
+            Done.
+            Bind void to feed-again:
+                Define mine as one's items.
+                Cast put-in on (mine).
+            Done.
+            Bind number to hand-to, given (the void function h given (the series of number)):
+                Cast h on (one's items).
+                Return 1.
+            Done.
         Done.
         Bind void to put-in, given (the series of number s):
             Insert 9 into s.

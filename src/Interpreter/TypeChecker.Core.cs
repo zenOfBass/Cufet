@@ -623,6 +623,9 @@ public record TypeInfo(CufetType Type, IExpression EstablishingExpr, int Establi
     private static int _serials;
     /// <summary>The number the last one made was given.</summary>
     internal static int LastSerial => System.Threading.Volatile.Read(ref _serials);
+    /// <summary>A number of its own for something that is no name, so that what was made before it and what is
+    /// made after it can be told apart.</summary>
+    internal static int TakeSerial() => System.Threading.Interlocked.Increment(ref _serials);
 }
 
 // Line/Column point at the violation — the position the message's "Here on line N" sentence
@@ -3871,7 +3874,6 @@ public sealed partial class TypeChecker
                 "make a stash permanent",
                 "Define it without 'permanently'. For now this is refused because nothing has needed it; say so if you do.");
         if (define.Permanent && CopiedWhenItMoves(declared ?? type)) KeepOwnCopy(define.Value);
-        NoteAliasInMethod(define.Name, define.Value, declared ?? type);
         RequireRabbitForAddress(declared ?? type, define.Name, define.Line, define.Column);
         // Read before the name is bound: a shadow's value names the one it hides (O2).
         bool givesContainer = LeadsToContainer(declared ?? type);
@@ -3976,7 +3978,6 @@ public sealed partial class TypeChecker
 
         var rhsType = InferType(becomes.Value);
         if (rhsType == null) return null;
-        NoteAliasInMethod(becomes.Name, becomes.Value, rhsType);
 
         // A voidable value into a name that holds only present ones: say void, not "a new name".
         if (!IsAssignable(existing.Type, rhsType)

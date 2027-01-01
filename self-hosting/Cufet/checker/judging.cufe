@@ -1175,16 +1175,7 @@ Pull a book on collections.
             The plain-items becomes cast one's copied-when-it-moves on (cast field-of on (looped-type, 1)) is false
                 and cast one's copied-when-it-moves on (cast field-of on (looped-type, 2)) is false.
         Done.
-        If plain-items:
-            Cast read-in-place on (looped).
-        Done.
-        Otherwise:
-            Define aliased-as as "it".
-            If cast is-nothing on (cast field-of on (statement, 1)) is false:
-                The aliased-as becomes cast unquoted on (cast field-of on (statement, 1)).
-            Done.
-            Cast one's note-alias on (aliased-as, looped, looped-type).
-        Done.
+        If plain-items, cast read-in-place on (looped).
         Judge kind, where it is:
             "MapType":
                 Define entry-type as cast plain-type on ("MappingType").
@@ -1551,7 +1542,6 @@ Pull a book on collections.
                 "Define it without 'permanently'. For now this is refused because nothing has needed it; say so if you do.")).
         Done.
         If permanent and cast one's copied-when-it-moves on (kept), cast keep-own-copy on (value).
-        Cast one's note-alias on (name, value, kept).
         // An axiom is permanent whether or not it says so: nothing else could be its value. That is
         // a DECLARED axiom, or a name bound to one (`Define alias as answer.`) — as C# decides it.
         // ⚠ Not every value OF an axiom type: source filled at run time (`c-word on (…)`) is an
@@ -1588,7 +1578,7 @@ Pull a book on collections.
     /// freezes the contents as well as the name, so a body may read a permanent value because it
     /// cannot change (C#'s RefuseWriteIntoPermanent).
     Bind void or failure to refuse-write-into-permanent unto checker, given (the node statement, the node target):
-        Cast one's note-touched on (target, true).
+        Cast one's note-write-in-method on (target).
         Define place as the entry for statement's kind in cast line-places.
         If place is void, return.
         Define at-row as cast number-of on (cast field-of on (statement, place)).
@@ -1655,7 +1645,6 @@ Pull a book on collections.
 
         Define given-type as cast one's infer on (value) or pass the failure off.
         If given-type's kind is "none", return given-type.
-        Cast one's note-alias on (name, value, given-type).
 
         If cast assignable on (existing's shape, given-type) is false:
             If cast beyond-types on (given-type) or cast beyond-types on (existing's shape):

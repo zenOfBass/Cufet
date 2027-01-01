@@ -27,6 +27,8 @@ public sealed class StoreSummary
     internal bool Known { get; set; }
     /// <summary>The body reaches names from outside itself.</summary>
     internal bool Captures { get; set; }
+    /// <summary>The number of the last name made before its body was read.</summary>
+    internal int MadeAt { get; set; }
     /// <summary>The body reads a constant that is or holds a container, or casts something that does.</summary>
     internal bool UsesConstants { get; set; }
     /// <summary>Read as a value: cast where nothing says which function it is.</summary>
@@ -193,7 +195,9 @@ public sealed partial class TypeChecker
 
     private void NoteReturned(IExpression? value, CufetType? type)
     {
-        if (value != null && _storeFrame is { } frame && (type == null || LeadsToContainer(type))) frame.Returns.Add(value);
+        if (value == null || _storeFrame is not { } frame || type != null && !LeadsToContainer(type)) return;
+        frame.Returns.Add(value);
+        if (frame.Summary is { CapturedAs.Count: > 0 } function) NoteSharedReturn(function, value, type);
     }
     private readonly List<(StoreSummary Stores, string Name, int Line, int Column)> _functionValues = [];
     // A function PARAMETER read as a value. Taken back off when the read turns out to be a plain
@@ -255,6 +259,7 @@ public sealed partial class TypeChecker
         {
             summary.DefinedIn = _storeFrame;
             summary.Captures  = captured.Count > 0;
+            summary.MadeAt    = TypeInfo.LastSerial;
             foreach (var name in NamesIn(body).Order(StringComparer.Ordinal))
                 if (captured.TryGetValue(name, out int place) && TryLookup(name, out var info)
                     && LeadsToContainer(info!.Type) && DepthKey(name) is { } key)
@@ -573,7 +578,7 @@ public sealed partial class TypeChecker
         int line, int col, IExpression function, string? filled, CastExpression? cast = null)
     {
         var types = args.Select(InferType).ToList();
-        NoteChangesAtCall(args, types, receiver, function, filled, line, col);
+        NoteMethodCast(receiver, function, filled, line, col);
         var castFloor = NoteCallFloors(callee, args, types, receiver, function, out var parts);
         NoteSharedCall(callee.Stores, args, types, receiver, function, line, col);
         var note = new CallNote
@@ -624,6 +629,7 @@ public sealed partial class TypeChecker
             else
                 continue;
             note.Passes.Add((i, handed.Stores));
+            NoteSharedPass(callee.Stores, i, handed.Stores, function, line, col);
         }
         return castFloor;
     }
@@ -947,8 +953,8 @@ public sealed partial class TypeChecker
     /// <summary>A place outside a body that something can be changed in: not a constant.</summary>
     private static bool IsShared(int place) => IsOuter(place) && place != ConstantIndex;
 
-    /// <summary>What a body changes of what it captured, beyond the names it changes by hand: through a
-    /// function it casts or hands on, and through a name of its own that leads there.</summary>
+    /// <summary>What a body changes of what it captured through a function that captured it too, which it casts
+    /// or hands on. What it does itself is known already (NoteChanged, SettleSharedChanges).</summary>
     private bool GrowChanged(StoreFrame frame, StoreSummary own)
     {
         if (frame.Captured.Count == 0) return false;
@@ -965,18 +971,6 @@ public sealed partial class TypeChecker
                             grew |= own.Changed.Add(name);
                         else if (locals.TryGetValue(name, out var its) && frame.Leading.Contains(name) && its.Any(IsShared))
                             grew |= own.Changed.Add(NameAt(own, its) ?? name);
-        foreach (var name in locals.Keys.Order(StringComparer.Ordinal))
-        {
-            if (frame.Captured.ContainsKey(name) || frame.ParamIdx.ContainsKey(name) || !frame.Leading.Contains(name)) continue;
-            var held = frame.Holds != null && frame.Holds.TryGetValue(name, out var inside) ? inside : [];
-            bool byMethod = (locals[name].Any(IsShared) || held.Any(IsShared))
-                         && frame.Calls.Any(call => call.Receiver != null)
-                         && MethodsCastOn(frame.Body, name).Any(cast => cast.Behind.Any(MayChangeWhatItRunsOn));
-            var reached = locals[name].Any(IsShared) && (byMethod || TaskCaptures.MayMutateInPlace(frame.Body, name, HandingOf(name))) ? locals[name]
-                        : held.Any(IsShared) && (byMethod || TaskCaptures.MayMutateWithin(frame.Body, name, HandingOf(name))) ? held : null;
-            if (reached == null) continue;
-            grew |= own.Changed.Add(NameAt(own, reached) ?? name);
-        }
         return grew;
     }
 
@@ -1010,9 +1004,6 @@ public sealed partial class TypeChecker
             // A function parameter read as a value and not simply handed on is kept somewhere.
             foreach (var (owner, parameter, _, _) in _parameterValues) { owner.Wild.Add(parameter); owner.Tasked.Add(parameter); }
 
-            SettleChanges();
-            foreach (var (function, name, cast) in _changedByMethod)
-                if (cast.Behind.Any(LikelyChangesOne)) function.Changed.Add(name);
 
             // What each body stores, to a fixed point: a function that hands its parameter on to
             // one that stores into it stores into it too. The same for a function parameter handed
@@ -1033,7 +1024,6 @@ public sealed partial class TypeChecker
                 foreach (var frame in _storeFrames)
                 {
                     if (frame.Summary is not { } summary) continue;
-                    changed |= GrowChanged(frame, summary);
                     if (frame.Returns.Count > 0)
                     {
                         Trace(frame);
@@ -1079,12 +1069,11 @@ public sealed partial class TypeChecker
             }
 
             JudgeFloorStores();
+            SettleChanges();
             SettleSharedChanges();
-            // A getter that hands what it runs on to a function is known by now to change it, or not.
-            bool more = false;
             foreach (var (function, name, cast) in _changedByMethod)
-                if (cast.Behind.Any(ChangesWhatItRunsOn)) more |= function.Changed.Add(name);
-            while (more)
+                if (cast.Behind.Any(MayChangeOne)) function.Changed.Add(name);
+            for (bool more = true; more;)
             {
                 more = false;
                 foreach (var frame in _storeFrames)
@@ -1107,6 +1096,8 @@ public sealed partial class TypeChecker
             _givenKeys.Clear();
             _frozenKeys.Clear();
             _leadsTo.Clear();
+            _functionKeys.Clear();
+            _returnKeys.Clear();
             _depthStarts.Clear();
             _depthBounds.Clear();
             _splitFields.Clear();
@@ -1359,7 +1350,10 @@ public sealed partial class TypeChecker
 
     private sealed record FloorStore(int Upper, DepthTerm Limit, int Line, int Column, string Action);
     private sealed record CastPart(int Position, string? Key, bool Exact, DepthTerm Term);
-    private sealed record CastFloorNote(StoreSummary Callee, List<CastPart> Parts, int Depth, string Result, bool Named);
+    /// <param name="Asked">The key of the function parameter it casts, or null.</param>
+    /// <param name="InTask">The task it is in, or null.</param>
+    private sealed record CastFloorNote(StoreSummary Callee, List<CastPart> Parts, int Depth, string Result, bool Named,
+                                        string? Asked, OpenTask? InTask);
 
     private readonly Dictionary<string, int> _depthStarts = new(StringComparer.Ordinal);
     // `Shares` is false for one that says how deep something lies and not what it is: what a permanent
@@ -1384,6 +1378,7 @@ public sealed partial class TypeChecker
         if (!TryLookup(name, out var info)) return null;
         string key = $"{name}@{info!.Serial}";
         if (info.Permanent && !info.IsParameter) _frozenKeys.Add(key);
+        if (info.IsParameter && info.Type is FunctionType) _functionKeys.Add(key);
         _depthStarts.TryAdd(key, StartDepth(name, info));
         return key;
     }
@@ -1691,7 +1686,9 @@ public sealed partial class TypeChecker
         // A name of its own for what it hands back, bounded once it is known what that can reach.
         string result = $"cast#{_castFloorNotes.Count}";
         _depthStarts[result] = _rabbitDepth;
-        _castFloorNotes.Add(new CastFloorNote(callee.Stores, parts, _rabbitDepth, result, named));
+        _castFloorNotes.Add(new CastFloorNote(callee.Stores, parts, _rabbitDepth, result, named,
+            function is VariableReference asked && FunctionParameter(asked.Name) != null ? DepthKey(asked.Name) : null,
+            _openTasks.LastOrDefault()));
         return DepthTerm.Ref("floor " + result);
     }
 
@@ -1768,26 +1765,27 @@ public sealed partial class TypeChecker
     private void BoundResult(CastFloorNote note)
     {
         string own = "own " + note.Result, floor = "floor " + note.Result;
+        bool known = StoresKnown(note.Callee);
+        var reaches = known ? PlacesOf(note.Callee, summary => summary.Reaches) : [];
+        var handsBack = known ? PlacesOf(note.Callee, summary => summary.HandsBack) : [];
+        // One with no name to say which it is may hand back anything from outside: as low as can be. What it
+        // shares with what it is given is said all the same (TypeChecker.Sharing).
         if (!note.Named)
         {
             Bound(own, DepthTerm.Of(0));
             Bound(floor, DepthTerm.Of(0));
-            // Already as low as can be: these only say what it may share.
-            foreach (var part in note.Parts)
-            {
-                Bound(own, part.Term);
-                Bound(floor, part.Term);
-            }
-            return;
         }
-        bool known = StoresKnown(note.Callee);
-        var reaches = known ? PlacesOf(note.Callee, summary => summary.Reaches) : [];
-        var handsBack = known ? PlacesOf(note.Callee, summary => summary.HandsBack) : [];
+        if (note.Asked is { } parameter)
+        {
+            Bound(own, DepthTerm.Ref("floor " + parameter));
+            Bound(floor, DepthTerm.Ref("floor " + parameter));
+        }
         foreach (var part in note.Parts)
         {
             if (!known || reaches.Contains(part.Position)) Bound(floor, part.Term);
             if (!known || handsBack.Contains(part.Position)) Bound(own, part.Term);
         }
+        if (!note.Named) return;
         if (reaches.Any(IsOuter)) Bound(floor, DepthTerm.Of(0));
         if (handsBack.Any(IsOuter)) Bound(own, DepthTerm.Of(0));
     }

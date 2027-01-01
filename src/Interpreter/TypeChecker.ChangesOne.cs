@@ -1,38 +1,30 @@
 namespace Cufet.Interpreter;
 
 /// <summary>Which methods change `one`, so none is cast on something permanent, nor in a task on something
-/// made outside it.</summary>
+/// made outside it. A getter runs on its object as a method does, and is held to the same.</summary>
 /// <remarks>
 /// ★ A permanent value's contents are frozen (2026-12-01), and a method cast on one runs on a COPY
 /// (see VariableReference.CopiedOut). A method that changes `one` would change only that copy and
 /// lose the change without a word, so the cast is refused instead. A task has its own copy of what it
 /// uses from outside, so the same is true there (2026-12-31).
 ///
-/// "Changes `one`" is decided from the method's own body and its own type's other methods, never
-/// from anything further away (ruled 2026-12-02, "1b"). A method changes `one` when its body
-///   • writes into anything that starts at `one`, or at a name that shares what `one` holds;
-///   • hands `one`, or anything of `one`'s holding a container, to a call — a function, or a method
-///     cast on something of `one`'s; or
-///   • casts another method of its own type on `one` itself, and THAT method changes `one`.
+/// Two halves. HERE: the method writes into something that starts at `one`, or runs one that does on
+/// `one` or on something that starts at it. In TypeChecker.Sharing: what `one` HOLDS and other names may
+/// share, a series or a map, is changed through another name for it or by a function it is handed to.
 /// A method whose body was never checked here counts as changing.
 ///
-/// ⚠ PROVISIONAL, on purpose: a method that only hands `one`'s contents to a helper which only
-/// READS them is refused too. Following each call into its callee would accept it, but would make
-/// a call's verdict depend on code anywhere in the program. Measured 2026-12-02 over examples/ and
-/// self-hosting/: 563 of 918 methods count as changing, against 559 for following every call, and
-/// no program cast any method on a permanent value. Widening it later refuses nothing that passes
-/// today; say so if a real program needs it.
+/// ★ Until 2026-12-31 handing what `one` holds to any function counted as changing it (ruled 2026-12-02,
+/// "1b": following each call would have been a second analysis, and nothing had asked for one). The
+/// region rules' own answers are followed now, so one that only hands it to a reader is accepted.
 /// </remarks>
 public sealed partial class TypeChecker
 {
     private sealed class ChangeFacts
     {
-        public readonly HashSet<string> Written = new(StringComparer.Ordinal);
-        public readonly HashSet<string> Passed = new(StringComparer.Ordinal);
-        public readonly List<(string Name, string Root)> Aliases = new();
-        public readonly HashSet<string> Siblings = new(StringComparer.Ordinal);
-        /// <summary>Getters read from something that starts at `Root`, other than `one` itself.</summary>
-        public readonly HashSet<(string Root, string Getter)> Reads = [];
+        /// <summary>It writes into something that starts at `one`.</summary>
+        public bool Writes;
+        /// <summary>What it runs on `one`, or on something that starts at it.</summary>
+        public readonly HashSet<string> Runs = new(StringComparer.Ordinal);
     }
 
     private sealed record ChangingCast(
@@ -60,7 +52,6 @@ public sealed partial class TypeChecker
 
     private static string MethodKey(string owner, string method) => $"{owner}'s {method}";
     private static string GetterKey(string owner, string getter) => $"{owner}'s get {getter}";
-    private static bool IsGetterKey(string key) => key.Contains("'s get ", StringComparison.Ordinal);
     private static string SetterKey(string owner, string setter) => $"{owner}'s set {setter}";
 
     /// <summary>The type a member is written in: this one, or the one it is taken from.</summary>
@@ -88,39 +79,25 @@ public sealed partial class TypeChecker
     /// <summary>A write into <paramref name="target"/>, inside the method being checked.</summary>
     private void NoteWriteInMethod(IExpression target)
     {
-        if (Changing is { } facts && AccessRoot(target) is VariableReference root) facts.Written.Add(root.Name);
+        if (Changing is { } facts && AccessRoot(target) is VariableReference { Name: "one" }) facts.Writes = true;
     }
 
-    /// <summary><paramref name="name"/> now holds <paramref name="value"/>: shared with its root when it holds a container.</summary>
-    private void NoteAliasInMethod(string? name, IExpression value, CufetType? type)
+    /// <summary>A method or a getter run on something, inside the method being checked. What a getter gives
+    /// back is no part of the object it is read from.</summary>
+    private void NoteRunInMethod(IExpression on, List<string> behind)
     {
-        if (name != null && Changing is { } facts && AccessRoot(value) is VariableReference root && CopiedWhenItMoves(type))
-            facts.Aliases.Add((name, root.Name));
+        if (Changing is { } facts && AccessRoot(on) is VariableReference { Name: "one" } && !ReadsThroughGetter(on))
+            facts.Runs.UnionWith(behind);
     }
 
-    /// <summary>A call checked: what it hands over, and, for a method on something frozen, the cast to judge at the end.</summary>
-    private void NoteChangesAtCall(IReadOnlyList<IExpression> args, IReadOnlyList<CufetType?> types,
-                                   IExpression? receiver, IExpression function, string? filled, int line, int column)
+    /// <summary>A method cast: what it runs on, and, when that is frozen, the cast to judge at the end.</summary>
+    private void NoteMethodCast(IExpression? receiver, IExpression function, string? filled, int line, int column)
     {
-        string? member = receiver is null ? null
-            : function switch { PossessiveAccess pa => pa.Member, VariableReference vr => vr.Name, _ => null };
-
-        if (Changing is { } facts)
-        {
-            for (int i = 0; i < args.Count; i++)
-                if (AccessRoot(args[i]) is VariableReference root && CopiedWhenItMoves(types[i]))
-                    facts.Passed.Add(root.Name);
-            if (receiver is VariableReference { Name: "one" } && member != null
-                && TryLookup("one", out var self) && self!.Type is ObjectType selfType
-                && FindMethodInOtOrPromoted(selfType, member) is not null)
-                facts.Siblings.Add(MethodKey(selfType.Name, member));
-            else if (receiver != null && AccessRoot(receiver) is VariableReference root)
-                facts.Passed.Add(root.Name);
-        }
-
+        string? member = function switch { PossessiveAccess pa => pa.Member, VariableReference vr => vr.Name, _ => null };
         if (member == null || receiver == null) return;
         var on = InferType(receiver);
         var behind = MethodsBehind(on, filled ?? member);
+        NoteRunInMethod(receiver, behind);
         if (on is InterfaceType || MemberOwnerType(on) is ObjectType) _castOn[receiver] = (member, behind, false);
         if (MemberOwnerType(on) is ObjectType && FrozenReceiver(receiver, member) is { } frozen)
             _castsOnFrozen.Add(frozen with { Behind = behind, Line = line, Column = column });
@@ -134,21 +111,16 @@ public sealed partial class TypeChecker
     private void NoteGetterRead(IExpression on, ObjectType owner, string getter, int line, int column)
     {
         List<string> behind = [GetterKey(TypeWriting(owner, of => of.Getters.Any(g => g.GetterName == getter)), getter)];
-        if (Changing is { } facts)
-        {
-            if (on is VariableReference { Name: "one" }) facts.Siblings.Add(behind[0]);
-            else if (AccessRoot(on) is VariableReference root) facts.Reads.Add((root.Name, behind[0]));
-        }
+        NoteRunInMethod(on, behind);
         _castOn[on] = (getter, behind, true);
         if (FrozenReceiver(on, getter, reads: true) is { } frozen)
             _castsOnFrozen.Add(frozen with { Behind = behind, Line = line, Column = column });
-        NoteShared(on, owner, behind, ReceiverDepthIndex, behind, line, column,
-                   $"'{getter}' may change what it is read from", $"read '{getter}' inside a task");
+        NoteShared(on, owner, behind, ReceiverDepthIndex, behind, line, column, $"'{getter}'", "what it is read from", $"read '{getter}' inside a task");
     }
 
     /// <summary>The methods a body that has been checked casts on this name's value, or on part of it.</summary>
     private List<MethodCast> MethodsCastOn(IReadOnlyList<IStatement> body, string name) =>
-        [.. TaskCaptures.CastOn(body, name, HandingOf(name))
+        [.. TaskCaptures.CastOn(body, name, _castOn.ContainsKey)
             .Select(cast => new MethodCast(_castOn[cast.On].Method, _castOn[cast.On].Behind, _castOn[cast.On].Reads, cast.Line, cast.Column))];
 
     /// <summary>What to say when a method that changes `one` is cast on <paramref name="receiver"/>; null when it is not frozen.</summary>
@@ -186,38 +158,36 @@ public sealed partial class TypeChecker
         return null;
     }
 
-    /// <summary>Whether a method may change `one`: one whose body was never checked here counts as changing.</summary>
-    /// <remarks>⚠ Not yet of a getter that only hands `one`'s contents to a function. That one is followed, so
-    /// `Get total as number, cast add-up on (one's log).` is no change: see MayChangeWhatItRunsOn.</remarks>
-    private bool LikelyChangesOne(string method) => _likelyChanging.Contains(method) || !_changeFacts.ContainsKey(method);
+    /// <summary>Whether a method writes into `one`: one whose body was never checked here counts as changing it.</summary>
+    private bool WritesIntoOne(string method) => _likelyChanging.Contains(method) || !_changeFacts.ContainsKey(method);
 
-    /// <summary>The same, once it is settled what every function does with what it is given.</summary>
-    private bool MayChangeWhatItRunsOn(string method) => LikelyChangesOne(method) || ChangesWhatItRunsOn(method);
+    /// <summary>Whether a method may change `one`, or what it holds, by any way: known once it is settled what
+    /// every function does with what it is given.</summary>
+    private bool MayChangeOne(string method) => WritesIntoOne(method) || ChangesWhatItRunsOn(method, surely: false);
 
     /// <summary>Whether a cast changes `one` for certain: whichever of the methods it may reach is run.</summary>
-    private bool SurelyChangesOne(List<string> behind) => behind.All(_surelyChanging.Contains);
+    private bool SurelyChangesOne(List<string> behind) =>
+        behind.All(method => _surelyChanging.Contains(method) || ChangesWhatItRunsOn(method, surely: true));
 
-    /// <summary>Every body has been checked, so which methods change `one` is known.</summary>
+    /// <summary>Every body has been checked, so which methods write into `one` is known.</summary>
     private void SettleChanges()
     {
         if (_castOn.Count == 0) return;
-        _surelyChanging = Settle((_, facts) => facts.Written.Overlaps(Sharing(facts)), unknownChanges: false);
-        _likelyChanging = Settle((key, facts) => facts.Written.Overlaps(Sharing(facts))
-                                             || !IsGetterKey(key) && facts.Passed.Overlaps(Sharing(facts)), unknownChanges: true);
+        _surelyChanging = Settle(unknownChanges: false);
+        _likelyChanging = Settle(unknownChanges: true);
     }
 
     /// <summary>Once every body is checked: refuses the first cast on something frozen of a method that changes `one`.</summary>
     /// <remarks>
     /// The first by its line, whatever order the bodies were checked in; on one line, the first noted.
-    /// The refusal says the method CHANGES `one` only when its body, or a sibling's it casts, writes
-    /// into it; one that only hands `one`'s contents to a call, or reaches a method never checked
-    /// here, MAY change it — that is the provisional part, and the words do not claim more.
+    /// The refusal says the method CHANGES it when a body that was read does; one that reaches a function
+    /// or a method with no body to read MAY change it, and the words do not claim more.
     /// </remarks>
     private void RefuseCastsThatChangeFrozen()
     {
         if (_castsOnFrozen.Count == 0) return;
         SettleChanges();
-        var first = _castsOnFrozen.Where(cast => cast.Behind.Any(MayChangeWhatItRunsOn))
+        var first = _castsOnFrozen.Where(cast => cast.Behind.Any(MayChangeOne))
             .OrderBy(cast => cast.Line).FirstOrDefault();
         if (first != null)
             throw TypeError(first.Message + (SurelyChangesOne(first.Behind) ? " changes it" : " may change it"),
@@ -230,8 +200,8 @@ public sealed partial class TypeChecker
     {
         foreach (var (task, name, cast) in _castsInTasks.OrderBy(noted => noted.Cast.Line))
         {
-            // A getter that hands it on is judged with what is shared (RefuseSharedChangesInTasks).
-            if (!cast.Behind.Any(LikelyChangesOne)) continue;
+            // One that changes only what `one` holds is judged with what is shared (RefuseSharedChangesInTasks).
+            if (!cast.Behind.Any(WritesIntoOne)) continue;
             bool surely = SurelyChangesOne(cast.Behind);
             if (TaskCaptures.WriteIsObservable(_wholeProgram, task.Body, name))
                 throw TypeError(
@@ -246,34 +216,18 @@ public sealed partial class TypeChecker
         }
     }
 
-    /// <summary>The methods that change `one` by <paramref name="directly"/>, or by casting a sibling that does.</summary>
-    private HashSet<string> Settle(Func<string, ChangeFacts, bool> directly, bool unknownChanges)
+    /// <summary>The methods that write into `one`, or run one that does on it or on something that starts at it.</summary>
+    private HashSet<string> Settle(bool unknownChanges)
     {
         var changes = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (key, facts) in _changeFacts)
-            if (directly(key, facts)) changes.Add(key);
         for (bool grew = true; grew; )
         {
             grew = false;
             foreach (var (key, facts) in _changeFacts)
                 if (!changes.Contains(key)
-                    && facts.Siblings.Concat(facts.Reads.Where(read => Sharing(facts).Contains(read.Root)).Select(read => read.Getter))
-                        .Any(s => changes.Contains(s) || (unknownChanges && !_changeFacts.ContainsKey(s))))
+                    && (facts.Writes || facts.Runs.Any(run => changes.Contains(run) || (unknownChanges && !_changeFacts.ContainsKey(run)))))
                     grew = changes.Add(key) | grew;
         }
         return changes;
-    }
-
-    /// <summary>`one`, and every name in the method that shares what it holds.</summary>
-    private static HashSet<string> Sharing(ChangeFacts facts)
-    {
-        var sharing = new HashSet<string>(StringComparer.Ordinal) { "one" };
-        for (bool grew = true; grew; )
-        {
-            grew = false;
-            foreach (var (name, root) in facts.Aliases)
-                if (sharing.Contains(root)) grew = sharing.Add(name) | grew;
-        }
-        return sharing;
     }
 }

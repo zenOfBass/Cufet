@@ -202,43 +202,20 @@ public static class TaskCaptures
             Visit(prop.GetValue(node));
     }
 
-    /// <summary>The same, for something the name's value HOLDS, and not for that value itself.</summary>
-    public static bool MayMutateWithin(object? node, string name, Handing? handing = null) =>
-        MayMutate(node, name, within: true, handing: handing);
-
-    /// <summary>The same, when giving the NAME another value is no change to what it led to.</summary>
-    public static bool MayMutateInPlace(object? node, string name, Handing? handing = null) =>
-        MayMutate(node, name, rebinding: false, handing: handing);
-
-    /// <summary>What is known of the values a body hands to functions, once it has been checked.</summary>
-    /// <remarks>
-    /// ★ A function gets a number, a text, or an object of nothing but those, as a copy: it can change
-    /// nothing outside itself. Judged by the NAME alone, `cast double on (hops)` in a task was refused
-    /// as changing `hops`, and `cast fill on (water)` as changing a channel (2026-12-30).
-    /// </remarks>
-    /// <param name="Harmless">Nothing a function is handed of this name can be changed through it.</param>
-    /// <param name="OnlyLooked">This read hands on nothing that could be changed: `scores` in `item 1 of scores`.</param>
-    /// <param name="IsReceiver">A method is cast ON this, and changes it in place: judged by that method (<see cref="CastOn"/>).</param>
-    public sealed record Handing(bool Harmless, Func<IExpression, bool> OnlyLooked, Func<IExpression, bool> IsReceiver);
-
-    /// <summary>Each method cast in a body on the name's value, or on part of it, and each getter read from it,
+    /// <summary>Each method cast in a body on this name's value, or on part of it, and each getter read from it,
     /// in the order written.</summary>
     /// <remarks>
     /// ★ Both ways of writing one: `Cast snack's bite.` and `Cast bite on (snack).` Only the second was
     /// looked at until 2026-12-31, and was refused in a task whatever the method did, while the first
     /// was let through and what it changed was lost.
     /// </remarks>
-    public static List<(IExpression On, int Line, int Column)> CastOn(object? body, string name, Handing handing)
+    /// <param name="runsOn">Whether a method or a getter of the program's runs on this.</param>
+    public static List<(IExpression On, int Line, int Column)> CastOn(object? body, string name, Func<IExpression, bool> runsOn)
     {
-        // What starts at a name is changed where it stands. Anything else — what a call hands back, one of
-        // two chosen — is a copy, and shares only what it holds.
-        bool RunsOnIt(IExpression on) => TypeChecker.AccessRoot(on) is var start && start is VariableReference root
-            ? root.Name == name
-            : !handing.Harmless && HandsOver(start, name, handing with { OnlyLooked = _ => false });
         var found = new List<(IExpression, int, int)>();
         void Add(IExpression? on, int line, int column)
         {
-            if (on != null && handing.IsReceiver(on) && RunsOnIt(on)) found.Add((on, line, column));
+            if (on != null && runsOn(on) && StartsAt(on, name)) found.Add((on, line, column));
         }
         AstSearch.Visit(body, node =>
         {
@@ -254,74 +231,33 @@ public static class TaskCaptures
         return found;
     }
 
-    /// <summary>Whether a value may BE the name's value, or part of it: the name itself, what is read out
-    /// of it, or what a call made from it hands back.</summary>
+    /// <summary>The name itself, or an item, an entry or a field read out of it.</summary>
+    /// <remarks>⚠ Not any name in it: `Insert 5 into item n of mine.` was refused in a task as changing `n`
+    /// until 2026-12-31.</remarks>
+    private static bool StartsAt(IExpression place, string name) =>
+        TypeChecker.AccessRoot(place) is VariableReference root && root.Name == name;
+
+    /// <summary>Whether a body changes this name's value by hand: gives it another, or writes into it.</summary>
     /// <remarks>
-    /// Only a call's NAME is passed over — `cast f1 on (…)` as an argument hands on f1's result, not f1,
-    /// and counting it refused a task that only called f1 (2026-11-19, found by
-    /// docs/soundness/model/fuzz_cufet.py). A lambda stays judged by everything it mentions: what it
-    /// captures goes with it.
+    /// ★ Only by hand, and only by this name. What a function does with it, and a change through another name
+    /// for it, are asked of the whole program once it has been checked (TypeChecker.Sharing). Until 2026-12-31
+    /// handing it to a function counted as changing it, whatever the function did.
     /// </remarks>
-    private static bool HandsOver(object? val, string name, Handing? known)
+    public static bool MayMutate(object? node, string name)
     {
-        switch (val)
-        {
-            case null or string or CufetType: return false;
-            case VariableReference v: return v.Name == name && known?.OnlyLooked(v) != true;
-            case PossessiveAccess read when known?.OnlyLooked(read) == true: return false;
-            case LambdaLiteral lambda: return Mentions(lambda, name);
-            // The question chooses between the two; only they are handed on.
-            case ConditionalExpression choice: return HandsOver(choice.Value, name, known) || HandsOver(choice.Alternative, name, known);
-            case CastExpression call:
-                return call.Args.Any(arg => HandsOver(arg, name, known)) || (call.Function is not VariableReference && HandsOver(call.Function, name, known));
-            case System.Runtime.CompilerServices.ITuple tup:
-                for (int i = 0; i < tup.Length; i++) if (HandsOver(tup[i], name, known)) return true;
-                return false;
-            case System.Collections.IEnumerable items:
-                foreach (var item in items) if (HandsOver(item, name, known)) return true;
-                return false;
-            default:
-                if (val.GetType().Namespace != typeof(IStatement).Namespace) return false;
-                foreach (var prop in AstShape.PartsOf(val))
-                    if (prop.GetIndexParameters().Length == 0 && HandsOver(prop.GetValue(val), name, known)) return true;
-                return false;
-        }
-    }
-
-    private static bool Mentions(IExpression said, string name)
-    {
-        var refs = new HashSet<string>();
-        CollectRefsDefs(said, refs, new HashSet<string>());
-        return refs.Contains(name);
-    }
-
-    /// <param name="handing">Null when nothing is known: then every value handed over may be changed.</param>
-    /// <param name="calls">False to ask only for the changes the body makes by hand.</param>
-    public static bool MayMutate(object? node, string name, bool within = false, bool rebinding = true,
-                                 Handing? handing = null, bool calls = true)
-    {
-        bool Touches(IExpression? e) => e != null && !(within && e is VariableReference) && Mentions(e, name);
-
-        // What a method is cast on is judged by the method, once every body is checked (CastOn).
-        bool AnyHandedOver(IReadOnlyList<IExpression> args) => calls && args.Any(arg =>
-            handing?.IsReceiver(arg) != true && handing?.Harmless != true && HandsOver(arg, name, handing));
-
         switch (node)
         {
             case null: return false;
             // Rebinding the capture: the interpreter would rebind the ENCLOSING binding.
-            case BecomesStatement b when !within && rebinding && b.Name == name: return true;
-            case SeriesInsertStatement s          when Touches(s.Series):  return true;
-            case SeriesRemoveAtStatement s     when Touches(s.Series):  return true;
-            case SeriesRemoveValueStatement s  when Touches(s.Series):  return true;
-            case SeriesSetStatement s          when Touches(s.Series):  return true;
-            case MatrixSetStatement s          when Touches(s.Matrix):  return true;
-            case RecordNamedSetStatement s     when Touches(s.Record):  return true;
-            case PossessiveSetStatement s      when Touches(s.Target):  return true;
-            case MapSetStatement s             when Touches(s.Map):     return true;
-            // Handing the value to a function — the callee may mutate through its parameter.
-            case CastExpression ce when AnyHandedOver(ce.Args): return true;
-            case CastStatement cs when AnyHandedOver(cs.Args):  return true;
+            case BecomesStatement b when b.Name == name: return true;
+            case SeriesInsertStatement s       when StartsAt(s.Series, name): return true;
+            case SeriesRemoveAtStatement s     when StartsAt(s.Series, name): return true;
+            case SeriesRemoveValueStatement s  when StartsAt(s.Series, name): return true;
+            case SeriesSetStatement s          when StartsAt(s.Series, name): return true;
+            case MatrixSetStatement s          when StartsAt(s.Matrix, name): return true;
+            case RecordNamedSetStatement s     when StartsAt(s.Record, name): return true;
+            case PossessiveSetStatement s      when StartsAt(s.Target, name): return true;
+            case MapSetStatement s             when StartsAt(s.Map, name):    return true;
         }
 
         // Otherwise descend into every child statement/expression (same reflection walk as
@@ -352,7 +288,7 @@ public static class TaskCaptures
                     // extra refusal only costs a clean error. Descending into everything in the AST
                     // namespace is the safe direction.
                     if (val.GetType().Namespace == typeof(IStatement).Namespace
-                        && MayMutate(val, name, within, rebinding, handing, calls)) found = true;
+                        && MayMutate(val, name)) found = true;
                     break;
             }
         }

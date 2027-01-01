@@ -118,8 +118,9 @@ public sealed partial class TypeChecker
         // refusing it would be a rule wider than its reason.
         // ★ Not for an automatic rabbit's task: it runs on the rabbit's own flow, with nothing
         // beside it, so a change to what it uses lands where everyone sees it. See CheckTaskMode.
-        // ★ What it changes by hand here; what it hands to a function below, once the body has been
-        // checked and the kind of each value handed over is known.
+        // ★ What it changes by hand, by its own name. The rest once the whole program has been checked:
+        // what a method it casts does (TypeChecker.ChangesOne), and what a function it hands something to
+        // does, or it does itself, through another name (TypeChecker.Sharing).
         void RefuseChange(string captured)
         {
             if (lts.Binder == null && TaskCaptures.WriteIsObservable(_wholeProgram, lts.Body, captured))
@@ -130,8 +131,8 @@ public sealed partial class TypeChecker
                     $"change '{captured}' from inside a task",
                     SendItBack);
         }
-        foreach (var captured in TaskCaptures.Of(lts.Body, n => TryLookup(n, out _)))
-            if (TaskCaptures.MayMutate(lts.Body, captured, calls: false)) RefuseChange(captured);
+        lts.Changes = [.. TaskCaptures.Of(lts.Body, n => TryLookup(n, out _)).Where(name => TaskCaptures.MayMutate(lts.Body, name))];
+        foreach (var captured in lts.Changes) RefuseChange(captured);
 
         // ★★ Nor through a function value it captured. A task gets its own copy of a function value
         // and of what it captured, as of every other capture (since 2026-12-17), so one whose body
@@ -199,7 +200,7 @@ public sealed partial class TypeChecker
         var narrowed = markedTask ? NarrowForDone(_heldToDone[^1]!.Value) : null;
         int givenBefore = _given.Count;
         // Not an automatic rabbit's, which runs on the rabbit's own flow.
-        if (lts.Binder == null) _openTasks.Add(new OpenTask(lts.Body, TypeInfo.LastSerial));
+        if (lts.Binder == null) _openTasks.Add(new OpenTask(lts, TypeInfo.TakeSerial()));
         if (lts.Binder is { } binder && guardType != null)
             Scope[binder] = new TypeInfo(guardType, new DeliveryExpression(lts.Source!, lts.Line, lts.Column),
                                          lts.Line, false, _rabbitDepth);
@@ -223,9 +224,6 @@ public sealed partial class TypeChecker
             if (narrowed != null) { PutAllNarrowings(narrowed); EndNarrowingsGivenSince(givenBefore); }
         }
 
-        lts.Changes = [.. TaskCaptures.Of(lts.Body, n => TryLookup(n, out _))
-            .Where(name => TaskCaptures.MayMutate(lts.Body, name, handing: HandingOf(name)))];
-        foreach (var captured in lts.Changes) RefuseChange(captured);
         // A method it casts on something captured is judged once every body has been checked.
         if (lts.Binder == null)
             foreach (var captured in TaskCaptures.Of(lts.Body, n => TryLookup(n, out _)))
@@ -456,12 +454,12 @@ public sealed partial class TypeChecker
         _                        => false,  // interface / task handle / rabbit / book — no payload
     };
 
-    /// <summary>The names, in ordinal order, that a function captured and its body may change.</summary>
+    /// <summary>The names, in ordinal order, that a function captured and its body changes by hand.</summary>
     private IEnumerable<string> ChangedThrough(IReadOnlyList<IStatement> body, IEnumerable<string> parameters)
     {
         var own = parameters.ToHashSet(StringComparer.Ordinal);
         foreach (var name in TaskCaptures.Of(body, n => TryLookup(n, out _)))
-            if (!own.Contains(name) && TaskCaptures.MayMutate(body, name, handing: HandingOf(name)))
+            if (!own.Contains(name) && TaskCaptures.MayMutate(body, name))
                 yield return name;
     }
 
@@ -476,13 +474,6 @@ public sealed partial class TypeChecker
             if (!own.Contains(name) && captured?.Invoke(name) != false)
                 foreach (var cast in MethodsCastOn(body, name)) _changedByMethod.Add((function, name, cast));
     }
-
-    /// <summary>What a body that has been checked hands to functions of this name's value.</summary>
-    /// <remarks>★ A channel is shared on purpose: what a function sends through one is no change to it.</remarks>
-    private TaskCaptures.Handing HandingOf(string name) => new(
-        TryLookup(name, out var info) && info!.Type is { } type
-            && (type is ChannelType || !FieldHoldsContainer(type, new HashSet<string>(StringComparer.Ordinal))),
-        _readsInPlace.Contains, _castOn.ContainsKey);
 
     /// <summary>A name the program says the function of: bound by `Bind`, or defined as one with no name,
     /// and never given another.</summary>

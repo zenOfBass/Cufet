@@ -193,11 +193,12 @@ Pull a book on collections.
         // ★ Not for an automatic rabbit's task: it runs on the rabbit's own flow, with nothing
         // beside it, so a change to what it uses lands where everyone sees it.
         Define offered as cast is-nothing on (cast field-of on (statement, 6)) is false.
-        // ★ What it changes by hand here; what it hands to a function below, once the body has been
-        // checked and the kind of each value handed over is known.
+        // ★ What it changes by hand, by its own name. The rest once the whole program has been checked:
+        // what a method it casts does (`changing.cufe`), and what a function it hands something to does, or
+        // it does itself, through another name (`sharing.cufe`).
         If offered is false:
             For each carried in cast one's task-captures on (body), repeat:
-                If cast may-mutate on (body, carried, cast by-hand), cast one's refuse-change on (statement, carried, at-row) or pass the failure off.
+                If cast may-mutate on (body, carried), cast one's refuse-change on (statement, carried, at-row) or pass the failure off.
             Done.
         Done.
         // Nor through a function value it captured: the task gets its own copy of it and of what it
@@ -288,9 +289,6 @@ Pull a book on collections.
         The one's function-line becomes earlier-line.
 
         If offered is false:
-            For each carried in cast one's task-captures on (body), repeat:
-                If cast may-mutate on (body, carried, cast one's handing-of on (carried)), cast one's refuse-change on (statement, carried, at-row) or pass the failure off.
-            Done.
             // A method it casts on something captured is judged once every body has been checked.
             For each carried in cast one's task-captures on (body), repeat:
                 For each found in cast one's methods-cast-on on (body, carried), repeat:
@@ -467,7 +465,7 @@ Pull a book on collections.
             For each parameter-name in own, repeat:
                 If parameter-name is name, the its-own becomes true.
             Done.
-            If its-own is false and cast may-mutate on (body, name, cast one's handing-of on (name)), insert name into changing.
+            If its-own is false and cast may-mutate on (body, name), insert name into changing.
         Done.
         Return changing.
     Done.
@@ -574,107 +572,32 @@ Pull a book on collections.
         Done.
     Done.
 
-    /// Whether an expression reads (or writes) the name anywhere in it.
-    Bind fact to mentions-name, given (the node said, the text name):
-        Define refs as a map from text to fact.
-        Cast refs-and-defs on (said, refs, a map from text to fact).
-        Return (the entry for name in refs) is not void.
-    Done.
-
-    /// What is known of the values a body hands to functions, once it has been checked (`Handing`).
-    /// `calls` is false to ask only for the changes the body makes by hand, and `harmless` says
-    /// nothing a function is handed of this name can be changed through it. A function gets a number, a
-    /// text, or an object of nothing but those, as a copy.
-    Define object handing-over with (the fact calls, the fact harmless).
-
-    Bind handing-over to by-hand:
-        Return a new handing-over { the calls false, the harmless true }.
-    Done.
-
-    /// ★ A channel is shared on purpose: what a function sends through one is no change to it.
-    Bind handing-over to handing-of unto checker, given (the text name):
-        Define harmless as false.
-        Define held as cast one's look-up on (name).
-        If held is not void:
-            Define shape as held's shape.
-            If cast is-none on (shape) is false:
-                The harmless becomes shape's kind is "ChannelType" or cast one's field-holds-container on (shape, a map from text to fact) is false.
-            Done.
-        Done.
-        Return a new handing-over { the calls true, the harmless harmless }.
-    Done.
-
-    /// `HandsOver`: whether an argument's value may BE the name's value, or part of it. Only a
-    /// call's NAME is passed over — `cast f1 on (…)` hands on f1's result, not f1 (2026-11-19). A
-    /// lambda stays judged by everything it mentions. With `looking`, a read that hands on nothing
-    /// that could be changed is passed over: `scores` in `item 1 of scores`.
-    Bind fact to hands-over, given (the node said, the text name, the fact looking):
-        Define kind as said's kind.
-        If kind is "atom", return false.
-        If looking and (kind is "VariableReference" or kind is "PossessiveAccess"):
-            If cast bind-mark on (said, ":ReadInPlace") is "true", return false.
-        Done.
-        If kind is "VariableReference", return cast unquoted on (cast field-of on (said, 1)) is name.
-        If kind is "LambdaLiteral", return cast mentions-name on (said, name).
-        // The question chooses between the two; only they are handed on.
-        If kind is "ConditionalExpression":
-            Return cast hands-over on (cast field-of on (said, 1), name, looking) or cast hands-over on (cast field-of on (said, 3), name, looking).
-        Done.
-        If kind is "CastExpression":
-            For each argument in (cast field-of on (said, 2))'s children, repeat:
-                If cast hands-over on (argument, name, looking), return true.
-            Done.
-            Define callee as cast field-of on (said, 1).
-            If callee's kind is "VariableReference", return false.
-            Return cast hands-over on (callee, name, looking).
-        Done.
-        For each child in said's children, repeat:
-            If cast hands-over on (child, name, looking), return true.
-        Done.
-        Return false.
-    Done.
-
-    /// `MayMutate`: the tree rebinds the name, writes into it, or hands it to a function. It
-    /// over-approximates on purpose — a missed write ships a divergence, an extra one only a refusal.
-    Bind fact to may-mutate, given (the node tree, the text name, the handing-over known):
-        Return cast may-change on (tree, name, false, true, known).
-    Done.
-
-    /// The same, when giving the NAME another value is no change to what it led to.
-    Bind fact to may-mutate-in-place, given (the node tree, the text name, the handing-over known):
-        Return cast may-change on (tree, name, false, false, known).
-    Done.
-
-    /// The same, for something the name's value HOLDS, and not for that value itself.
-    Bind fact to may-mutate-within, given (the node tree, the text name, the handing-over known):
-        Return cast may-change on (tree, name, true, false, known).
-    Done.
-
-    Bind fact to may-change, given (the node tree, the text name, the fact within, the fact rebinding, the handing-over known):
+    /// `MayMutate`: a body changes this name's value by hand: gives it another, or writes into it. ★ Only by
+    /// hand, and only by this name. What a function does with it, and a change through another name for it,
+    /// are asked of the whole program once it has been checked (`sharing.cufe`).
+    Bind fact to may-mutate, given (the node tree, the text name):
         Define kind as tree's kind.
         If kind is "atom", return false.
-        If rebinding and kind is "BecomesStatement" and cast unquoted on (cast field-of on (tree, 1)) is name, return true.
-        Define written-into as 0.
-        If kind is "SeriesInsertStatement", the written-into becomes 2.
-        If kind is "SeriesRemoveAtStatement" or kind is "SeriesRemoveValueStatement" or kind is "SeriesSetStatement", the written-into becomes 1.
-        If kind is "MatrixSetStatement" or kind is "PossessiveSetStatement" or kind is "MapSetStatement", the written-into becomes 1.
-        If kind is "RecordNamedSetStatement", the written-into becomes 2.
+        If kind is "BecomesStatement" and cast unquoted on (cast field-of on (tree, 1)) is name, return true.
+        Define written-into as cast place-written on (kind).
+        // ⚠ What it starts at, and not any name in it: `Insert 5 into item n of mine.` changes no `n`.
         If written-into is greater than 0:
-            Define target as cast field-of on (tree, written-into).
-            If (within is false or target's kind is not "VariableReference") and cast mentions-name on (target, name), return true.
-        Done.
-        If known's calls and known's harmless is false and (kind is "CastExpression" or kind is "CastStatement"):
-            // What a method is cast on is judged by the method, once every body is checked (`gather-casts-on`).
-            Define skipping as (cast field-of on (tree, 1))'s kind is "VariableReference" and cast bind-mark on (tree, ":RunsOn") is not "".
-            For each argument in (cast field-of on (tree, 2))'s children, repeat:
-                If skipping is false and cast hands-over on (argument, name, true), return true.
-                The skipping becomes false.
-            Done.
+            If cast root-name on (cast field-of on (tree, written-into)) is name, return true.
         Done.
         For each child in tree's children, repeat:
-            If cast may-change on (child, name, within, rebinding, known), return true.
+            If cast may-mutate on (child, name), return true.
         Done.
         Return false.
+    Done.
+
+    /// Which field of a statement it writes into, or 0.
+    Bind number to place-written, given (the text kind):
+        Judge kind, where it is:
+            "SeriesInsertStatement" or "RecordNamedSetStatement", return 2.
+            "SeriesRemoveAtStatement" or "SeriesRemoveValueStatement" or "SeriesSetStatement", return 1.
+            "MatrixSetStatement" or "PossessiveSetStatement" or "MapSetStatement", return 1.
+            Otherwise, return 0.
+        Done.
     Done.
 
     /// `WriteIsObservable`: does anything outside this task — anywhere in the program, the prelude
