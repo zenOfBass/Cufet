@@ -1,7 +1,7 @@
 // Lesson 7: series. The words are tutorial/lesson-7-draft.md's, and that file is where they are
 // agreed; change them there first, then here.
 
-import { outputLines, sameWords, typesOut, words } from './judge';
+import { outputLines, quoteMarkMissing, sameWords, typesOut, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -136,7 +136,7 @@ export const lesson7: Lesson = {
                 },
                 {
                     case: 'Lettuce without quote marks',
-                    when: a => refusedSaying(a, "'Lettuce' starts with a capital letter, so it can't be a name"),
+                    when: a => refusedSaying(a, "'Lettuce' starts with a capital letter, so it can't be a name") && !quoteMarkMissing(a),
                     lines: [grace('Without quote marks, Cufet thinks `Lettuce` is a variable. Each friend in the series is text, in quote marks.')],
                 },
                 {
@@ -238,7 +238,7 @@ export const lesson7: Lesson = {
             reactions: [
                 {
                     case: 'the State inside the loop',
-                    when: a => lines(a).length > 1 && words(lines(a).at(-1) ?? '') === 'i hopped 10 times',
+                    when: a => new Set(lines(a)).size > 1 && words(lines(a).at(-1) ?? '') === 'i hopped 10 times',
                     lines: [hopper("Ha, a running score! The last one's right. Move the `State` after `Done.` so it only says the end.")],
                 },
                 {

@@ -4,7 +4,7 @@
 // ★ Records can be reached straight from lesson 9, before Objects, so nothing here leans on objects
 // or on `'s`. A player who did Objects first may reach for `'s` all the same, and it works.
 
-import { outputLines, plainly, sameWords, typesOut, words } from './judge';
+import { commaMissing, outputLines, plainly, sameWords, typesOut, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -136,7 +136,7 @@ export const records: Lesson = {
             reactions: [
                 {
                     case: 'a part without the',
-                    when: a => a.outcome === 'refused' && /expected '\)', but found the (number|name)/.test(a.output) && /\brecord\s+with\b/i.test(a.code),
+                    when: a => a.outcome === 'refused' && /expected '\)', but found the (number|name)/.test(a.output) && /\brecord\s+with\b/i.test(a.code) && !commaMissing(a),
                     lines: [grace('Each part starts with `the`: `the row 3`.')],
                 },
                 {
@@ -180,6 +180,11 @@ export const records: Lesson = {
                     case: 'whose row?',
                     when: a => a.outcome === 'refused' && /'(row|hops)' isn't defined/.test(a.output),
                     lines: [grace('Whose row? Say whose it is: `the row of plan`, or `the row of mine`.')],
+                },
+                {
+                    case: 'a part spelled another way',
+                    when: a => a.outcome === 'refused' && /no field named '(?:row|hops)'/.test(a.output),
+                    lines: [grace('That plan has no part called that. Is it spelled the same way where the plan is made?')],
                 },
                 {
                     case: 'a part it does not have',

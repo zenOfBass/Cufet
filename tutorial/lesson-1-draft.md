@@ -144,6 +144,7 @@ Each hint needs an attempt since the last one.
 | `State "Hello, Hopper!".` | Runs, prints `Hello, Hopper!` | **Hopper:** Hello! ...Oh, wait. Grace asked first. Do her, then me! |
 | `State "Hello, Grace!"` | `Line 1, column 7: this line needs a period at the end. The file ended before one came.` | **Grace:** Good little rabbits always end with a period. Every instruction does, like a sentence. Add one at the very end. |
 | `State "Hello, Grace!.` | `Line 1, column 7: this text never ends. Is its closing quote mark missing?` | **Hopper:** A quote mark went missing! They come in pairs: one before the words, one after. |
+| `State Hello, Grace!".` | `Line 1, column 7: 'Hello' starts with a capital letter, so it can't be a name.` and more | **Hopper:** A quote mark went missing! They come in pairs: one before the words, one after. |
 | `State Hello, Grace!.` | `Line 1, column 7: 'Hello' starts with a capital letter, so it can't be a name. If these are words to say, put them in quote marks. If it's a name, write 'hello'.` | **Hopper:** Both quote marks are gone! Without them the computer doesn't know those are words to say. |
 | `Stat "Hello, Grace!".` | `Line 1, column 1: 'Stat' isn't a word Cufet knows to start a line with. Did you mean 'State'?` | **Grace:** The first word has to be `State`. The computer won't guess what you meant. |
 | `say "Hello, Grace!".`, or `Print` | `Line 1, column 5: expected 'becomes', but found the text "Hello, Grace!".` | **Grace:** The first word has to be `State`. The computer won't guess what you meant. |

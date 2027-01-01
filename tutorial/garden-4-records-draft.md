@@ -150,6 +150,7 @@ Hopper: row 4, 10 hops.
 | `{row of plan}` in a hole | `reading a field needs 'the' in front: 'the row of …'.` | **Hopper:** It needs its `the`, in the holes too! `{the row of plan}`. |
 | `{row}` in a hole | `'row' isn't defined.` | **Grace:** Whose row? Say whose it is: `the row of plan`, or `the row of mine`. |
 | `the clover of plan` | `this record has no field named 'clover'.` | **Hopper:** A plan doesn't have that! It only has a `row` and `hops`. |
+| `(the rw 3, the hops 10)` | `this record has no field named 'row'.` | **Grace:** That plan has no part called that. Is it spelled the same way where the plan is made? |
 | `The row of mine becomes "4".` | `field 'row' holds a number, not a text.` | **Grace:** A row is a number, and `"4"` is text. Take off the quote marks. |
 | Both plans, and something else | Runs, prints more than the two lines | **Grace:** Both plans are there! Now take out whatever says the rest. |
 | `State "Grace: " joined to plan.`, or `{plan}` in a hole | `A record has no text of its own. Use one of its fields: …` | **Hopper:** A whole plan won't fit in a sentence! Put in just the parts you want: `{the row of plan}`. |

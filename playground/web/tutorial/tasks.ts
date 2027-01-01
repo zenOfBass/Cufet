@@ -217,8 +217,13 @@ export const tasks: Lesson = {
                     lines: [grace('The words are `Have rabbit start a task as right:`.')],
                 },
                 {
+                    case: 'no rabbit to start it',
+                    when: a => refusedSaying(a, 'requires an active rabbit') && !/^\s*Pull\s+an?\s+[\w-]+\s*\./im.test(a.code),
+                    lines: [hopper("There's no rabbit to start it! First comes `Pull a rabbit.`")],
+                },
+                {
                     case: 'a task with no rabbit',
-                    when: a => refusedSaying(a, 'requires an active rabbit'),
+                    when: a => refusedSaying(a, 'requires an active rabbit') && /^\s*Pull\s+(?:an?\s+|the\s+)?(?:\w+\s+)?rabbit\b/im.test(a.code),
                     lines: [grace("The rabbit's gone by then, so nobody's there to start it. Put the task above the rabbit's `Done.`")],
                 },
                 {
@@ -234,7 +239,7 @@ export const tasks: Lesson = {
                 },
                 {
                     case: 'a number and nothing done with it',
-                    when: a => refusedSaying(a, "on its own doesn't do anything: to give it back"),
+                    when: a => refusedSaying(a, "on its own doesn't do anything: to give it back") && slipThere(a, /^\s*\(?\d/),
                     lines: [grace("The task has the number. To give it back, it has to `Return` it.")],
                 },
                 {
@@ -270,7 +275,7 @@ export const tasks: Lesson = {
                 },
                 {
                     case: 'a word Cufet keeps',
-                    when: a => refusedSaying(a, 'is a word Cufet has taken'),
+                    when: a => refusedSaying(a, 'is a word Cufet has taken') && !refusedSaying(a, "'as' is a word"),
                     lines: [grace('Cufet uses that word for something else, so it can\'t be a name. Try another one, like `found`.')],
                 },
                 {

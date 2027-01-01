@@ -580,6 +580,20 @@ const SAMPLES = {
     'or instead of but void is': 'Bind voidable text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Return void.\nDone.\nState cast cheer on (5).\nState cast cheer on (2) or "Keep going!".',
     'a number for the nothing': 'Bind voidable text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Return void.\nDone.\nState cast cheer on (5).\nState cast cheer on (2) but void is 0.',
     'but void is inside cheer': 'Bind voidable text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Return void but void is "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
+    'another question': 'State "What is 12 + 12?".\nState 12 * 12.',
+    'hop one never said': 'Define hops as 0.\nThe hops becomes hops + 1.\nThe hops becomes hops + 1.\nState "Hop {hops}!".\nThe hops becomes hops + 1.\nState "Hop {hops}!".',
+    'a loop that says nothing': 'Define hops as 0.\nWhile hops is less than 10, repeat:\n    The hops becomes hops + 1.\nDone.',
+    'the State after Done': 'Define hops as 0.\nWhile hops is less than 10, repeat:\n    The hops becomes hops + 1.\nDone.\nState "Hop {hops}!".',
+    'nothing about halfway': 'Define hops as 0.\nWhile hops is less than 6, repeat:\n    The hops becomes hops + 1.\n    State "Hop {hops}!".\nDone.',
+    'halfway at another hop': 'Define hops as 0.\nWhile hops is less than 6, repeat:\n    The hops becomes hops + 1.\n    State "Hop {hops}!".\n    If hops is 2, state "Halfway!".\nDone.',
+    'but void is, and something else wrong': 'Bind voidable text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Return void.\nDone.\nState cast cheer on (5).\nState cat cheer on (2) but void is "Keep going!".',
+    'the State after the loop': 'Bind void to hop, given (the number times):\n    Define hops as 0.\n    While hops is less than times, repeat:\n        The hops becomes hops + 1.\n    Done.\n    State "Hop {hops}!".\nDone.\nCast hop on (3).\nCast hop on (2).',
+    'said between the bites': 'Define object carrot with (the number size, the text taste):\n    Bind void to bite:\n        One\'s size becomes one\'s size - 1.\n    Done.\nDone.\nDefine lunch as a new carrot { the size 9, the taste "crunchy" }.\nCast lunch\'s bite.\nState "It is {lunch\'s size} long.".\nCast lunch\'s bite.',
+    'a part spelled another way': 'Define plan as a record with (the rw 3, the hops 10).\nDefine mine as plan.\nThe row of mine becomes 4.\nState "Grace: row {the row of plan}, {the hops of plan} hops.".\nState "Hopper: row {the row of mine}, {the hops of mine} hops.".',
+    'joined, and nobody says it': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nthe first of pieces joined to the second of pieces.',
+    'the sign said twice': 'Define sign as "Do not feed the rabbits.".\nDefine pieces as sign split by "not ".\nState the first of pieces joined to the second of pieces.\nState the first of pieces joined to the second of pieces.',
+    'a tug with no Bind': 'Define object hopper with module:\n    Bind number to tug, given (the number turn):\n        Return 10 - turn.\n    Done.\nDone.\nDefine turns as a series with (1, 2, 3, 4, 5).\nDefine object grace with module:\n    number to tug, given (the number turn):\n        Return turn * 2.\n    Done.\nDone.',
+    'no rabbit to start it': 'Have rabbit start a task as left:\n    Return 2 + 0 + 3.\nDone.',
     'cheer changed instead': 'Bind voidable text to cheer, given (the number hops):\n    If hops is greater than 3, return "Rest!".\n    Return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).',
     'Bind number to hop': 'Bind number to hop, given (the number times):\n    Define hops as 0.\n    While hops is less than times, repeat:\n        The hops becomes hops + 1.\n        State "Hop {hops}!".\n    Done.\nDone.\nCast hop on (3).\nCast hop on (2).',
     'State in front of the cast': 'Bind void to hop, given (the number times):\n    Define hops as 0.\n    While hops is less than times, repeat:\n        The hops becomes hops + 1.\n        State "Hop {hops}!".\n    Done.\nDone.\nState cast hop on (3).\nCast hop on (2).',
@@ -1191,6 +1205,18 @@ const COMMON_SAMPLES = {
     'two slashes to divide': 'State 10 // 4.\nState 2.',
     'a comma missing between two things': 'State a series with (0 0 0).',
     'the period inside the brackets': 'Define friends as a series with ("Grace", "Lettuce".)',
+    'For each with no in': 'Define friends as a series with ("Grace", "Hopper").\nFor each name friends, repeat:\n    State name.\nDone.',
+    'In case of failure spelled another way': 'Bind number or failure to dig:\n    Return a failure "stones".\nDone.\nTry to:\n    State cast dig.\nDone.\nIn case of failue:\n    State "No.".\nDone.',
+    'a rabbit by another name': 'Pull a rabbt.\n    State "Hi!".\nDone.',
+    'greater or less spelled another way': 'Define hops as 5.\nIf hops is greatr than 3, state "Rest!".',
+    'a question about words without quote marks': 'Define spot as "by the wall".\nIf spot is under the hedge, state "Dig!".',
+    'no parentheses at all': 'Define hops as a series with 3, 5, 2.',
+    'something wrong inside the brackets': 'State a series with (a seris with (3, 5)).',
+    'the word that says what to do missing': 'Define basket as a series of text.\n"bean" into basket.',
+    'a question with no If': 'Define hops as 3.\nhops is 3, state "Rest!".',
+    'no object after Define': 'Define objet carrot with (the number size).',
+    'a variable with no name': 'Define as 7 * 7.',
+    'a loop with no name': 'Define friends as a series with ("Grace", "Hopper").\nFor each in friends, repeat:\n    State "Hello, {name}!".\nDone.',
     'a range written another way': 'For each hop in range(1, 7), repeat:\n    State hop.\nDone.',
     'given left out': 'Bind void to hop, (the number total):\n    State total.\nDone.\nCast hop on (3).',
     'names joined with a dot': 'Define friends as a series with ("Grace", "Hopper").\nfriends.append("Lettuce").',
@@ -1301,15 +1327,62 @@ test('a program with a range in it gets the reply to its mistake', () => {
         assert.equal(lessons.respond(cheer, attempt(head.replace(', given (', now) + rest)).reaction?.case, 'given left out', now);
 });
 
-test('no shared reply blames something a right answer has in it', () => {
+test('no reply blames something a right answer has in it', () => {
     // Cufet's message is the only thing that is wrong here, and it is one that no reply knows.
+    const unknown = code => ({ code, outcome: 'refused', output: "That doesn't work: nobody knows why." });
+    // Right as far as they go, with names that are other languages' words for what a lesson asks for.
+    const others = ['Define cut as sign split by "not ".\nState the first of cut.', 'Define join as left joined to right.\nState join.', 'Define ceiling as 3.\nState ceiling.', 'Remove "not" from words.'];
     let checked = 0;
-    for (const name of Object.keys(DONE)) for (const code of DONE[name].flat()) {
-        const got = lessons.COMMON_SLIPS.find(r => r.when({ code, outcome: 'refused', output: "That doesn't work: nobody knows why." }));
-        assert.equal(got?.case, undefined, code);
-        checked++;
+    for (const name of Object.keys(DONE)) lessons[name].steps.filter(s => s.kind === 'exercise' || s.kind === 'parsons').forEach((step, i) => {
+        for (const code of [...DONE[name][i], ...(name === 'lesson9' ? [] : others)]) {
+            const got = [...step.reactions, ...lessons.COMMON_SLIPS].find(r => r.when({ ...unknown(code), ...(step.overRuns ? { run: 1 } : {}) }));
+            assert.equal(got?.case, undefined, `${name}: ${code}`);
+            checked++;
+        }
+    });
+    assert.ok(checked > 200, `only ${checked} right answers were checked`);
+});
+
+// Found by breaking right answers in one place at a time: each of these got the reply to another mistake.
+test('a mistake gets the reply to that mistake', () => {
+    const exercise = (name, i = 0) => lessons[name].steps.filter(s => s.kind === 'exercise')[i], bare = { done: () => false, reactions: [] };
+    const broken = (name, i, was, now) => { const right = DONE[name][lessons[name].steps.filter(s => s.kind === 'exercise' || s.kind === 'parsons').indexOf(exercise(name, i))][0]; assert.ok(right.includes(was), `${name}: ${was}`); return [exercise(name, i), right.replace(was, now)]; };
+    for (const [wanted, [step, code]] of [
+        ['a quote mark missing', broken('lesson1', 0, '"Hello', 'Hello')],
+        ['a typo in the hole', broken('lesson3', 1, 'Define answer', 'Define answr')],
+        ['a number in words', broken('lesson3', 1, '7 * 7', 'seven * 7')],
+        ['a variable with no name', broken('lesson3', 1, 'Define answer', 'Define')],
+        ['a space in a name', broken('lesson4', 0, 'becomes', 'becoms')],
+        ['hop one never said', broken('lesson4', 0, 'State "Hop {hops}!".\n', '')],
+        ['a question with no If', broken('lesson5', 1, 'If hops', 'hops')],
+        ['the wrong number of hops', broken('lesson5', 1, 'greater', 'less')],
+        ['Lettuce without quote marks', broken('lesson7', 0, '"Lettuce"', 'Lettuce')],
+        ['a closing quote mark missing', broken('lesson7', 0, '"Hopper"', '"Hopper')],
+        ['a loop with no name', broken('lesson7', 0, 'For each name', 'For each')],
+        ['cheer broken', broken('lesson9', 0, 'State cast', 'Stat cast')],
+        ['filling in without the', broken('objects', 0, 'the size 9', 'te size 9')],
+        ['a comma missing between two things', broken('objects', 0, 'the size 9,', 'the size 9')],
+        ['a bracket missing', broken('objects', 0, '"crunchy" }', '"crunchy"')],
+        ['a variable nobody defined', broken('methods', 0, 'Define lunch', 'Define lunh')],
+        ['a comma missing between two things', broken('records', 0, 'the row 3,', 'the row 3')],
+        ['a comma missing between two things', broken('maps', 0, '"in row three",', '"in row three"')],
+        ['For each with no in', broken('maps', 0, 'For each snack in', 'For each snack')],
+        ['is for as', broken('text', 0, 'pieces as sign', 'pieces sign')],
+        ['In case of failure spelled another way', broken('failure', 0, 'In case of failure', 'In case of failue')],
+        ['In case of failure spelled another way', broken('failure', 0, 'In case of failure', 'case of failure')],
+        ['In case of failure spelled another way', broken('files', 0, 'In case of failure', 'In case of failue')],
+        ['a rabbit by another name', broken('rabbits', 0, 'Pull a rabbit', 'Pull a rabbt')],
+        ['a rabbit by another name', broken('tasks', 0, 'Pull a rabbit', 'Pull a rabbt')],
+        ['a question with no is', [bare, 'Define hops as 3.\nIf hops 3, state "Rest!".']],
+        ['more than', [bare, 'Define hops as 3.\nIf hops is 4 more, state "Rest!".']],
+        ['no parentheses at all', [bare, 'State a series with 1, 2.']],
+        ['something wrong inside the brackets', [bare, 'Define hops as 3.\nState a series with (1, hops 2).']],
+    ]) assert.equal(lessons.respond(step, attemptIn(step, code)).reaction?.case, wanted, code);
+    // A minus sign is no punctuation: ten hops back are not ten hops.
+    for (const [name, i] of [['lesson7', 1], ['lesson8', 0]]) {
+        const [step, code] = broken(name, i, 'total + count', 'total - count');
+        assert.equal(lessons.respond(step, attempt(code)).done, false, code);
     }
-    assert.ok(checked > 100, `only ${checked} right answers were checked`);
 });
 
 test('the Field Guide: every example says what its entry claims, and every page exists', () => {

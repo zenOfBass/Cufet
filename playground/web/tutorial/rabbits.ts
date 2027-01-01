@@ -253,7 +253,7 @@ export const rabbits: Lesson = {
                 },
                 {
                     case: 'a series with nothing',
-                    when: a => slipThere(a, /\ba\s+series\s+with\s+(?!\()/i),
+                    when: a => slipThere(a, /\ba\s+series\s+with\s*(?:nothing\b|\.|\(\s*\))/i),
                     lines: [grace("A series with nothing in it says what it will hold: `a series of text`.")],
                 },
                 {
@@ -404,7 +404,7 @@ export const rabbits: Lesson = {
                 },
                 {
                     case: 'how many, and not the beans',
-                    when: a => /^\D*2\D*$/.test(a.output) && beans(a) === 0,
+                    when: a => a.outcome === 'ran' && /^\D*2\D*$/.test(a.output) && beans(a) === 0,
                     lines: [hopper("That's how *many!* I can't eat a *two!*"), grace('Keep the beans themselves: `insert thing into basket`.')],
                 },
             ],

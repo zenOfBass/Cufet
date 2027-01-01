@@ -99,6 +99,27 @@ for (const [who, side] of [['hopper', 1], ['grace', -1]]) {
     });
 }
 
+// Played by the user: Hopper stood at the garden gate, and his bubble came from the edge, where he had been.
+test('how far in a rabbit is, for its bubble to follow it', async () => {
+    for (const [side, home] of [[1, -9], [-1, 9]]) {
+        const rabbit = new characters.Rabbit(side > 0 ? 'hopper' : 'grace', side);
+        rabbit.rehome(home);
+        assert.equal(rabbit.inFromHome, 0, 'not there at all');
+        // On its way in from the edge, it is as good as home.
+        rabbit.x = home * 1.2;
+        void rabbit.hopTo(home, 0);
+        rabbit.move(0.1, 0.1);
+        assert.equal(rabbit.inFromHome, 0);
+        // It went to the gate: where it will land, while it hops, and where it stands after.
+        rabbit.x = home;
+        void rabbit.hopTo(Math.sign(home) * 2, 1);
+        assert.equal(rabbit.inFromHome, 7);
+        for (let clock = 1; clock < 6; clock += FRAME) rabbit.move(clock, FRAME);
+        assert.equal(rabbit.act, 'idle');
+        assert.equal(rabbit.inFromHome, 7);
+    }
+});
+
 test('Maria, resting, keeps her eyes closed', () => {
     const maria = new characters.Frog();
     maria.resting = true;

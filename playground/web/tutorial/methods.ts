@@ -190,7 +190,7 @@ export const methods: Lesson = {
                 },
                 {
                     case: 'lunch inside the method',
-                    when: a => refusedSaying(a, "'lunch' isn't defined"),
+                    when: a => refusedSaying(a, "'lunch' isn't defined") && /\bbite\b[^:]*:[^:]*\blunch\b[^:]*?\bDone\b/i.test(a.code),
                     lines: [grace("The method doesn't know `lunch`. Whichever carrot it's cast on is `one`.")],
                 },
                 {
@@ -215,8 +215,13 @@ export const methods: Lesson = {
                 },
                 {
                     case: 'one bite',
-                    when: a => said(a) === 'It is 8 long.',
+                    when: a => said(a) === 'It is 8 long.' && !bitesTwice(a.code),
                     lines: [hopper('Only one bite? I want two!')],
+                },
+                {
+                    case: 'said between the bites',
+                    when: a => said(a) === 'It is 8 long.' && /\bthe\s+size\s+9\b/i.test(a.code),
+                    lines: [grace('It said that before the last bite. Say how long it is at the very end.')],
                 },
                 {
                     case: 'a bite that grows it',

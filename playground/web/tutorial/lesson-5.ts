@@ -229,7 +229,7 @@ export const lesson5: Lesson = {
                 {
                     case: 'the wrong number of hops',
                     when: a => a.outcome === 'ran' && (decides(a.code) || usesWhen(a.code)) && wrongNumber(a.code),
-                    lines: [hopper('Nearly! But I said more than *three* hops. Check the number in your question.')],
+                    lines: [hopper('Nearly! But I said *more* than *three* hops. Check your question.')],
                 },
                 {
                     case: 'Rest! with no If',

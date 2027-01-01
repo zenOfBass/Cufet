@@ -22,6 +22,9 @@ const QUIZ = ['What is 12 * 12?', '144'];
  */
 const cufetDidTheSum = (code: string) => /12\s*\*\s*12/.test(code.replace(/"[^"]*"/g, '""'));
 
+/** The question it says is Hopper's: the signs in a text are not words, so `12 + 12` passed for it (found by breaking right answers). */
+const asksTheSum = (a: Attempt) => a.outcome === 'ran' && /12\s*\*\s*12/.test(outputLines(a.output)[0] ?? '');
+
 /** Beat 2's reaction to a wrong `+` or `-`: one line for either, said once. */
 const plusOrMinus = [grace('Have another look at that one. `+` adds, and `-` takes away.')];
 
@@ -130,7 +133,7 @@ export const lesson2: Lesson = {
             kind: 'exercise',
             start: '',
             goal: QUIZ,
-            done: a => sameWords(a, QUIZ) && cufetDidTheSum(a.code),
+            done: a => sameWords(a, QUIZ) && cufetDidTheSum(a.code) && asksTheSum(a),
             hints: [
                 [grace('Two lines in the output box means two instructions. The question, then the answer.')],
                 [hopper("The question is text, so it needs quote marks. The answer is math, so it doesn't. And \"times\" is the star!")],
@@ -161,6 +164,11 @@ export const lesson2: Lesson = {
                     case: 'worked it out by hand',
                     when: a => sameWords(a, QUIZ) && !cufetDidTheSum(a.code),
                     lines: [grace("That's the right number, but you worked it out yourself. Write `12 * 12` and let Cufet do the work.")],
+                },
+                {
+                    case: 'another question',
+                    when: a => sameWords(a, QUIZ) && !asksTheSum(a),
+                    lines: [hopper("That's not what I asked! It's twelve *times* twelve: `12 * 12`.")],
                 },
                 {
                     case: '"times" as a word',

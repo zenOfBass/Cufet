@@ -8,7 +8,7 @@
 // says has to change though nobody changed it, and only a file can do that. So a program that forgets,
 // or that starts the file over, is not told so on the first morning: the second morning shows it.
 
-import { outputLines, sameWords, withoutTexts, words } from './judge';
+import { inCaseOfFailure, lineNamed, outputLines, sameWords, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -396,7 +396,7 @@ export const files: Lesson = {
                 },
                 {
                     case: 'something between the Try and its In case',
-                    when: a => refusedSaying(a, "found the word 'case'") && !doneMissing(a.code),
+                    when: a => refusedSaying(a, "found the word 'case'") && !doneMissing(a.code) && inCaseOfFailure(lineNamed(a)),
                     lines: [grace("`In case of failure:` comes straight after the `Try`'s `Done.` Put what you've added above that `Done.`")],
                 },
                 {

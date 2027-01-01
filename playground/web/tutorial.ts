@@ -210,6 +210,18 @@ function hideBubbles(): void {
     characters.speaking(null);
 }
 
+/**
+ * A speaker's bubble, and the place to click it, go where its body has gone. Played by the user: Hopper
+ * stood at the gate, and his words came from the edge of the strip, where he had been.
+ */
+function follow(who: Who): void {
+    const inFromHome = characters.inFromHome(who);
+    rabbits[who].style.setProperty('--in', `${inFromHome}px`);
+    // Once there is room behind it, its bubble goes there: in front is what it went to look at.
+    rabbits[who].classList.toggle('went-in', inFromHome > 200);
+}
+addEventListener('resize', () => requestAnimationFrame(() => SPEAKERS.forEach(follow)));
+
 /** With Maria on stage, three bubbles share the strip: each narrows so none covers another speaker. */
 function stageFits(): void {
     element('stage').classList.toggle('with-maria', !rabbits.maria.hidden);
@@ -276,6 +288,7 @@ async function say(lines: Line[], options: SayOptions = {}): Promise<void> {
         rabbits[line.who].hidden = false;
         characters.put(line.who);
         characters.speaking(line.who);
+        follow(line.who);
         stageFits();
         bubble.classList.toggle('whisper', line.whisper === true);
         bubble.innerHTML = `<b class="speaker">${NAMES[line.who]}</b><div class="inside"><span class="words">` + inline(line.text)

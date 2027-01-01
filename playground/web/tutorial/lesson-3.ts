@@ -263,13 +263,13 @@ export const lesson3: Lesson = {
                 },
                 {
                     case: 'the Define line last',
-                    when: a => refusedSaying(a, "'answer' isn't defined"),
+                    when: a => refusedSaying(a, "'answer' isn't defined") && /^\s*Define\s+answer\s+as\b/im.test(plainly(a.code)),
                     lines: [grace('The computer reads from the top down, remember? Keep the answer before you use it.')],
                 },
                 {
                     case: 'a typo in the hole',
-                    when: a => refusedSaying(a, "isn't defined"),
-                    lines: [hopper("Cufet doesn't know that variable! Check the spelling in the curly brackets.")],
+                    when: a => { const unknown = /'([^']+)' isn't defined/.exec(a.output)?.[1]; return a.outcome === 'refused' && unknown !== undefined && new RegExp(`\\{[^{}]*\\b${unknown}\\b`).test(a.code); },
+                    lines: [hopper("Cufet doesn't know that variable! It has to be spelled the same way in both places.")],
                 },
                 {
                     case: 'answer without a hole',

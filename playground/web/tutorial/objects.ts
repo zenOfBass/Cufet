@@ -5,7 +5,7 @@
 // ★ A garden lesson has no number: it is known by its place on the map (`things`), opened from the
 // map at `?at=things`, and ends by opening the map again.
 
-import { outputLines, sameWords, typesOut, withoutTexts } from './judge';
+import { commaMissing, markMissing, outputLines, sameWords, typesOut, withoutTexts } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -199,7 +199,7 @@ export const objects: Lesson = {
                 },
                 {
                     case: 'filling in without the',
-                    when: a => refusedSaying(a, "expected '}', but found"),
+                    when: a => refusedSaying(a, "expected '}', but found") && !markMissing(a) && !commaMissing(a),
                     lines: [grace('Each one starts with `the` here too: `the size 9`.')],
                 },
                 {

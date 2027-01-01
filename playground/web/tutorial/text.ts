@@ -8,7 +8,7 @@
 // what a missing number was worth, which had nothing to do with cutting and joining. Turning text
 // into a number belongs where somebody really can type "soon": Reading input.
 
-import { outputLines, sameWords, typesOut, withoutTexts } from './judge';
+import { lineNamed, outputLines, sameWords, typesOut, withoutTexts } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -21,6 +21,8 @@ const refusedSaying = (a: Attempt, fragment: string) =>
 const said = (a: Attempt) => a.outcome === 'ran' ? outputLines(a.output).join(' ') : '';
 /** A word of the code, outside its texts. */
 const uses = (a: Attempt, word: RegExp) => word.test(withoutTexts(a.code));
+/** Refused, with `slip` in the line Cufet's message names: a variable may be called `cut`, or `join`. */
+const slipThere = (a: Attempt, slip: RegExp) => a.outcome === 'refused' && slip.test(withoutTexts(lineNamed(a)).replace(/\b(Define|of|in|as|State)\s+(?:the\s+)?(?:cut|join)\b(?=\s*(?:as\b|[.,)]))/gi, '$1 it'));
 
 const SIGN = 'Define sign as "Do not feed the rabbits.".';
 const CUT = `${SIGN}\nDefine pieces as sign split by "not ".`;
@@ -169,12 +171,12 @@ export const text: Lesson = {
                 },
                 {
                     case: 'split in front of the sign',
-                    when: a => refusedSaying(a, "but found the word 'split'"),
+                    when: a => refusedSaying(a, "but found the word 'split'") && !refusedSaying(a, "expected 'as'"),
                     lines: [hopper('The sign goes first! `sign split by "not "`.')],
                 },
                 {
                     case: 'another word for split by',
-                    when: a => a.outcome === 'refused' && (uses(a, /\bcut\b/i) || uses(a, /\bsplit\s+(?!by\b)/i)),
+                    when: a => slipThere(a, /\bcut\b|\bsplit\s+(?!by\b)/i),
                     lines: [grace('The words for cutting are `split by`.')],
                 },
                 {
@@ -184,7 +186,7 @@ export const text: Lesson = {
                 },
                 {
                     case: 'Remove from the sign',
-                    when: a => a.outcome === 'refused' && uses(a, /\bremove\b/i),
+                    when: a => slipThere(a, /\bremove\b.*\bsign\b/i),
                     lines: [grace("The sign is one long text, and `Remove` can't take a word out of that. Cut it at `\"not \"`, and join the pieces.")],
                 },
                 {
@@ -209,13 +211,18 @@ export const text: Lesson = {
                 },
                 {
                     case: 'join in front',
-                    when: a => a.outcome === 'refused' && uses(a, /\bjoin\b/i),
+                    when: a => slipThere(a, /\bjoin\b/i),
                     lines: [hopper("It's `joined to`, and it goes in the middle! One piece, `joined to`, the other piece.")],
                 },
                 {
                     case: 'joined to in front',
-                    when: a => refusedSaying(a, "found the word 'joined'"),
+                    when: a => refusedSaying(a, "found the word 'joined'") && !refusedSaying(a, "expected 'becomes'"),
                     lines: [hopper('`joined to` goes in the middle! One piece before it and the other piece after, all on one line.')],
+                },
+                {
+                    case: 'joined, and nobody says it',
+                    when: a => refusedSaying(a, "expected 'becomes', but found the word 'joined'"),
+                    lines: [hopper('They go together, but nobody *says* it! Put `State` in front.')],
                 },
                 {
                     case: 'joined with no to',
@@ -263,8 +270,13 @@ export const text: Lesson = {
                     lines: [grace('Cutting at `" "` takes every space out, and `joined to` puts none back. Cut at `"not "` instead, and there are only two pieces to join.')],
                 },
                 {
+                    case: 'the sign said twice',
+                    when: a => a.outcome === 'ran' && outputLines(a.output).length > 1 && outputLines(a.output).every(line => line === GOAL[0]),
+                    lines: [grace("That's what it should say! Once is enough, though.")],
+                },
+                {
                     case: 'back to front',
-                    when: a => /\brabbits\.? *Do\b/.test(said(a)),
+                    when: a => a.outcome === 'ran' && outputLines(a.output).length === 1 && /\brabbits\.? *Do\b/.test(said(a)),
                     lines: [hopper("That's back to front! The first piece goes first.")],
                 },
                 {

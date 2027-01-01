@@ -213,7 +213,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Half trips | **Hopper:** I can't do *half* a trip! Ask the book for the `ceiling`! |
 | Only how many in each pile | **Grace:** That's how many are in each pile. For the trips, divide the pile by four. |
 | Multiplied | **Hopper:** *Forty* trips?! Four to a trip means you divide: `pile / 4`! |
-| The sum upside down | **Grace:** That's four divided by the pile. Turn it round: `pile / 4`. |
+| The sum upside down | **Grace:** That's four divided by the pile. Turn it around: `pile / 4`. |
 | Not four to a trip | **Hopper:** I can carry *four!* So it's `pile / 4`! |
 | Four taken away | **Grace:** That's what is left after one trip. Divide instead, and you count them all: `pile / 4`. |
 | One sum with typed numbers | **Grace:** That asks about a number you typed. Go through `piles` with `For each`, and ask about each `pile`. |

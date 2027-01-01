@@ -57,6 +57,7 @@ A game for learning Cufet, written in TypeScript, for someone who knows nothing 
   - The answer must be typed in by hand; no pasting. A player's own lines, copied or cut from the editor, may be pasted back: the rule is about the answer, not about repeating yourself. For play-testing, `?paste` in the address lets every paste in; nothing on the page links to it.
   - A close variation may follow, with no answer offered, but only where it adds something.
 - **Common slips:** one shared set of replies to the slips any exercise can meet, said when the exercise has none of its own for the attempt: a mark left out, a word from another language, a name spelled two ways. Each is matched on Cufet's own message, and says only what that message proves. They are in [`judge.ts`](../playground/web/tutorial/judge.ts), `COMMON_SLIPS`, and each has a sample program in the test.
+- **A reply is about the mistake that was made.** To a program Cufet refused, that is the one its message names, on the line it names: a reply never goes by something else in the program that a right answer could have in it too. (A `given` was missing, and because there was a `range` further down, Hopper said there was no such thing.) When the message doesn't settle it, the reply asks instead of guessing.
 - **A reply never uses a name the player didn't.** `The hops becomes hops + 1.` is no help to somebody whose variable is `hop`, so the reply says it in words, unless the exercise set the name.
 
 ## The story

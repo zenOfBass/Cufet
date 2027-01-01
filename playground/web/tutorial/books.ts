@@ -5,7 +5,7 @@
 // said. It leans on lesson 2's sums and on lesson 7's series and `For each`. `math's` is explained
 // here: `'s` is first met in Objects, and a player may not have been there.
 
-import { outputLines, sameWords, withoutTexts, words } from './judge';
+import { lineNamed, outputLines, sameWords, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -258,13 +258,13 @@ export const books: Lesson = {
                 },
                 {
                     case: 'a ceiling that is nobody\'s',
-                    when: a => a.outcome === 'refused' && /\bceiling\b/i.test(withoutTexts(a.code)) && !/\bmath's\s+ceiling\b/i.test(withoutTexts(a.code))
+                    when: a => a.outcome === 'refused' && /\bceiling\b(?!\s+as\b|\s*[.,)])/i.test(withoutTexts(lineNamed(a))) && !/\bmath's\s+ceiling\b/i.test(withoutTexts(lineNamed(a)))
                         && !/^\s*Pull\b[^\n]*\bas\b/im.test(a.code),
                     lines: [grace("Say which book you're asking: `math's ceiling of (pile / 4)`.")],
                 },
                 {
                     case: 'no of after the ceiling',
-                    when: a => a.outcome === 'refused' && /\bceiling\b(?!\s+of\b)/i.test(withoutTexts(a.code)) && !/\bcast\b/i.test(withoutTexts(a.code)),
+                    when: a => a.outcome === 'refused' && /\bceiling\b(?!\s+(?:of|as)\b|\s*[.,)])/i.test(withoutTexts(lineNamed(a))) && !/\bcast\b/i.test(withoutTexts(lineNamed(a))),
                     lines: [grace("There's an `of` after it, and then the sum in parentheses: `math's ceiling of (pile / 4)`.")],
                 },
                 {
@@ -368,7 +368,7 @@ export const books: Lesson = {
                 {
                     case: 'the sum upside down',
                     when: a => numbersSaid(a) === '1 / 1 / 1' || /^0\.4 \/ 0\.57\d* \/ 0\.30\d*$/.test(numbersSaid(a)),
-                    lines: [grace("That's four divided by the pile. Turn it round: `pile / 4`.")],
+                    lines: [grace("That's four divided by the pile. Turn it around: `pile / 4`.")],
                 },
                 {
                     case: 'not four to a trip',

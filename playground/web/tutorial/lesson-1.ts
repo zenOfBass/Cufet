@@ -1,7 +1,7 @@
 // Lesson 1: saying words. The words are tutorial/lesson-1-draft.md's, and that file is where they
 // are agreed; change them there first, then here.
 
-import { anotherWordForState, outputLines, sameText, sameWords, words } from './judge';
+import { anotherWordForState, outputLines, quoteMarkMissing, sameText, sameWords, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line, Reaction } from './lesson';
 
@@ -27,7 +27,7 @@ const brokenLine: Reaction[] = [
     },
     {
         case: 'a quote mark missing',
-        when: a => refusedSaying(a, 'Is its closing quote mark missing?'),
+        when: quoteMarkMissing,
         lines: [hopper('A quote mark went missing! They come in pairs: one before the words, one after.')],
     },
     {

@@ -239,6 +239,7 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | Two loose tugs again | **Grace:** That's two of them side by side again, with one name. Put mine in a module called `grace`. |
 | No function in the module | **Grace:** That needs to go in a function, and the function goes in the module: `Bind number to tug, given (the number turn):`. |
 | The module missing a Done | **Hopper:** There's a `Done.` missing up there! The `tug` needs one, and so does the module it's in. |
+| A tug with no Bind | **Grace:** A function starts with `Bind`: `Bind number to tug, given (the number turn):`. |
 | A tug that says no kind | **Grace:** Say what it gives back first, and then its name: `Bind number to tug`. |
 | A tug by another name | **Hopper:** Call it `tug`, the same as mine! It's in Grace's own module, so nobody will mix them up. |
 | A tug with no turn to go by | **Grace:** My `tug` has to be told which turn it is: `Bind number to tug, given (the number turn):`. |

@@ -201,7 +201,7 @@ Keep going!
 | They write | What Cufet does | The rabbits say |
 | --- | --- | --- |
 | No `Done.` before `Otherwise:` | `this 'If' opens a block, and 'Otherwise' arrived on line 4 before its 'Done.'.` (and more) | **Grace:** Cufet explains it well: each side closes with its own `Done.` before the next one starts. |
-| No `Done.` at the very end | `this 'If' opens a block, and the file ended before its 'Done.'.` (and more) | **Hopper:** Every colon needs a `Done.` to close it! |
+| No `Done.` at the very end | `this 'If' opens a block, and the file ended before its 'Done.'.` (and more) | **Hopper:** That colon opened a block, and nothing closes it! It needs a `Done.` |
 
 ## Beat 5: a blank page (Make)
 
@@ -263,7 +263,7 @@ Keep going!
 | --- | --- | --- |
 | `State "Rest!" when hops is greater than 3, otherwise "Keep going!".` | Runs, prints the right thing | **Done.** **Grace:** `when` and `otherwise`, all in one line. That's another way to choose, and it works just as well. |
 | Starts with `Define hops as 2.` | Runs, but isn't done | **Hopper:** But I've hopped *five* times, friend! Start with `Define hops as 5.` |
-| Another number: `is greater than 4`, `is greater than 2` | Runs, prints the right thing for 5, but isn't done | **Hopper:** Nearly! But I said more than *three* hops. Check the number in your question. |
+| Another question: `is greater than 4`, `is greater than 2`, `is less than 3` | Runs, prints the right thing for 5, but isn't done | **Hopper:** Nearly! But I said *more* than *three* hops. Check your question. |
 | No `If`: just `State "Rest!".` | Runs, prints `Rest!`, but isn't done | **Hopper:** That says "Rest!", but it always will! Ask Cufet whether I've hopped more than three times, with `If`, and let it decide. |
 | `If hops is greater 3, ...` | `Line 2, column 20: 'greater' needs 'than' after it: 'is greater than 3'.` | **Grace:** It's `is greater than`, with "than" on the end. |
 | `If hops > 3, ...` | Runs, prints the right thing | **Done.** **Hopper:** `>` means "is greater than". Cufet knows both! |

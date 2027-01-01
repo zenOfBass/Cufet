@@ -186,12 +186,17 @@ export const lesson9: Lesson = {
                 {
                     case: 'cheer broken',
                     when: a => a.outcome === 'refused' && !markMissing(a) && !cheerIsAllThere(a.code),
-                    lines: [grace('Something is different in `cheer`. Put it back the way it was, and change only the last line.')],
+                    lines: [grace('Something is different above the last line. Put it back the way it was, and change only the last one.')],
                 },
                 {
                     case: 'but void is in the wrong place',
-                    when: a => a.outcome === 'refused' && !markMissing(a) && /\bbut\b|\botherwise\b/i.test(a.code),
+                    when: a => a.outcome === 'refused' && !markMissing(a) && /^\s*But\b|,\s*but\b|\botherwise\b/im.test(a.code),
                     lines: [grace("It's all one instruction: `State cast cheer on (2) but void is`, then the words, then the period.")],
+                },
+                {
+                    case: 'but void is, and something else wrong',
+                    when: a => a.outcome === 'refused' && !markMissing(a) && /\bbut\b/i.test(lineNamed(a)),
+                    lines: [grace('Nearly! The whole line is `State cast cheer on (2) but void is`, then the words, then the period.')],
                 },
             ],
             success: [hopper('Keep going! I will!')],
@@ -258,8 +263,13 @@ export const lesson9: Lesson = {
                 },
                 {
                     case: 'one hop each',
-                    when: a => lines(a).join(' ') === 'Hop 3! Hop 2!',
+                    when: a => lines(a).join(' ') === 'Hop 3! Hop 2!' && !loops(a.code),
                     lines: [hopper("That's only one hop each time! Count up from one, with a loop, like my hop counter.")],
+                },
+                {
+                    case: 'the State after the loop',
+                    when: a => lines(a).join(' ') === 'Hop 3! Hop 2!',
+                    lines: [hopper('That only says the *last* hop! The `State` goes inside the loop, above its `Done.`')],
                 },
                 {
                     case: 'hop counts from zero',

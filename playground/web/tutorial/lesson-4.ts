@@ -190,8 +190,13 @@ export const lesson4: Lesson = {
                 },
                 {
                     case: 'started at one',
-                    when: a => words(lines(a)[0] ?? '') === 'hop 2',
+                    when: a => words(lines(a)[0] ?? '') === 'hop 2' && !startsAtZero(a.code),
                     lines: [grace("It's made one bigger before the first hop, so start one lower, at zero.")],
+                },
+                {
+                    case: 'hop one never said',
+                    when: a => words(lines(a)[0] ?? '') === 'hop 2',
+                    lines: [hopper('Nobody said hop *one!* Make it one bigger, and then say it, every time.')],
                 },
                 {
                     case: 'the name without a hole',

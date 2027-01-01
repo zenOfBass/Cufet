@@ -7,7 +7,7 @@
 // ★ The last place Hopper tries has a burrow in it already, and nothing says so until the rabbits see
 // it: the reason a dig failed is what tells them where to go. A stand-in (`but on failure 0`) loses it.
 
-import { outputLines, sameWords, withoutTexts, words } from './judge';
+import { inCaseOfFailure, lineNamed, outputLines, sameWords, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -201,7 +201,7 @@ export const failure: Lesson = {
                 // Handling it at all
                 {
                     case: 'exception for failure',
-                    when: a => a.outcome === 'refused' && /\bIn\s+case\s+of\s+(?:an?\s+)?(?:exception|error)/i.test(a.code),
+                    when: a => a.outcome === 'refused' && /\bIn\s+case\s+of\s+(?:an?\s+)?(?:exception|error)/i.test(a.code) && !/\bIn\s+(?:the\s+)?case\s+of\s+(?:an?\s+|the\s+)?failure\b/i.test(a.code),
                     lines: [grace("That's for another kind of trouble. What `dig` gives back is a failure, so it's `In case of failure:`.")],
                 },
                 {
@@ -213,7 +213,7 @@ export const failure: Lesson = {
                 {
                     case: 'another word for In case of failure',
                     // `Try:` with an `Except failure:` under it: Cufet stops at the `Except`, before it minds the `to`.
-                    when: a => a.outcome === 'refused' && (tries(a.code) || (/^\s*Try\b/im.test(a.code) && refusedSaying(a, "isn't a word Cufet knows to start a line with"))) && !/\bIn\s+case\s+of\b/i.test(withoutTexts(a.code))
+                    when: a => a.outcome === 'refused' && (tries(a.code) || (/^\s*Try\b/im.test(a.code) && refusedSaying(a, "isn't a word Cufet knows to start a line with"))) && !/\bIn\s+(?:the\s+)?case\s+of\b/i.test(withoutTexts(a.code))
                         && /^\s*(?:On|If|When|Catch|Except|Otherwise|Else|But|In)\b[^\n]*$/im.test(withoutTexts(added(a.code)).replace(/^\s*If\s+(?:spot|the\s+spot)\b.*$/gim, '')),
                     lines: [hopper("The words are `In case of failure:`! They go right after the `Try`'s own `Done.`")],
                 },
@@ -261,7 +261,7 @@ export const failure: Lesson = {
                 // The shape of the Try
                 {
                     case: 'In case before the Try',
-                    when: a => refusedSaying(a, "but found the word 'case'") && a.code.search(/^\s*In\s+case\b/im) < a.code.search(/^\s*Try\b/im),
+                    when: a => refusedSaying(a, "but found the word 'case'") && inCaseOfFailure(lineNamed(a)) && a.code.search(/^\s*In\s+case\b/im) < a.code.search(/^\s*Try\b/im),
                     lines: [hopper('The `Try to:` goes first! Then `In case of failure:`, for if it goes wrong.')],
                 },
                 {
@@ -271,12 +271,12 @@ export const failure: Lesson = {
                 },
                 {
                     case: 'In case with no Try at all',
-                    when: a => refusedSaying(a, "but found the word 'case'") && !/^\s*Try\b/im.test(a.code),
+                    when: a => refusedSaying(a, "but found the word 'case'") && !/^\s*Try\b/im.test(a.code) && inCaseOfFailure(lineNamed(a)),
                     lines: [grace("There's no `Try to:` for that to go with. The line that casts `dig` goes inside a `Try to:`, and `In case of failure:` comes after its `Done.`")],
                 },
                 {
                     case: 'no Done before In case',
-                    when: a => refusedSaying(a, "but found the word 'case'"),
+                    when: a => refusedSaying(a, "but found the word 'case'") && inCaseOfFailure(lineNamed(a)),
                     lines: [grace("The `Try to:` needs its own `Done.`, just before `In case of failure:`.")],
                 },
                 {

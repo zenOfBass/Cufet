@@ -215,6 +215,7 @@ Define lunch as a new carrot { the size 9, the taste "crunchy" }.
 | `State cast lunch's bite.` | `That doesn't work: this function gives nothing back — it can't be used as a value.` | **Hopper:** `bite` doesn't say anything, it just bites! Cast it on its own line. |
 | `Cast carrot's bite.` | `That doesn't work: 'carrot' isn't defined.` | **Grace:** `carrot` is the kind of thing. This one is called `lunch`. |
 | One bite | `It is 8 long.` | **Hopper:** Only one bite? I want two! |
+| The `State` between two bites | `It is 8 long.` | **Grace:** It said that before the last bite. Say how long it is at the very end. |
 | `Bind number to bite`, and `Return one's size - 1.` | `It is 9 long.` | **Grace:** `bite` worked out one less, and gave it back. The carrot didn't change. Inside `bite`, use `becomes`: `One's size becomes one's size - 1.` |
 | `+ 1` | `It is 11 long.` | **Hopper:** It *grew*! A bite makes it shorter. |
 | `State lunch's size.` | Runs, prints `7` | **Hopper:** Seven! That's it! Now say it in a sentence: `"It is {lunch's size} long."` |

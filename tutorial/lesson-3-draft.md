@@ -219,7 +219,7 @@ The answer is 49.
 | `Define Answer as 7 * 7.` | `Line 1, column 8: names start with a lowercase letter: write 'answer'.` | **Hopper:** Names start with a small letter! `answer`, not `Answer`. |
 | `Define my answer as 7 * 7.` | `That doesn't work: there's no type called 'my'. … A name can't have a space in it, so Cufet read 'my' as a type. …` | **Grace:** A name can't have a space in it. Use one word, like `answer`. |
 | The `Define` line last | `That doesn't work: 'answer' isn't defined.` and three more lines | **Grace:** The computer reads from the top down, remember? Keep the answer before you use it. |
-| A typo in the hole: `{answr}` | `That doesn't work: 'answr' isn't defined.` and three more lines | **Hopper:** Cufet doesn't know that variable! Check the spelling in the curly brackets. |
+| A typo in the hole, or in the `Define`: `{answr}` | `That doesn't work: 'answr' isn't defined.` and three more lines | **Hopper:** Cufet doesn't know that variable! It has to be spelled the same way in both places. |
 | Spaces in the hole: `{ answer }` | Runs, prints the right sentence | **Done.** Spaces inside the curly brackets don't matter. |
 | `State "The answer is answer.".` | Runs, prints `The answer is answer.` | **Hopper:** It said the *word* answer! The variable needs a hole, in curly brackets: `{answer}`. |
 | Only the `Define` line | Runs, prints nothing | **Hopper:** You kept the answer, but nobody said it! Add a `State` line. |

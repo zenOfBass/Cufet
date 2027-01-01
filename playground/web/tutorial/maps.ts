@@ -8,7 +8,7 @@
 // ★ The places are text, not row numbers: what to say for something that isn't there is then a word
 // anybody would use, "nowhere". A missing row number would have to be some number.
 
-import { outputLines, sameWords, withoutTexts, words } from './judge';
+import { lineNamed, outputLines, sameWords, withoutTexts, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -237,7 +237,7 @@ export const maps: Lesson = {
                 },
                 {
                     case: 'the map left out',
-                    when: a => refusedSaying(a, "expected 'in', but found") && /\bentry\s+for\b/i.test(a.code),
+                    when: a => refusedSaying(a, "expected 'in', but found") && /\bentry\s+for\b/i.test(lineNamed(a)),
                     lines: [grace('And which map is it in? `the entry for snack in garden`.')],
                 },
                 {

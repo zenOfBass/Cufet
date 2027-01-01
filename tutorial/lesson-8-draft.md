@@ -233,10 +233,10 @@ Keep going!
 | `Bind number to cheer, …` | `That doesn't work: this function is declared to give back a number.` and more | **Grace:** "Rest!" is text, so it's `Bind text to cheer`. |
 | `give back "Rest!"` | `'give back' is two names side by side. …` | **Hopper:** The word for giving back is `return`! |
 | `If hops is greater than 3, "Rest!".`, with no `return` | `Line 2, column 32: "Rest!" on its own doesn't do anything: to give it back, write 'return "Rest!"'; to show it, 'state "Rest!"'.` | **Grace:** Cufet needs to know what to do with "Rest!". Put `return` in front of it. |
-| No `Done.` | `this 'Bind' opens a block, and the file ended before its 'Done.'.` and more | **Hopper:** Every colon needs a `Done.`! |
+| No `Done.` | `this 'Bind' opens a block, and the file ended before its 'Done.'.` and more | **Hopper:** That colon opened a block, and nothing closes it! It needs a `Done.` |
 | `If` and `Otherwise` with no function, and the two `State cast` lines deleted | Prints the right lines, but isn't done | **Grace:** Right lines, but the task was a function called `cheer`. Put them inside a `Bind`. |
 | The two `State cast cheer` lines replaced by the words | Prints the right lines, but isn't done | **Grace:** Right lines, but they didn't come from `cheer`. Leave my two `State cast cheer` lines at the bottom, and let `cheer` give back the words. |
-| Another number: `is greater than 4`, `is greater than 2` | Prints the right lines, but isn't done | **Hopper:** Nearly! But I said more than *three* hops. Check the number in your question. |
+| Another question: `is greater than 4`, `is greater than 2`, `is less than 3` | Prints the right lines, but isn't done | **Hopper:** Nearly! But I said *more* than *three* hops. Check your question. |
 | "Rest!" and "Keep going!" the wrong way around | Prints `Keep going!`, then `Rest!` | **Hopper:** That's the wrong way around! More than three hops, and I need a rest. |
 | `Return "Keep going!".` above the `If` | Runs, prints `Keep going!` twice | **Hopper:** `Return` leaves right there, so the `If` never gets a turn! The `If` goes first. |
 | `If hops is 5, …` | Prints the right lines, but isn't done | **Hopper:** It works for five and two. But six hops, and I'd get no rest! Ask whether it's *greater than* three. |

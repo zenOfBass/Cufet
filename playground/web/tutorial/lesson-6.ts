@@ -34,6 +34,9 @@ const saysSix = (a: Attempt) => sameWords(a, SIX_WITH_HALFWAY) && !typesOut(a.co
 /** One loop with a question in it, not two loops with "Halfway!" between them. */
 const asks = (code: string) => /\b(?:If|when)\b/i.test(withoutTexts(code));
 
+/** Where its `While` stops is right, so that isn't what is wrong. */
+const stopsAtTen = (code: string) => /\b(?:less\s+than|<)\s*10\b/i.test(plainly(code));
+
 export const lesson6: Lesson = {
     number: 6,
     title: 'Repeating',
@@ -98,12 +101,22 @@ export const lesson6: Lesson = {
                 },
                 {
                     case: 'never started',
-                    when: a => a.outcome === 'ran' && a.output.trim() === '' && /^\s*While\b/im.test(a.code),
+                    when: a => a.outcome === 'ran' && a.output.trim() === '' && /^\s*While\b/im.test(a.code) && /\bState\b/i.test(withoutTexts(a.code)),
                     lines: [grace('The question was false the first time Cufet asked it, so the loop never started. Ask whether hops `is less than 10`.')],
                 },
                 {
+                    case: 'a loop that says nothing',
+                    when: a => a.outcome === 'ran' && a.output.trim() === '' && loops(a.code),
+                    lines: [hopper('It went around and around, and nobody said a *word!* Put a `State` in the loop.')],
+                },
+                {
+                    case: 'the State after Done',
+                    when: a => lines(a).length === 1 && loops(a.code) && /^\s*Done\s*\.\s*State\b/im.test(a.code),
+                    lines: [grace('It only said the last hop. The `State` goes inside the loop, above its `Done.`')],
+                },
+                {
                     case: 'not ten hops',
-                    when: a => a.outcome === 'ran' && loops(a.code) && lines(a).length > 0 && lines(a).length !== 10,
+                    when: a => a.outcome === 'ran' && /^\s*While\b/im.test(a.code) && !stopsAtTen(a.code) && lines(a).length > 0 && lines(a).length !== 10,
                     lines: [hopper("Count them! That's not ten. It's the number in the `While` line that says when to stop.")],
                 },
             ],
@@ -196,8 +209,13 @@ export const lesson6: Lesson = {
                 },
                 {
                     case: 'the If after Done',
-                    when: a => sameWords(a, hops(6)),
+                    when: a => sameWords(a, hops(6)) && asks(a.code),
                     lines: [hopper("By the time the loop's done, I've hopped six times, so I'm never at three! The `If` goes inside the loop.")],
+                },
+                {
+                    case: 'nothing about halfway',
+                    when: a => sameWords(a, hops(6)),
+                    lines: [hopper('Six hops! But when was I *halfway?* In the loop, ask whether hops is 3, with an `If`.')],
                 },
                 {
                     case: 'said before counted',
@@ -222,7 +240,7 @@ export const lesson6: Lesson = {
                 {
                     case: 'no Done at the end',
                     when: a => refusedSaying(a, "the file ended before its 'Done.'"),
-                    lines: [hopper('Every colon needs a `Done.` to close it!')],
+                    lines: [hopper('That colon opened a block, and nothing closes it! It needs a `Done.`')],
                 },
                 {
                     case: 'six hops by hand',
@@ -241,8 +259,13 @@ export const lesson6: Lesson = {
                 },
                 {
                     case: 'halfway too early',
-                    when: a => lines(a).indexOf('Halfway!') === 2,
+                    when: a => lines(a).indexOf('Halfway!') === 2 && /\b3\b/.test(withoutTexts(a.code)),
                     lines: [grace('"Halfway!" came before hop three. Say the hop first, and then ask.')],
+                },
+                {
+                    case: 'halfway at another hop',
+                    when: a => lines(a).length === 7 && lines(a).indexOf('Halfway!') !== 3 && lines(a).filter(line => line !== 'Halfway!').join() === hops(6).join(),
+                    lines: [hopper('Halfway is after hop *three!* Check the number in your question.')],
                 },
             ],
             success: [

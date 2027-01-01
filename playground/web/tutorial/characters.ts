@@ -148,6 +148,11 @@ export class Rabbit extends Character {
         return new Promise(resolve => { this.whenThere = resolve; });
     }
 
+    /** How far in from home it stands, or will once it lands. Nothing while it is still on its way in from the edge. */
+    get inFromHome(): number {
+        return this.act === 'away' ? 0 : Math.max(0, ((this.act === 'hop' ? this.to : this.x) - this.home) * -Math.sign(this.home));
+    }
+
     faceTowards(way: number): void { this.facing = way > 0 ? 1 : -1; }
 
     /** Fall over, sliding on to `to`. */
@@ -811,6 +816,12 @@ export class Characters {
             character.start('idle', this.clock);
             await wait(1000);
         }
+    }
+
+    /** How many pixels towards the middle of the strip somebody is from where they belong. */
+    inFromHome(who: Who): number {
+        const character = this.of(who);
+        return character instanceof Rabbit ? Math.round(character.inFromHome * this.grid.unit) : 0;
     }
 
     /** Be there, with no arriving. Nothing happens to somebody who already is. */

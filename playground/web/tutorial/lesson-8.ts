@@ -210,7 +210,7 @@ export const lesson8: Lesson = {
                 {
                     case: 'no Done for the Bind',
                     when: a => refusedSaying(a, "this 'Bind' opens a block, and the file ended"),
-                    lines: [hopper('Every colon needs a `Done.`!')],
+                    lines: [hopper('That colon opened a block, and nothing closes it! It needs a `Done.`')],
                 },
                 {
                     case: 'no function at all',
@@ -225,7 +225,7 @@ export const lesson8: Lesson = {
                 {
                     case: 'cheer asks for the wrong number',
                     when: a => a.outcome === 'ran' && bindsCheer(a.code) && wrongNumber(a.code),
-                    lines: [hopper('Nearly! But I said more than *three* hops. Check the number in your question.')],
+                    lines: [hopper('Nearly! But I said *more* than *three* hops. Check your question.')],
                 },
                 {
                     case: 'cheer the wrong way around',

@@ -345,8 +345,9 @@ body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
 .rabbit { position: absolute; top: 0; bottom: 0; margin: 0; width: var(--speaker); }
 .rabbit .body { position: absolute; inset: 12% 0 0; pointer-events: auto; cursor: pointer; }
 .stage { --speaker: calc(var(--stage-height) * 0.92); }
-#hopper { left: 0; }
-#grace { right: 0; }
+/* `--in` is how far towards the middle its body has gone (tutorial.ts, `follow`). */
+#hopper { left: var(--in, 0px); }
+#grace { right: var(--in, 0px); }
 #maria { left: calc(50% - var(--speaker) / 2); }
 #maria .body { top: 35%; }
 
@@ -390,6 +391,14 @@ body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
     clip-path: polygon(0 70%, 100% 0, 100% 100%);
 }
 #grace .bubble::before { left: auto; right: -15px; clip-path: polygon(100% 70%, 0 0, 0 100%); }
+
+/* Gone in towards the middle: the bubble goes behind it, on the other side, and so does its tail. */
+@media (min-width: 1101px) {
+    #hopper.went-in .bubble { left: auto; right: calc(100% + 6px); transform-origin: 100% 70%; max-width: min(470px, calc(var(--in) - 20px)); }
+    #grace.went-in .bubble { right: auto; left: calc(100% + 6px); transform-origin: 0 70%; max-width: min(470px, calc(var(--in) - 20px)); }
+    #hopper.went-in .bubble::before { left: auto; right: -15px; clip-path: polygon(100% 70%, 0 0, 0 100%); }
+    #grace.went-in .bubble::before { right: auto; left: -15px; clip-path: polygon(0 70%, 100% 0, 100% 100%); }
+}
 
 /* The name, on a tag in its owner's color. */
 .bubble .speaker {
@@ -600,11 +609,11 @@ body.sorting main { --stacked: minmax(0, 2fr) minmax(0, 1fr); }
     .stage .bubble, .stage.with-maria .bubble { top: 20px; max-width: none; width: calc(100vw - 20px); }
     .bubble .inside { max-height: calc(var(--stage-height) - 56px); }
     /* The tail points down instead, at each one's head. */
-    .bubble::before, #grace .bubble::before { bottom: -13px; left: 30%; right: auto; width: 20px; height: 15px; clip-path: polygon(0 0, 100% 0, 45% 100%); }
-    #grace .bubble::before { left: auto; right: 30%; }
+    .bubble::before, #grace .bubble::before { bottom: -13px; left: calc(30% + var(--in, 0px)); right: auto; width: 20px; height: 15px; clip-path: polygon(0 0, 100% 0, 45% 100%); }
+    #grace .bubble::before { left: auto; right: calc(30% + var(--in, 0px)); }
     #maria .bubble::before { left: calc(50% - 10px); }
-    #hopper .bubble { left: 10px; }
-    #grace .bubble { right: 10px; }
+    #hopper .bubble { left: calc(10px - var(--in, 0px)); }
+    #grace .bubble { right: calc(10px - var(--in, 0px)); }
     #maria .bubble { left: calc(var(--speaker) / 2 - 50vw + 10px); }
     #hopper .bubble, #maria .bubble, #grace .bubble { transform-origin: 50% 100%; }
 }

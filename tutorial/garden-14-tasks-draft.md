@@ -178,13 +178,14 @@ The programs are in `playground/test/tutorial.test.mjs`, under the same names.
 | A task with no colon | **Grace:** That line ends with a colon. What comes after it, down to the task's `Done.`, is what the task does. |
 | Another way to start a task | **Grace:** The words are `Have rabbit start a task as right:`. |
 | A task with no rabbit | **Grace:** The rabbit's gone by then, so nobody's there to start it. Put the task above the rabbit's `Done.` |
+| No rabbit to start it | **Hopper:** There's no rabbit to start it! First comes `Pull a rabbit.` |
 | A second task to ask for | **Grace:** No task has that name. Each one needs a name of its own, so you can ask for what it gives back: `Have rabbit start a task as right:`. |
 | A task that says it | **Grace:** That task says something, but it doesn't give anything back. To give the number back, it has to `Return` it. |
 | A number and nothing done with it | **Grace:** The task has the number. To give it back, it has to `Return` it. |
 | Branches not added up | **Grace:** Add them up, with a `+` between them: `1 + 4 + 2`. |
 | A task that changes something outside | **Grace:** A task only has a copy of that. Have it `Return` the number, and ask for `the awaited result of` the task. |
 | A Return outside a task | **Grace:** Only a task can `Return` something here. Out here, `State` says which bush it is. |
-| Only the task's name | **Grace:** That's only what the task is called. What it gives back is `the awaited result of left`. |
+| Only the task's name | **Grace:** That's only what the task is called. For what it gives back, put `the awaited result of` in front. |
 | A variable with a task's name | **Grace:** That's already what the task is called. Call what it gives back something else, like `found`. |
 | Asked for when the rabbit has gone | **Grace:** When the rabbit goes, so do its tasks, and what they gave back. Ask for it above the rabbit's `Done.` |
 | A word Cufet keeps | **Grace:** Cufet uses that word for something else, so it can't be a name. Try another one, like `found`. |

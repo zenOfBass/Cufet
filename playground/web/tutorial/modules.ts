@@ -38,6 +38,8 @@ const added = (code: string) => code.replace(HOPPER_AS_WRITTEN, '').replace(TURN
 /** `code` with its texts taken out, and what is in their holes left in. */
 const withoutWords = (code: string) => code.replace(/"[^"\n]*"/g, text => ` ${(text.match(/\{[^}]*\}/g) ?? []).join(' ')} `);
 
+/** In an object's body, Cufet found the kind a function gives back, with no `Bind` in front of it. */
+const NO_BIND = /found the word '(?:number|text|void|fact|voidable)'/;
 const HEADER = /\bDefine\s+object\s+grace\s+with\s+(?:\([^)]*\)\s*and\s+)?(?:an?\s+)?module\b/i;
 const HER_TUG = /\bDefine\s+object\s+grace\s+with\s+(?:\(\s*\)\s*and\s+)?(?:an?\s+)?module\s*:[\s\S]*?\bBind\s+number\s+to\s+(?:the\s+)?(?:function\s+)?tug\b\s*,?\s*given\s*\(\s*the\s+number\s+([\w-]+)\s*\)([\s\S]*?)\bDone\b/i;
 const hasHerModule = (code: string) => HER_TUG.test(withoutTexts(code));
@@ -285,8 +287,13 @@ export const modules: Lesson = {
                     lines: [grace('That needs to go in a function, and the function goes in the module: `Bind number to tug, given (the number turn):`.')],
                 },
                 {
+                    case: 'a tug with no Bind',
+                    when: a => refusedSaying(a, "an object's body holds only") && NO_BIND.test(a.output),
+                    lines: [grace('A function starts with `Bind`: `Bind number to tug, given (the number turn):`.')],
+                },
+                {
                     case: 'the module missing a Done',
-                    when: a => refusedSaying(a, "an object's body holds only") || refusedSaying(a, "expected 'object', but found"),
+                    when: a => (refusedSaying(a, "an object's body holds only") && !NO_BIND.test(a.output)) || refusedSaying(a, "expected 'object', but found"),
                     lines: [hopper("There's a `Done.` missing up there! The `tug` needs one, and so does the module it's in.")],
                 },
                 {
@@ -414,7 +421,7 @@ export const modules: Lesson = {
                 },
                 {
                     case: 'a tug with no on',
-                    when: a => a.outcome === 'refused' && /'s\s+tug\s*(?:\b(?:with|for|at|to|of|given|from|in)\s*)?\(/i.test(using(a.code)),
+                    when: a => a.outcome === 'refused' && /'s\s+tug\s*(?:\b(?:with|for|at|to|given|from|in)\s*)?\(/i.test(using(a.code)),
                     lines: [grace("The turn goes after an `on`: `cast hopper's tug on (turn)`.")],
                 },
                 {

@@ -134,6 +134,7 @@ Define sign as "Do not feed the rabbits.".
 | `and` between the pieces | `'and' needs both sides to be the same kind of thing` | **Grace:** `and` doesn't put texts together. `joined to` does. |
 | `join … to …` | Refused | **Hopper:** It's `joined to`, and it goes in the middle! One piece, `joined to`, the other piece. |
 | `State joined to the second of pieces.` | `expected a value, but found the word 'joined'` | **Hopper:** `joined to` goes in the middle! One piece before it and the other piece after, all on one line. |
+| `the first of pieces joined to the second of pieces.`, no `State` | `expected 'becomes', but found the word 'joined'` | **Hopper:** They go together, but nobody *says* it! Put `State` in front. |
 | `joined with`, or `joined` alone | `expected 'to'` | **Hopper:** It's `joined to`! One piece goes before it, and the other piece goes after. |
 | `pieces joined to pieces` | `you can only join text to text` | **Grace:** `joined to` wants one text on each side, and a sign you've cut is a series. Take the pieces out of it: `the first of pieces`, and `the second of pieces`. |
 | Cuts at `"Not "` | `There's no item 2 — 'pieces' has 1 item` | **Grace:** There's only one piece, so nothing was cut. What you cut at has to match the sign exactly, small letters and all: `"not "`. |
@@ -144,6 +145,7 @@ Define sign as "Do not feed the rabbits.".
 | Cuts at `" not "` | Says `Dofeed the rabbits.` | **Hopper:** `Dofeed`? Both spaces got cut out! Cut at `"not "`, and the space after `Do` stays. |
 | Cuts at `" "`, and joins the words | Says `Dofeedtherabbits.` | **Grace:** Cutting at `" "` takes every space out, and `joined to` puts none back. Cut at `"not "` instead, and there are only two pieces to join. |
 | The second piece first | Says `feed the rabbits.Do` | **Hopper:** That's back to front! The first piece goes first. |
+| The right words, twice | Says `Do feed the rabbits.` on two lines | **Grace:** That's what it should say! Once is enough, though. |
 | `State sign.` | Says the whole sign | **Hopper:** It still says `not`! That's the word I *ate*. |
 | Only one of the pieces | Says `Do`, or `feed the rabbits.` | **Hopper:** That's one piece! Now put the other one with it, using `joined to`. |
 | `"Do " joined to the second of pieces`, or the other way about | Says the right line, but isn't done | **Grace:** Half of that came out of the sign, and you typed the other half. Let both halves come from `pieces`. |

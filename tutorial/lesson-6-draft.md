@@ -90,6 +90,8 @@ the program still uses `While`.*
 | Copies the lines out ten times, without `While` | Prints the right hops, but isn't done | **Grace:** That's the long way. Let `While` do the repeating, and change one number. |
 | Leaves the loop at 3, and types out the other seven | Prints the right hops, but isn't done | **Grace:** The loop did some of them, and you wrote out the rest. Let `While` do all ten: change its one number. |
 | `While hops is 10, repeat:` | Runs, prints nothing | **Grace:** The question was false the first time Cufet asked it, so the loop never started. Ask whether hops `is less than 10`. |
+| No `State` in the loop | Runs, prints nothing | **Hopper:** It went around and around, and nobody said a *word!* Put a `State` in the loop. |
+| The `State` after `Done.` | Runs, prints only `Hop 10!` | **Grace:** It only said the last hop. The `State` goes inside the loop, above its `Done.` |
 | A number other than 10 | Runs, prints too many hops, or too few | **Hopper:** Count them! That's not ten. It's the number in the `While` line that says when to stop. |
 
 ## Beat 3: a sneaky swap (Predict)
@@ -226,16 +228,18 @@ Hop 6!
 | --- | --- | --- |
 | `For each n in the range 1 to 6, repeat:` | Runs, prints the right hops | **Done.** **Hopper:** That's `For each`! We're coming to that one. You're ahead of us, friend! |
 | The `If` after `Done.` | Runs, prints six hops and no "Halfway!" | **Hopper:** By the time the loop's done, I've hopped six times, so I'm never at three! The `If` goes inside the loop. |
+| No `If` at all | Runs, prints six hops and no "Halfway!" | **Hopper:** Six hops! But when was I *halfway?* In the loop, ask whether hops is 3, with an `If`. |
 | `State` before `becomes` | Runs, prints `Hop 0!` first, and "Halfway!" after hop 2 | **Hopper:** Hop zero again! Count the hop before you say it. |
 | No `repeat`: `While hops is less than 6:` | `Line 2, column 26: expected ',', but found the mark ':'.` | **Grace:** A `While` line ends with `, repeat:`. |
 | No comma: `While hops is less than 6 repeat:` | `Line 2, column 27: Cufet needs a comma before 'repeat': ', repeat:'.` | **Grace:** A comma goes before `repeat`. |
 | `While hops less than 6, repeat:` | `Line 2, column 12: expected ',', but found the word 'less'.` | **Grace:** It's `is less than`, with "is" in front. |
-| No `Done.` at the end | `this 'repeat' opens a block, and the file ended before its 'Done.'.` (and more) | **Hopper:** Every colon needs a `Done.` to close it! |
+| No `Done.` at the end | `this 'repeat' opens a block, and the file ended before its 'Done.'.` (and more) | **Hopper:** That colon opened a block, and nothing closes it! It needs a `Done.` |
 | `While hops < 6, repeat:` | Runs, prints the right thing | **Done.** **Hopper:** `<` means "is less than". Cufet knows both! |
 | Six hops written out by hand, without a loop | Prints the right lines, but isn't done | **Grace:** Right lines, but that's the long way. Let a loop do the repeating. |
 | Two loops, with "Halfway!" between them | Prints the right lines, but isn't done | **Grace:** Right lines! But that took two loops, and one will do. Let it go all the way to six, with an `If` inside it to say "Halfway!" |
 | `State "Halfway!".` in the loop with no `If` | Runs, prints "Halfway!" after every hop | **Hopper:** I can't be halfway *every* time! Ask whether hops is 3 first, with an `If`. |
 | The `If` above the `State` | Runs, prints "Halfway!" before `Hop 3!` | **Grace:** "Halfway!" came before hop three. Say the hop first, and then ask. |
+| `If hops is 2` | Runs, prints "Halfway!" after another hop | **Hopper:** Halfway is after hop *three!* Check the number in your question. |
 
 ## Before the lesson ends
 
