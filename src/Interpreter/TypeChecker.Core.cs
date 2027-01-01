@@ -3720,32 +3720,62 @@ public sealed partial class TypeChecker
         }
     }
 
+    /// <summary>A type written in front of a name that nobody defined, said where it is written. Null for any other refusal.</summary>
+    /// <remarks>
+    /// ★ `Define my answer as 7.` is the typed form `Define number answer as 7.` with a type nobody
+    /// defined, and a name with a space in it is the likelier mistake. ⚠ The resolver has no position,
+    /// so the refusal it throws named no line at all; this one does.
+    /// </remarks>
+    private static TypeException? NoSuchType(TypeException refusal, CufetType? written, string name, int line, int column, string doing) =>
+        written is ObjectType
+        {
+            PositionalTypes.Count: 0, NamedFields.Count: 0, Methods.Count: 0,
+            EmbeddedTypeName: null, ConformedInterfaces.Count: 0, TypeArguments.Count: 0,
+        } unknown && refusal.Message.Contains($"'{unknown.Name}' is not a defined type")
+            ? TypeError(
+                $"there's no type called '{unknown.Name}'",
+                null, line, column,
+                $"{doing} as a '{unknown.Name}'",
+                $"A name can't have a space in it, so Cufet read '{unknown.Name}' as a type. If "
+              + $"'{unknown.Name} {name}' is one name, write it with a dash: "
+              + $"'{unknown.Name}-{name}'. If '{unknown.Name}' is meant to be a type, check "
+              + $"its spelling, or define 'object {unknown.Name}' first.")
+            : null;
+
+    /// <summary>
+    /// A type said in front of a name that has one already: `The number total becomes 5.`, `For each
+    /// number score in scores`. It changes nothing, so it has to be the very one.
+    /// </summary>
+    /// <param name="what">What has the type, as the message names it: `'total'`, `each thing in scores`.</param>
+    private void CheckStatedType(CufetType? stated, CufetType real, string name, string what, int line, int column, string doing)
+    {
+        if (stated is null) return;
+        CufetType said;
+        try { said = ResolveParamType(stated); }
+        catch (TypeException ex) when (NoSuchType(ex, stated, name, line, column, doing) is not null)
+        {
+            throw NoSuchType(ex, stated, name, line, column, doing)!;
+        }
+        if (IsAssignable(real, said) && IsAssignable(said, real)) return;
+        throw TypeError(
+            $"{what} is {OneOf(real)}, not {OneOf(said)}",
+            null, line, column,
+            $"{doing} as 'the {FormatType(said)} {name}'",
+            real is MappingType
+                ? $"A mapping has no type you can say. Write only '{name}'."
+                : $"Say the type it has, 'the {FormatType(real)} {name}', or only '{name}'.");
+    }
+
     private void CheckDefine(DefineStatement define)
     {
         // ★ First, because an axiom has no type until the declaration gives it one. This also
         // resolves the shortened tag spelling, so `declared` below is an AxiomType either way.
         CufetType? declaredType;
         try { declaredType = ResolvedDeclaredType(TagAxiomDeclaration(define)); }
-        // ★ `Define my answer as 7.` is the typed form `Define number answer as 7.` with a type
-        // nobody defined, and a name with a space in it is the likelier mistake. ⚠ The resolver
-        // has no position, so the refusal it throws named no line at all; this one does.
-        catch (TypeException ex) when (define.DeclaredType is ObjectType
-                                       {
-                                           PositionalTypes.Count: 0, NamedFields.Count: 0, Methods.Count: 0,
-                                           EmbeddedTypeName: null, ConformedInterfaces.Count: 0, TypeArguments.Count: 0,
-                                       } unknown
-                                       && ex.Message.Contains($"'{unknown.Name}' is not a defined type"))
+        catch (TypeException ex) when (NoSuchType(ex, define.DeclaredType, define.Name, define.Line, define.Column,
+                                                  $"define '{define.Name}'") is not null)
         {
-            throw TypeError(
-                $"there's no type called '{unknown.Name}'",
-                null,
-                define.Line,
-                define.Column,
-                $"define '{define.Name}' as a '{unknown.Name}'",
-                $"A name can't have a space in it, so Cufet read '{unknown.Name}' as a type. If "
-              + $"'{unknown.Name} {define.Name}' is one name, write it with a dash: "
-              + $"'{unknown.Name}-{define.Name}'. If '{unknown.Name}' is meant to be a type, check "
-              + $"its spelling, or define 'object {unknown.Name}' first.");
+            throw NoSuchType(ex, define.DeclaredType, define.Name, define.Line, define.Column, $"define '{define.Name}'")!;
         }
         // `Define the number fd as cast open-file on (path, flags).` — running an axiom, where the
         // type declared HERE is what comes back. Asked before the value's type is inferred, for the
@@ -3967,6 +3997,9 @@ public sealed partial class TypeChecker
                     ? $"Did you mean '{nearest}'?"
                     : $"Give it first: 'Define {becomes.Name} as <value>.' — or check the spelling.");
         }
+
+        CheckStatedType(becomes.StatedType, existing.Type, becomes.Name, $"'{becomes.Name}'",
+            becomes.Line, becomes.Column, $"change '{becomes.Name}'");
 
         if (existing.Permanent)
             throw TypeError(

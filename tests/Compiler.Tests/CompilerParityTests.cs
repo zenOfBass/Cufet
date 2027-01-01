@@ -75,6 +75,25 @@ public class CompilerParityTests(ITestOutputHelper output, CompiledCufetCompiler
     /// </summary>
     private static readonly string[] Built =
     [
+        // A type said in front of a name that is made or changed (2027-01-01).
+        "Define total as 0.\nThe number total becomes 5.\nState total.",
+        "Define total as 0.\nDefine scores as a series with (92, 85).\nFor each number score in scores, repeat:\n    The number total becomes total + score.\nDone.\nState total.",
+        "Define the text fixed as \"\".\nFor each text half in \"Do not feed the rabbits.\" split by \"not \", repeat:\n    The text fixed becomes fixed joined to half.\nDone.\nState fixed.",
+        "Define scores as a series with (1, 2).\nThe series of numbers scores becomes a series with (3, 4).\nState scores.",
+        "Define object cat with (the number age).\nDefine tom as a new cat { the age 3 }.\nThe cat tom becomes a new cat { the age 9 }.\nState tom's age.",
+        "Define object cat with (the number age).\nDefine tom as a new cat { the age 3 }.\nDefine cats as a series with (tom).\nFor each cat one-cat in cats, state one-cat's age.",
+        "Define the (number or text) answer as 12.\nThe (number or text) answer becomes \"far\".\nState answer.",
+        "Define answers as a series of (number or text) with (1, \"a\").\nFor each (number or text) answer in answers, state answer.",
+        "Define the voidable text note as void.\nThe voidable text note becomes \"hi\".\nState note but void is \"none\".",
+        "Define total as 1.\nIncrement the number total by 4.\nDecrement the number total by 2.\nState total.",
+        "Define ready as 1 is 1.\nIf ready, the fact ready becomes 1 is 2.\nState ready.",
+        "Pull a book on collections.\n    Define letters as a chase.\n    Insert \"ab\" into letters.\n    For each text letter in letters, state letter.\nDone.",
+        "Pull a book on collections.\n    Define kinds as a set of text.\n    Insert \"x\" into kinds.\n    For each text kind in kinds, state kind.\nDone.",
+        "Define text as \"a\".\nThe text becomes \"b\".\nState text.\nFor each text in a series with (\"c\"), state text.",
+        "Define object stack of element with (the series of element items):\n    Bind void to show-all:\n        For each element one-item in one's items, state \"item\".\n    Done.\nDone.\nDefine s as a new stack of number { the items a series with (1, 2) }.\nCast show-all on (s).",
+        "Define object stack of element with (the series of element items).\nBind element to first-of, given (the stack of element s):\n    For each element one-item in s's items, return one-item.\n    Return item 1 of s's items.\nDone.\nDefine s as a new stack of number { the items a series with (1, 2) }.\nState cast first-of on (s).",
+        "Define shorthand amount as (number or text).\nDefine the amount x as 1.\nThe amount x becomes \"two\".\nState x.",
+        "Bind number to first-of, given (the series of number xs):\n    For each number item in xs, return item.\n    Return 0.\nDone.\nState cast first-of on (a series with (7, 8)).",
         // What a task hands to a function, held to what the function does, and what a function hands back
         // (2026-12-31).
         "Define object carrot with (the number bites, the series of number log):\n    Bind void to bite:\n        Increment one's bites by 1.\n    Done.\nDone.\nDefine object den with (the number n):\n    Get fresh as carrot:\n        Return a new carrot { the bites 0, the log a series of number }.\n    Done.\n    Bind number to try-it:\n        Cast one's fresh's bite.\n        Return one's n.\n    Done.\nDone.\nDefine d as a new den { the n 4 } permanently.\nState cast d's try-it.",

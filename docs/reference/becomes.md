@@ -7,7 +7,7 @@
 ## Syntax
 
 ```
-[The] <name> becomes <value>.
+[The] [<type>] <name> becomes <value>.
 <object>'s <field> becomes <value>.
 The <field> of <object> becomes <value>.
 [The] item <n> of <series> becomes <value>.
@@ -17,9 +17,13 @@ In <map>, the entry for <key> becomes <value>.
 
 `The` may be left out before a variable: `The x becomes 2.` means `x becomes 2.`
 
+The variable's type may be said in front of it, `The number total becomes 2.` It changes nothing.
+
 ## Semantics
 
 **`<name>`** must be a variable that already exists, from `Define`, a parameter or a loop. Its type is fixed for life, so the value must fit it: the type of the variable's first value, or the type its `Define` declared. A value that might be void is refused for a variable that is not voidable; `but void is <default>` says what to use instead.
+
+**`<type>`** has to be the type the variable has. `The text total becomes "a".` is refused when `total` is a number, and a union is said whole: `The (number or text) answer becomes 3.` It goes only before a whole variable, not before a field or an item.
 
 **A permanent variable** is refused. So is a change to anything it holds.
 

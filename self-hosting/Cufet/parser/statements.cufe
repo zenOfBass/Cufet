@@ -21,6 +21,15 @@ Pull a book on collections.
             If lowered-word is "seed" and cast one's next-word-is on ("chance"), the keyword-led becomes true.
             If (lowered-word is "current" or lowered-word is "make") and after-word is "DirectoryKw", the keyword-led becomes true.
         Done.
+        If kind is not "Identifier" or keyword-led is false:
+            Define stated as cast one's stated-type on ("Becomes", "Becomes") or pass the failure off.
+            If stated's word is not "_":
+                Insert cast made on ("list", a series with (cast numeral on (tok's row), cast numeral on (tok's column),
+                    cast flag on (false))) into one's starts.
+                Define changing as cast one's becomes-statement or pass the failure off.
+                Return cast stating on (changing, stated).
+            Done.
+        Done.
         Insert cast made on ("list", a series with (cast numeral on (tok's row), cast numeral on (tok's column),
             cast flag on (keyword-led))) into one's starts.
 
@@ -713,6 +722,8 @@ Pull a book on collections.
         Define verb as cast one's advance.
         Define op as "Plus" when verb's kind is "Increment", otherwise "Minus".
         Cast one's skip-noise.
+        // `Increment the number total by 1.`
+        Define stated as cast one's stated-type on ("By", "By") or pass the failure off.
         Define name-tok as cast one's peek.
         If name-tok's kind is "One":
             Cast one's advance.
@@ -738,8 +749,8 @@ Pull a book on collections.
         Cast one's skip-noise.
         Cast one's consume on ("Dot") or pass the failure off.
         If member is "":
-            Return cast placed on ("BecomesStatement", a series with (cast quoted on (name),
-                cast binary on (target, op, amount, name-tok)), name-tok).
+            Return cast stating on (cast placed on ("BecomesStatement", a series with (cast quoted on (name),
+                cast binary on (target, op, amount, name-tok)), name-tok), stated).
         Done.
         Define read as cast placed on ("PossessiveAccess", a series with (target, cast quoted on (member)), owns).
         Return cast placed on ("PossessiveSetStatement", a series with (target, cast quoted on (member),
@@ -1067,6 +1078,7 @@ Pull a book on collections.
         Cast one's skip-noise.
         Cast one's consume on ("Each") or pass the failure off.
         Cast one's skip-noise.
+        Define stated as cast one's stated-type on ("In", "From") or pass the failure off.
         Define iterator as cast nothing.
         If cast one's peek-kind is "Identifier" or cast one's peek-kind is "Item":
             Define name-tok as cast one's advance.
@@ -1105,7 +1117,7 @@ Pull a book on collections.
                 Define name-length as the length of iterator's word.
                 The consumer-name becomes the characters from 2 to (name-length - 1) of iterator's word.
             Done.
-            Return cast placed on ("ForEachFromInputStatement", a series with (cast quoted on (consumer-name), consumer-body), for-tok).
+            Return cast stating on (cast placed on ("ForEachFromInputStatement", a series with (cast quoted on (consumer-name), consumer-body), for-tok), stated).
         Done.
         Cast one's consume on ("In") or pass the failure off.
         Cast one's skip-noise.
@@ -1113,7 +1125,7 @@ Pull a book on collections.
         Cast one's skip-noise.
         Cast one's consume on ("Comma") or pass the failure off.
         Define body as cast one's loop-body-or-inline on ("For each n in items, State n.") or pass the failure off.
-        Return cast placed on ("ForEachStatement", a series with (iterator, over, body), for-tok).
+        Return cast stating on (cast placed on ("ForEachStatement", a series with (iterator, over, body), for-tok), stated).
     Done.
 
     // ── Conditions ────────────────────────────────────────────────────────
@@ -1234,6 +1246,10 @@ Pull a book on collections.
             The unto-name becomes cast one's unto-target or pass the failure off.
             Cast one's skip-noise.
         Done.
+        Define left-out as cast one's given-left-out.
+        If left-out is greater than 0:
+            Return a failure (cast one's refused on (cast one's token-at on (left-out), "'given' is missing before '(': '{name-tok's lexeme}, given (…)'.")).
+        Done.
         Define parameters as cast one's given-clause or pass the failure off.
         Define when-clause as cast nothing.
         Cast one's skip-noise.
@@ -1325,6 +1341,40 @@ Pull a book on collections.
         Cast one's skip-noise.
         Define parameters as cast one's function-param-type-list or pass the failure off.
         Return cast made on ("FunctionType", a series with (parameters, base)).
+    Done.
+
+    /// GivenLeftOut — after a function's name, where the bracket of a parameter list with no `given` in
+    /// front of it is, or 0.
+    ///
+    /// ★ What FOLLOWS the brackets tells. An inline body may open with a bracket too, after the same comma:
+    /// `Bind number to half, (10 / 2).` That one goes on to its period, and a parameter list is followed by
+    /// a colon or a comma. A word said in `given`'s place may stand there: `hop, with (…):`.
+    Bind number to given-left-out unto parser:
+        Define spot as one's at.
+        If cast one's peek-kind is "Comma", increment spot by 1.
+        The spot becomes cast one's past-noise on (spot).
+        Define instead as cast one's token-at on (spot).
+        If instead's kind is "Identifier" or instead's kind is "With" or instead's kind is "On" or instead's kind is "For":
+            The spot becomes cast one's past-noise on (spot + 1).
+        Done.
+        Define opening as cast one's token-at on (spot).
+        If opening's kind is not "LParen", return 0.
+        Define opens as spot.
+        Define depth as 0.
+        While spot is not greater than the number of one's tokens, repeat:
+            Define here as cast one's token-at on (spot).
+            If here's kind is "LParen", increment depth by 1.
+            If here's kind is "RParen":
+                Decrement depth by 1.
+                If depth is 0:
+                    Define beyond as cast one's token-at on (cast one's past-noise on (spot + 1)).
+                    If beyond's kind is "Colon" or beyond's kind is "Comma", return opens.
+                    Return 0.
+                Done.
+            Done.
+            Increment spot by 1.
+        Done.
+        Return 0.
     Done.
 
     /// `, given (<type> <name>, …)` — an empty list when there is none.

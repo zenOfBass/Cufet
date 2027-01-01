@@ -1217,6 +1217,10 @@ const COMMON_SAMPLES = {
     'no object after Define': 'Define objet carrot with (the number size).',
     'a variable with no name': 'Define as 7 * 7.',
     'a loop with no name': 'Define friends as a series with ("Grace", "Hopper").\nFor each in friends, repeat:\n    State "Hello, {name}!".\nDone.',
+    'a text with no value': 'Define the text fixed.\nState fixed.',
+    'a variable with no value': 'Define total.\nState total.',
+    'a kind where only the name goes': 'Define total as 3.\nState the number total.',
+    'another kind than it has': 'Define total as 3.\nThe text total becomes 4.',
     'a range written another way': 'For each hop in range(1, 7), repeat:\n    State hop.\nDone.',
     'given left out': 'Bind void to hop, (the number total):\n    State total.\nDone.\nCast hop on (3).',
     'names joined with a dot': 'Define friends as a series with ("Grace", "Hopper").\nfriends.append("Lettuce").',
@@ -1323,8 +1327,26 @@ test('a program with a range in it gets the reply to its mistake', () => {
         ['no period at the end of a line', '!".', '!"'], ['a misspelled first word', 'State', 'Stat'],
     ]) assert.equal(lessons.respond(hop, attempt(right.replace(was, now))).reaction?.case, wanted, right.replace(was, now));
     const head = 'Bind text to cheer, given (the number hops):', rest = '\n    If hops is greater than 3, return "Rest!".\n    Otherwise, return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).';
-    for (const now of [', (', ' given (', ', givn (', ', with ('])
-        assert.equal(lessons.respond(cheer, attempt(head.replace(', given (', now) + rest)).reaction?.case, 'given left out', now);
+    for (const [now, wanted] of [[', (', 'no given'], [' (', 'no given'], [', givn (', 'no given'], [', with (', 'no given'], [' given (', 'given left out']])
+        assert.equal(lessons.respond(cheer, attempt(head.replace(', given (', now) + rest)).reaction?.case, wanted, now);
+});
+
+// Played by the user: `The text fixed becomes …` was refused, and a type can be said there now. The lessons have to take it.
+test('a type said in front of a name is right wherever Cufet takes it', () => {
+    const exercise = (name, i) => lessons[name].steps.filter(s => s.kind === 'exercise')[i];
+    for (const [name, i, code] of [
+        ['lesson4', 0, 'Define the number hops as 0.\nThe number hops becomes hops + 1.\nState "Hop {hops}!".\nThe number hops becomes hops + 1.\nState "Hop {hops}!".\nThe number hops becomes hops + 1.\nState "Hop {hops}!".'],
+        ['lesson6', 1, 'Define hops as 0.\nWhile hops is less than 6, repeat:\n    The number hops becomes hops + 1.\n    State "Hop {hops}!".\n    If hops is 3, state "Halfway!".\nDone.'],
+        ['lesson7', 0, 'Define friends as a series with ("Grace", "Hopper", "friend", "Lettuce").\nFor each text name in friends, repeat:\n    State "Hello, {name}!".\nDone.'],
+        ['lesson7', 1, 'Define hops as a series with (3, 5, 2).\nDefine the number total as 0.\nFor each number count in hops, repeat:\n    The number total becomes total + count.\nDone.\nState "I hopped {total} times!".'],
+        ['lesson9', 1, 'Bind void to hop, given (the number total):\n    For each number n in range 1 to total, repeat:\n        State "Hop {n}!".\n    Done.\nDone.\nCast hop on (3).\nCast hop on (2).'],
+        ['text', 0, 'Define sign as "Do not feed the rabbits.".\nDefine the text fixed as "".\nFor each text half in sign split by "not ", repeat:\n    The text fixed becomes fixed joined to half.\nDone.\nState fixed.'],
+        ['maps', 0, `${startOf(lessons.maps)}\nIn garden, the entry for "peas" becomes "by the gate".\nFor each text snack in supper, repeat:\n    State the entry for snack in garden but void is "nowhere".\nDone.`],
+        ['books', 0, `${startOf(lessons.books)}\nPull a book on math.\n    For each number pile in piles, repeat:\n        State math's ceiling of (pile / 4).\n    Done.\nDone.`],
+    ]) {
+        const step = exercise(name, i), tried = attemptIn(step, code), got = lessons.respond(step, tried);
+        assert.ok(got.done, `${name}: "${got.reaction?.case}", and Cufet said ${tried.output.trim()}\n${code}`);
+    }
 });
 
 test('no reply blames something a right answer has in it', () => {

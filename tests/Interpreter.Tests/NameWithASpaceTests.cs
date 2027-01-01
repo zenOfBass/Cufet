@@ -45,6 +45,19 @@ public class NameWithASpaceTests
         Assert.Contains("If 'my' is meant to be a type, check its spelling, or define 'object my' first.", ex.Message);
     }
 
+    /// <remarks>★ Since 2027-01-01 a type may be said wherever a name is changed, so a space there has the
+    /// same two readings it has after `Define`.</remarks>
+    [Theory]
+    [InlineData("Define answer as 7.\nThe my answer becomes 8.")]
+    [InlineData("Define answer as 7.\nIncrement the my answer by 1.")]
+    [InlineData("For each my answer in a series with (1, 2), state \"x\".")]
+    public void AChangeOrALoopWithAnUnknownType_OffersBothReadings(string source)
+    {
+        var ex = CheckFails(source);
+        Assert.Contains("write it with a dash: 'my-answer'", ex.Message);
+        Assert.Contains("If 'my' is meant to be a type, check its spelling, or define 'object my' first.", ex.Message);
+    }
+
     /// <remarks>★ The guard: the typed form itself, with a type that exists, still works.</remarks>
     [Fact]
     public void ATypedDefine_StillChecks()
@@ -55,7 +68,7 @@ public class NameWithASpaceTests
 
     [Theory]
     [InlineData("Define big answer as 7.\nState big answer.", 2, 7, "big", "answer")]
-    [InlineData("Define answer as 7.\nThe my answer becomes 8.", 2, 5, "my", "answer")]
+    [InlineData("Define answer as 7.\nThe my answer become 8.", 2, 5, "my", "answer")]
     [InlineData("Define my number as 7.", 1, 8, "my", "number")]
     public void TwoNamesSideBySide_SayANameCannotHaveASpace(string source, int line, int column, string first, string second)
     {

@@ -91,6 +91,11 @@ public sealed class Parser
         bool keywordLed = tok.Type != TokenType.Identifier
                           || IsOutputStatement() || IsSeedStatement() || IsCurrentDirectorySet()
                           || IsMakeDirectoryStatement();
+        if (!(keywordLed && tok.Type == TokenType.Identifier) && TryParseStatedType(TokenType.Becomes) is { } stated)
+        {
+            _statementStarts.Add((tok.Line, tok.Column, false));
+            return ParseBecomesStatement(stated);
+        }
         _statementStarts.Add((tok.Line, tok.Column, keywordLed));
         return tok.Type switch
         {
@@ -848,6 +853,121 @@ public sealed class Parser
         return (CufetType?)null;
     });
 
+    /// <summary>
+    /// A type said in front of a whole name that one of <paramref name="followed"/> comes after:
+    /// `The number total becomes 5.`, `For each number score in scores`. Null otherwise, with the
+    /// position put back.
+    /// </summary>
+    /// <remarks>
+    /// ★ A type is said where a name is made or changed, and nowhere else (the user, 2027-01-01). In a
+    /// value the same words already mean something: `(the text x)` in a record or a call is a part
+    /// NAMED `text`, and `the number of xs` counts. See <see cref="KindSaidWhereAValueGoes"/>.
+    ///
+    /// ★ A type and a name that are plainly there are read whatever comes next, so that a slip in what comes
+    /// next gets its own message: `The number total is 5.`, `For each number score of scores`.
+    ///
+    /// ⚠ What follows is asked for BEFORE the type is read. Every statement starts here, and most of
+    /// them change a field or an item, which a speculative read of a type would throw on.
+    /// </remarks>
+    private CufetType? TryParseStatedType(params TokenType[] followed)
+    {
+        // `The series of numbers xs` keeps its article, which could open `the series of …`, a part of something.
+        int save = _pos, from = _pos, named = -1, depth = 0;
+        while (from < _tokens.Count - 1 && _tokens[from].IsNoise) from++;
+        var lead = _tokens[from];
+        if (lead.Type is TokenType.Item or TokenType.One) return null;
+        for (int at = from; at < _tokens.Count; at++)
+        {
+            var type = _tokens[at].Type;
+            if (type == TokenType.LParen) depth++;
+            else if (type == TokenType.RParen) depth--;
+            else if (depth == 0 && followed.Contains(type))
+            {
+                if (at - from >= 2 && _tokens[at - 1].Type is TokenType.Identifier or TokenType.Item) named = at - 1;
+                break;
+            }
+            else if (type is TokenType.Dot or TokenType.Colon or TokenType.Possessive or TokenType.Eof
+                     || (depth == 0 && type == TokenType.Comma)) break;
+        }
+        bool opens = lead.Type == TokenType.LParen || IsReservedTypeWord(lead)
+                     || lead.Type == TokenType.Identifier && _tokens[from + 1].Type == TokenType.Identifier && IsTypeWord(lead);
+        if (named < 0 && !opens) return null;
+
+        var stated = InType(() =>
+        {
+            try
+            {
+                _pos = from;
+                var parsed = ParseTypeAnnotation();
+                SkipNoise();
+                if (_pos == named || opens && Peek().Type == TokenType.Identifier) return parsed;
+            }
+            catch (ParseException) { }
+            _pos = save;
+            return (CufetType?)null;
+        });
+        if (stated is null || _pos == named) return stated;
+        var next = PeekAfterCurrent();
+        if (next != TokenType.Possessive && !(next == TokenType.Of && followed.Contains(TokenType.Becomes))) return stated;
+
+        // `The number tom's age becomes 5.`, `The number row of r becomes 5.`: a part of something is
+        // changed, and a type goes in front of a whole name.
+        var owner = Peek();
+        _pos = save;
+        return from > 0 && KindSaid(from - 1, owner) is { } said ? throw said : null;
+    }
+
+    /// <summary>
+    /// `State the number total.` — a name with its type in front of it, where only the name goes.
+    /// Null when that isn't what stands before <paramref name="found"/>.
+    /// </summary>
+    /// <remarks>
+    /// ★ Only after `the`. `a seris with (1, 2)` and `a series wih (1, 2)` put a name after a type
+    /// word too, and they are slips of another kind.
+    ///
+    /// ⚠ Not where a name is made or changed: there the slip is in something else on the line.
+    /// </remarks>
+    private ParseException? KindSaidWhereAValueGoes(Token found, TokenType expected)
+    {
+        if (found.Type != TokenType.Identifier
+            || expected is TokenType.To or TokenType.In or TokenType.From or TokenType.By or TokenType.Becomes) return null;
+        int start = _pos - 1;
+        if (start < 1 || !IsTypeWord(_tokens[start])) return null;
+        while (start > 1 && (IsTypeWord(_tokens[start - 1]) || _tokens[start - 1].Type == TokenType.Of)) start--;
+        if (!IsTypeWord(_tokens[start])) return null;
+        return KindSaid(start - 1, found);
+    }
+
+    /// <summary>The refusal itself, for a `the` at <paramref name="the"/> and the name it ends at.</summary>
+    private ParseException? KindSaid(int the, Token name)
+    {
+        var article = _tokens[the];
+        if (!article.Lexeme.Equals("the", StringComparison.OrdinalIgnoreCase) || article.Line != name.Line) return null;
+        var kind = string.Join(" ", _tokens.Skip(the + 1).TakeWhile(t => !ReferenceEquals(t, name)).Select(t => t.Lexeme));
+        return new(article.Line, article.Column,
+            $"'the {kind} {name.Lexeme}' says what kind '{name.Lexeme}' is, and that goes only where the name itself is made "
+          + $"or changed. Here, write '{name.Lexeme}'."
+          + (kind.Equals("number", StringComparison.OrdinalIgnoreCase)
+                ? $" To count what is in it, write 'the number of {name.Lexeme}'." : ""));
+    }
+
+    /// <summary>A word that starts or ends a type: one of Cufet's own, or one this program defines.</summary>
+    private bool IsTypeWord(Token word)
+    {
+        if (IsReservedTypeWord(word)) return true;
+        if (word.Type != TokenType.Identifier) return false;
+        if (word.Lexeme.ToLowerInvariant() is "text" or "texts" or "fact" or "facts" or "numbers" or "bits"
+            or "matrix" or "matrices" or "chase" or "address") return true;
+        for (int i = 1; i < _tokens.Count; i++)
+            if (_tokens[i].Type == TokenType.Identifier && _tokens[i].Lexeme == word.Lexeme
+                && _tokens[i - 1].Type is TokenType.Object or TokenType.Interface or TokenType.Shorthand) return true;
+        return false;
+    }
+
+    /// <summary>A word of a type that can never be a name, so it can't be a parameter's either.</summary>
+    private static bool IsReservedTypeWord(Token word) => word.Type is TokenType.NumberKw or TokenType.Series or TokenType.Map
+        or TokenType.Record or TokenType.Stash or TokenType.Voidable or TokenType.FunctionKw or TokenType.Channel;
+
     // The element type after `of` — `series of number`, `series of void function given (the text)`.
     //
     // ★★ Two implementations of this used to exist: the series LITERAL knew about function element
@@ -1306,7 +1426,7 @@ public sealed class Parser
         }
     }
 
-    private IStatement ParseBecomesStatement()
+    private IStatement ParseBecomesStatement(CufetType? stated = null)
     {
         var tok  = Consume(TokenType.Identifier);
         var name = tok.Lexeme;
@@ -1323,7 +1443,7 @@ public sealed class Parser
         var value = ParseExpression();
         SkipNoise();
         Consume(TokenType.Dot);
-        return new BecomesStatement(name, value, line, col);
+        return new BecomesStatement(name, value, line, col) { StatedType = stated };
     }
 
     private IStatement ParseOneStatement()
@@ -1354,6 +1474,7 @@ public sealed class Parser
         var verb = Advance();                       // Increment | Decrement
         bool up  = verb.Type == TokenType.Increment;
         SkipNoise();
+        var stated = TryParseStatedType(TokenType.By);   // `Increment the number total by 1.`
 
         // `one` is its own token rather than an Identifier, exactly as the assignment parser
         // treats it — `Increment one's tally by 1.` is the form a method reaches for first.
@@ -1389,7 +1510,7 @@ public sealed class Parser
         if (member == null)
             return new BecomesStatement(nameText,
                 new BinaryExpression(target, op, amount, nameTok.Line, nameTok.Column),
-                nameTok.Line, nameTok.Column);
+                nameTok.Line, nameTok.Column) { StatedType = stated };
 
         var read = new PossessiveAccess(target, member, possTok!.Line, possTok.Column);
         return new PossessiveSetStatement(target, member,
@@ -2003,6 +2124,7 @@ public sealed class Parser
         Consume(TokenType.Each);
         SkipNoise();
 
+        var stated = TryParseStatedType(TokenType.In, TokenType.From);
         // Allow 'item' keyword as iterator name (common in pipes: 'for each item from the input:')
         string? iterName = null;
         if (Peek().Type == TokenType.Identifier || Peek().Type == TokenType.Item)
@@ -2060,7 +2182,7 @@ public sealed class Parser
                 _nestDepth--;
                 _loopDepth--;
             }
-            return new ForEachFromInputStatement(iterName ?? "it", consumerBody, forTok.Line, forTok.Column);
+            return new ForEachFromInputStatement(iterName ?? "it", consumerBody, forTok.Line, forTok.Column) { StatedType = stated };
         }
 
         Consume(TokenType.In);
@@ -2069,7 +2191,7 @@ public sealed class Parser
         SkipNoise();
         Consume(TokenType.Comma);
         var body = ParseLoopBodyOrInline("For each n in items, State n.");
-        return new ForEachStatement(iterName, seriesExpr, body, forTok.Line, forTok.Column);
+        return new ForEachStatement(iterName, seriesExpr, body, forTok.Line, forTok.Column) { StatedType = stated };
     }
 
     // ── Pipe statement ────────────────────────────────────────────────────
@@ -5118,6 +5240,11 @@ public sealed class Parser
     {
         if (IsNamedArgumentStart())
         {
+            // `cast twice on (the number total)`: no parameter can be called `number`, so that is a type.
+            int value = _pos + 2;
+            if (IsReservedTypeWord(_tokens[_pos + 1]) && _tokens[value].Type == TokenType.Identifier
+                && _tokens[value + 1].Type is TokenType.Comma or TokenType.RParen && KindSaid(_pos, _tokens[value]) is { } said)
+                throw said;
             Advance();                       // consume 'the'
             var name = Advance().Lexeme;     // no SkipNoise — 'a'/'an' are valid names
             SkipNoise();
@@ -5410,6 +5537,8 @@ public sealed class Parser
             SkipNoise();
         }
 
+        if (GivenLeftOut() is { } opens)
+            throw new ParseException(opens.Line, opens.Column, $"'given' is missing before '(': '{name}, given (…)'.");
         var parameters = TryParseGivenClause() ?? [];
 
         // `when <condition>` — what tells this VERSION of a name from the others sharing it.
@@ -5500,6 +5629,40 @@ public sealed class Parser
             return baseType;
         Advance(); SkipNoise(); // consume 'function'
         return new FunctionType(ParseFunctionParamTypeList(), baseType);
+    }
+
+    /// <summary>After a function's name, the bracket of a parameter list with no `given` in front of it.</summary>
+    /// <remarks>
+    /// ★ What FOLLOWS the brackets tells. A function with no parameters has its inline body after the same
+    /// comma, and that may open with a bracket too: `Bind number to half, (10 / 2).` But it goes on to its
+    /// period, and a parameter list is followed by a colon or a comma, so no program that runs is refused.
+    /// A word said in `given`'s place may stand there: `hop, with (…):`, `hop, taking (…):`.
+    ///
+    /// ⚠ Without this each kind of function failed in its own way, further on, and none of them said
+    /// `given`: a void one wanted an instruction, a text one wanted `of`, a series one wanted a `)`
+    /// (the user, playing the tutorial, 2027-01-01).
+    /// </remarks>
+    private Token? GivenLeftOut()
+    {
+        int PastNoise(int from)
+        {
+            while (from < _tokens.Count - 1 && _tokens[from].IsNoise) from++;
+            return Math.Min(from, _tokens.Count - 1);
+        }
+
+        int i = PastNoise(Peek().Type == TokenType.Comma ? _pos + 1 : _pos);
+        if (_tokens[i].Type is TokenType.Identifier or TokenType.With or TokenType.On or TokenType.For)
+            i = PastNoise(i + 1);
+        if (_tokens[i].Type != TokenType.LParen) return null;
+
+        var opens = _tokens[i];
+        for (int depth = 0; i < _tokens.Count; i++)
+        {
+            if (_tokens[i].Type == TokenType.LParen) depth++;
+            else if (_tokens[i].Type == TokenType.RParen && --depth == 0)
+                return _tokens[PastNoise(i + 1)].Type is TokenType.Colon or TokenType.Comma ? opens : null;
+        }
+        return null;
     }
 
     // Parses a named parameter in a Bind declaration:
@@ -6302,6 +6465,8 @@ public sealed class Parser
             // else is reserved by construction.
             if (expected == TokenType.Identifier && LooksLikeAWord(tok))
                 throw ReservedWordAsName(tok);
+
+            if (KindSaidWhereAValueGoes(tok, expected) is { } kindSaid) throw kindSaid;
 
             // ★ A hole in a text ends where a statement would: `{row of plan}` is the same slip as
             // `State row of plan.`, and gets the same words.

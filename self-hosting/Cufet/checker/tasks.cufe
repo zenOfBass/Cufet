@@ -716,6 +716,8 @@ Pull a book on collections.
         If cast is-none on (one's pipe-input), return.
         Define name as cast unquoted on (cast field-of on (statement, 1)).
         Define at-row as cast number-of on (cast field-of on (statement, 3)).
+        Cast one's check-stated-type on (statement, cast one's resolved on (one's pipe-input), name,
+            "each thing from the input", at-row, "go through it") or pass the failure off.
         Cast one's enter-scope.
         Cast one's bind-name on (name, a new binding {
             the shape cast one's resolved on (one's pipe-input),

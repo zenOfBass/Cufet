@@ -21,6 +21,18 @@ public sealed partial class TypeChecker
         };
         if (plainItems) ReadInPlace(forEach.Series);
 
+        if (forEach.StatedType is not null && inferred switch
+            {
+                ChaseType        => CufetType.Text,
+                SetType set      => ResolveParamType(set.ElementType),
+                SeriesType items => ResolveParamType(items.ElementType),
+                StashType stash  => ResolveParamType(stash.ElementType),
+                MapType map      => new MappingType(ResolveParamType(map.KeyType), ResolveParamType(map.ValueType)),
+                _                => (CufetType?)null,
+            } is { } item)
+            CheckStatedType(forEach.StatedType, item, forEach.IteratorName!, $"each thing in {SaidOr(forEach.Series, "this")}",
+                forEach.Line, forEach.Column, "go through it");
+
         // ★ A chase iterates one CHARACTER at a time, each bound as the one-character text a
         // character is spelled as — the same thing `item n of` gives back.
         if (inferred is ChaseType)

@@ -7,10 +7,10 @@
 ## Syntax
 
 ```
-For each <name> in <source>, repeat:
+For each [<type>] <name> in <source>, repeat:
     <statements>
 Done.
-For each <name> in <source>, <statement>
+For each [<type>] <name> in <source>, <statement>
 For each in <source>, repeat:
     <statements>
 Done.
@@ -36,6 +36,8 @@ Anything else is refused. A text is not a source: put it in a chase, or `split b
 **A map** gives its entries in the order each key was first added. A removed key leaves the rest in order; a new one goes on the end.
 
 **`<name>`** belongs to the loop, even when a variable outside it has the same name; it is gone at `Done.`. A reserved word cannot be the name, but `item` can. **With no name**, the item is `it`, and the innermost loop's `it` wins.
+
+**`<type>`** says what each thing is, as in `For each number score in scores`. It may always be left out, and it has to be the type they have: `For each text score in scores` is refused when `scores` holds numbers. A map's `mapping` has no type to say.
 
 **A record or an object** is copied into `<name>`, so changing it leaves the collection alone. A series inside a series is shared.
 

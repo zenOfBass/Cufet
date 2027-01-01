@@ -106,6 +106,7 @@ export function sameText(attempt: Attempt, goal: readonly string[]): boolean {
 export function plainly(code: string): string {
     return code
         .replace(/\bDefine\s+(?:the\s+)?(?:(?:number|text|fact|series\s+of\s+\w+)\s+)?([a-z][\w-]*)\s+as\b/gi, 'Define $1 as')
+        .replace(/\b(The|For\s+each|Increment|Decrement)\s+(?:the\s+)?(?:number|text|fact|series\s+of\s+\w+)\s+(?=[a-z][\w-]*\s+(?:becomes|in|by)\b)/gi, '$1 ')
         .replace(/\bthe\s+(?=[a-z])/g, '');
 }
 
@@ -208,13 +209,8 @@ export const lineNamed = (a: Attempt) => a.code.split('\n')[Number((/\bHere on l
 const lineSoFar = (a: Attempt) => lineNamed(a).slice(0, Number(/^Line \d+, column (\d+)/.exec(a.output.trim())?.[1] ?? 0) - 1);
 /** The program up to there: a list may run over several lines. */
 const codeSoFar = (a: Attempt) => [...a.code.split('\n').slice(0, Number(/^Line (\d+), column/.exec(a.output.trim())?.[1] ?? 1) - 1), lineSoFar(a)].join('\n');
-/**
- * A function's first line, with parentheses and no `given` in front of them. Cufet takes what comes after the
- * comma for what the function does, so it never says `given` itself, and what it says depends on what it found.
- */
-const givenMissing = (a: Attempt) => a.outcome === 'refused' && /^\s*Bind\b[^(]*\(/i.test(withoutTexts(lineNamed(a)))
-    && !/,\s*given\s*\(/i.test(lineNamed(a))
-    && /found the mark '\('|expected (?:'\)'|'of'), but found|found the word '(?:given|on|with|for)'|its inline form is a STATEMENT|looks like a call/.test(a.output);
+/** What a function needs, with no `given` in front of it, or with no comma in front of the `given`. */
+const givenMissing = (a: Attempt) => refused(a, "'given' is missing before") || refused(a, "expected ':', but found the word 'given'");
 /**
  * The mistake is in the range itself: Cufet stopped inside it. ★ Played by the user: a `given` was missing two lines
  * up, and because the program had a `range` in it, Hopper blamed that, and said there was no such thing.
@@ -315,7 +311,6 @@ export const COMMON_SLIPS: Reaction[] = [
         lines: [{ who: 'grace', text: 'A comma goes after the question, before what to do.' }],
     },
     {
-        // ★ Before the missing comma, the missing bracket and the missing `cast`, which Cufet can name instead.
         case: 'given left out',
         when: givenMissing,
         lines: [{ who: 'grace', text: 'What a function needs goes after the word `given`: a comma, `given`, and then the parentheses.' }],
@@ -578,6 +573,27 @@ export const COMMON_SLIPS: Reaction[] = [
         case: 'is for becomes, anywhere',
         when: a => refused(a, "write 'becomes' instead of 'is'"),
         lines: [{ who: 'grace', text: 'To change something, the word is `becomes`, not `is`.' }],
+    },
+    {
+        // Played by the user: `Define the text fixed.` It isn't only the `as` that is missing.
+        case: 'a text with no value',
+        when: a => refused(a, "expected 'as', but found the mark '.'") && /^\s*Define\s+(?:the\s+)?text\s/i.test(lineNamed(a)),
+        lines: [{ who: 'grace', text: "A variable needs a value from the start. For a text with nothing in it yet, that's `\"\"`." }],
+    },
+    {
+        case: 'a variable with no value',
+        when: a => refused(a, "expected 'as', but found the mark '.'"),
+        lines: [{ who: 'grace', text: 'A variable needs a value from the start. Say it after an `as`.' }],
+    },
+    {
+        case: 'a kind where only the name goes',
+        when: a => refused(a, 'goes only where the name itself is made'),
+        lines: [{ who: 'grace', text: 'Only the name goes there. You can say what kind it is where you make it, or where you change it.' }],
+    },
+    {
+        case: 'another kind than it has',
+        when: a => refused(a, 'Say the type it has'),
+        lines: [{ who: 'grace', text: "That isn't the kind of thing it holds. Say the right kind in front of its name, or leave it out." }],
     },
     {
         case: 'no object after Define',

@@ -1123,14 +1123,20 @@ Define sizes as a series of text with ("small" when n is 1, otherwise "big", "fi
 - The two sides may differ in type; the result is their union. `Define the number fee as …` makes a side that is not a number an error.
 - The condition must be a `fact`.
 
-### A type before the name in `Define`
+### A type before a name
 
 ```cufet-fragment
 Define the text greeting as "hello".      ← greeting is declared text
 Define copy as src.                       ← copies src
 Define the (number or text) x as 42.      ← x may later hold text
+For each number score in scores, repeat:  ← said where the loop makes its name
+The number total becomes total + score.   ← and where a name is changed
+Increment the number total by 1.
 ```
 
+- A type may be said in front of a name where the name itself is made or changed: in `Define`, a `given` clause, an object's fields, `For each`, `becomes`, `Increment` and `Decrement`. It is needed only in a `given` clause and in fields.
+- In `For each`, `becomes`, `Increment` and `Decrement` it changes nothing, and it has to be the type the name has: `The text total becomes …` is refused for a number, and a union is said whole.
+- Nowhere else. `State the number total.` is refused, and told to write `total`. In parentheses the same words name a part: `a record with (the text x)` has one called `text`, holding what `x` holds.
 - `Define the <type> <name> as <value>.` declares the name's type. A type counts there only when a name follows it.
 - `Bind <type> to the function <name>` names a function's kind the same way, and changes nothing. Every `Bind` with `to <name>` takes it: a method, a maker and an unmaker too.
 - Without a type, a name's type is its first value's, for life. This is the only way to give a variable a union type.

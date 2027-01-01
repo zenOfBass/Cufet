@@ -481,4 +481,83 @@ Pull a book on collections.
         One's type-depth becomes saved-depth.
         Return cast nothing.
     Done.
+
+    /// TryParseStatedType — a type said in front of a whole name that one of two words comes after:
+    /// `The number total becomes 5.`, `For each number score in scores`. Otherwise nothing, and the
+    /// position put back.
+    ///
+    /// ★ A type is said where a name is made or changed, and nowhere else (the user, 2027-01-01). In a
+    /// value the same words already mean something: `(the text x)` in a record or a call is a part
+    /// NAMED `text`. See `kind-said-where-a-value-goes`.
+    ///
+    /// ★ A type and a name that are plainly there are read whatever comes next, so that a slip in what comes
+    /// next gets its own message: `The number total is 5.`, `For each number score of scores`.
+    Bind node or failure to stated-type unto parser, given (the text wanted, the text or-else):
+        Define from-spot as cast one's past-noise on (one's at).
+        Define lead as cast one's token-at on (from-spot).
+        If lead's kind is "Item" or lead's kind is "One", return cast nothing.
+        Define named as 0.
+        Define spot as from-spot.
+        Define depth as 0.
+        Define looking as true.
+        While looking is true, repeat:
+            Define met as (cast one's token-at on (spot))'s kind.
+            If met is "LParen", increment depth by 1.
+            Otherwise if met is "RParen", decrement depth by 1.
+            Otherwise if depth is 0 and (met is wanted or met is or-else):
+                The looking becomes false.
+                If spot - from-spot is greater than 1:
+                    Define ahead as (cast one's token-at on (spot - 1))'s kind.
+                    If ahead is "Identifier" or ahead is "Item", the named becomes spot - 1.
+                Done.
+            Done.
+            Otherwise if met is "Dot" or met is "Colon" or met is "Possessive" or met is "Eof", the looking becomes false.
+            Otherwise if depth is 0 and met is "Comma", the looking becomes false.
+            If looking is true, increment spot by 1.
+        Done.
+        Define opens as lead's kind is "LParen" or cast is-reserved-type-word on (lead).
+        If opens is false and lead's kind is "Identifier" and (cast one's token-at on (from-spot + 1))'s kind is "Identifier":
+            The opens becomes cast one's is-type-word on (lead).
+        Done.
+        If named is 0 and opens is false, return cast nothing.
+
+        Define saved-at as one's at.
+        Define saved-depth as one's type-depth.
+        Increment one's type-depth by 1.
+        One's at becomes from-spot.
+        Try to:
+            Define parsed as cast one's type-annotation.
+            Cast one's skip-noise.
+            If one's at is named or (opens and cast one's peek-kind is "Identifier"):
+                One's type-depth becomes saved-depth.
+                Define beyond as cast one's kind-after.
+                Define in-part as beyond is "Possessive" or (beyond is "Of" and wanted is "Becomes").
+                If one's at is named or in-part is false, return parsed.
+                // `The number tom's age becomes 5.`, `The number row of r becomes 5.`: a part of something is
+                // changed, and a type goes in front of a whole name.
+                Define owner-spot as one's at.
+                One's at becomes saved-at.
+                If from-spot is less than 2, return cast nothing.
+                Define told as cast one's kind-said on (from-spot - 1, owner-spot).
+                If told is "", return cast nothing.
+                Return a failure (told).
+            Done.
+        Done.
+        In case of failure:
+            If (the message of the failure) starts with "unsupported":
+                Return a failure (the message of the failure).
+            Done.
+        Done.
+        One's at becomes saved-at.
+        One's type-depth becomes saved-depth.
+        Return cast nothing.
+    Done.
+
+    /// `statement` with the type said in front of its name, as C#'s `StatedType` prints it.
+    Bind node to stating, given (the node statement, the node stated):
+        If stated's word is "_", return statement.
+        Cast statement's add on (cast atom on (":StatedType")).
+        Cast statement's add on (stated).
+        Return statement.
+    Done.
 Done.

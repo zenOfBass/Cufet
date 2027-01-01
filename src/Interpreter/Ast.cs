@@ -203,6 +203,10 @@ public enum ConstantPlace
 
 public sealed record BecomesStatement(string Name, IExpression Value, int Line, int Column) : IStatement
 {
+    /// <summary>The type said again in front of the name, as in `The number total becomes 5.` Null when none is.</summary>
+    /// <remarks>It changes nothing. The checker holds it to the variable's own type, and nobody else reads it.</remarks>
+    public CufetType? StatedType { get; init; }
+
     // ESC.1 — set by the checker when the stored value's region depth is DEEPER than the
     // destination's (the value would be freed by an inner rabbit's Done. while the destination
     // still refers to it). Holds the destination's rabbit depth; the compiler copies the value
@@ -301,7 +305,12 @@ public sealed record ForEachStatement(
     IReadOnlyList<IStatement> Body,
     int Line,
     int Column
-) : IStatement;
+) : IStatement
+{
+    /// <summary>The type said in front of the name, as in `For each number score in scores`. Null when none is.</summary>
+    /// <remarks>The checker holds it to the type of what is gone through, and nobody else reads it.</remarks>
+    public CufetType? StatedType { get; init; }
+}
 
 // Bind <ReturnType|void> to <Name>[, given (<Type Name>, ...)]:
 //   ...body...
@@ -1426,7 +1435,11 @@ public sealed record ForEachFromInputStatement(
     IReadOnlyList<IStatement> Body,
     int Line,
     int Column
-) : IStatement;
+) : IStatement
+{
+    /// <summary>The type said in front of the name, as in `For each text line from the input`. Null when none is.</summary>
+    public CufetType? StatedType { get; init; }
+}
 
 public sealed record Program(IReadOnlyList<IStatement> Statements);
 

@@ -448,6 +448,14 @@ Pull a book on collections.
 
     Bind void or failure to one-call-argument unto parser, given (the node positional, the node named):
         If cast one's is-named-argument-start:
+            // `cast twice on (the number total)`: no parameter can be called `number`, so that is a type.
+            Define value-spot as one's at + 2.
+            Define beyond as (cast one's token-at on (value-spot + 1))'s kind.
+            If cast is-reserved-type-word on (cast one's token-at on (one's at + 1))
+                    and (cast one's token-at on (value-spot))'s kind is "Identifier" and (beyond is "Comma" or beyond is "RParen"):
+                Define told as cast one's kind-said on (one's at, value-spot).
+                If told is not "", return a failure (told).
+            Done.
             Cast one's advance.
             Define name-tok as cast one's advance.
             Cast one's skip-noise.

@@ -244,7 +244,7 @@ export const lesson8: Lesson = {
                 },
                 {
                     case: 'no given',
-                    when: a => refusedSaying(a, "expected ':', but found the mark '('"),
+                    when: a => refusedSaying(a, "'given' is missing before"),
                     lines: [grace('What it needs comes after a comma and the word `given`: `cheer, given (the number hops):`')],
                 },
                 {

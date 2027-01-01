@@ -22,6 +22,49 @@ public class CallShapeErrorTests
         "Bind number to area, given (the number width, the number depth):\n"
       + "    Return width * depth.\nDone.\n";
 
+    // Played by the user, 2027-01-01: `given` was missing, and Cufet "expected an instruction". Each kind of
+    // function failed in a way of its own, and none of them said `given`.
+    [Theory]
+    [InlineData("Bind void to hop, (the number total):\n    State total.\nDone.", 19)]
+    [InlineData("Bind void to hop (the number total):\n    State total.\nDone.", 18)]
+    [InlineData("Bind text to hop, (the number total):\n    Return \"a\".\nDone.", 19)]
+    [InlineData("Bind number to hop, (the series of numbers days):\n    Return 1.\nDone.", 21)]
+    [InlineData("Bind number to hop, (the number total), total * 2.", 21)]
+    [InlineData("Bind void to hop, (the number total), state total.", 19)]
+    [InlineData("Bind void to hop, (the number total, the void function next given (the number)):\n    State total.\nDone.", 19)]
+    [InlineData("Bind void to hop, with (the number total):\n    State total.\nDone.", 24)]
+    [InlineData("Bind void to hop, givn (the number total):\n    State total.\nDone.", 24)]
+    [InlineData("Bind void to hop on (the number total):\n    State total.\nDone.", 21)]
+    [InlineData("Bind void to hop, ():\n    State 1.\nDone.", 19)]
+    public void AParameterListWithNoGiven_SaysGivenIsMissing(string source, int column)
+    {
+        Assert.Equal($"Line 1, column {column}: 'given' is missing before '(': 'hop, given (…)'.", ParseFails(source).Message);
+    }
+
+    [Theory]
+    [InlineData("Define object carrot with (the number size):\n    Bind void to hop, (the number by):\n        One's size becomes one's size + by.\n    Done.\nDone.", 2)]
+    [InlineData("Define object carrot with (the number size).\nBind void to hop unto carrot, (the number by):\n    One's size becomes one's size + by.\nDone.", 2)]
+    [InlineData("Define object carrot with (the number size).\nBind making a carrot to hop, (the number size):\n    Return a new carrot { the size size }.\nDone.", 2)]
+    public void AMethodAndAMakerWithNoGiven_SayItToo(string source, int line)
+    {
+        var said = ParseFails(source).Message;
+        Assert.StartsWith($"Line {line}, column ", said);
+        Assert.EndsWith("'given' is missing before '(': 'hop, given (…)'.", said);
+    }
+
+    [Theory]
+    [InlineData("Bind number to half, (10 / 2).")]
+    [InlineData("Bind number to half, (10 / 2) * 3.")]
+    [InlineData("Bind number to half, ((10 / 2) + (3 * 4)).")]
+    [InlineData("Bind text to size, (\"big\") when 3 is greater than 2, otherwise \"small\".")]
+    [InlineData("Bind void to check, if (3 is 3), state \"yes\".")]
+    [InlineData("Bind void to check, if (3 is 3):\n    State \"yes\".\nDone.")]
+    [InlineData("Bind number to half, given (the number n), (n / 2).")]
+    public void AnInlineBodyThatOpensWithABracket_IsNoParameterList(string source)
+    {
+        new Parser(new CufetLexer(source).Tokenize()).Parse();
+    }
+
     [Fact]
     public void BracketsAfterAName_SayHowToCall()
     {

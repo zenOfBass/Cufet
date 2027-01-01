@@ -300,6 +300,73 @@ Pull a book on collections.
             joined to "if it's one name, write it with a dash: '{first's lexeme}-{got's lexeme}'.").
     Done.
 
+    /// KindSaidWhereAValueGoes — `State the number total.`, a name with its type in front of it where
+    /// only the name goes. "" when that isn't what stands before `found`.
+    ///
+    /// ★ Only after `the`: `a series wih (1, 2)` puts a name after a type word too, and is another slip.
+    Bind text to kind-said-where-a-value-goes unto parser, given (the token found, the text wanted):
+        If found's kind is not "Identifier" or wanted is "To" or wanted is "In" or wanted is "From" or wanted is "By" or wanted is "Becomes",
+            return "".
+        Define kind-spot as one's at - 1.
+        If kind-spot is less than 2, return "".
+        If cast one's is-type-word on (cast one's token-at on (kind-spot)) is false, return "".
+        Define walking as true.
+        While walking is true and kind-spot is greater than 2, repeat:
+            Define before as cast one's token-at on (kind-spot - 1).
+            If before's kind is "Of" or cast one's is-type-word on (before), decrement kind-spot by 1.
+            Otherwise, the walking becomes false.
+        Done.
+        If cast one's is-type-word on (cast one's token-at on (kind-spot)) is false, return "".
+        Return cast one's kind-said on (kind-spot - 1, one's at).
+    Done.
+
+    /// KindSaid — the refusal itself, for a `the` at `the-spot` and the name it ends at.
+    Bind text to kind-said unto parser, given (the number the-spot, the number name-spot):
+        Define article as cast one's token-at on (the-spot).
+        Define name-tok as cast one's token-at on (name-spot).
+        If (article's lexeme in lowercase) is not "the" or article's row is not name-tok's row, return "".
+        Define said as "".
+        Define spot as the-spot + 1.
+        While spot is less than name-spot, repeat:
+            If said is not "", the said becomes "{said} ".
+            The said becomes said joined to (cast one's token-at on (spot))'s lexeme.
+            Increment spot by 1.
+        Done.
+        Define name as name-tok's lexeme.
+        Define how-to-count as "".
+        If (said in lowercase) is "number", the how-to-count becomes " To count what is in it, write 'the number of {name}'.".
+        Return cast one's refused on (article, "'the {said} {name}' says what kind '{name}' is, and that goes only where the name itself is made "
+            joined to "or changed. Here, write '{name}'.{how-to-count}").
+    Done.
+
+    /// IsTypeWord — a word that starts or ends a type: one of Cufet's own, or one this program defines.
+    Bind fact to is-type-word unto parser, given (the token candidate):
+        If cast is-reserved-type-word on (candidate), return true.
+        If candidate's kind is not "Identifier", return false.
+        Define lowered as candidate's lexeme in lowercase.
+        If lowered is "text" or lowered is "texts" or lowered is "fact" or lowered is "facts" or lowered is "numbers"
+                or lowered is "bits" or lowered is "matrix" or lowered is "matrices" or lowered is "chase" or lowered is "address":
+            Return true.
+        Done.
+        Define spot as 2.
+        While spot is not greater than the number of one's tokens, repeat:
+            Define here as cast one's token-at on (spot).
+            If here's kind is "Identifier" and here's lexeme is candidate's lexeme:
+                Define ahead as (cast one's token-at on (spot - 1))'s kind.
+                If ahead is "Object" or ahead is "Interface" or ahead is "Shorthand", return true.
+            Done.
+            Increment spot by 1.
+        Done.
+        Return false.
+    Done.
+
+    /// IsReservedTypeWord — a word of a type that can never be a name, so it can't be a parameter's either.
+    Bind fact to is-reserved-type-word, given (the token candidate):
+        Define kind as candidate's kind.
+        Return kind is "NumberKw" or kind is "Series" or kind is "Map" or kind is "Record" or kind is "Stash"
+            or kind is "Voidable" or kind is "FunctionKw" or kind is "Channel".
+    Done.
+
     /// Token.LastPlace — where a token ends, as a token: its start, unless it ran across lines.
     Bind token to ended-at, given (the token spot-tok):
         If spot-tok's span is 0, return spot-tok.
@@ -348,6 +415,8 @@ Pull a book on collections.
             If kind is "Identifier" and cast one's looks-like-a-word on (current):
                 Return a failure (cast one's reserved-as-name on (current)).
             Done.
+            Define kind-told as cast one's kind-said-where-a-value-goes on (current, kind).
+            If kind-told is not "", return a failure (kind-told).
             If kind is "Dot" or kind is "InterpolHoleClose":
                 Define shape as cast one's call-or-field-shape on (current).
                 If shape is not "", return a failure (cast one's refused on (current, shape)).

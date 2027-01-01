@@ -240,7 +240,7 @@ Keep going!
 | "Rest!" and "Keep going!" the wrong way around | Prints `Keep going!`, then `Rest!` | **Hopper:** That's the wrong way around! More than three hops, and I need a rest. |
 | `Return "Keep going!".` above the `If` | Runs, prints `Keep going!` twice | **Hopper:** `Return` leaves right there, so the `If` never gets a turn! The `If` goes first. |
 | `If hops is 5, …` | Prints the right lines, but isn't done | **Hopper:** It works for five and two. But six hops, and I'd get no rest! Ask whether it's *greater than* three. |
-| `Bind text to cheer (the number hops):` | `expected ':', but found the mark '('.` | **Grace:** What it needs comes after a comma and the word `given`: `cheer, given (the number hops):` |
+| `Bind text to cheer (the number hops):`, or `cheer, (the number hops):` | `'given' is missing before '(': 'cheer, given (…)'.` | **Grace:** What it needs comes after a comma and the word `given`: `cheer, given (the number hops):` |
 | `given (hops)` | `expected a name, but found the mark ')'.` | **Grace:** Say what kind of thing it is, too: `given (the number hops)`. |
 | `Bind cheer, given (the number hops):` | `expected 'to', but found the mark ','.` | **Grace:** First what it gives back, then its name: `Bind text to cheer`. |
 | No `given` at all | `That doesn't work: 'hops' isn't defined.` and more | **Grace:** `cheer` has to say what it needs: `given (the number hops)`. |

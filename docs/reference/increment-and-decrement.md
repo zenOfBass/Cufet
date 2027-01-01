@@ -15,7 +15,7 @@ Decrement <target> by <amount>.
 
 `Increment <target> by <amount>.` means `<target> becomes <target> + <amount>.`, and `Decrement` is the same with `-`.
 
-**`<target>`** is a variable, or a field reached with `'s`: `count`, `one's tally`, `player's score`. Anything else, such as `item 1 of xs` or `the score of player`, is refused.
+**`<target>`** is a variable, or a field reached with `'s`: `count`, `one's tally`, `player's score`. A variable's type may be said in front of it, as with `becomes`: `Increment the number count by 1.` Anything else, such as `item 1 of xs` or `the score of player`, is refused.
 
 **`<amount>`** is any expression that gives a number.
 

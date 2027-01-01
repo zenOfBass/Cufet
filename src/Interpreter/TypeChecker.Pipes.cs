@@ -146,6 +146,8 @@ public sealed partial class TypeChecker
         // not been connected to a producer yet — so the body is left for the pipe site.
         if (_pipeInputElem is not { } elem) return;
 
+        CheckStatedType(fe.StatedType, ResolveParamType(elem), fe.IteratorName, "each thing from the input",
+            fe.Line, fe.Column, "go through it");
         EnterScope();
         Scope[fe.IteratorName] = new TypeInfo(ResolveParamType(elem), null!, fe.Line);
         try { CheckLoopBody(fe.Body); }

@@ -291,6 +291,10 @@ internal static class AstRebuilder
                             + "AstRebuilder can only rebuild positional records.");
                     changed |= TryRebuild(property.GetValue(node), substitute, out arguments[i], replace, splice, rewrite);
                 }
+                // ⚠ A type a statement carries OUTSIDE its constructor changes it as much as one inside:
+                // `For each element x in xs` in a template, with nothing else in it to fill in.
+                changed |= construction.WrittenAfterwards.Any(property =>
+                    property.GetValue(node) is CufetType carried && !ReferenceEquals(substitute(carried), carried));
                 if (!changed) return false;
 
                 var replacement = construction.Constructor.Invoke(arguments);

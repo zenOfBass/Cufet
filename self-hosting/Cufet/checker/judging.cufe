@@ -1176,6 +1176,20 @@ Pull a book on collections.
                 and cast one's copied-when-it-moves on (cast field-of on (looped-type, 2)) is false.
         Done.
         If plain-items, cast read-in-place on (looped).
+        If cast has-mark on (statement, ":StatedType"):
+            Define each-one as cast nothing.
+            If kind is "ChaseType", the each-one becomes cast plain-type on ("TextType").
+            If kind is "SetType" or kind is "SeriesType" or kind is "StashType", the each-one becomes cast field-of on (looped-type, 1).
+            If kind is "MapType":
+                The each-one becomes cast plain-type on ("MappingType").
+                Cast each-one's add on (cast field-of on (looped-type, 1)).
+                Cast each-one's add on (cast field-of on (looped-type, 2)).
+            Done.
+            If cast is-nothing on (each-one) is false:
+                Cast one's check-stated-type on (statement, each-one, cast unquoted on (cast field-of on (statement, 1)),
+                    "each thing in {cast said-or on (looped, "this")}", at-row, "go through it") or pass the failure off.
+            Done.
+        Done.
         Judge kind, where it is:
             "MapType":
                 Define entry-type as cast plain-type on ("MappingType").
@@ -1433,6 +1447,49 @@ Pull a book on collections.
         Done.
     Done.
 
+    /// NoSuchType — `refusal`, or, for a type in front of a name that nobody defined, that said where it is.
+    Bind text to no-such-type, given (the text refusal, the node written, the text name, the number at-row, the text doing):
+        If written's kind is not "ObjectType" or cast is-filled-type on (written), return refusal.
+        Define type-name as cast unquoted on (cast field-of on (written, 1)).
+        If refusal contains "'{type-name}' is not a defined type":
+            Return cast refusal-of on ("there's no type called '{type-name}'", "", at-row, "{doing} as a '{type-name}'",
+                "A name can't have a space in it, so Cufet read '{type-name}' as a type. If "
+                joined to "'{type-name} {name}' is one name, write it with a dash: "
+                joined to "'{type-name}-{name}'. If '{type-name}' is meant to be a type, check "
+                joined to "its spelling, or define 'object {type-name}' first.").
+        Done.
+        Return refusal.
+    Done.
+
+    /// CheckStatedType — a type said in front of a name that has one already: `The number total becomes
+    /// 5.`, `For each number score in scores`. It changes nothing, so it has to be the very one.
+    Bind void or failure to check-stated-type unto checker, given (the node statement, the node real, the text name, the text what, the number at-row, the text doing):
+        If cast has-mark on (statement, ":StatedType") is false, return.
+        Define said as cast marked-with on (statement, ":StatedType").
+        Try to:
+            Cast one's check-resolves on (said).
+        Done.
+        In case of failure:
+            Return a failure (cast no-such-type on (the message of the failure, said, name, at-row, doing)).
+        Done.
+        The said becomes cast one's scope-resolved on (said).
+        If cast assignable on (real, said) and cast assignable on (said, real), return.
+        Define advice as "Say the type it has, 'the {cast type-words on (real)} {name}', or only '{name}'.".
+        If real's kind is "MappingType", the advice becomes "A mapping has no type you can say. Write only '{name}'.".
+        Return a failure (cast refusal-of on ("{what} is {cast one-of-type on (real)}, not {cast one-of-type on (said)}", "",
+            at-row, "{doing} as 'the {cast type-words on (said)} {name}'", advice)).
+    Done.
+
+    /// What a mark on a statement holds: the child after it.
+    Bind node to marked-with, given (the node statement, the text mark):
+        Define place as 1.
+        For each here in statement's children, repeat:
+            If here's kind is "atom" and here's word is mark, return cast field-of on (statement, place + 1).
+            Increment place by 1.
+        Done.
+        Return cast nothing.
+    Done.
+
     Bind void or failure to check-define unto checker, given (the node statement):
         Define name as cast unquoted on (cast field-of on (statement, 1)).
         Define value as cast field-of on (statement, 2).
@@ -1449,19 +1506,7 @@ Pull a book on collections.
             // `Define my answer as 7.` — the typed form with a type nobody defined, where a name
             // with a space in it is the likelier mistake. Said with its line, as C# says it.
             In case of failure:
-                Define raw as the message of the failure.
-                If declared's kind is "ObjectType" and cast is-filled-type on (declared) is false:
-                    Define type-name as cast unquoted on (cast field-of on (declared, 1)).
-                    If raw contains "'{type-name}' is not a defined type":
-                        Return a failure (cast refusal-of on ("there's no type called '{type-name}'", "", at-row,
-                            "define '{name}' as a '{type-name}'",
-                            "A name can't have a space in it, so Cufet read '{type-name}' as a type. If "
-                            joined to "'{type-name} {name}' is one name, write it with a dash: "
-                            joined to "'{type-name}-{name}'. If '{type-name}' is meant to be a type, check "
-                            joined to "its spelling, or define 'object {type-name}' first.")).
-                    Done.
-                Done.
-                Return a failure (raw).
+                Return a failure (cast no-such-type on (the message of the failure, declared, name, at-row, "define '{name}'")).
             Done.
             The declared becomes cast one's scope-resolved on (declared).
         Done.
@@ -1636,6 +1681,8 @@ Pull a book on collections.
                 "'becomes' changes a name that already exists, and nothing has given this one yet",
                 at-row, "change '{name}' here", fix)).
         Done.
+
+        Cast one's check-stated-type on (statement, existing's shape, name, "'{name}'", at-row, "change '{name}'") or pass the failure off.
 
         If existing's permanent:
             Return a failure (cast refusal-of on ("'{name}' is permanent",

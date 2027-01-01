@@ -112,7 +112,7 @@ Cufet either runs interpreted or compiles to a native binary, and the two share 
 | `State expr.` | Print a value |
 | `Define name as expr.` | Declare a variable (error if already defined) |
 | `Define the <type> name as expr.` | Declare it with an explicit type |
-| `name becomes expr.` | Reassign a variable (error if not declared) |
+| `name becomes expr.` | Reassign a variable (error if not declared). Its type may be said: `The number total becomes 5.` |
 | `Increment name by expr.` | Add to it in place — `name becomes name + expr` |
 | `Decrement name by expr.` | Subtract from it in place |
 
@@ -151,6 +151,18 @@ The x becomes "hello".                     ← fine: x holds either
 ```
 
 Without one, a name's type is that of its first value, so `Define x as 42.` makes a number. With one, the value only has to fit the type, which is the only way to make a union-typed name. A value that does not fit is refused.
+
+The type may be said again where the name is changed, and in a `For each`, where it says what each thing is:
+
+```cufet
+Define scores as a series with (92, 85).
+Define total as 0.
+For each number score in scores, repeat:
+    The number total becomes total + score.
+Done.
+```
+
+It changes nothing there, and has to be the type the name has. Anywhere else a name is only its name: `State the number total.` is refused, and told to write `total`.
 
 ---
 
