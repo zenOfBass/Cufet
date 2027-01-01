@@ -2,7 +2,7 @@
 // tutorial/lesson-9-draft.md's, and that file is where they are agreed; change them there first,
 // then here.
 
-import { markMissing, outputLines, sameWords, typesOut, words } from './judge';
+import { lineNamed, markMissing, outputLines, sameWords, typesOut, words } from './judge';
 import type { Attempt } from './judge';
 import type { Lesson, Line } from './lesson';
 
@@ -283,7 +283,7 @@ export const lesson9: Lesson = {
                 },
                 {
                     case: 'nothing said about what it gives back',
-                    when: a => refusedSaying(a, "expected 'to', but found the mark"),
+                    when: a => refusedSaying(a, "expected 'to', but found the mark") && /^\s*Bind\b/i.test(lineNamed(a)),
                     lines: [grace('First what it gives back, then its name: `Bind void to hop`.')],
                 },
                 {

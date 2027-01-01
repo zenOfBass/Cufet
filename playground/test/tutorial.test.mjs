@@ -941,6 +941,8 @@ const DONE = {
             'Bind void to hop, given (the number times):\n    Define hops as 0.\n    While hops is less than times, repeat:\n        The hops becomes hops + 1.\n        State "Hop {hops}!".\n    Done.\nDone.\nCast hop on (3).\nCast hop on (2).',
             'Bind void to hop, given (the number times):\n    Define hops as 0.\n    Repeat:\n        The hops becomes hops + 1.\n        State "Hop {hops}!".\n    until hops is times.\nDone.\nCast hop on (3).\nCast hop on (2).',
             'Bind void to hop, given (the number times):\n    If times is greater than 1, cast hop on (times - 1).\n    State "Hop {times}!".\nDone.\nCast hop on (3).\nCast hop on (2).',
+            // As the user wrote it.
+            'Bind void to hop, given (the number totalhops):\n    For each numberofhops in range 1 to totalhops, repeat:\n        State "Hop {numberofhops}!".\n    Done.\nDone.\n\nCast hop on (3).\nCast hop on (2).',
             'Bind void to the function hop, given (the number times):\n    If times is greater than 1, cast hop on (times - 1).\n    State "Hop {times}!".\nDone.\nCast hop on (3).\nCast hop on (2).',
             'Bind void to function hop, given (the number times):\n    If times is greater than 1, cast hop on (times - 1).\n    State "Hop {times}!".\nDone.\nCast hop on (3).\nCast hop on (2).',
         ],
@@ -1189,7 +1191,8 @@ const COMMON_SAMPLES = {
     'two slashes to divide': 'State 10 // 4.\nState 2.',
     'a comma missing between two things': 'State a series with (0 0 0).',
     'the period inside the brackets': 'Define friends as a series with ("Grace", "Lettuce".)',
-    'a range to go through': 'For each hop in range(1, 7), repeat:\n    State hop.\nDone.',
+    'a range written another way': 'For each hop in range(1, 7), repeat:\n    State hop.\nDone.',
+    'given left out': 'Bind void to hop, (the number total):\n    State total.\nDone.\nCast hop on (3).',
     'names joined with a dot': 'Define friends as a series with ("Grace", "Hopper").\nfriends.append("Lettuce").',
     'a period straight after State': 'State. "Hello, Hopper!"',
     'not equal to, in signs': 'Define hops as 5.\nIf hops != 3, state "Rest!".',
@@ -1277,6 +1280,36 @@ test('the common slips: a mark left out is what the rabbits talk about, whatever
     assert.equal(lessons.respond(bare, attempt('State a series with (1, 2.')).reaction?.case, 'a bracket missing');
     const tasks = lessons.tasks.steps.find(s => s.kind === 'exercise');
     assert.equal(lessons.respond(tasks, attempt(tasks.hints.at(-1)[0].answer.replace('as right:', 'as right'))).reaction?.case, 'no colon at the end of a line');
+});
+
+// Played by the user: `given` was missing, and Hopper said there was no `range` in Cufet. There is one, and it was fine.
+test('a program with a range in it gets the reply to its mistake', () => {
+    const [cheer, hop] = ['lesson8', 'lesson9'].map(name => lessons[name].steps.filter(s => s.kind === 'exercise')[1]);
+    const right = 'Bind void to hop, given (the number total):\n    For each n in range 1 to total, repeat:\n        State "Hop {n}!".\n    Done.\nDone.\nCast hop on (3).\nCast hop on (2).';
+    assert.ok(lessons.respond(hop, attempt(right)).done);
+    for (const [wanted, was, now] of [
+        ['given left out', ', given (', ', ('], ['given left out', ', given (', ' ('], ['given left out', ', given', ' given'],
+        ['given left out', 'given', 'givn'], ['given left out', 'given', 'with'], ['given left out', ', given', ' on'],
+        ['a bracket missing', 'given (', 'given '], ['nothing said about what it gives back', 'void to ', ''],
+        ['a range written another way', 'range 1 to total', 'range(1, total)'], ['a range written another way', 'range 1 to total', 'range 1, total'],
+        ['a range written another way', 'range 1 to total', 'range total'], ['a range written another way', 'range 1 to total', 'range from 1 to total'],
+        ['a loop with no repeat', ', repeat:', ':'], ['no comma before repeat, anywhere', ', repeat', ' repeat'],
+        ['no period at the end of a line', '!".', '!"'], ['a misspelled first word', 'State', 'Stat'],
+    ]) assert.equal(lessons.respond(hop, attempt(right.replace(was, now))).reaction?.case, wanted, right.replace(was, now));
+    const head = 'Bind text to cheer, given (the number hops):', rest = '\n    If hops is greater than 3, return "Rest!".\n    Otherwise, return "Keep going!".\nDone.\nState cast cheer on (5).\nState cast cheer on (2).';
+    for (const now of [', (', ' given (', ', givn (', ', with ('])
+        assert.equal(lessons.respond(cheer, attempt(head.replace(', given (', now) + rest)).reaction?.case, 'given left out', now);
+});
+
+test('no shared reply blames something a right answer has in it', () => {
+    // Cufet's message is the only thing that is wrong here, and it is one that no reply knows.
+    let checked = 0;
+    for (const name of Object.keys(DONE)) for (const code of DONE[name].flat()) {
+        const got = lessons.COMMON_SLIPS.find(r => r.when({ code, outcome: 'refused', output: "That doesn't work: nobody knows why." }));
+        assert.equal(got?.case, undefined, code);
+        checked++;
+    }
+    assert.ok(checked > 100, `only ${checked} right answers were checked`);
 });
 
 test('the Field Guide: every example says what its entry claims, and every page exists', () => {

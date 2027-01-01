@@ -190,7 +190,22 @@ const quoteMarkMissing = (a: Attempt) => refused(a, 'Is its closing quote mark m
 const bracketMissing = (a: Attempt) => a.outcome === 'refused' && /expected '[(){}]', but found|this '\{' never closes/.test(a.output)
     && !/but found the mark ','/.test(a.output) && !commaMissing(a) && !periodInside(a);
 /** The line of the program that Cufet's message names. */
-const lineNamed = (a: Attempt) => a.code.split('\n')[Number((/\bHere on line (\d+)/.exec(a.output) ?? /\bline (\d+)/i.exec(a.output))?.[1]) - 1] ?? '';
+export const lineNamed = (a: Attempt) => a.code.split('\n')[Number((/\bHere on line (\d+)/.exec(a.output) ?? /\bline (\d+)/i.exec(a.output))?.[1]) - 1] ?? '';
+/** That line, as far as Cufet had read it when it stopped. */
+const lineSoFar = (a: Attempt) => lineNamed(a).slice(0, Number(/^Line \d+, column (\d+)/.exec(a.output.trim())?.[1] ?? 0) - 1);
+/**
+ * A function's first line, with parentheses and no `given` in front of them. Cufet takes what comes after the
+ * comma for what the function does, so it never says `given` itself, and what it says depends on what it found.
+ */
+const givenMissing = (a: Attempt) => a.outcome === 'refused' && /^\s*Bind\b[^(]*\(/i.test(withoutTexts(lineNamed(a)))
+    && !/,\s*given\s*\(/i.test(lineNamed(a))
+    && /found the mark '\('|expected (?:'\)'|'of'), but found|found the word '(?:given|on|with|for)'|its inline form is a STATEMENT|looks like a call/.test(a.output);
+/**
+ * The mistake is in the range itself: Cufet stopped inside it. ★ Played by the user: a `given` was missing two lines
+ * up, and because the program had a `range` in it, Hopper blamed that, and said there was no such thing.
+ */
+const rangeWrong = (a: Attempt) => a.outcome === 'refused' && /\bin\s+(?:the\s+|a\s+)?range\b[^,:]*$/i.test(lineSoFar(a))
+    && !/\brange\s+(?!from\b|of\b|between\b)[^\s,:(]+\s+to\s+[^\s,:]+\s*$/i.test(lineSoFar(a));
 const commaMissing = (a: Attempt) => a.outcome === 'refused' && /expected '\)', but found (?:the number|the name|a text|the text)/.test(a.output);
 const periodInside = (a: Attempt) => a.outcome === 'refused' && /expected '[)}]', but found the mark '\.'/.test(a.output) && /\.\s*[)}]/.test(lineNamed(a));
 /** One mark left out, which Cufet names: whatever else the exercise is about, that is what to say. */
@@ -262,6 +277,17 @@ export const COMMON_SLIPS: Reaction[] = [
         lines: [{ who: 'grace', text: 'A comma goes after the question, before what to do.' }],
     },
     {
+        // ★ Before the missing comma, the missing bracket and the missing `cast`, which Cufet can name instead.
+        case: 'given left out',
+        when: givenMissing,
+        lines: [{ who: 'grace', text: 'What a function needs goes after the word `given`: a comma, `given`, and then the parentheses.' }],
+    },
+    {
+        case: 'a range written another way',
+        when: rangeWrong,
+        lines: [{ who: 'hopper', text: 'Nearly! A range says where it starts, then `to`, and then where it stops, like `range 1 to 5`.' }],
+    },
+    {
         // Cufet reads past everything after `//`, so what it misses is the period (play-tested: "it HAS a period").
         case: 'two slashes to divide',
         when: a => lineWithoutPeriod(a) && /\/\//.test(withoutTexts(lineNamed(a))),
@@ -298,11 +324,6 @@ export const COMMON_SLIPS: Reaction[] = [
         case: 'the period inside the brackets',
         when: periodInside,
         lines: [{ who: 'grace', text: "That period is inside the brackets. It goes after them, at the end." }],
-    },
-    {
-        case: 'a range to go through',
-        when: a => a.outcome === 'refused' && /\bin\s+(?:the\s+)?range\b/i.test(withoutTexts(a.code)),
-        lines: [{ who: 'hopper', text: 'There\'s no `range` in Cufet! To count, start a number at zero, and make it one bigger inside a `While`.' }],
     },
     {
         case: 'names joined with a dot',
