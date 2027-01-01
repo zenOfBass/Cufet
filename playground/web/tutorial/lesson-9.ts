@@ -173,6 +173,12 @@ export const lesson9: Lesson = {
                     lines: [grace("That says the right thing. But this one's for trying `but void is`: put it after the second cast, with what to say instead.")],
                 },
                 {
+                    // Played: the right words, used well, but `cheer` never gives back `void` anymore.
+                    case: 'but void is inside cheer',
+                    when: a => sameWords(a, CHEERED) && !cheerUntouched(a.code) && /\breturn\b.*\bbut\s+void\s+is\b/i.test(a.code),
+                    lines: [grace('Those are the right words, but now `cheer` can never give back nothing. Put it back the way it was, and use them after the last cast instead.')],
+                },
+                {
                     case: 'cheer changed instead',
                     when: a => sameWords(a, CHEERED) && !cheerUntouched(a.code),
                     lines: [grace('That works, but `cheer` was meant to stay as it is. Say what to use at the last line instead.')],

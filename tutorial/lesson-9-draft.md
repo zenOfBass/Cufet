@@ -190,6 +190,7 @@ void
 | The two casts the other way around | Runs, prints `Keep going!` first | **Hopper:** They swapped places! Five hops first, and then two. |
 | `but void is` on the first cast | Runs, prints `Rest!`, then `void` | **Grace:** Right words, on the wrong line. The first cast has something to give back. It's the second one that gives back nothing. |
 | Handles the `void` with an `If`, or says the words by hand | Prints the right lines, but isn't done | **Grace:** That says the right thing. But this one's for trying `but void is`: put it after the second cast, with what to say instead. |
+| Changes `Return void.` to `Return void but void is "Keep going!".` | Prints the right lines, but isn't done | **Grace:** Those are the right words, but now `cheer` can never give back nothing. Put it back the way it was, and use them after the last cast instead. |
 | Changes `Return void.` to `Return "Keep going!".` | Prints the right lines, but isn't done | **Grace:** That works, but `cheer` was meant to stay as it is. Say what to use at the last line instead. |
 | Breaks `cheer` | Refused | **Grace:** Something is different in `cheer`. Put it back the way it was, and change only the last line. |
 | A comma before `but`, or `But` on a line of its own | Refused | **Grace:** It's all one instruction: `State cast cheer on (2) but void is`, then the words, then the period. |
