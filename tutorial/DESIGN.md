@@ -31,6 +31,7 @@ A game for learning Cufet, written in TypeScript, for someone who knows nothing 
 - **The bubbles are like a storybook's:** warm cream and a little uneven, with the speaker's name on a tag in their own color. The rest of the screen is dark and made of letters, so a bubble is plainly somebody talking, and not code.
 - **An answer to type isn't spoken.** It appears when the words are done.
 - **Typing taps softly,** like a quiet typewriter: a letter, a space, Enter and a deletion each have their own tap. The player's own typing is quieter than the rabbits'.
+- **Run clunks,** like the biggest key on the same typewriter: low going down, lighter coming back up. It sounds the same whoever presses it, only quieter for the player. No other button makes a sound, and nothing chimes or buzzes for a right or a wrong answer: the rabbits say how it went.
 - **Sound can be turned off,** by a button at the top, and it stays off. A browser allows no sound before the first click or key, so a small start screen comes first. With sound off there's none.
 - **With less motion asked for,** the words are all there at once.
 - The voices are made in [`voice.ts`](../playground/web/tutorial/voice.ts), from no recordings.

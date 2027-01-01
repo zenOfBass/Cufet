@@ -188,6 +188,9 @@ editor.onDidChangeModelContent(({ changes, isFlush }) => {
     if (typing && !isFlush && change) speaker.key(change.text === '' && change.rangeLength > 1 ? 'sweep' : keyFor(change.text), 'player');
 });
 
+// Run, however the player presses it: with the mouse, a key, or Enter in the last blank. All of them are a click.
+runButton.addEventListener('click', () => speaker.run('player', 90));
+
 /**
  * While a bubble waits, a click anywhere on the stage strip reads on, not only a click on the
  * bubble itself (play-tested: the bubble moves with its speaker, and clicking where the last one
@@ -652,6 +655,9 @@ async function write(who: Who, code: string): Promise<void> {
     busy(who, false);
 }
 
+/** How long the button stays down when a rabbit presses it, in milliseconds. */
+const DIP = 180;
+
 async function rabbitRun(who: Who): Promise<void> {
     busy(who, true);
     // Lit while the rabbit uses it, though still not the player's to press (play-tested: Hopper
@@ -659,7 +665,8 @@ async function rabbitRun(who: Who): Promise<void> {
     runButton.classList.add('by-rabbit');
     await sleep(400);
     runButton.classList.add('pressed');
-    await sleep(180);
+    speaker.run('rabbit', DIP);
+    await sleep(DIP);
     runButton.classList.remove('pressed');
     busy(who, false);
     showAttempt(await attemptShowingWork(codeNow()));

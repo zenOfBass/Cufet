@@ -85,7 +85,7 @@ export function noise(context: BaseAudioContext, to: AudioNode, who: Who, letter
 }
 
 /** What was pressed: each kind of key has its own sound. `sweep` is a whole stretch cleared at once. */
-export type Key = 'letter' | 'space' | 'enter' | 'delete' | 'sweep' | 'thud';
+export type Key = 'letter' | 'space' | 'enter' | 'delete' | 'sweep' | 'thud' | 'down' | 'up';
 
 /** The tap's brightness and the thump under it, in cycles a second, and how long it all lasts. */
 const KEYS: Record<Key, { tap: number; thump: number; length: number; loud: number }> = {
@@ -95,6 +95,9 @@ const KEYS: Record<Key, { tap: number; thump: number; length: number; loud: numb
     delete: { tap: 3400, thump: 260, length: 0.022, loud: 0.7 },
     sweep: { tap: 2600, thump: 120, length: 0.16, loud: 0.8 },
     thud: { tap: 500, thump: 75, length: 0.2, loud: 1.8 },        // not a key: a rabbit, falling over
+    // Run, the biggest key on the typewriter: a low clunk going down, and a lighter one coming back up.
+    down: { tap: 750, thump: 130, length: 0.1, loud: 1.5 },
+    up: { tap: 1500, thump: 200, length: 0.05, loud: 0.7 },
 };
 
 /** Put one key press on `context`: a breath of hiss for the tap, and a low thump for the key's weight. */
@@ -173,9 +176,15 @@ export class Speaker {
     }
 
     /** A key pressed. The player's are quieter than a rabbit's: they have a keyboard of their own to hear. */
-    key(key: Key, by: 'rabbit' | 'player'): void {
+    key(key: Key, by: 'rabbit' | 'player', after = 0): void {
         if (!this.sound || !this.context || !this.out || this.context.state !== 'running') return;
-        tap(this.context, this.out, key, this.context.currentTime + 0.005, by === 'player' ? 0.45 : 0.8);
+        tap(this.context, this.out, key, this.context.currentTime + 0.005 + after, by === 'player' ? 0.45 : 0.8);
+    }
+
+    /** Run pressed, and up again `held` milliseconds later. */
+    run(by: 'rabbit' | 'player', held: number): void {
+        this.key('down', by);
+        this.key('up', by, held / 1000);
     }
 }
 
